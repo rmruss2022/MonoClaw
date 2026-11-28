@@ -228,9 +228,47 @@ function tcpReachable(host: string, port: number, timeoutMs = 2500): Promise<boo
     try { sock.connect(port, host); } catch { finish(false); }
   });
 }
+// A USB Bluetooth dongle appeared on this Pi on 25 Nov and became
+// bluetoothctl's [default] controller, while every speaker pairing lives on the
+// built-in UART adapter. `bluetoothctl info <mac>` then answers "not available"
+// — not "not connected" — so checkOne() concluded the speaker was gone and
+// tried to reconnect it 17,229 times, on a radio that had never seen it, while
+// the speaker was in fact connected on the other adapter the entire time.
+//
+// So address the adapter that actually knows the device instead of whichever
+// one is default. Resolved once per MAC: adapters do not come and go often, and
+// a wrong cache entry costs one failed check before it is cleared.
+const btAdapterFor_cache = new Map<string, string>();
+
+async function btAdapters(): Promise<string[]> {
+  const r = await sh("bluetoothctl", ["list"], 4000);
+  return [...r.out.matchAll(/Controller\s+((?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gi)].map((m) => m[1]);
+}
+
+async function btAdapterFor(mac: string): Promise<string | null> {
+  const hit = btAdapterFor_cache.get(mac);
+  if (hit) return hit;
+  for (const ctrl of await btAdapters()) {
+    const out = await btShell([`select ${ctrl}`, `info ${mac}`], 7000);
+    if (/Paired:\s*yes/i.test(out) || /Connected:\s*yes/i.test(out)) {
+      btAdapterFor_cache.set(mac, ctrl);
+      console.log(`[bt] ${mac} lives on adapter ${ctrl}`);
+      return ctrl;
+    }
+  }
+  return null;
+}
+
 async function btConnected(mac: string): Promise<boolean> {
-  const r = await sh("bluetoothctl", ["info", mac], 4000);
-  return /Connected:\s*yes/i.test(r.out);
+  const ctrl = await btAdapterFor(mac);
+  if (!ctrl) {
+    // Genuinely unknown to every adapter: it needs pairing, not reconnecting.
+    const r = await sh("bluetoothctl", ["info", mac], 4000);
+    return /Connected:\s*yes/i.test(r.out);
+  }
+  const out = await btShell([`select ${ctrl}`, `info ${mac}`], 7000);
+  if (/not available/i.test(out)) btAdapterFor_cache.delete(mac);
+  return /Connected:\s*yes/i.test(out);
 }
 
 // Run a sequence of bluetoothctl commands in ONE interactive session (so an agent
@@ -266,7 +304,9 @@ function btShell(commands: string[], timeoutMs = 24000): Promise<string> {
 
 // Pair (idempotent) → trust → connect, in one session with an agent. Logs the key lines.
 async function btPairConnect(mac: string): Promise<boolean> {
+  const ctrl = await btAdapterFor(mac);
   const out = await btShell([
+    ...(ctrl ? [`select ${ctrl}`] : []),
     "power on",
     "agent NoInputNoOutput",
     "default-agent",
@@ -283,7 +323,17 @@ async function checkOne(sp: LocalSpeaker): Promise<void> {
     if (!(await bluetoothAvailable())) { sp.status = "offline"; console.log(`[bt] ${sp.name}: no adapter`); return; }
     await sh("bluetoothctl", ["power", "on"], 3000);
     if (await btConnected(sp.mac)) { sp.status = "connected"; sp.lastSeen = Date.now(); sp.attempts = 0; console.log(`[bt] ${sp.name} (${sp.mac}): already connected`); return; }
-    sp.status = "reconnecting"; sp.attempts++;
+    sp.attempts++;
+    // Back off once it is clearly not coming back on its own. A speaker that is
+    // switched off or out of range produced one 24-second bluetoothctl session
+    // every 15 seconds for three days — 17,000 of them — which buried every
+    // other line in the log and kept the adapter busy for nothing. After the
+    // first few tries, drop to roughly one attempt every five minutes.
+    if (sp.attempts > 4 && sp.attempts % 20 !== 0) {
+      sp.status = "offline";
+      return;
+    }
+    sp.status = "reconnecting";
     console.log(`[bt] ${sp.name} (${sp.mac}): attempt ${sp.attempts} — pairing/connecting…`);
     const ok = await btPairConnect(sp.mac);
     if (ok) { sp.status = "connected"; sp.lastSeen = Date.now(); sp.attempts = 0; console.log(`[bt] ${sp.name}: CONNECTED ✅`); }
