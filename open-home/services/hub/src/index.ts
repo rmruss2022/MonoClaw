@@ -800,7 +800,11 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     // sample rate, and double-tap detection is ~100% at 50 Hz and ~0% at 12 Hz.
     // A quiet drop in rate presents as "the ring stopped working". It was being
     // sent by the phone and silently dropped by this allowlist.
-    for (const k of ["rssi", "battery", "charging", "worn", "steps", "heartRate", "firmware", "hz"]) {
+    // "connected" was dropped for exactly the same reason: the phone sends
+    // {connected, hz} on every telemetry tick, so with both absent from this
+    // list the hub logged "[ring] state {}" and ring state read connected:
+    // null while the ring was plainly working.
+    for (const k of ["rssi", "battery", "charging", "worn", "steps", "heartRate", "firmware", "hz", "connected"]) {
       if (p[k] !== undefined) patch[k] = p[k];
     }
     // battery arrives either flat or nested, depending on which client sent it
