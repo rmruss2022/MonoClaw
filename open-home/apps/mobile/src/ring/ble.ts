@@ -97,6 +97,10 @@ export class RingLink {
   private polling = false;
   private sampleTimes: number[] = [];
   private stopped = false;
+  /** Fires when iOS drops the link. Without this nothing noticed a drop. */
+  private disconnectSub: any = null;
+  private retry: any = null;
+  private retryDelay = 0;
 
   constructor(manager: any, cfg: RingCallbacks) {
     this.manager = manager;
@@ -140,6 +144,28 @@ export class RingLink {
     });
   }
 
+  /**
+   * Climb back onto the ring after a drop. Backs off 2s → 30s so a ring that
+   * is genuinely off (charging, out of range) does not spin the radio flat,
+   * and keeps trying forever so you never have to re-pair by hand.
+   */
+  private scheduleReconnect(): void {
+    if (this.stopped || this.retry) return;
+    this.retryDelay = this.retryDelay ? Math.min(this.retryDelay * 2, 30000) : 2000;
+    const wait = this.retryDelay;
+    this.retry = setTimeout(async () => {
+      this.retry = null;
+      if (this.stopped) return;
+      try {
+        await this.connect();
+      } catch (e) {
+        this.log(`reconnect failed: ${(e as Error).message} — retrying`);
+        this.scheduleReconnect();
+      }
+    }, wait);
+    this.log(`reconnecting in ${Math.round(wait / 1000)}s`);
+  }
+
   async connect(dev?: any): Promise<void> {
     const target = dev ?? (await this.find());
     this.device = await target.connect({ requestMTU: 185 });
@@ -148,7 +174,23 @@ export class RingLink {
     // killing every connection until we disabled it.
     this.device = await this.device.discoverAllServicesAndCharacteristics();
     this.log("connected");
+    this.retryDelay = 0;
     this.cfg.onTelemetry({ connected: true, rssi: target.rssi ?? undefined });
+
+    // Nothing used to watch for a dropped link. iOS would disconnect on sleep
+    // or range, this object kept believing it was connected, and the only way
+    // back was forgetting the ring in Bluetooth settings and re-pairing.
+    // Now we hear the drop and climb back on our own.
+    this.disconnectSub?.remove?.();
+    this.disconnectSub = this.device.onDisconnected?.((err: any) => {
+      if (this.stopped) return;
+      this.log(`link dropped${err ? `: ${err.message ?? err}` : ""} — reconnecting`);
+      this.cfg.onTelemetry({ connected: false });
+      this.sub?.remove?.();
+      this.sub = null;
+      this.device = null;
+      this.scheduleReconnect();
+    });
 
     this.sub = this.device.monitorCharacteristicForService(
       RING_SERVICE,
@@ -225,6 +267,18 @@ export class RingLink {
   async stop(): Promise<void> {
     this.stopped = true;
     this.polling = false;
+    // Deliberate teardown: stop listening for the drop and cancel any pending
+    // reconnect, or we would fight the user and climb straight back on.
+    if (this.retry) {
+      clearTimeout(this.retry);
+      this.retry = null;
+    }
+    try {
+      this.disconnectSub?.remove?.();
+    } catch {
+      /* no listener */
+    }
+    this.disconnectSub = null;
     try {
       // Turn the raw block off explicitly, or the LEDs can be left on.
       await this.write(buildPacket(CMD_RAW_SENSOR, [SUB_DISABLE_RAW]));

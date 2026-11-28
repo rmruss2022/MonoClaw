@@ -102,15 +102,15 @@ class Config:
     #: two jolts closer together than this are one tap seen twice
     min_gap: float = 0.05
     #: a burst ends after this much quiet; then we report how many taps it had
-    burst_end: float = 0.35
+    burst_end: float = 0.55
     #: taps further apart than this start a new burst instead of extending one
-    max_gap: float = 0.60
+    max_gap: float = 0.90
     #: ignore everything for this long after reporting, so a report cannot echo
     refractory: float = 0.40
 
     # --- hold ---
     #: sustained deviation for this long, with no second tap, is a hold
-    hold_time: float = 0.90
+    hold_time: float = 1.40
 
     # --- calibration ---
     calibrate_n: int = 15
