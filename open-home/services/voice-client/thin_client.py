@@ -93,6 +93,22 @@ MIN_SPEECH_FRAMES = int(os.environ.get("MIN_SPEECH_FRAMES", "4"))
 # costs one syscall and bounds the latency at one frame. Polling HTTP would cost
 # hundreds of pointless requests and bound it at the poll interval instead.
 WAKE_PORT = int(os.environ.get("OPEN_HOME_WAKE_PORT", "4799"))
+# A USB audio device can wedge in two different ways, and both of them killed
+# this client silently on 28 Nov:
+#
+#   1. It accepts an open and then never delivers a frame. read_frame() blocks
+#      on the pipe forever, so the loop stops — wake word AND the ring's UDP
+#      poke alike — with nothing after "listening" in the log.
+#   2. Something else holds the device, so every open returns EOF at once and
+#      the reopen path spins once a second indefinitely (2,800 identical lines).
+#
+# Neither is recoverable from inside the loop, so a watchdog thread owns both:
+# it kills arecord when frames stall, and escalates to MIC_RESET_CMD when
+# reopening alone is clearly not working. Set MIC_RESET_CMD to a command that
+# re-enumerates the device at the USB level; empty disables the escalation.
+MIC_STALL_S = float(os.environ.get("MIC_STALL_S", "6"))
+MIC_RESET_CMD = os.environ.get("MIC_RESET_CMD", "").strip()
+MIC_RESET_AFTER = int(os.environ.get("MIC_RESET_AFTER", "3"))
 
 
 def log(*a: object) -> None:
@@ -323,18 +339,77 @@ def beep(freq: int = 880, ms: int = 120, vol: float = 0.25) -> None:
     play_raw(_blip_cache or tone(freq, ms, vol))
 
 
+# Shared with the watchdog thread: the live arecord, and when a read last
+# returned. A one-element list rather than a global so the thread sees writes
+# from the loop without either side taking a lock for a single word.
+_mic_proc: list["subprocess.Popen | None"] = [None]
+_mic_clock = [time.time()]
+
+
 def open_mic() -> subprocess.Popen:
-    return subprocess.Popen(
+    proc = subprocess.Popen(
         ["arecord", "-D", MIC, "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw", "-q"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
     )
+    _mic_proc[0] = proc
+    _mic_clock[0] = time.time()
+    return proc
 
 
 def read_frame(mic: subprocess.Popen) -> np.ndarray | None:
     raw = mic.stdout.read(FRAME * 2)  # type: ignore[union-attr]
+    # Stamped after the read, so a read that is still blocked leaves the clock
+    # old and the watchdog can see the stall. Every caller goes through here,
+    # so mid-conversation capture() is covered as well as the idle loop.
+    _mic_clock[0] = time.time()
     if not raw or len(raw) < FRAME * 2:
         return None
     return np.frombuffer(raw, dtype=np.int16)
+
+
+def reset_mic_device(why: str) -> None:
+    if not MIC_RESET_CMD:
+        log(f"{why}, and MIC_RESET_CMD is not set — cannot re-enumerate the device")
+        return
+    log(f"{why} — running MIC_RESET_CMD")
+    try:
+        r = subprocess.run(MIC_RESET_CMD, shell=True, timeout=40,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        log(f"mic reset exited {r.returncode}: "
+            f"{r.stdout.decode('utf-8', 'replace').strip()[:200] or '(no output)'}")
+    except Exception as e:
+        log(f"mic reset failed: {e}")
+
+
+def mic_watchdog() -> None:
+    """Kill arecord when the device stops delivering, so the loop can recover.
+
+    The loop's own reopen path only runs when a read *returns*. A device that
+    blocks forever never gets there, which is why this has to be a separate
+    thread rather than a check inside read_frame.
+    """
+    stalls = 0
+    while True:
+        time.sleep(1.0)
+        proc = _mic_proc[0]
+        if proc is None or proc.poll() is not None:
+            continue
+        idle = time.time() - _mic_clock[0]
+        if idle < MIC_STALL_S:
+            stalls = 0
+            continue
+        stalls += 1
+        log(f"mic stalled {idle:.0f}s with no frame (stall {stalls}) — killing arecord")
+        # Pushed forward so the next second does not re-fire before the loop's
+        # reopen has had a chance to land.
+        _mic_clock[0] = time.time()
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        if stalls >= MIC_RESET_AFTER:
+            reset_mic_device(f"mic stalled {stalls} times in a row")
+            stalls = 0
 
 
 class NoiseFloor:
@@ -479,16 +554,28 @@ def main() -> int:
     wake_sock = open_wake_socket()
 
     mic = open_mic()
+    threading.Thread(target=mic_watchdog, daemon=True).start()
     log("listening")
+    reopens = 0
     try:
         while True:
             frame = read_frame(mic)
             if frame is None:
-                log("mic ended — reopening")
+                reopens += 1
+                # Do not print this once a second forever. One line when it
+                # starts, then a periodic count, so the log shows how long it
+                # has been going instead of burying everything else.
+                if reopens == 1 or reopens % 30 == 0:
+                    log(f"mic ended — reopening (attempt {reopens})")
                 mic.kill()
                 time.sleep(1)
+                # Reopening is not fixing it: something else owns the device or
+                # it is wedged. Re-enumerate rather than spin here for an hour.
+                if reopens % (MIC_RESET_AFTER * 10) == 0:
+                    reset_mic_device(f"mic reopened {reopens} times without a frame")
                 mic = open_mic()
                 continue
+            reopens = 0
 
             # Idle frame: this is the room, not speech. Use it to learn the floor.
             floor.add(rms(frame))
