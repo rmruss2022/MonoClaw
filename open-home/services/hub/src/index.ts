@@ -796,7 +796,11 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     const body = await readBody(req);
     let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
     const patch: any = {};
-    for (const k of ["rssi", "battery", "charging", "worn", "steps", "heartRate", "firmware"]) {
+    // "hz" matters as much as battery here: the client measures its achieved
+    // sample rate, and double-tap detection is ~100% at 50 Hz and ~0% at 12 Hz.
+    // A quiet drop in rate presents as "the ring stopped working". It was being
+    // sent by the phone and silently dropped by this allowlist.
+    for (const k of ["rssi", "battery", "charging", "worn", "steps", "heartRate", "firmware", "hz"]) {
       if (p[k] !== undefined) patch[k] = p[k];
     }
     // battery arrives either flat or nested, depending on which client sent it

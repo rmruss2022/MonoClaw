@@ -53,6 +53,15 @@ export interface RingState {
   /** Monotonic counters, so a client can tell "new" from "same again". */
   gestures: Record<string, number>;
   musicMode: boolean;
+  /**
+   * Achieved accelerometer sample rate, as measured by whoever owns the radio.
+   * Worth surfacing: double-tap detection is ~100% at 50 Hz and ~0% at 12 Hz,
+   * so a quiet drop in rate looks exactly like "the ring stopped working".
+   */
+  hz?: number;
+  /** When a wake last actually fired, and how many were swallowed since. */
+  lastWakeAt?: number;
+  wakesSuppressed?: number;
 }
 
 const state: RingState = { seen: false, at: 0, gestures: {}, musicMode: false };
@@ -74,7 +83,42 @@ export function report(patch: Partial<RingState>): RingState {
  * which UDP cannot tell us. Honest about the distinction rather than claiming
  * success.
  */
+/**
+ * One wake per interaction.
+ *
+ * A tap is a physical thing on a finger: it bounces, it gets repeated when
+ * nothing seems to happen, and a burst can straddle the edge of a window and
+ * arrive as two gestures. Waking twice is worse than waking late — the second
+ * datagram cuts off the listening window the first one opened, which reads as
+ * "it woke up and then ignored me".
+ *
+ * So: swallow a wake that lands inside the debounce, and swallow one that
+ * lands while Jarvis is still talking (that is the same interaction, and
+ * triple tap is the gesture for interrupting it). Stopping speech clears the
+ * debounce, so "shut up / ok now listen" works immediately.
+ */
+const WAKE_DEBOUNCE_MS = Number(process.env.OPEN_HOME_RING_WAKE_DEBOUNCE_MS ?? 6000);
+let lastWakeAt = 0;
+
+export function clearWakeDebounce(): void {
+  lastWakeAt = 0;
+}
+
 export function wakeVoice(why: string): boolean {
+  const now = Date.now();
+  const since = now - lastWakeAt;
+  if (lastWakeAt && since < WAKE_DEBOUNCE_MS) {
+    state.wakesSuppressed = (state.wakesSuppressed ?? 0) + 1;
+    console.log(`[ring] wake suppressed (${since}ms since last, debounce ${WAKE_DEBOUNCE_MS}ms)`);
+    return true; // honestly handled, just not re-sent
+  }
+  if (speech.speaking()) {
+    state.wakesSuppressed = (state.wakesSuppressed ?? 0) + 1;
+    console.log("[ring] wake suppressed (still speaking — same interaction)");
+    return true;
+  }
+  lastWakeAt = now;
+  state.lastWakeAt = now;
   try {
     const sock = createSocket("udp4");
     const msg = Buffer.from(JSON.stringify({ wake: why, at: Date.now() }));
@@ -114,6 +158,9 @@ export async function gesture(kind: GestureKind, value?: number): Promise<string
       // "stop" over a loud speaker fights the speaker; a tap does not.
       const wasSpeaking = speech.speaking();
       speech.stop();
+      // Interrupting ends the interaction, so the next double tap should wake
+      // immediately rather than being swallowed by the debounce.
+      clearWakeDebounce();
       return wasSpeaking ? "stopped talking" : "nothing was playing";
     }
 
