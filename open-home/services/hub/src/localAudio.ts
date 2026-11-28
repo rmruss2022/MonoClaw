@@ -322,7 +322,14 @@ async function checkOne(sp: LocalSpeaker): Promise<void> {
   if (sp.kind === "bluetooth" && sp.mac) {
     if (!(await bluetoothAvailable())) { sp.status = "offline"; console.log(`[bt] ${sp.name}: no adapter`); return; }
     await sh("bluetoothctl", ["power", "on"], 3000);
-    if (await btConnected(sp.mac)) { sp.status = "connected"; sp.lastSeen = Date.now(); sp.attempts = 0; console.log(`[bt] ${sp.name} (${sp.mac}): already connected`); return; }
+    if (await btConnected(sp.mac)) {
+      // Log the transition, not the steady state. A healthy speaker checked
+      // every 15s printed "already connected" 5,760 times a day, which is the
+      // same noise the 17,000 failures made and hides the lines that matter.
+      if (sp.status !== "connected") console.log(`[bt] ${sp.name} (${sp.mac}): connected`);
+      sp.status = "connected"; sp.lastSeen = Date.now(); sp.attempts = 0;
+      return;
+    }
     sp.attempts++;
     // Back off once it is clearly not coming back on its own. A speaker that is
     // switched off or out of range produced one 24-second bluetoothctl session
