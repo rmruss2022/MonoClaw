@@ -5374,6 +5374,30 @@ nav{background:#08080a!important;border-top:1px solid var(--line)!important;
 .jrh-sub{margin-left:0!important;margin-right:0!important}
 .jrh-bar{margin:0!important}
 .jrh-count{text-align:left!important}
+
+/* --- 9. the floated offset image, from Co-Star's real home ---------------
+   The home screen I first measured turned out to be a LOADING state -- header
+   and tab bar painted, feed empty -- so the "one object in an empty field"
+   reading was an artifact of a spinner. The real home is an editorial feed,
+   and measured against it our density is almost identical: 44.3% inked to our
+   44.7%. The gap was never volume, it is composition.
+
+   Their actual device: a small object floated to the TOP-RIGHT, 86x79 sitting
+   32px in from the screen edge, with the eyebrow and headline starting below
+   and to its LEFT. The text wraps around nothing -- the object simply sits
+   above the column, off-axis. Ours centred the same kind of object directly
+   above centred text, which is the symmetrical, inert version of it.
+
+   Applied to the Meditate and Journal heroes, whose halo is exactly that kind
+   of object. */
+.jwelc-halo{position:absolute!important;top:0!important;right:0!important;
+  width:86px!important;height:86px!important;margin:0!important;z-index:1!important}
+.jwelc-hero{position:relative!important;text-align:left!important;padding:14px 0 4px!important}
+/* the heading and intro become a left column that starts under the object,
+   rather than a centred block it sits on top of */
+.jwelc-h{text-align:left!important;max-width:76%!important;margin-top:46px!important}
+.jwelc-sub{max-width:94%!important}
+.jwelc-hero .jwc-cite{text-align:left!important}
 </style>
 <!-- Sentry error monitoring (project loader auto-injects the DSN; buffers errors
      from first paint so onboarding/auth are covered). Release = deploy version. -->
