@@ -5346,6 +5346,34 @@ nav{background:#08080a!important;border-top:1px solid var(--line)!important;
   background:transparent!important;padding:16px 0!important;margin:0!important}
 .jwc:last-of-type{border-bottom:0!important}
 .jwc-ico{border:0!important;background:transparent!important;border-radius:0!important}
+
+/* --- 8. the break-out image, from Co-Star's placement-detail screen -------
+   Measured off other-tabs-17 (tmp/measure_offset.py), scaled to 420px: the
+   artwork is 116px wide, it crosses *up* over the card's bottom rule by 20px,
+   hangs 140px below it, and sits 58px LEFT of the card's centre. That last
+   number is the whole trick — centred would read as a caption, off-centre
+   reads as an object that was placed on the page.
+
+   Ours is a circular medallion where theirs is a tall mask, so the gesture is
+   kept (20px overlap, hangs below, offset left) and the height follows our
+   art: 116x116 overlapping 20 / hanging 96.
+
+   The journey hero is the same content shape as their Sun-in-Scorpio card — a
+   bordered block of prose with one piece of art — and had the most contained
+   possible version of it: a 72px emblem centred *inside*, at the top. */
+.jrh{overflow:visible!important;text-align:left!important;
+  padding:22px 20px 20px!important;margin:2px 2px 112px!important}
+.jrh-med{position:absolute!important;left:66px!important;bottom:-96px!important;
+  width:116px!important;height:116px!important;margin:0!important;z-index:2!important}
+.jrh-med .deity-emblem{width:116px!important;height:116px!important;
+  border:0!important;box-shadow:none!important}
+.jrh-med .deity-emblem .deity-glyph .i{width:54px!important;height:54px!important}
+/* the prose was centred around the old centred emblem; with the art moved to
+   the lower left the block has to read as a left-aligned column or the two
+   compositions fight each other */
+.jrh-sub{margin-left:0!important;margin-right:0!important}
+.jrh-bar{margin:0!important}
+.jrh-count{text-align:left!important}
 </style>
 <!-- Sentry error monitoring (project loader auto-injects the DSN; buffers errors
      from first paint so onboarding/auth are covered). Release = deploy version. -->
