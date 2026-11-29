@@ -107,6 +107,9 @@ WAKE_PORT = int(os.environ.get("OPEN_HOME_WAKE_PORT", "4799"))
 # reopening alone is clearly not working. Set MIC_RESET_CMD to a command that
 # re-enumerates the device at the USB level; empty disables the escalation.
 MIC_STALL_S = float(os.environ.get("MIC_STALL_S", "6"))
+# Silence played ahead of every cue, to cover Bluetooth A2DP transport
+# acquisition. See play_raw() for the measurement behind this.
+PREROLL_S = float(os.environ.get("SPEAK_PREROLL_S", "0.6"))
 MIC_RESET_CMD = os.environ.get("MIC_RESET_CMD", "").strip()
 MIC_RESET_AFTER = int(os.environ.get("MIC_RESET_AFTER", "3"))
 
@@ -303,11 +306,25 @@ def play_raw(data: bytes) -> None:
     -D pipewire is not optional: `aplay -L` on this Pi reports the default
     device as "null — Discard all samples", so a bare aplay sends the cue
     nowhere and the wake word looks dead.
+
+    The leading silence is not padding. The speaker is Bluetooth, and its A2DP
+    transport goes idle between sounds; the first audio after a quiet spell is
+    played *while* the transport is still being acquired, so it is thrown away.
+    Measured on 29 Nov with an acoustic round trip (play through the X10, record
+    the room mic, FFT for the tone): cold, the tone was inaudible -- 0 energy at
+    880Hz. After a throwaway sound to warm the transport, the same tone came
+    back 7.1x above the noise floor with the transport reading "active".
+
+    The wake cue is, by definition, the first sound after a quiet spell, so it
+    was the single sound most reliably swallowed -- which is exactly the "I
+    double tap and hear no beep" report. Silence costs nothing audible and
+    covers the acquisition window.
     """
+    lead = b"\0" * (2 * int(RATE * PREROLL_S))
     try:
         subprocess.run(
             ["aplay", "-q", "-D", "pipewire", "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw", "-"],
-            input=data, timeout=3,
+            input=lead + data, timeout=3 + PREROLL_S,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
     except Exception:
