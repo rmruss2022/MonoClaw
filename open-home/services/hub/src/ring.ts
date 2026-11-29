@@ -62,9 +62,25 @@ export interface RingState {
   /** When a wake last actually fired, and how many were swallowed since. */
   lastWakeAt?: number;
   wakesSuppressed?: number;
+  /**
+   * Wakes that actually reached the voice client since the counter was last
+   * reset. Separate from wakesSuppressed, and resettable, so you can stand in
+   * the room, tap, and watch a number go up — rather than reading a journal
+   * over SSH to find out whether your own hand worked.
+   */
+  wakesFired?: number;
 }
 
-const state: RingState = { seen: false, at: 0, gestures: {}, musicMode: false };
+const state: RingState = {
+  seen: false, at: 0, gestures: {}, musicMode: false, wakesFired: 0,
+};
+
+/** Zero the wake counter. Deliberately does not touch the debounce. */
+export function resetWakeCounter(): RingState {
+  state.wakesFired = 0;
+  state.wakesSuppressed = 0;
+  return get();
+}
 
 export function get(): RingState {
   return { ...state, gestures: { ...state.gestures } };
@@ -98,6 +114,9 @@ export function report(patch: Partial<RingState>): RingState {
  * debounce, so "shut up / ok now listen" works immediately.
  */
 const WAKE_DEBOUNCE_MS = Number(process.env.OPEN_HOME_RING_WAKE_DEBOUNCE_MS ?? 6000);
+/** Ring-driven volume. Off until the gesture engine stops misfiring. */
+const VOLUME_ENABLED = process.env.OPEN_HOME_RING_VOLUME === "1";
+
 let lastWakeAt = 0;
 
 export function clearWakeDebounce(): void {
@@ -119,6 +138,7 @@ export function wakeVoice(why: string): boolean {
   }
   lastWakeAt = now;
   state.lastWakeAt = now;
+  state.wakesFired = (state.wakesFired ?? 0) + 1;
   try {
     const sock = createSocket("udp4");
     const msg = Buffer.from(JSON.stringify({ wake: why, at: Date.now() }));
@@ -179,19 +199,23 @@ export async function gesture(kind: GestureKind, value?: number): Promise<string
       return "music mode off";
 
     case "music_volume": {
-      // Only while music mode is actually on. This flag was being tracked and
-      // then ignored, so every stray roll the gesture engine emitted went
-      // straight to the speaker — and the engine emits a lot of them from
-      // ordinary arm movement. On 29 Nov that drove the living-room speaker
-      // from 50% to 94% and then down to 0% inside a minute, with the volume
-      // events arriving *before* music_enter in the same log:
+      // OFF by default while the gesture engine's false-positive rate is being
+      // worked out. Set OPEN_HOME_RING_VOLUME=1 to put it back.
+      //
+      // On 29 Nov stray rolls drove the living-room speaker from the 50% it was
+      // set to up to 94%, then down to 0%, inside a minute. The volume events
+      // arrive *before* music_enter in the same log, which is the proof they
+      // were never gated on music mode at all:
       //
       //   [ring] gesture music_volume (178.5) -> volume up (+179°)
       //   [ring] gesture music_volume (-179.2) -> volume down (-179°)
       //   [ring] gesture music_enter -> music mode        <- only now
       //
-      // Rolling your wrist should not be able to change the volume of a room
-      // you did not ask to control.
+      // The musicMode check below is the right long-term gate and stays. The
+      // flag is in front of it because a gesture that can shout in a room
+      // should stay switched off until it has been shown not to misfire, and
+      // one wrong roll is a worse outcome than a missing feature.
+      if (!VOLUME_ENABLED) return "ignored (ring volume control is disabled)";
       if (!state.musicMode) return "ignored (not in music mode)";
 
       // The ring sends a signed ANGLE from where the hand started, never a

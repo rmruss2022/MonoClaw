@@ -39,6 +39,10 @@ interface RingState {
   lastGesture?: Gesture;
   gestures: Record<string, number>;
   musicMode: boolean;
+  hz?: number;
+  lastWakeAt?: number;
+  wakesFired?: number;
+  wakesSuppressed?: number;
 }
 
 const GESTURE_LABEL: Record<string, string> = {
@@ -112,6 +116,39 @@ export default function RingScreen() {
             <Text style={s.musicText}>Music mode — roll your hand to change the volume</Text>
           </View>
         )}
+
+        {/* Wakes, big enough to read from across the room. The whole point is
+            to stand there, tap, and watch a number move — rather than going to
+            a journal over SSH to find out whether your own hand worked.
+            Suppressed is shown beside it because "nothing happened" and "it
+            fired but the debounce ate it" are different problems. */}
+        <SectionTitle>Wakes</SectionTitle>
+        <View style={s.card}>
+          <View style={s.wakeRow}>
+            <View>
+              <Text style={s.wakeBig}>{data.wakesFired ?? 0}</Text>
+              <Text style={s.wakeCap}>fired</Text>
+            </View>
+            <View>
+              <Text style={s.wakeBigDim}>{data.wakesSuppressed ?? 0}</Text>
+              <Text style={s.wakeCap}>suppressed</Text>
+            </View>
+            <Pressable
+              style={s.reset}
+              onPress={async () => { await run("/ring/wakes/reset", {}); refresh(); }}
+            >
+              <Text style={s.resetText}>Reset</Text>
+            </Pressable>
+          </View>
+          <Row label="Last wake" value={ago(data.lastWakeAt)} />
+          {data.hz !== undefined && (
+            <Row
+              label="Sample rate"
+              value={`${data.hz} Hz`}
+              warn={data.hz < 40}
+            />
+          )}
+        </View>
 
         <SectionTitle>Last gesture</SectionTitle>
         <View style={s.card}>
@@ -265,6 +302,26 @@ const s = StyleSheet.create({
   dim: { color: colors.muted, fontSize: font.small },
   counts: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
   count: { color: colors.muted, fontSize: font.tiny },
+  wakeRow: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  // Tabular figures so the number does not jitter sideways as it counts up
+  // while you are watching it.
+  wakeBig: {
+    color: colors.text, fontSize: 40, fontWeight: "800",
+    fontVariant: ["tabular-nums"], lineHeight: 44,
+  },
+  wakeBigDim: {
+    color: colors.muted, fontSize: 40, fontWeight: "800",
+    fontVariant: ["tabular-nums"], lineHeight: 44,
+  },
+  wakeCap: { color: colors.muted, fontSize: font.tiny, textTransform: "uppercase", letterSpacing: 1 },
+  reset: {
+    borderWidth: 1, borderColor: colors.line, borderRadius: radius.md,
+    paddingVertical: 10, paddingHorizontal: 16,
+  },
+  resetText: { color: colors.text, fontSize: font.small, fontWeight: "600" },
   music: { borderWidth: 1, borderColor: colors.purple },
   musicText: { color: colors.purple, fontSize: font.small, fontWeight: "600", textAlign: "center" },
   wake: {

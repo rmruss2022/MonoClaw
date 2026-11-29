@@ -792,6 +792,13 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   // Telemetry in, from whichever client owns the BLE connection: the Pi today,
   // the phone when it is away from the house. Both post the same shape.
   if (url === "/ring" && req.method === "GET") { json(res, ring.get()); return; }
+  // Zero the wake counter, so you can stand in the room, tap, and watch a
+  // number move — instead of reading a journal over SSH to find out whether
+  // your own hand worked.
+  if (url === "/ring/wakes/reset" && req.method === "POST") {
+    json(res, ring.resetWakeCounter());
+    return;
+  }
   if (url === "/ring/state" && req.method === "POST") {
     const body = await readBody(req);
     let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
