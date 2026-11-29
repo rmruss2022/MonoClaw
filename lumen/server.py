@@ -5265,6 +5265,87 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
   color:var(--paper-mut)!important;font-family:'IBM Plex Mono',ui-monospace,monospace!important;
   text-transform:uppercase!important;letter-spacing:.18em!important}
 .paper hr,.paper [class*="-rule"]{border-color:rgba(10,10,13,.14)!important}
+/* ===== v138 · spacing, placement and image treatment, ported from Co-Star =====
+   Every number below was measured off their screenshots and scaled to our 420px
+   viewport (tmp/measure_costar.py), not estimated:
+
+     tab bar     1px rule then opaque paper   (luma 247 -> 209 -> 247), 90px tall
+     list row    131px tall, separated by a 15px band, four in a row identical
+     side margin 27px  (we were at 16px, ~40% tighter than theirs)
+     images      cut-out objects on the page: no frame, no ring, no radius
+
+   The through-line is that Co-Star never *contains* anything it doesn't have to.
+   We had reached three levels of containment on a single row — a circular image,
+   inside a square tile, inside a bordered card — where they have an object
+   sitting on paper. These rules remove containment rather than add styling. */
+
+/* --- 1. the bottom bar is opaque, with a hairline rule --------------------
+   Ours painted `linear-gradient(0deg,#0b0b0a 60%,transparent)`, so the top 40%
+   of an 80px bar was a fade. Scrolling text stayed legible *through* the bar —
+   on the Journeys tab "Next · Breath · I · Arrive &" reads straight through the
+   icons, which looks like a rendering fault rather than a design. Co-Star's bar
+   is flat paper with a single 1px rule, so content ending underneath it reads
+   as deliberate. */
+nav{background:#08080a!important;border-top:1px solid var(--line)!important;
+  padding:10px 10px calc(12px + env(safe-area-inset-bottom))!important}
+
+/* --- 2. breathing room at the edges --------------------------------------
+   16px -> 26px, matching their 27px. This is the single change that most
+   affects how composed the screens feel; everything else is detail. */
+#app{padding-left:26px!important;padding-right:26px!important}
+
+/* --- 3. list rows instead of floating cards ------------------------------
+   Theirs: full-bleed rows, no radius, no border, divided by a visible band
+   rather than a hairline or a gap of background. The band is what gives their
+   lists the ledger-like rhythm; a 16px gap of pure background (what we had)
+   reads as cards adrift instead. We keep a hairline divider on dark, since a
+   light-grey band only works on paper. */
+.jrny-grid{gap:0!important}
+.jrny-card{border-radius:0!important;border:0!important;border-bottom:1px solid var(--line)!important;
+  background:transparent!important;padding:18px 0!important;align-items:center!important}
+.jrny-card:last-child{border-bottom:0!important}
+.jrny-body{padding:0 0 0 16px!important}
+
+/* --- 4. images are objects, not avatars ----------------------------------
+   The journey art was 100x100 inside a 2px ring at 50% radius — a framed
+   portrait. Co-Star's equivalents are cut out and set directly on the page,
+   which is what lets their imagery feel collaged rather than templated. */
+.jrny-art{width:92px!important;background:transparent!important;border-right:0!important}
+.jrny-art:after{display:none!important}
+.jrny-art img,.jrny-art svg{border-radius:0!important;border:0!important;box-shadow:none!important}
+
+/* --- 5. body copy ---------------------------------------------------------
+   Several paragraphs computed `line-height:normal` (~1.2), which is a heading
+   value being used for 4-5 line paragraphs. Co-Star runs ~1.5 on body. And
+   their body copy is always left-aligned — centring is reserved for single
+   lines — where Meditate and Journal centre full paragraphs, which forces the
+   eye to re-find the left edge on every line. */
+#app p{line-height:1.55!important}
+#app p.sub,#app .jrny-sub,#app .lead,#app .intro{text-align:left!important}
+/* The actual centred offenders, found by walking the DOM for centred text over
+   80 characters rather than by guessing class names: the Meditate and Journal
+   intros, and the pledge body. The headings above them stay centred — Co-Star
+   centres a line, never a paragraph. */
+.jwelc-sub,.jwelc-pl-body{text-align:left!important}
+
+/* --- 6. the journey emblems lose their ring ------------------------------
+   `.deity-emblem` was a 2px ring at 50% radius: a framed portrait of the
+   artwork. The circular mask stays, because the art is composed as a medallion
+   that vignettes into the dark and a square crop would cut it — but the ring
+   goes, so the image sits on the page the way Co-Star's cut-outs do instead of
+   being presented in a frame. */
+.deity-emblem{border:0!important;box-shadow:none!important;background:transparent!important}
+
+/* --- 7. the practice/pathway lists get the same row rhythm ----------------
+   `.jwc` is the repeated unit behind "Three ways to practice" and the Journal
+   pathways. It was a rounded, bordered, filled panel per item, so three
+   consecutive items read as three separate objects rather than one list.
+   Co-Star's panels are reserved for a single piece of standalone content (the
+   Sun-in-Scorpio card); repeated items are rows. */
+.jwc{border-radius:0!important;border:0!important;border-bottom:1px solid var(--line)!important;
+  background:transparent!important;padding:16px 0!important;margin:0!important}
+.jwc:last-of-type{border-bottom:0!important}
+.jwc-ico{border:0!important;background:transparent!important;border-radius:0!important}
 </style>
 <!-- Sentry error monitoring (project loader auto-injects the DSN; buffers errors
      from first paint so onboarding/auth are covered). Release = deploy version. -->
