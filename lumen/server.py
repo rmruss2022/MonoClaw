@@ -5398,6 +5398,36 @@ nav{background:#08080a!important;border-top:1px solid var(--line)!important;
 .jwelc-h{text-align:left!important;max-width:76%!important;margin-top:46px!important}
 .jwelc-sub{max-width:94%!important}
 .jwelc-hero .jwc-cite{text-align:left!important}
+
+/* ===== v141 · the HOME screen — the one a returning user actually sees =====
+   Everything above this was aimed at the welcome/pledge screens, because the
+   screenshot harness starts with an empty localStorage and every first-run
+   gate in this app is a localStorage flag, so it photographed the first-run
+   state on every run however much history the account had. The real home is a
+   photo hero, three stat tiles, and a stack of rows. These are its rules. */
+
+/* --- 1. tiles and rows lose their boxes ---------------------------------
+   .nh-stat / .nh-card / .nh-level / .nh-pick were all r=6, 1px border, panel
+   fill: five separate floating objects down one screen. Co-Star has no chrome
+   around a statistic or a list row at all — the number IS the element. Rows
+   keep a hairline between them so the list still reads as a list. */
+.nh-stat{background:transparent!important;border:0!important;border-radius:0!important;
+  padding:4px 0!important}
+.nh-card,.nh-level,.nh-pick{background:transparent!important;border:0!important;
+  border-radius:0!important;border-bottom:1px solid var(--line)!important;
+  padding:16px 0!important;margin:0!important}
+
+/* --- 2. thumbnails are cut out, not boxed -------------------------------
+   r=5 on a 62px thumb is the "app avatar" tell. Theirs sit on the page. */
+.nh-jthumb,.nh-pimg{border-radius:0!important;border:0!important;box-shadow:none!important}
+
+/* --- 3. the lead gets its scale back ------------------------------------
+   Measured off their home as a RATIO, which is immune to my getting the
+   screenshot's device scale wrong: their headline glyph height is 2.6x their
+   body's. Ours was 30px over a 15px body — 2.0x. Section heads were 18px,
+   barely above body, so nothing on the screen announced itself. */
+.nh-greet{font-size:38px!important;line-height:1.04!important;letter-spacing:-.02em!important}
+#app .nh-sec-h h2,#app h2{font-size:22px!important}
 </style>
 <!-- Sentry error monitoring (project loader auto-injects the DSN; buffers errors
      from first paint so onboarding/auth are covered). Release = deploy version. -->
