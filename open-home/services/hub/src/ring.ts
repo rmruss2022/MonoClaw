@@ -179,6 +179,21 @@ export async function gesture(kind: GestureKind, value?: number): Promise<string
       return "music mode off";
 
     case "music_volume": {
+      // Only while music mode is actually on. This flag was being tracked and
+      // then ignored, so every stray roll the gesture engine emitted went
+      // straight to the speaker — and the engine emits a lot of them from
+      // ordinary arm movement. On 29 Nov that drove the living-room speaker
+      // from 50% to 94% and then down to 0% inside a minute, with the volume
+      // events arriving *before* music_enter in the same log:
+      //
+      //   [ring] gesture music_volume (178.5) -> volume up (+179°)
+      //   [ring] gesture music_volume (-179.2) -> volume down (-179°)
+      //   [ring] gesture music_enter -> music mode        <- only now
+      //
+      // Rolling your wrist should not be able to change the volume of a room
+      // you did not ask to control.
+      if (!state.musicMode) return "ignored (not in music mode)";
+
       // The ring sends a signed ANGLE from where the hand started, never a
       // volume — the firmware has no business knowing what a volume is.
       //
