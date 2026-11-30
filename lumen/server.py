@@ -5375,6 +5375,15 @@ nav{background:#08080a!important;border-top:1px solid var(--line)!important;
 .jrh-bar{margin:0!important}
 .jrh-count{text-align:left!important}
 
+/* The sit-screen gear. Deliberately quiet: it sits beside the "Rain · 10 min"
+   line as a small muted glyph, available but never competing with the clock.
+   Brightens on press so it reads as tappable without advertising itself. */
+.sit-gear{background:transparent!important;border:0!important;padding:2px 6px!important;
+  margin-left:6px!important;vertical-align:middle!important;cursor:pointer!important;
+  color:var(--muted)!important;opacity:.7!important;line-height:1!important}
+.sit-gear:active{opacity:1!important}
+.sit-gear .i,.sit-gear svg{width:15px!important;height:15px!important;vertical-align:middle!important}
+
 /* --- 9. the floated offset image, from Co-Star's real home ---------------
    The home screen I first measured turned out to be a LOADING state -- header
    and tab bar painted, feed empty -- so the "one object in an empty field"
@@ -5694,6 +5703,53 @@ const Sound=(function(){
   let _bed=false;
   function bed(){ if(master)return; _bed=true; start('space',0.34); }
   function bedStop(){ if(_bed){_bed=false; stop();} }
+  // --- arrival sound -------------------------------------------------------
+  // A short settled phrase from the Ora meditation library that swells in and
+  // fades out, so opening the app sounds like somewhere rather than nothing.
+  //
+  // It CANNOT simply play on load. Every browser suspends a fresh AudioContext
+  // until a user gesture, so "play on open" silently does nothing on a cold
+  // start. This arms on load, prefetches the bytes (no context needed), and
+  // releases at the first real interaction — or immediately, if the context is
+  // already running because you came from another screen.
+  //
+  // Plays once per app load, never on a re-render, and never while a
+  // meditation soundscape or narration bed is already running: arriving is not
+  // worth interrupting a sit.
+  let _introRaw=null,_introDone=false,_ambEl=null;
+  function prefetchIntro(){ try{ if(!_introRaw) _introRaw=fetch('/assets/audio/intro.mp3').then(r=>r.arrayBuffer()); }catch(e){} }
+  function arrive(){
+    if(_introDone||master) return; _introDone=true;
+    prefetchIntro(); if(!_introRaw) return;
+    try{ const a=ctx(); if(a.state==='suspended') a.resume();
+      _introRaw.then(b=>a.decodeAudioData(b.slice(0))).then(buf=>{
+        if(master) return;                       // a sit started while we loaded
+        const s=a.createBufferSource(); s.buffer=buf;
+        const g=a.createGain(); g.gain.value=0;
+        // The file already carries its own fades; this envelope only keeps the
+        // very start from clicking and guarantees a clean tail.
+        g.gain.linearRampToValueAtTime(0.45,a.currentTime+0.6);
+        g.gain.setValueAtTime(0.45,a.currentTime+Math.max(0.6,buf.duration-3.2));
+        g.gain.linearRampToValueAtTime(0.0001,a.currentTime+buf.duration);
+        s.connect(g); g.connect(a.destination); s.start();
+      }).catch(()=>{});
+    }catch(e){}
+  }
+  // --- optional ambient bed under the whole app ---------------------------
+  // Off by default: a sound you did not ask for, running forever, is a reason
+  // to put a phone down. An <audio> loop rather than Web Audio so it survives
+  // backgrounding and costs nothing to keep alive.
+  function ambientOn(v){
+    try{ if(!_ambEl){ _ambEl=new Audio('/assets/audio/bed.mp3'); _ambEl.loop=true; _ambEl.volume=0; }
+      _ambEl.play().then(()=>{ const target=(typeof v==='number')?v:0.12; let x=0;
+        const t=setInterval(()=>{ x+=0.02; _ambEl.volume=Math.min(target,x); if(x>=target)clearInterval(t); },120);
+      }).catch(()=>{});
+    }catch(e){}
+  }
+  function ambientOff(){ try{ if(!_ambEl)return; const el=_ambEl; let v=el.volume;
+      const t=setInterval(()=>{ v-=0.02; el.volume=Math.max(0,v); if(v<=0){clearInterval(t); el.pause();} },100);
+    }catch(e){} }
+  function ambientIsOn(){ try{ return !!(_ambEl && !_ambEl.paused); }catch(e){ return false; } }
   // --- cute "water-droplet" UI sounds (synthesized, no assets) ---
   // Each cue is one or more little drops: a sine whose pitch dips then springs
   // back up (the classic "bloop"), with a fast soft decay + a touch of bandpass
@@ -5774,7 +5830,8 @@ const Sound=(function(){
     }catch(e){fin(true);}
     return {stop:()=>{try{curVoice&&curVoice.stop();}catch(e){}curVoice=null;duck(0.5,0.4);}};
   }
-  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock};
+  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,
+          arrive,prefetchIntro,ambientOn,ambientOff,ambientIsOn};
 })();
 // Haptics bridge: native expo-haptics via the WebView postMessage bridge
 // (window.__lumenHaptic set by the native shell); falls back to the Vibration
@@ -5810,6 +5867,17 @@ function lumenReview(reason){try{
     if(el.closest('nav')){ try{Sound.tick();}catch(_){ } try{Haptics.select();}catch(_){ } }
     else { try{Sound.tap();}catch(_){ } try{Haptics.medium();}catch(_){ } }   // medium = clearly felt on device
   },{passive:true,capture:true});
+}catch(e){} })();
+
+// Arrival sound. Browsers suspend a fresh AudioContext until a user gesture, so
+// "play it on load" is silently a no-op on a cold start. The bytes are
+// prefetched immediately (that needs no context) and the sound is released on
+// the first interaction of any kind — once per app load, never on a re-render.
+(function(){ try{
+  Sound.prefetchIntro();
+  const go=()=>{ try{Sound.arrive();}catch(_){ } };
+  ['pointerdown','touchstart','keydown'].forEach(ev=>
+    document.addEventListener(ev,go,{once:true,passive:true,capture:true}));
 }catch(e){} })();
 
 /* ---- app state ---- */
@@ -6634,7 +6702,11 @@ function ctaSparks(){
 function sessionSummary(){const s=SOUNDS.find(x=>x[0]===pick.sound); return `${pick.minutes} min · ${ic((s?s[0]:'silence'),'qm-snd')} ${s?s[2]:'Silence'}`;}
 function syncQuick(){const q=document.getElementById('quickSummary'); if(q)q.innerHTML=sessionSummary();}
 function closeSessionSheet(){const o=document.getElementById('sessSheet'); if(o){o.classList.remove('on'); setTimeout(()=>{try{o.remove();}catch(e){}},240);}}
-function openSessionSheet(){
+function openSessionSheet(opts){
+  // opts.live: opened from INSIDE a sit by the gear. The sheet then edits the
+  // session in place instead of starting one, so the CTA changes and nothing
+  // restarts. Called with no argument it behaves exactly as before.
+  opts=opts||{};
   closeSessionSheet();
   const ov=el(`<div class="sheet-ov" id="sessSheet"><div class="sheet" role="dialog" aria-label="Set your session">
     <div class="sheet-grip"></div>
@@ -6643,14 +6715,18 @@ function openSessionSheet(){
     <div class="grid4" id="mDurs">${[5,10,20,30].map(d=>`<div class="chip dur-chip ${d===pick.minutes?'sel':''}" data-d="${d}"><div class="big">${d}</div><div class="chip-unit">min</div><div class="chip-sub">${DUR_LABEL[d]||''}</div></div>`).join('')}</div>
     <div class="sheet-lbl" style="margin-top:16px">${ic('sound')} Soundscape</div>
     <div class="grid3" id="mSnds">${SOUNDS.map(s=>`<div class="chip snd-chip ${s[0]===pick.sound?'sel':''}" data-s="${s[0]}"><div class="big">${ic(s[1])}</div>${s[2]}</div>`).join('')}</div>
-    <button class="btn gold" id="mStart" style="margin-top:20px">Begin session &rarr;</button>
+    <button class="btn gold" id="mStart" style="margin-top:20px">${opts.live?'Update this sit':'Begin session &rarr;'}</button>
   </div></div>`);
   document.body.appendChild(ov);
   requestAnimationFrame(()=>ov.classList.add('on'));
   ov.addEventListener('click',e=>{if(e.target===ov)closeSessionSheet();});
   ov.querySelectorAll('#mDurs .chip').forEach(c=>c.onclick=()=>{pick.minutes=+c.dataset.d; ov.querySelectorAll('#mDurs .chip').forEach(x=>x.classList.toggle('sel',x===c)); syncQuick();});
   ov.querySelectorAll('#mSnds .chip').forEach(c=>c.onclick=()=>{pick.sound=c.dataset.s; ov.querySelectorAll('#mSnds .chip').forEach(x=>x.classList.toggle('sel',x===c)); syncQuick();});
-  ov.querySelector('#mStart').onclick=()=>{closeSessionSheet(); startSession();};
+  ov.querySelector('#mStart').onclick=()=>{
+    closeSessionSheet();
+    if(opts.live){ try{opts.onApply&&opts.onApply(pick.minutes,pick.sound);}catch(e){} return; }
+    startSession();
+  };
 }
 // Daily Global Sit card — a synchronized community meditation at 9:00 AM ET.
 function groupSitCardHTML(gs){
@@ -6736,7 +6812,11 @@ async function renderMeditate(){
   ${horoscopeCardHTML(horo)}
   ${challengeCardHTML(chal)}`;
   {const qm=$('#quickMed');if(qm)qm.onclick=openSessionSheet;}
-  {const b=$('#nhStart');if(b)b.onclick=openSessionSheet;}
+  // Straight into the sit. The duration/soundscape sheet used to open first,
+  // which put a decision between wanting to meditate and meditating — the one
+  // place in the app where friction is most expensive. It now begins at the
+  // stored preference (pick.minutes / pick.sound) with no intervening screen.
+  {const b=$('#nhStart');if(b)b.onclick=()=>startSession();}
   {const b=$('#nhBell');if(b)b.onclick=()=>go('profile');}
   {const b=$('#nhJourneyAll');if(b)b.onclick=()=>go('map');}
   {const b=$('#nhLevel');if(b)b.onclick=()=>go('profile');}
@@ -6868,7 +6948,7 @@ async function startSession(){
   Sound.bell();Sound.start(pick.sound);try{Haptics.medium();}catch(e){}
   // The clock counts UP — you watch the time you have given, not time you owe.
   // The chosen length stays as the target that rings the bell and completes.
-  const total=pick.minutes*60;let elapsed=0;let ended=false;
+  let total=pick.minutes*60;let elapsed=0;let ended=false;
   $('#nav').classList.add('hidden');
   $('#app').innerHTML=`
   <div class="sit-screen">
@@ -6877,7 +6957,9 @@ async function startSession(){
       <div class="orb"><div class="t" id="clock">${mm(0)}</div></div>
       <div class="breath-label" id="bl">breathe in</div>
     </div>
-    <div class="center muted" style="margin-top:-4px">${SOUNDS.find(s=>s[0]===pick.sound)[2]} · ${pick.minutes} min<span id="sitTarget" style="display:block;font-size:11px;margin-top:4px">${mm(total)} to go</span></div>
+    <div class="center muted" style="margin-top:-4px"><span id="sitMeta">${SOUNDS.find(s=>s[0]===pick.sound)[2]} · ${pick.minutes} min</span>
+      <button class="sit-gear" id="sitGear" aria-label="Change length or soundscape" title="Change length or soundscape">${ic('compass')}</button>
+      <span id="sitTarget" style="display:block;font-size:11px;margin-top:4px">${mm(total)} to go</span></div>
     <div class="end-wrap"><button class="btn ghost" id="end">End session</button></div>
   </div>`;
   const bl=$('#bl');let phase=0;
@@ -6894,6 +6976,22 @@ async function startSession(){
     completeFlow(done);
   }
   $('#end').onclick=()=>finish(false);
+  // Length and soundscape live here now. The picker used to be a sheet in
+  // FRONT of the sit — a decision between wanting to meditate and meditating,
+  // which is the worst place in the app to put one. Starting is one tap; this
+  // is the escape hatch for the rarer "actually, make it twenty".
+  //
+  // Applied live rather than restarting: the time you have already given is
+  // yours, so changing the target moves the finish line without resetting the
+  // clock, and changing the soundscape crossfades under you.
+  {const g=$('#sitGear'); if(g) g.onclick=()=>openSessionSheet({live:true,onApply:(nextMin,nextSnd)=>{
+      if(nextSnd!==pick.sound){ pick.sound=nextSnd; try{Sound.start(nextSnd);}catch(e){} }
+      pick.minutes=nextMin; total=nextMin*60;
+      try{localStorage.setItem('lumen_pref_min',String(nextMin));}catch(e){}
+      const meta=$('#sitMeta'); if(meta) meta.textContent=`${SOUNDS.find(s=>s[0]===pick.sound)[2]} · ${pick.minutes} min`;
+      const tg=$('#sitTarget'); if(tg) tg.textContent=(elapsed<total?mm(total-elapsed)+' to go':'target passed');
+      if(elapsed>=total) finish(true);   // shortened it below what they have already sat
+    }});}
   window._finishEarly=finish;
 }
 const mm=(s)=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -8473,6 +8571,47 @@ async function renderSeasonCompose(){
   $('#jsave').onclick=sealHandler(()=>{const place=(($('#jplace')||{}).value||'').trim();jSeason=place;return{kind:'season',place,prompt};});
 }
 
+// The Becoming pathway's own screen.
+//
+// This was the gap: v136 built the whole pathway server-side — nine authored
+// sittings in BECOMING_PLAN, becoming_exercise(), /api/journal/becoming, the
+// Keeper branch — and never wrote the screen that shows any of it. openMode
+// dropped 'becoming' into its else, renderJournalCompose dropped it into its
+// else, and both elses mean renderDailyCompose. So tapping Becoming opened
+// The Page: a blank daily prompt, with nine written sittings sitting unused
+// behind an endpoint nothing called.
+//
+// The API contract deliberately mirrors season_exercise (title / invitation /
+// steps / chapter / chapters), so this mirrors renderSeasonCompose rather than
+// inventing a second shape — plus the fields a guided visualization adds: the
+// eyebrow, the teaching, and the principle that replaces a study citation.
+async function renderBecomingCompose(){
+  $('#jcompose').innerHTML=`<div class="card center muted"><span class="spinner"></span> Opening the next sitting…</div>`;
+  let ex;try{ex=await api('journal/becoming');}catch(e){ex=null;}
+  if(!ex||!ex.ready){
+    // No silent fall-through to The Page — that is the bug this screen exists
+    // to fix. Say what happened and offer the way back.
+    $('#jcompose').innerHTML=`<div class="card center"><p class="muted">This sitting couldn’t be opened just now.</p>`
+      +`<button class="btn ghost" id="becretry">Try again</button></div>`;
+    const r=$('#becretry'); if(r)r.onclick=()=>renderBecomingCompose();
+    return;
+  }
+  const steps=(ex.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('');
+  const top=`<div class="deep-head season-head">`
+    +`<div><div class="deep-pill">${ic('moon','g')} ${esc(ex.eyebrow||'Becoming')}</div>`
+    +`<div class="deep-title">${esc(ex.title||'')}</div></div></div>`
+    +planBar(ex,'becoming')
+    +(ex.teaching?`<p class="jwc-desc">${esc(ex.teaching)}</p>`:'')
+    +(ex.opening?`<div class="keeper-note"><div class="keeper-lbl">${ic('lumen','g')} The Keeper</div><p class="keeper-refl">“${esc(ex.opening)}”</p></div>`:'')
+    +(steps?`<ol class="deep-steps">${steps}</ol>`:'')
+    +(ex.principle?`<p class="jwc-cite">${esc(ex.principle)}</p>`:'');
+  const prompt=ex.invitation||ex.title||'';
+  $('#jcompose').innerHTML=composerHTML({prompt,shuffle:false,topHTML:top,
+    placeholder:'Write it as already true — what you saw, and how it felt…'});
+  wireComposerCommon(()=>composeSpeech(ex));
+  $('#jsave').onclick=sealHandler(()=>({kind:'becoming',prompt}));
+}
+
 async function renderDeepCompose(){
   if(!journalPillar){
     let pj;try{pj=await api('pillars');}catch(e){pj=null;}
@@ -9178,7 +9317,7 @@ async function renderPillarsProgress(){
 // letters / Keeper insights below.
 async function renderJournalCompose(){
   if(journalMode==='deep'&&!journalPillar){jScreen='pillars';return renderJournal();}
-  if(journalMode!=='deep'&&journalMode!=='daily'&&!jPrompt){
+  if(journalMode!=='deep'&&journalMode!=='daily'&&journalMode!=='becoming'&&!jPrompt){
     try{jPrompt=(await api('lifeos/prompts')).prompts.reflection;}catch(e){}
     if(!jPrompt){try{jPrompt=(await api('prompt')).prompt;}catch(e){jPrompt=JPROMPTS[0];}}
   }
@@ -9191,6 +9330,7 @@ async function renderJournalCompose(){
   $('#jxclose').onclick=()=>{ if(jComposePhase==='write'){exitToPrompt();return;} try{Sound.bedStop();}catch(e){} try{stopNarration();}catch(e){} jStopTimer();jScreen=backTo;journalPillar=null;renderJournal(); };
   if(journalMode==='deep')renderDeepCompose();
   else if(journalMode==='season')renderSeasonCompose();
+  else if(journalMode==='becoming')renderBecomingCompose();
   else renderDailyCompose();
 }
 function updateMic(){const m=$('#jmic');if(!m)return;m.classList.toggle('live',listening);
@@ -10148,6 +10288,15 @@ class H(BaseHTTPRequestHandler):
                 cc = "no-cache, must-revalidate" if rel.endswith(".html") else "public, max-age=604800"
                 with open(fp, "rb") as f:
                     self._send(200, f.read(), ct, extra=[("Cache-Control", cc)])
+                return
+            self._send(404, {"error": "not found"}); return
+        m_aud = re.fullmatch(r"assets/audio/([a-z0-9_]+\.mp3)", rel)
+        if m_aud:
+            fp = os.path.join(HERE, "assets", "audio", m_aud.group(1))
+            if os.path.isfile(fp):
+                with open(fp, "rb") as f:
+                    self._send(200, f.read(), "audio/mpeg",
+                               extra=[("Cache-Control", "public, max-age=31536000, immutable")])
                 return
             self._send(404, {"error": "not found"}); return
         m_sfx = re.fullmatch(r"assets/sfx/([a-z0-9_]+\.mp3)", rel)
