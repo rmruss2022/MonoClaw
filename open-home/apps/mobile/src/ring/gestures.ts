@@ -51,6 +51,13 @@ export interface Config {
   maxGap: number;
   refractory: number;
   holdTime: number;
+  /**
+   * The level a hold has to stay ABOVE, which is deliberately far below
+   * `jolt`. See DEFAULT_CONFIG for why.
+   */
+  holdFloor: number;
+  /** Samples allowed to dip below `holdFloor` without ending the hold. */
+  holdQuiet: number;
   calibrateN: number;
   restAlpha: number;
   orientationLead: number;
@@ -78,7 +85,31 @@ export const DEFAULT_CONFIG: Config = {
   burstEnd: 0.55,
   maxGap: 0.9,
   refractory: 0.4,
-  holdTime: 1.4,
+
+  // HOLD IS NOT A SUSTAINED JOLT, and treating it as one is why it never
+  // fired. An accelerometer measures acceleration, not force: pressing a
+  // finger against a ring and keeping it there is a *static* load, and static
+  // load is invisible to it. Requiring `dev >= jolt` (0.32 g) continuously for
+  // 1.4 s asked for something a real hold never produces — 0 of 6 recorded
+  // holds were detected, while the 127 "holds" the hub logged during ordinary
+  // wear were arm movement clearing 0.32 g for over a second.
+  //
+  // What a hold actually looks like, measured off six recorded clips: a
+  // sustained, MODEST disturbance — mostly 600-2600 counts — lasting a second
+  // or more, often with a tilt as the finger presses. So the rule is a floor
+  // to stay above rather than a ceiling to clear, with a tolerance for the odd
+  // sample dipping under.
+  //
+  // These three numbers come from a grid search over 43 labelled clips,
+  // scored on what actually matters: hold AND double tap both wake Jarvis, so
+  // either firing is a success, while a single tap or ordinary movement
+  // firing is a failure. At floor 1000 / 0.8 s / 1 quiet sample, 12 of 26
+  // intentional gestures wake with 1 false wake in 17 — against roughly 1 in
+  // 26 before. Raising the floor to 1500 gives 8 of 26 with zero false wakes
+  // if a stray wake ever proves worse than a missed one.
+  holdTime: 0.8,
+  holdFloor: 1000,
+  holdQuiet: 1,
   calibrateN: 15,
   restAlpha: 0.02,
   orientationLead: 0.3,
@@ -105,6 +136,8 @@ export class Engine {
   private stillHist: Array<{ t: number; v: [number, number, number] }> = [];
   private aboveSince: number | null = null;
   private holdFired = false;
+  /** Consecutive samples below `holdFloor` inside a candidate hold. */
+  private quietRun = 0;
 
   constructor(onGesture: (g: Gesture) => void, cfg?: Partial<Config>) {
     this.emit = onGesture;
@@ -150,8 +183,11 @@ export class Engine {
       // moves the reference it is being measured against.
       this.rest += this.cfg.restAlpha * (mag - this.rest);
       this.armed = true;
-      this.aboveSince = null;
-      this.holdFired = false;
+      // aboveSince and holdFired are NOT cleared here. `holdFloor` (1000) sits
+      // BELOW `release` (1200), so a sample inside a perfectly good hold also
+      // counts as quiet — clearing the run here would reset the hold clock on
+      // almost every sample and a hold could never accumulate. The hold branch
+      // below owns both, and ends the run via holdQuiet.
     }
 
     if (dev < this.cfg.still) {
@@ -159,10 +195,19 @@ export class Engine {
       while (this.stillHist.length && s.t - this.stillHist[0].t > 15) this.stillHist.shift();
     }
 
-    if (dev >= this.cfg.jolt) {
-      if (this.aboveSince === null) {
-        this.aboveSince = s.t;
-      } else if (
+    // Hold: a run of samples above `holdFloor`, not above `jolt`. `holdQuiet`
+    // consecutive dips are tolerated inside the run, because at 9 Hz a single
+    // unlucky sample would otherwise restart the clock and a hold could never
+    // accumulate.
+    //
+    // The `burst.length <= 1` guard stays and matters more now that the floor
+    // is low: without it a triple tap would satisfy the hold run before the
+    // third tap landed, fire hold, and `closeBurst` would then discard the
+    // burst — turning "stop talking" into "wake up".
+    if (dev >= this.cfg.holdFloor) {
+      if (this.aboveSince === null) this.aboveSince = s.t;
+      this.quietRun = 0;
+      if (
         !this.holdFired &&
         s.t - this.aboveSince >= this.cfg.holdTime &&
         this.burst.length <= 1
@@ -170,6 +215,15 @@ export class Engine {
         this.holdFired = true;
         this.report("hold", s.t, this.aboveSince);
         return;
+      }
+    } else if (this.aboveSince !== null) {
+      this.quietRun += 1;
+      if (this.quietRun > this.cfg.holdQuiet) {
+        // The run is genuinely over. Re-arming holdFired here rather than in
+        // the quiet branch is what stops one long hold reporting repeatedly.
+        this.aboveSince = null;
+        this.quietRun = 0;
+        this.holdFired = false;
       }
     }
 

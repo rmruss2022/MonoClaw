@@ -49,10 +49,14 @@ const GESTURE_LABEL: Record<string, string> = {
   tap: "Tap", double_tap: "Double tap", triple_tap: "Triple tap", hold: "Hold",
 };
 
+// Hold is the wake now, and the list says so. It read "Run a scene" for a day
+// after the binding moved, which is the kind of stale label that makes you
+// doubt the hardware rather than the text.
 const BINDINGS: { gesture: string; does: string }[] = [
-  { gesture: "Double tap", does: "Wake Jarvis" },
+  { gesture: "Hold", does: "Wake Jarvis" },
+  { gesture: "Double tap", does: "Wake Jarvis (unreliable at this rate)" },
   { gesture: "Triple tap", does: "Stop talking" },
-  { gesture: "Hold", does: "Run a scene" },
+  { gesture: "Single tap", does: "Nothing — too easy to do by accident" },
 ];
 
 function ago(ts?: number): string {
@@ -131,6 +135,28 @@ export default function RingScreen() {
             >
               <Text style={s.resetText}>Reset</Text>
             </Pressable>
+          </View>
+
+          {/* The two gestures that wake, counted where you are already
+              looking. These numbers were always in /ring, but only as tiny
+              muted text down in "Last gesture" — which reads as a footnote,
+              not a counter, so it may as well not have been there. A wake has
+              two halves: did the GESTURE register, and did the wake get
+              through. Showing only the second half makes a gesture that never
+              registered look identical to a wake that was debounced. */}
+          <View style={s.wakeRow}>
+            <View>
+              <Text style={s.gBig}>{data.gestures?.hold ?? 0}</Text>
+              <Text style={s.wakeCap}>holds</Text>
+            </View>
+            <View>
+              <Text style={s.gBig}>{data.gestures?.double_tap ?? 0}</Text>
+              <Text style={s.wakeCap}>double taps</Text>
+            </View>
+            <View>
+              <Text style={s.gBigDim}>{data.gestures?.tap ?? 0}</Text>
+              <Text style={s.wakeCap}>single (inert)</Text>
+            </View>
           </View>
           <Row label="Last wake" value={ago(data.lastWakeAt)} />
           {data.hz !== undefined && (
@@ -467,6 +493,15 @@ const s = StyleSheet.create({
     fontVariant: ["tabular-nums"], lineHeight: 44,
   },
   wakeCap: { color: colors.muted, fontSize: font.tiny, textTransform: "uppercase", letterSpacing: 1 },
+  // Smaller than the wake figures: these are the input, the wake is the result.
+  gBig: {
+    color: colors.text, fontSize: 26, fontWeight: "700",
+    fontVariant: ["tabular-nums"], lineHeight: 30,
+  },
+  gBigDim: {
+    color: colors.muted, fontSize: 26, fontWeight: "700",
+    fontVariant: ["tabular-nums"], lineHeight: 30,
+  },
   reset: {
     borderWidth: 1, borderColor: colors.line, borderRadius: radius.md,
     paddingVertical: 10, paddingHorizontal: 16,

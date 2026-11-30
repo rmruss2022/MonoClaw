@@ -111,7 +111,21 @@ class Config:
 
     # --- hold ---
     #: sustained deviation for this long, with no second tap, is a hold
-    hold_time: float = 1.40
+    # HOLD IS NOT A SUSTAINED JOLT. An accelerometer measures acceleration,
+    # not force: pressing a finger on the ring and keeping it there is a static
+    # load and is invisible to it. Requiring dev >= jolt (0.32 g) continuously
+    # for 1.4 s asked for something a real hold never produces -- 0 of 6
+    # recorded holds were detected, while the 127 "holds" the hub logged in
+    # ordinary wear were arm movement clearing 0.32 g for over a second.
+    # Measured from six clips, a hold is a sustained MODEST disturbance,
+    # mostly 600-2600 counts, lasting a second or more. So: a floor to stay
+    # above, not a ceiling to clear. Grid-searched over 43 labelled clips.
+    # Keep identical to DEFAULT_CONFIG in gestures.ts.
+    hold_time: float = 0.80
+    #: the level a hold stays ABOVE -- deliberately below `release`
+    hold_floor: float = 1000.0
+    #: samples allowed to dip under hold_floor without ending the run
+    hold_quiet: int = 1
 
     # --- calibration ---
     calibrate_n: int = 15
@@ -138,6 +152,7 @@ class Engine:
         self._still: deque[tuple[float, tuple[float, float, float]]] = deque()
         self._above_since: float | None = None  # for hold
         self._hold_fired = False
+        self._quiet_run = 0            # samples under hold_floor inside a hold
 
     # ---- orientation -----------------------------------------------------
     def _orientation_before(self, when: float):
@@ -177,24 +192,37 @@ class Engine:
             # Track drift, but only while nothing is happening.
             self.rest += self.cfg.rest_alpha * (mag - self.rest)
             self._armed = True
-            self._above_since = None
-            self._hold_fired = False
+            # _above_since and _hold_fired are NOT cleared here: hold_floor
+            # sits BELOW release, so a sample inside a good hold also counts
+            # as quiet, and clearing the run here would reset the hold clock
+            # on almost every sample. The hold branch owns both.
 
         if dev < self.cfg.still:
             self._still.append((s.t, (s.x, s.y, s.z)))
             while self._still and s.t - self._still[0][0] > 15.0:
                 self._still.popleft()
 
-        # --- hold: sustained deviation, not a tap ---
-        if dev >= self.cfg.jolt:
+        # --- hold: a sustained run above hold_floor, NOT above jolt ---
+        # The len(_burst) <= 1 guard matters more now the floor is low:
+        # without it a triple tap satisfies the hold run before the third tap
+        # lands, fires hold, and _close_burst then discards the burst --
+        # turning "stop talking" into "wake up".
+        if dev >= self.cfg.hold_floor:
             if self._above_since is None:
                 self._above_since = s.t
-            elif (not self._hold_fired
-                  and s.t - self._above_since >= self.cfg.hold_time
-                  and len(self._burst) <= 1):
+            self._quiet_run = 0
+            if (not self._hold_fired
+                    and s.t - self._above_since >= self.cfg.hold_time
+                    and len(self._burst) <= 1):
                 self._hold_fired = True
                 self._report("hold", s.t, self._above_since)
                 return
+        elif self._above_since is not None:
+            self._quiet_run += 1
+            if self._quiet_run > self.cfg.hold_quiet:
+                self._above_since = None
+                self._quiet_run = 0
+                self._hold_fired = False
 
         # --- burst accounting ---
         if self._burst:

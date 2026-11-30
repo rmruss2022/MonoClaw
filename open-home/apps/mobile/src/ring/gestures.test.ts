@@ -113,6 +113,48 @@ const tests: Array<[string, () => string]> = [
     if (!kinds(gs).includes("hold")) throw new Error(kinds(gs).join());
     return "sustained press -> hold";
   }],
+  ["a MODEST sustained press is a hold", () => {
+    // The regression this pins. Hold used to require dev >= jolt (0.32 g)
+    // continuously, which a real press never produces — an accelerometer
+    // measures acceleration, not the static force of a finger resting on a
+    // ring. 0 of 6 recorded holds were detected. 1500 counts is inside the
+    // band real holds actually sit in, and well under jolt.
+    const samples: Sample[] = [];
+    for (let i = 0; i < 4 * 50; i++) {
+      const t = i / 50;
+      samples.push({ x: 0, y: 0, z: G + (t >= 1.0 && t <= 2.5 ? 1500 : 0), t });
+    }
+    const gs = run(samples);
+    if (!kinds(gs).includes("hold")) {
+      throw new Error(`1.5s at 1500 counts must be a hold, got ${kinds(gs).join() || "nothing"}`);
+    }
+    return "1.5s at 1500 counts (under jolt) -> hold";
+  }],
+  ["one long press reports hold ONCE", () => {
+    // holdFired is re-armed when the run ends, not on every quiet sample.
+    // Clearing it in the quiet branch would let one press report repeatedly,
+    // and every report is a wake.
+    const samples: Sample[] = [];
+    for (let i = 0; i < 6 * 50; i++) {
+      const t = i / 50;
+      samples.push({ x: 0, y: 0, z: G + (t >= 1.0 && t <= 5.0 ? 1500 : 0), t });
+    }
+    const n = run(samples).filter((g) => g.kind === "hold").length;
+    if (n !== 1) throw new Error(`a 4s press reported hold ${n} times`);
+    return "4s press -> exactly one hold";
+  }],
+  ["a brief dip does not break a hold", () => {
+    // At 9 Hz one unlucky sample would otherwise restart the clock and a hold
+    // could never accumulate. That is what holdQuiet is for.
+    const samples: Sample[] = [];
+    for (let i = 0; i < 4 * 50; i++) {
+      const t = i / 50;
+      const inPress = t >= 1.0 && t <= 2.6;
+      samples.push({ x: 0, y: 0, z: G + (inPress && i % 17 !== 0 ? 1500 : 0), t });
+    }
+    if (!kinds(run(samples)).includes("hold")) throw new Error("a dip ended the hold");
+    return "press with intermittent dips -> still a hold";
+  }],
   ["a rolling hand emits nothing at all", () => {
     // Music mode is gone, so a roll is now just motion. This is the cheapest
     // guard against reintroducing a mode that reads ordinary wrist rotation
