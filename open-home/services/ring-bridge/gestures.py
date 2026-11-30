@@ -91,10 +91,13 @@ class Gesture:
 @dataclass
 class Config:
     # --- jolt detection ---
-    #: |mag - rest| above this counts as a jolt. In counts; ~0.15g at 8192/g.
-    jolt: float = 1200.0
+    #: |mag - rest| above this counts as a jolt. In counts against 8192/g,
+    #: so it reads as a fraction of g. 1200 was 0.146g -- inside the band of
+    #: ordinary arm movement, which produced 48 phantom taps in 30 minutes of
+    #: wear on 30 Nov. 2600 is 0.32g: above normal motion, below a real tap.
+    jolt: float = 2600.0
     #: must fall back inside this band before another jolt can count
-    release: float = 700.0
+    release: float = 1200.0
     #: a much tighter band, for deciding a reading is TRULY still
     still: float = 500.0
 
@@ -128,6 +131,10 @@ class Config:
     music_deadzone_deg: float = 8.0
     #: report a volume change only every this many degrees, to avoid a flood
     music_step_deg: float = 5.0
+    #: whether a double tap also opens music mode. Default OFF: it used to,
+    #: unconditionally, so every wake also armed a 5s window in which each
+    #: wrist roll emitted music_volume -- 98 of them in 30 minutes.
+    music_on_double_tap: bool = False
     #: which axis pair gives roll. UNVERIFIED until we have the ring on a hand —
     #: the ring's orientation on the finger decides this, and it is one line to
     #: change once measured.
@@ -255,7 +262,7 @@ class Engine:
             return
         kind: GestureKind = "tap" if n == 1 else "double_tap" if n == 2 else "triple_tap"
         self._report(kind, now, start)
-        if kind == "double_tap":
+        if kind == "double_tap" and self.cfg.music_on_double_tap:
             self._music_open(now)
 
     def _report(self, kind: GestureKind, now: float, event_start: float) -> None:

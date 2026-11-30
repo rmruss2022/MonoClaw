@@ -53,14 +53,32 @@ export interface Config {
   musicTimeout: number;
   musicDeadzoneDeg: number;
   musicStepDeg: number;
+  /**
+   * Whether a double tap also opens music mode. Default OFF.
+   *
+   * It used to, unconditionally, and that one line caused most of the false
+   * positives: a double tap woke Jarvis AND armed a 5-second window in which
+   * every wrist roll past the deadzone emitted music_volume. You have just
+   * tapped, so your arm is moving. 30 minutes of ordinary wear on 30 Nov
+   * logged 10 music_enter and 98 music_volume — ten volume events per wake.
+   * One gesture must not start two modes, least of all two that fire together.
+   */
+  musicOnDoubleTap: boolean;
   /** Which axis pair gives roll. Depends on how the ring sits on the finger. */
   rollAxes: ["x" | "y" | "z", "x" | "y" | "z"];
 }
 
 /** Identical to the Python defaults. Change both or neither. */
 export const DEFAULT_CONFIG: Config = {
-  jolt: 1200,
-  release: 700,
+  // Thresholds are RAW COUNTS against COUNTS_PER_G = 8192, so they are
+  // readable as fractions of g. The old jolt of 1200 was 0.146 g — squarely
+  // inside the band of ordinary arm movement, which is why 30 minutes of wear
+  // produced 48 phantom taps. A deliberate finger tap on a ring is a sharp
+  // impulse far above that. 2600 counts = 0.32 g sits above normal motion and
+  // below a real tap; release rises with it so the detector re-arms on a
+  // genuine settle rather than on a lull.
+  jolt: 2600,
+  release: 1200,
   still: 500,
   minGap: 0.05,
   burstEnd: 0.55,
@@ -74,6 +92,7 @@ export const DEFAULT_CONFIG: Config = {
   musicTimeout: 5.0,
   musicDeadzoneDeg: 8,
   musicStepDeg: 5,
+  musicOnDoubleTap: false,
   rollAxes: ["y", "z"],
 };
 
@@ -204,7 +223,7 @@ export class Engine {
     if (n === 0 || this.holdFired) return;
     const kind: GestureKind = n === 1 ? "tap" : n === 2 ? "double_tap" : "triple_tap";
     this.report(kind, now, start);
-    if (kind === "double_tap") this.musicOpen(now);
+    if (kind === "double_tap" && this.cfg.musicOnDoubleTap) this.musicOpen(now);
   }
 
   private report(kind: GestureKind, now: number, eventStart: number): void {

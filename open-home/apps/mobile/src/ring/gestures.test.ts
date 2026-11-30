@@ -75,8 +75,16 @@ const tests: Array<[string, () => string]> = [
   ["double tap @250Hz", () => {
     const gs = run(trace({ duration: 4, hz: 250, taps: [2.0, 2.2] }));
     if (!kinds(gs).includes("double_tap")) throw new Error(kinds(gs).join());
-    if (!kinds(gs).includes("music_enter")) throw new Error("double tap should open music mode");
-    return "double tap @250Hz -> double_tap + music_enter";
+    return "double tap @250Hz -> double_tap";
+  }],
+  ["double tap does NOT open music mode by default", () => {
+    // The regression this guards: a double tap used to wake Jarvis AND arm a
+    // 5s roll window, so every wake was followed by a burst of music_volume
+    // from the arm movement that follows a tap. 98 of them in 30 minutes.
+    const gs = run(trace({ duration: 4, hz: 250, taps: [2.0, 2.2] }));
+    if (kinds(gs).includes("music_enter")) throw new Error("default must not open music mode");
+    if (kinds(gs).includes("music_volume")) throw new Error("no volume without music mode");
+    return "double tap -> no music mode (default off)";
   }],
   ["triple tap", () => {
     const gs = run(trace({ duration: 4, hz: 250, taps: [2.0, 2.18, 2.36] }));
@@ -103,7 +111,8 @@ const tests: Array<[string, () => string]> = [
     return "sustained press -> hold";
   }],
   ["roll in music mode moves volume", () => {
-    const gs = run(trace({ duration: 6, hz: 250, taps: [1.0, 1.2], rollRamp: [1.8, 2.8, 40] }));
+    const gs = run(trace({ duration: 6, hz: 250, taps: [1.0, 1.2], rollRamp: [1.8, 2.8, 40] }),
+                   { musicOnDoubleTap: true });
     if (!kinds(gs).includes("music_enter")) throw new Error(kinds(gs).join());
     const vols = gs.filter((g) => g.kind === "music_volume");
     if (!vols.length) throw new Error(`no volume events: ${kinds(gs)}`);
@@ -112,7 +121,7 @@ const tests: Array<[string, () => string]> = [
     return `roll 40deg -> ${vols.length} volume events, last ${last}deg`;
   }],
   ["music mode times out", () => {
-    const gs = run(trace({ duration: 9, hz: 250, taps: [1.0, 1.2] }));
+    const gs = run(trace({ duration: 9, hz: 250, taps: [1.0, 1.2] }), { musicOnDoubleTap: true });
     if (!kinds(gs).includes("music_exit")) throw new Error(kinds(gs).join());
     return "music mode exits on idle";
   }],
