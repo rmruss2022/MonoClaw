@@ -23,7 +23,7 @@ sequenceDiagram
     loop until endpoint
       VC->>VC: read 20ms frame (VAD_FRAME=320)<br/>webrtcvad(3) + RMS energy floor
     end
-    Note over VC: silence → stop; collected frames = utterance WAV
+    Note over VC: silence → stop, collected frames = utterance WAV
     VC->>STT: POST wav bytes
     STT-->>VC: transcript text
     VC->>HUB: POST /agent {text} (timeout 12s, 1 retry)

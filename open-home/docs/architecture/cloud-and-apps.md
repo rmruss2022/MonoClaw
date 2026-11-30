@@ -19,7 +19,7 @@ sequenceDiagram
     App->>Cloud: GET /api/home
     Cloud-->>App: { endpoint, homeToken (short-lived) }
     App->>Hub: all further calls go DIRECT (REST + /events poll)
-    Note over App,Hub: cloud is out of the loop after routing;<br/>device data/audio never touch the cloud
+    Note over App,Hub: cloud is out of the loop after routing<br/>device data/audio never touch the cloud
 ```
 
 - The hub can also call the cloud (`pwRouter.ts` → `CLOUD_URL` `/api/login` + `/api/home`) to resolve its
