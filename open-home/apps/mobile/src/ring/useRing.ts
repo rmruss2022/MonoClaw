@@ -26,6 +26,7 @@ import { useCommand } from "@/api/hooks";
 
 import { RingLink, type RingTelemetry } from "./ble";
 import type { Gesture } from "./gestures";
+import { Recorder, type Clip, type ClipLabel } from "./recorder";
 
 export type LinkState =
   | "idle"
@@ -44,6 +45,22 @@ export interface RingHook {
   log: string[];
   connect: () => void;
   disconnect: () => void;
+
+  /** Labelled capture, for tuning the detector against real taps. */
+  rec: {
+    /** Counts by label, so the screen can show what the set still lacks. */
+    counts: Record<string, number>;
+    total: number;
+    /** Non-null while a prompted window is open. */
+    capturing: ClipLabel | null;
+    /** The clip just banked, for immediate "that one looked like X" feedback. */
+    last: Clip | null;
+    begin: (label: ClipLabel) => void;
+    end: () => Clip | null;
+    clear: () => void;
+    /** POST every clip to the hub. Resolves to how many landed. */
+    upload: () => Promise<number>;
+  };
 }
 
 /** Keep the phone's telemetry posts rare; gestures are never throttled. */
@@ -86,6 +103,16 @@ export function useRing(): RingHook {
   const manager = useRef<any>(null);
   const lastStatePost = useRef(0);
   const alive = useRef(true);
+
+  // One recorder for the life of the screen. It must outlive individual
+  // connections: the rolling buffer is what supplies a clip's lead-in, and
+  // rebuilding it per connect would mean the first clip after any reconnect
+  // silently had no rest level for the replay to calibrate against.
+  const recorder = useRef(new Recorder());
+  const [recCounts, setRecCounts] = useState<Record<string, number>>({});
+  const [recTotal, setRecTotal] = useState(0);
+  const [capturing, setCapturing] = useState<ClipLabel | null>(null);
+  const [lastClip, setLastClip] = useState<Clip | null>(null);
 
   const note = useCallback((line: string) => {
     const stamp = new Date().toLocaleTimeString([], { hour12: false });
@@ -146,6 +173,9 @@ export function useRing(): RingHook {
 
       const l = new RingLink(manager.current, {
         onLog: (line) => alive.current && note(line),
+        // Unconditional, not gated on `capturing`. The buffer has to already
+        // hold the seconds before the prompt or every clip loses its lead-in.
+        onSample: (s) => recorder.current.push(s),
         onTelemetry: (t) => {
           if (!alive.current) return;
           setTelemetry((prev) => ({ ...prev, ...t }));
@@ -172,17 +202,17 @@ export function useRing(): RingHook {
           // Optimistic in the UI, then corrected: a gesture the hub never
           // received should not look like one that worked.
           setLastGesture({ ...g, sentToHub: false });
+          // No `value` any more: it only ever carried music_volume's roll
+          // angle, and music mode is gone.
           void runRef
-            .current("/ring/gesture", { kind: g.kind, value: g.value })
+            .current("/ring/gesture", { kind: g.kind })
             .then((r) => {
               if (!alive.current) return;
               const ok = !!r;
               setLastGesture({ ...g, sentToHub: ok });
               note(
                 ok
-                  ? `${g.kind}${g.value != null ? ` ${g.value}°` : ""} -> hub: ${
-                      (r as any)?.did ?? "accepted"
-                    }`
+                  ? `${g.kind} -> hub: ${(r as any)?.did ?? "accepted"}`
                   : `${g.kind} -> hub unreachable`,
               );
             })
@@ -218,5 +248,67 @@ export function useRing(): RingHook {
     })();
   }, [note]);
 
-  return { state, message, telemetry, lastGesture, log, connect, disconnect };
+  const recBegin = useCallback((label: ClipLabel) => {
+    recorder.current.begin(label);
+    setCapturing(label);
+  }, []);
+
+  const recEnd = useCallback(() => {
+    const clip = recorder.current.end();
+    setCapturing(null);
+    if (clip) {
+      setLastClip(clip);
+      setRecCounts(recorder.current.counts());
+      setRecTotal(recorder.current.count);
+      note(`recorded ${clip.label}: ${clip.samples.length} samples @ ${clip.hz} Hz`);
+    } else {
+      // Say so rather than appearing to succeed. A clip that never arrived is
+      // the one failure that would quietly weaken the dataset.
+      note("clip discarded — no samples arrived (link dropped?)");
+    }
+    return clip;
+  }, [note]);
+
+  const recClear = useCallback(() => {
+    recorder.current.clear();
+    setRecCounts({});
+    setRecTotal(0);
+    setLastClip(null);
+  }, []);
+
+  const recUpload = useCallback(async () => {
+    const clips = recorder.current.all();
+    if (!clips.length) return 0;
+    let sent = 0;
+    // One POST per clip. A single batch of 100 clips at 50 Hz is megabytes of
+    // JSON over a phone link; one failure would lose the whole session's work.
+    for (const c of clips) {
+      try {
+        await runRef.current("/ring/recording", c as any);
+        sent += 1;
+      } catch {
+        note(`upload failed after ${sent}/${clips.length} — kept locally, retry`);
+        return sent;
+      }
+    }
+    note(`uploaded ${sent} clips`);
+    recorder.current.clear();
+    setRecCounts({});
+    setRecTotal(0);
+    return sent;
+  }, [note]);
+
+  return {
+    state, message, telemetry, lastGesture, log, connect, disconnect,
+    rec: {
+      counts: recCounts,
+      total: recTotal,
+      capturing,
+      last: lastClip,
+      begin: recBegin,
+      end: recEnd,
+      clear: recClear,
+      upload: recUpload,
+    },
+  };
 }

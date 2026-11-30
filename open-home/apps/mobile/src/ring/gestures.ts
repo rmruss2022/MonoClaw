@@ -9,6 +9,15 @@
  * alongside it (gestures.test.ts) so "the port is faithful" is a checked claim
  * rather than an intention.
  *
+ * MUSIC MODE IS GONE (30 Nov). Removed outright, not feature-flagged. Over 23
+ * hours of ordinary wear the hub logged 353 music_enter and 4280 music_volume
+ * against 356 double taps — every wake also armed a roll-to-change-volume
+ * window, and ordinary arm movement inside that window emitted roughly twelve
+ * volume events per wake. Until a double tap is reliable there is no case for
+ * a second gesture mode riding on the back of it, and keeping the dead code
+ * meant reasoning about every threshold change twice. Removed from the Python
+ * port in the same commit. If music returns it gets its own trigger.
+ *
  * No Bluetooth in this file. It is a function of (x, y, z, t), which is what
  * makes it testable without a ring — see the test file.
  */
@@ -16,9 +25,7 @@
 /** Counts per g. Logging only; the rest level is calibrated, not assumed. */
 export const COUNTS_PER_G = 8192;
 
-export type GestureKind =
-  | "tap" | "double_tap" | "triple_tap" | "hold"
-  | "music_enter" | "music_volume" | "music_exit";
+export type GestureKind = "tap" | "double_tap" | "triple_tap" | "hold";
 
 export interface Sample {
   x: number;
@@ -31,8 +38,6 @@ export interface Sample {
 export interface Gesture {
   kind: GestureKind;
   at: number;
-  /** music_volume: signed degrees since mode entry */
-  value?: number;
   /** hand orientation from BEFORE the gesture, when obtainable */
   orientation?: [number, number, number];
 }
@@ -50,22 +55,6 @@ export interface Config {
   restAlpha: number;
   orientationLead: number;
   orientationMaxAge: number;
-  musicTimeout: number;
-  musicDeadzoneDeg: number;
-  musicStepDeg: number;
-  /**
-   * Whether a double tap also opens music mode. Default OFF.
-   *
-   * It used to, unconditionally, and that one line caused most of the false
-   * positives: a double tap woke Jarvis AND armed a 5-second window in which
-   * every wrist roll past the deadzone emitted music_volume. You have just
-   * tapped, so your arm is moving. 30 minutes of ordinary wear on 30 Nov
-   * logged 10 music_enter and 98 music_volume — ten volume events per wake.
-   * One gesture must not start two modes, least of all two that fire together.
-   */
-  musicOnDoubleTap: boolean;
-  /** Which axis pair gives roll. Depends on how the ring sits on the finger. */
-  rollAxes: ["x" | "y" | "z", "x" | "y" | "z"];
 }
 
 /** Identical to the Python defaults. Change both or neither. */
@@ -73,10 +62,15 @@ export const DEFAULT_CONFIG: Config = {
   // Thresholds are RAW COUNTS against COUNTS_PER_G = 8192, so they are
   // readable as fractions of g. The old jolt of 1200 was 0.146 g — squarely
   // inside the band of ordinary arm movement, which is why 30 minutes of wear
-  // produced 48 phantom taps. A deliberate finger tap on a ring is a sharp
-  // impulse far above that. 2600 counts = 0.32 g sits above normal motion and
-  // below a real tap; release rises with it so the detector re-arms on a
+  // produced 48 phantom taps. 2600 counts = 0.32 g sits above normal motion
+  // and below a real tap; release rises with it so the detector re-arms on a
   // genuine settle rather than on a lull.
+  //
+  // Both numbers are still a GUESS — reasoned from first principles, never
+  // fitted to a recorded tap. That is what the recorder in the Ring tab and
+  // scripts/replay-gestures.ts exist to fix: record labelled clips, replay
+  // them through this exact class, and choose the thresholds that actually
+  // separate this hand's taps from this hand's noise.
   jolt: 2600,
   release: 1200,
   still: 500,
@@ -89,24 +83,10 @@ export const DEFAULT_CONFIG: Config = {
   restAlpha: 0.02,
   orientationLead: 0.3,
   orientationMaxAge: 4.0,
-  musicTimeout: 5.0,
-  musicDeadzoneDeg: 8,
-  musicStepDeg: 5,
-  musicOnDoubleTap: false,
-  rollAxes: ["y", "z"],
 };
 
 export function magnitude(s: Sample): number {
   return Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z);
-}
-
-/**
- * Wrist roll from the gravity vector. A 3-axis accelerometer at rest measures
- * gravity, so the angle between two axes IS the orientation — no gyro. Only
- * valid while the hand is not accelerating, which the caller gates on.
- */
-export function rollDegrees(s: Sample, axes: Config["rollAxes"]): number {
-  return (Math.atan2(s[axes[0]], s[axes[1]]) * 180) / Math.PI;
 }
 
 function median(xs: number[]): number {
@@ -125,9 +105,6 @@ export class Engine {
   private stillHist: Array<{ t: number; v: [number, number, number] }> = [];
   private aboveSince: number | null = null;
   private holdFired = false;
-  musicUntil: number | null = null;
-  private musicRef: number | null = null;
-  private musicLast = 0;
 
   constructor(onGesture: (g: Gesture) => void, cfg?: Partial<Config>) {
     this.emit = onGesture;
@@ -182,10 +159,6 @@ export class Engine {
       while (this.stillHist.length && s.t - this.stillHist[0].t > 15) this.stillHist.shift();
     }
 
-    if (this.musicUntil !== null) {
-      if (this.musicTick(s, dev)) return;
-    }
-
     if (dev >= this.cfg.jolt) {
       if (this.aboveSince === null) {
         this.aboveSince = s.t;
@@ -223,7 +196,6 @@ export class Engine {
     if (n === 0 || this.holdFired) return;
     const kind: GestureKind = n === 1 ? "tap" : n === 2 ? "double_tap" : "triple_tap";
     this.report(kind, now, start);
-    if (kind === "double_tap" && this.cfg.musicOnDoubleTap) this.musicOpen(now);
   }
 
   private report(kind: GestureKind, now: number, eventStart: number): void {
@@ -231,51 +203,10 @@ export class Engine {
     this.emit({ kind, at: now, orientation: this.orientationBefore(eventStart) });
   }
 
-  private musicOpen(now: number): void {
-    this.musicUntil = now + this.cfg.musicTimeout;
-    this.musicRef = null;
-    this.musicLast = 0;
-    this.emit({ kind: "music_enter", at: now });
-  }
-
-  /** True if music mode consumed this sample. */
-  private musicTick(s: Sample, dev: number): boolean {
-    if (this.musicUntil === null) return false;
-    if (s.t > this.musicUntil) {
-      this.musicUntil = null;
-      this.emit({ kind: "music_exit", at: s.t });
-      return false;
-    }
-    // Roll is only meaningful while the hand is not accelerating — atan2 on a
-    // moving hand measures the movement, not the pose.
-    if (dev >= this.cfg.still) return false;
-
-    const roll = rollDegrees(s, this.cfg.rollAxes);
-    if (this.musicRef === null) {
-      this.musicRef = roll;
-      return true;
-    }
-    let delta = roll - this.musicRef;
-    while (delta > 180) delta -= 360;
-    while (delta < -180) delta += 360;
-
-    if (Math.abs(delta) < this.cfg.musicDeadzoneDeg) return true;
-    if (Math.abs(delta - this.musicLast) < this.cfg.musicStepDeg) return true;
-
-    this.musicLast = delta;
-    this.musicUntil = s.t + this.cfg.musicTimeout; // real input keeps it open
-    this.emit({ kind: "music_volume", at: s.t, value: Math.round(delta * 10) / 10 });
-    return true;
-  }
-
   /** Call when samples stop arriving, so a trailing burst still closes. */
   tick(now: number): void {
     if (this.burst.length && now - this.burst[this.burst.length - 1] > this.cfg.burstEnd) {
       this.closeBurst(now);
-    }
-    if (this.musicUntil !== null && now > this.musicUntil) {
-      this.musicUntil = null;
-      this.emit({ kind: "music_exit", at: now });
     }
   }
 }

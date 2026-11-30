@@ -77,20 +77,23 @@ const tests: Array<[string, () => string]> = [
     if (!kinds(gs).includes("double_tap")) throw new Error(kinds(gs).join());
     return "double tap @250Hz -> double_tap";
   }],
-  ["double tap does NOT open music mode by default", () => {
-    // The regression this guards: a double tap used to wake Jarvis AND arm a
-    // 5s roll window, so every wake was followed by a burst of music_volume
-    // from the arm movement that follows a tap. 98 of them in 30 minutes.
+  ["a double tap emits exactly one gesture", () => {
+    // The regression this guards is now broader than music mode, which is
+    // gone: ANY second gesture from one physical double tap is a bug. It used
+    // to also arm a 5s roll window, so every wake was followed by a burst of
+    // volume events from the arm movement that follows a tap — 4280 of them
+    // against 356 taps over 23h of wear. A wake that fires twice cuts off the
+    // listening window it just opened.
     const gs = run(trace({ duration: 4, hz: 250, taps: [2.0, 2.2] }));
-    if (kinds(gs).includes("music_enter")) throw new Error("default must not open music mode");
-    if (kinds(gs).includes("music_volume")) throw new Error("no volume without music mode");
-    return "double tap -> no music mode (default off)";
+    if (kinds(gs).join() !== "double_tap") {
+      throw new Error(`one double tap produced ${kinds(gs).join("+") || "nothing"}`);
+    }
+    return "double tap -> exactly one double_tap, nothing else";
   }],
   ["triple tap", () => {
     const gs = run(trace({ duration: 4, hz: 250, taps: [2.0, 2.18, 2.36] }));
     if (!kinds(gs).includes("triple_tap")) throw new Error(kinds(gs).join());
-    if (kinds(gs).includes("music_enter")) throw new Error("triple must NOT open music mode");
-    return "triple tap -> triple_tap, no music mode";
+    return "triple tap -> triple_tap";
   }],
   ["wide spike is still one tap", () => {
     // Hysteresis. A 40 ms spike at 250 Hz spans ~10 samples; without the
@@ -110,20 +113,14 @@ const tests: Array<[string, () => string]> = [
     if (!kinds(gs).includes("hold")) throw new Error(kinds(gs).join());
     return "sustained press -> hold";
   }],
-  ["roll in music mode moves volume", () => {
-    const gs = run(trace({ duration: 6, hz: 250, taps: [1.0, 1.2], rollRamp: [1.8, 2.8, 40] }),
-                   { musicOnDoubleTap: true });
-    if (!kinds(gs).includes("music_enter")) throw new Error(kinds(gs).join());
-    const vols = gs.filter((g) => g.kind === "music_volume");
-    if (!vols.length) throw new Error(`no volume events: ${kinds(gs)}`);
-    const last = vols[vols.length - 1].value ?? 0;
-    if (last <= 25) throw new Error(`expected a large roll delta, got ${last}`);
-    return `roll 40deg -> ${vols.length} volume events, last ${last}deg`;
-  }],
-  ["music mode times out", () => {
-    const gs = run(trace({ duration: 9, hz: 250, taps: [1.0, 1.2] }), { musicOnDoubleTap: true });
-    if (!kinds(gs).includes("music_exit")) throw new Error(kinds(gs).join());
-    return "music mode exits on idle";
+  ["a rolling hand emits nothing at all", () => {
+    // Music mode is gone, so a roll is now just motion. This is the cheapest
+    // guard against reintroducing a mode that reads ordinary wrist rotation
+    // as input: a hand rotates all day, and 23h of wear proved what that
+    // costs — 4280 volume events nobody asked for.
+    const gs = run(trace({ duration: 6, hz: 250, rollRamp: [1.8, 2.8, 40] }));
+    if (gs.length) throw new Error(`a roll emitted ${kinds(gs).join()}`);
+    return "roll alone -> nothing";
   }],
   ["roll with no wake gesture -> nothing", () => {
     // The whole reason the mode is modal: a hand rotates all day.

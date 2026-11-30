@@ -86,15 +86,17 @@ def test_single_tap():
 def test_double_tap_at_250hz():
     gs = run(trace(4.0, 250, taps=[2.0, 2.20]))
     assert "double_tap" in kinds(gs), kinds(gs)
-    assert "music_enter" in kinds(gs), "double tap should open music mode"
-    return "double tap @250Hz -> double_tap + music_enter"
+    # Exactly one gesture. ANY second emission from one physical double tap is
+    # a bug: it used to also open music mode, and a wake that fires twice cuts
+    # off the listening window the first one opened.
+    assert kinds(gs) == ["double_tap"], kinds(gs)
+    return "double tap @250Hz -> exactly one double_tap"
 
 
 def test_triple_tap():
     gs = run(trace(4.0, 250, taps=[2.0, 2.18, 2.36]))
     assert "triple_tap" in kinds(gs), kinds(gs)
-    assert "music_enter" not in kinds(gs), "triple must NOT open music mode"
-    return "triple tap -> triple_tap, no music mode"
+    return "triple tap -> triple_tap"
 
 
 def test_one_tap_is_not_two():
@@ -117,30 +119,10 @@ def test_hold():
     return "sustained press -> hold"
 
 
-def test_music_roll_changes_volume():
-    # Double tap, then rotate the hand 40 degrees over a second.
-    samples = trace(6.0, 250, taps=[1.0, 1.20],
-                    roll_ramp=(1.8, 2.8, 40.0))
-    gs = run(samples)
-    k = kinds(gs)
-    assert "music_enter" in k, k
-    vols = [g for g in gs if g.kind == "music_volume"]
-    assert vols, f"no volume events: {k}"
-    assert vols[-1].value is not None and vols[-1].value > 25, \
-        f"expected a large roll delta, got {vols[-1].value}"
-    return (f"roll 40deg in music mode -> {len(vols)} volume events, "
-            f"last delta {vols[-1].value}deg")
-
-
-def test_music_mode_times_out():
-    samples = trace(9.0, 250, taps=[1.0, 1.20])
-    gs = run(samples)
-    assert "music_exit" in kinds(gs), kinds(gs)
-    return "music mode exits on idle"
-
-
-def test_roll_outside_music_mode_does_nothing():
-    """The whole reason the mode is modal: a hand rotates all day."""
+def test_roll_does_nothing():
+    """A hand rotates all day, so rotation must never be input on its own.
+    This is the guard against reintroducing a mode that reads wrist roll:
+    23h of wear logged 4280 volume events against 356 deliberate taps."""
     samples = trace(6.0, 250, taps=[], roll_ramp=(1.0, 3.0, 70.0))
     gs = run(samples)
     assert gs == [], f"roll without a wake gesture emitted {kinds(gs)}"

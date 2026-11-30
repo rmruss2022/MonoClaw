@@ -29,12 +29,13 @@ WHAT WE DO DIFFERENTLY
     into a burst and fire when the burst ENDS, which gives double and triple
     from the same code and makes "was that two or three" a real question we can
     answer instead of a race.
-  - A MODAL music mode. Double tap opens a window; while it is open, wrist roll
-    maps to volume; it closes on idle. Continuous controls cannot be always-live
-    — a hand rotates constantly and you would be setting the volume all day.
-  - Roll comes out of atan2 on the gravity vector, which is an absolute angle
-    rather than a magnitude deviation, so it works as a knob rather than a
-    trigger.
+  - (MUSIC MODE REMOVED, 30 Nov.) A modal music mode used to live here: a
+    double tap opened a window in which wrist roll set the volume. Over 23
+    hours of wear the hub counted 353 entries and 4280 volume events against
+    356 double taps — every wake armed the window, and the arm movement that
+    follows a tap drove roughly twelve volume events per wake. Removed from
+    the TypeScript port in the same commit; these two files must stay
+    identical or the same knock means different things on different radios.
 
 THE SAMPLE RATE PROBLEM, STATED HONESTLY
 
@@ -62,8 +63,7 @@ from typing import Callable, Literal
 # because the rest level is calibrated rather than assumed.
 COUNTS_PER_G = 8192.0
 
-GestureKind = Literal["tap", "double_tap", "triple_tap", "hold",
-                      "music_enter", "music_volume", "music_exit"]
+GestureKind = Literal["tap", "double_tap", "triple_tap", "hold"]
 
 
 @dataclass(frozen=True)
@@ -82,8 +82,6 @@ class Sample:
 class Gesture:
     kind: GestureKind
     at: float
-    #: for music_volume, the signed change in degrees since mode entry
-    value: float | None = None
     #: hand orientation from BEFORE the gesture, when we could get it
     orientation: tuple[float, float, float] | None = None
 
@@ -124,34 +122,6 @@ class Config:
     orientation_lead: float = 0.30
     orientation_max_age: float = 4.0
 
-    # --- music mode ---
-    #: double tap opens the window; it closes after this much no-input
-    music_timeout: float = 5.0
-    #: ignore roll smaller than this, so a resting hand does not drift the volume
-    music_deadzone_deg: float = 8.0
-    #: report a volume change only every this many degrees, to avoid a flood
-    music_step_deg: float = 5.0
-    #: whether a double tap also opens music mode. Default OFF: it used to,
-    #: unconditionally, so every wake also armed a 5s window in which each
-    #: wrist roll emitted music_volume -- 98 of them in 30 minutes.
-    music_on_double_tap: bool = False
-    #: which axis pair gives roll. UNVERIFIED until we have the ring on a hand —
-    #: the ring's orientation on the finger decides this, and it is one line to
-    #: change once measured.
-    roll_axes: tuple[str, str] = ("y", "z")
-
-
-def roll_degrees(s: Sample, axes: tuple[str, str]) -> float:
-    """Wrist roll from the gravity vector.
-
-    A 3-axis accelerometer at rest measures gravity, so the angle between two
-    axes IS the orientation — no gyroscope needed. Only valid while the hand is
-    not accelerating, which is why the caller gates this on stillness.
-    """
-    a = getattr(s, axes[0])
-    b = getattr(s, axes[1])
-    return math.degrees(math.atan2(a, b))
-
 
 class Engine:
     """Feed samples, get gestures. Deterministic: same input, same output."""
@@ -168,10 +138,6 @@ class Engine:
         self._still: deque[tuple[float, tuple[float, float, float]]] = deque()
         self._above_since: float | None = None  # for hold
         self._hold_fired = False
-        # music mode
-        self.music_until: float | None = None
-        self._music_ref: float | None = None   # roll at entry
-        self._music_last: float = 0.0          # last reported delta
 
     # ---- orientation -----------------------------------------------------
     def _orientation_before(self, when: float):
@@ -219,11 +185,6 @@ class Engine:
             while self._still and s.t - self._still[0][0] > 15.0:
                 self._still.popleft()
 
-        # --- music mode owns the sample while it is open ---
-        if self.music_until is not None:
-            if self._music_tick(s, dev):
-                return
-
         # --- hold: sustained deviation, not a tap ---
         if dev >= self.cfg.jolt:
             if self._above_since is None:
@@ -262,61 +223,14 @@ class Engine:
             return
         kind: GestureKind = "tap" if n == 1 else "double_tap" if n == 2 else "triple_tap"
         self._report(kind, now, start)
-        if kind == "double_tap" and self.cfg.music_on_double_tap:
-            self._music_open(now)
 
     def _report(self, kind: GestureKind, now: float, event_start: float) -> None:
         self._last_report = now
         self.emit(Gesture(kind=kind, at=now,
                           orientation=self._orientation_before(event_start)))
 
-    # ---- music mode ------------------------------------------------------
-    def _music_open(self, now: float) -> None:
-        self.music_until = now + self.cfg.music_timeout
-        self._music_ref = None
-        self._music_last = 0.0
-        self.emit(Gesture(kind="music_enter", at=now))
-
-    def _music_tick(self, s: Sample, dev: float) -> bool:
-        """Returns True if music mode consumed this sample."""
-        assert self.music_until is not None
-        if s.t > self.music_until:
-            self.music_until = None
-            self.emit(Gesture(kind="music_exit", at=s.t))
-            return False
-
-        # Roll is only meaningful while the hand is not being accelerated —
-        # atan2 on a shaking hand measures the shake, not the pose.
-        if dev >= self.cfg.still:
-            return False
-
-        roll = roll_degrees(s, self.cfg.roll_axes)
-        if self._music_ref is None:
-            self._music_ref = roll
-            return True
-
-        delta = roll - self._music_ref
-        # Unwrap: rolling past +/-180 should not read as a 360-degree jump.
-        while delta > 180:
-            delta -= 360
-        while delta < -180:
-            delta += 360
-
-        if abs(delta) < self.cfg.music_deadzone_deg:
-            return True
-        if abs(delta - self._music_last) < self.cfg.music_step_deg:
-            return True
-
-        self._music_last = delta
-        # Any real input keeps the window open.
-        self.music_until = s.t + self.cfg.music_timeout
-        self.emit(Gesture(kind="music_volume", at=s.t, value=round(delta, 1)))
-        return True
-
     def tick(self, now: float) -> None:
         """Call when samples stop arriving, so a trailing burst still closes."""
         if self._burst and now - self._burst[-1] > self.cfg.burst_end:
             self._close_burst(now)
-        if self.music_until is not None and now > self.music_until:
-            self.music_until = None
-            self.emit(Gesture(kind="music_exit", at=now))
+

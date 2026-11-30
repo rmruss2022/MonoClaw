@@ -81,6 +81,21 @@ export interface RingCallbacks {
   onGesture: (g: Gesture) => void;
   onTelemetry: (t: RingTelemetry) => void;
   onLog?: (line: string) => void;
+  /**
+   * Every accelerometer sample, raw, BEFORE the engine sees it.
+   *
+   * This is the recorder's tap-off point and the reason tuning can work at
+   * all. Recording the engine's OUTPUT would be recording the thing under
+   * test; recording its input lets a clip be replayed through any candidate
+   * threshold set offline.
+   *
+   * It must be the same `t` the engine is fed, not a fresh Date.now() taken
+   * downstream. The ring reports x/y/z only — no device clock, no sequence
+   * number — so this arrival timestamp IS the detector's notion of time, and a
+   * recording that used any other clock would tune against a signal the engine
+   * never sees.
+   */
+  onSample?: (s: Sample) => void;
 }
 
 /**
@@ -210,6 +225,9 @@ export class RingLink {
           this.sampleTimes.push(now);
           if (this.sampleTimes.length > 100) this.sampleTimes.shift();
           const s: Sample = { x: a[0], y: a[1], z: a[2], t: now };
+          // Recorder first, so a clip holds exactly what the engine was given
+          // even if the engine throws on this sample.
+          this.cfg.onSample?.(s);
           this.engine.feed(s);
         }
       },

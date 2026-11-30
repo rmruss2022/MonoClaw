@@ -5,6 +5,7 @@ import { usePoll, useCommand } from "@/api/hooks";
 import { SectionTitle, Loading, Empty } from "@/components/ui";
 import { colors, radius, font } from "@/theme";
 import { useRing } from "@/ring/useRing";
+import type { ClipLabel as RecLabel } from "@/ring/recorder";
 
 /**
  * The ring.
@@ -38,7 +39,6 @@ interface RingState {
   firmware?: string;
   lastGesture?: Gesture;
   gestures: Record<string, number>;
-  musicMode: boolean;
   hz?: number;
   lastWakeAt?: number;
   wakesFired?: number;
@@ -47,14 +47,12 @@ interface RingState {
 
 const GESTURE_LABEL: Record<string, string> = {
   tap: "Tap", double_tap: "Double tap", triple_tap: "Triple tap", hold: "Hold",
-  music_enter: "Music mode on", music_volume: "Volume", music_exit: "Music mode off",
 };
 
 const BINDINGS: { gesture: string; does: string }[] = [
   { gesture: "Double tap", does: "Wake Jarvis" },
   { gesture: "Triple tap", does: "Stop talking" },
   { gesture: "Hold", does: "Run a scene" },
-  { gesture: "Roll (in music mode)", does: "Volume" },
 ];
 
 function ago(ts?: number): string {
@@ -110,12 +108,6 @@ export default function RingScreen() {
           {data.steps !== undefined && <Row label="Steps today" value={String(data.steps)} />}
           {data.firmware && <Row label="Firmware" value={data.firmware} />}
         </View>
-
-        {data.musicMode && (
-          <View style={[s.card, s.music]}>
-            <Text style={s.musicText}>Music mode — roll your hand to change the volume</Text>
-          </View>
-        )}
 
         {/* Wakes, big enough to read from across the room. The whole point is
             to stand there, tap, and watch a number move — rather than going to
@@ -278,6 +270,164 @@ function Phone() {
           </View>
         )}
       </View>
+
+      {/* Only with a live link — the recorder's whole input is the BLE sample
+          stream, and an enabled-looking Record button on a dead link banks
+          empty clips that quietly weaken the dataset. */}
+      {state === "live" && <Capture ring={ring} />}
+    </>
+  );
+}
+
+/** How many examples of each gesture make a usable set. */
+const TARGET = 20;
+
+const CAPTURE_ORDER: { label: RecLabel; title: string; how: string }[] = [
+  { label: "double_tap", title: "Double tap", how: "Two quick taps on the ring, the way you'd actually do it" },
+  { label: "tap", title: "Single tap", how: "One tap — this is what a double tap must NOT be mistaken for" },
+  { label: "noise", title: "Noise", how: "Don't tap. Move around, type, pick things up, gesture while talking" },
+  { label: "triple_tap", title: "Triple tap", how: "Three quick taps" },
+  { label: "hold", title: "Hold", how: "Press and hold the ring" },
+];
+
+/** Countdown ticks before the window opens, then the window itself. */
+const COUNT_FROM = 3;
+const WINDOW_S = 2.0;
+
+/**
+ * Prompted capture.
+ *
+ * The countdown is the point: it attaches the label by the clock rather than
+ * by memory. Twenty free-form reps tagged afterwards gives twenty fuzzy
+ * boundaries, and the boundary between "one tap" and "two taps" is the entire
+ * question we are trying to answer.
+ *
+ * `noise` is offered beside the gestures, at the top of the list rather than
+ * buried, because a detector scored only on deliberate taps looks perfect and
+ * still fires sixty times an hour while you wash up.
+ */
+function Capture({ ring }: { ring: ReturnType<typeof useRing> }) {
+  const [sel, setSel] = React.useState<RecLabel>("double_tap");
+  const [count, setCount] = React.useState<number | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [sending, setSending] = React.useState(false);
+  const timers = React.useRef<any[]>([]);
+
+  // A countdown that outlives the screen would call into a torn-down hook and
+  // bank a clip nobody asked for.
+  React.useEffect(
+    () => () => {
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+    },
+    [],
+  );
+
+  const after = (ms: number, fn: () => void) => {
+    timers.current.push(setTimeout(fn, ms));
+  };
+
+  const start = () => {
+    if (busy) return;
+    setBusy(true);
+    let n = COUNT_FROM;
+    setCount(n);
+    const tick = () => {
+      n -= 1;
+      if (n > 0) {
+        setCount(n);
+        after(1000, tick);
+        return;
+      }
+      setCount(0); // rendered as "NOW"
+      ring.rec.begin(sel);
+      after(WINDOW_S * 1000, () => {
+        ring.rec.end();
+        setCount(null);
+        setBusy(false);
+      });
+    };
+    after(1000, tick);
+  };
+
+  const done = ring.rec.counts[sel] ?? 0;
+  const prompt = CAPTURE_ORDER.find((c) => c.label === sel)!;
+
+  return (
+    <>
+      <SectionTitle>Record examples</SectionTitle>
+      <View style={s.card}>
+        <Text style={s.dim}>
+          Every threshold in the detector is a guess that was never fitted to a
+          real tap. Record ~{TARGET} of each and the numbers can be measured
+          instead of argued about.
+        </Text>
+
+        <View style={s.chips}>
+          {CAPTURE_ORDER.map((c) => {
+            const n = ring.rec.counts[c.label] ?? 0;
+            const on = c.label === sel;
+            return (
+              <Pressable
+                key={c.label}
+                style={[s.chip, on && s.chipOn]}
+                disabled={busy}
+                onPress={() => setSel(c.label)}
+              >
+                <Text style={[s.chipText, on && s.chipTextOn]}>
+                  {c.title} {n > 0 ? `· ${n}` : ""}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={s.how}>{prompt.how}</Text>
+
+        {count !== null ? (
+          <View style={s.countBox}>
+            <Text style={count === 0 ? s.countNow : s.countNum}>
+              {count === 0 ? "NOW" : count}
+            </Text>
+            <Text style={s.wakeCap}>
+              {count === 0 ? `recording ${WINDOW_S}s` : "get ready"}
+            </Text>
+          </View>
+        ) : (
+          <Pressable style={s.wake} onPress={start}>
+            <Text style={s.wakeText}>
+              Record {prompt.title.toLowerCase()} ({done}/{TARGET})
+            </Text>
+          </Pressable>
+        )}
+
+        {ring.rec.last && (
+          <Row
+            label="Last clip"
+            value={`${ring.rec.last.samples.length} samples @ ${ring.rec.last.hz} Hz`}
+            warn={ring.rec.last.hz < 40}
+          />
+        )}
+
+        <Row label="Clips held on this phone" value={String(ring.rec.total)} />
+
+        <Pressable
+          style={[s.secondary, (sending || !ring.rec.total) && s.busy]}
+          disabled={sending || !ring.rec.total}
+          onPress={async () => {
+            setSending(true);
+            try { await ring.rec.upload(); } finally { setSending(false); }
+          }}
+        >
+          <Text style={s.secondaryText}>
+            {sending ? "Uploading…" : `Send ${ring.rec.total} clips to the hub`}
+          </Text>
+        </Pressable>
+        <Text style={s.note}>
+          Clips stay on the phone until sent, and are only cleared once the hub
+          has them.
+        </Text>
+      </View>
     </>
   );
 }
@@ -322,8 +472,21 @@ const s = StyleSheet.create({
     paddingVertical: 10, paddingHorizontal: 16,
   },
   resetText: { color: colors.text, fontSize: font.small, fontWeight: "600" },
-  music: { borderWidth: 1, borderColor: colors.purple },
-  musicText: { color: colors.purple, fontSize: font.small, fontWeight: "600", textAlign: "center" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
+  chip: {
+    borderWidth: 1, borderColor: colors.line, borderRadius: radius.md,
+    paddingVertical: 8, paddingHorizontal: 12,
+  },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accent },
+  chipText: { color: colors.muted, fontSize: font.tiny, fontWeight: "600" },
+  chipTextOn: { color: colors.onAccent },
+  how: { color: colors.muted, fontSize: font.tiny, marginTop: 2 },
+  countBox: { alignItems: "center", paddingVertical: 18, gap: 2 },
+  countNum: {
+    color: colors.muted, fontSize: 56, fontWeight: "800",
+    fontVariant: ["tabular-nums"], lineHeight: 60,
+  },
+  countNow: { color: colors.accent, fontSize: 44, fontWeight: "800", lineHeight: 50 },
   wake: {
     marginTop: 18, backgroundColor: colors.accent,
     borderRadius: radius.lg, paddingVertical: 15, alignItems: "center",

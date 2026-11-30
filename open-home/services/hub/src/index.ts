@@ -10,8 +10,9 @@
  */
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { readFile } from "node:fs/promises";
+import { readFile, appendFile, mkdir } from "node:fs/promises";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { EventBus } from "./bus.ts";
 import { Agent } from "./agent.ts";
 import { docsIndexHtml, docPageHtml } from "./docs.ts";
@@ -42,6 +43,13 @@ import * as connectivity from "./connectivity.ts";
 import { execFile as _execFile } from "node:child_process";
 
 const PORT = Number(process.env.OPEN_HOME_PORT ?? 4700);
+/**
+ * Where recorded gesture clips land. Outside the repo on purpose — this is
+ * captured data, not source, and a `git clean` during a debugging session
+ * should not throw away an afternoon of someone tapping their own finger.
+ */
+const RING_DATA_DIR =
+  process.env.OPEN_HOME_RING_DATA ?? join(process.env.HOME ?? "/tmp", ".openhome", "ring-data");
 // The account/identity service. The hub proxies email+password sign-in to it so
 // home.bedrock.casa is the ONE site — the cloud stays an invisible backend.
 const CLOUD_URL = process.env.OPEN_HOME_CLOUD_URL || "https://openhome-cloud-production.up.railway.app";
@@ -820,6 +828,47 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     }
     console.log(`[ring] state ${JSON.stringify(patch)}`);
     json(res, ring.report(patch));
+    return;
+  }
+  // A labelled clip of raw accelerometer samples, for tuning the detector.
+  //
+  // Stored as JSONL — one clip per line, appended — because the consumer is
+  // scripts/replay-gestures.ts streaming it, and because an append cannot
+  // corrupt the clips already recorded if the hub dies mid-write. A session of
+  // twenty double taps is twenty lines; nothing here needs a database.
+  //
+  // The hub does NOT parse or score the samples. Detection runs on the phone,
+  // which holds the radio and has the memory; this endpoint is a filing
+  // cabinet so the data survives the app being closed.
+  if (url === "/ring/recording" && req.method === "POST") {
+    const body = await readBody(req);
+    let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
+    const label = String(p.label || "");
+    const samples = Array.isArray(p.samples) ? p.samples : [];
+    if (!label || samples.length === 0) {
+      json(res, { ok: false, error: "need label and samples" }, 400);
+      return;
+    }
+    try {
+      await mkdir(RING_DATA_DIR, { recursive: true });
+      await appendFile(
+        join(RING_DATA_DIR, "clips.jsonl"),
+        JSON.stringify({
+          label,
+          recordedAt: p.recordedAt ?? Date.now(),
+          hz: p.hz ?? 0,
+          samples,
+        }) + "\n",
+      );
+    } catch (e) {
+      // Say the write failed. The phone keeps its clips until the hub confirms,
+      // so a reported failure means "retry", not "your session is gone".
+      console.log("[ring] clip write failed:", (e as Error).message);
+      json(res, { ok: false, error: "write_failed" }, 500);
+      return;
+    }
+    console.log(`[ring] clip ${label}: ${samples.length} samples @ ${p.hz ?? "?"} Hz`);
+    json(res, { ok: true, label, samples: samples.length });
     return;
   }
   // A gesture happened. The receiver does detection; the hub decides meaning.

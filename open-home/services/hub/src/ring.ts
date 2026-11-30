@@ -34,9 +34,21 @@ const WAKE_PORT = Number(process.env.OPEN_HOME_WAKE_PORT ?? 4799);
 /** What a hold gesture does. A scene id, or "" to disable it. */
 const HOLD_SCENE = process.env.OPEN_HOME_RING_HOLD_SCENE ?? "";
 
-export type GestureKind =
-  | "tap" | "double_tap" | "triple_tap" | "hold"
-  | "music_enter" | "music_volume" | "music_exit";
+/**
+ * MUSIC MODE WAS REMOVED on 30 Nov, outright rather than feature-flagged.
+ *
+ * Over 23 hours of ordinary wear this hub counted 353 music_enter and 4280
+ * music_volume against 356 double taps: every wake also armed a roll-to-set-
+ * volume window, and arm movement inside that window averaged twelve volume
+ * events per wake. On 29 Nov stray rolls drove the living-room speaker from
+ * 50% to 94% and down to 0% inside a minute.
+ *
+ * A flag was tried first and was the wrong shape — it left a second gesture
+ * mode in every code path and every threshold argument while the thing it rode
+ * on, the double tap, still did not work reliably. If music control returns it
+ * gets its own trigger rather than riding on the wake gesture.
+ */
+export type GestureKind = "tap" | "double_tap" | "triple_tap" | "hold";
 
 export interface RingState {
   seen: boolean;
@@ -52,7 +64,6 @@ export interface RingState {
   lastGesture?: { kind: GestureKind; at: number; value?: number };
   /** Monotonic counters, so a client can tell "new" from "same again". */
   gestures: Record<string, number>;
-  musicMode: boolean;
   /**
    * Achieved accelerometer sample rate, as measured by whoever owns the radio.
    * Worth surfacing: double-tap detection is ~100% at 50 Hz and ~0% at 12 Hz,
@@ -72,7 +83,7 @@ export interface RingState {
 }
 
 const state: RingState = {
-  seen: false, at: 0, gestures: {}, musicMode: false, wakesFired: 0,
+  seen: false, at: 0, gestures: {}, wakesFired: 0,
 };
 
 /** Zero the wake counter. Deliberately does not touch the debounce. */
@@ -114,8 +125,6 @@ export function report(patch: Partial<RingState>): RingState {
  * debounce, so "shut up / ok now listen" works immediately.
  */
 const WAKE_DEBOUNCE_MS = Number(process.env.OPEN_HOME_RING_WAKE_DEBOUNCE_MS ?? 6000);
-/** Ring-driven volume. Off until the gesture engine stops misfiring. */
-const VOLUME_ENABLED = process.env.OPEN_HOME_RING_VOLUME === "1";
 
 let lastWakeAt = 0;
 
@@ -169,8 +178,9 @@ export async function gesture(kind: GestureKind, value?: number): Promise<string
 
   switch (kind) {
     case "double_tap":
-      // The headline feature. Also opens music mode on the ring side, which is
-      // why this does not also change the volume.
+      // The headline feature, and now the only thing a double tap does. It
+      // used to also open music mode on the ring side; see the removal note
+      // above `GestureKind`.
       return wakeVoice("ring double tap") ? "waking Jarvis" : "could not reach the voice client";
 
     case "triple_tap": {
@@ -188,50 +198,6 @@ export async function gesture(kind: GestureKind, value?: number): Promise<string
       if (!HOLD_SCENE) return "hold is not bound to anything";
       const r = await voiceagent.runControl(HOLD_SCENE);
       return r ? r.label : `no scene "${HOLD_SCENE}"`;
-    }
-
-    case "music_enter":
-      state.musicMode = true;
-      return "music mode";
-
-    case "music_exit":
-      state.musicMode = false;
-      return "music mode off";
-
-    case "music_volume": {
-      // OFF by default while the gesture engine's false-positive rate is being
-      // worked out. Set OPEN_HOME_RING_VOLUME=1 to put it back.
-      //
-      // On 29 Nov stray rolls drove the living-room speaker from the 50% it was
-      // set to up to 94%, then down to 0%, inside a minute. The volume events
-      // arrive *before* music_enter in the same log, which is the proof they
-      // were never gated on music mode at all:
-      //
-      //   [ring] gesture music_volume (178.5) -> volume up (+179°)
-      //   [ring] gesture music_volume (-179.2) -> volume down (-179°)
-      //   [ring] gesture music_enter -> music mode        <- only now
-      //
-      // The musicMode check below is the right long-term gate and stays. The
-      // flag is in front of it because a gesture that can shout in a room
-      // should stay switched off until it has been shown not to misfire, and
-      // one wrong roll is a worse outcome than a missing feature.
-      if (!VOLUME_ENABLED) return "ignored (ring volume control is disabled)";
-      if (!state.musicMode) return "ignored (not in music mode)";
-
-      // The ring sends a signed ANGLE from where the hand started, never a
-      // volume — the firmware has no business knowing what a volume is.
-      //
-      // One step per event, rather than computing an absolute level. The ring
-      // only emits an event every few degrees of new rotation, so rolling
-      // further produces more steps: it behaves like a knob without anyone
-      // needing to know the current volume to set the next one. That also
-      // reuses the volume fast path, which is already tested against the real
-      // sink, instead of a second code path that could disagree with it.
-      const deg = Number(value ?? 0);
-      const r = await voiceagent.fastPath(
-        deg > 0 ? "turn the volume up" : "turn the volume down");
-      const label = r?.actions?.[0] ?? `volume ${deg > 0 ? "up" : "down"}`;
-      return `${label} (${deg > 0 ? "+" : ""}${deg.toFixed(0)}°)`;
     }
 
     case "tap":
