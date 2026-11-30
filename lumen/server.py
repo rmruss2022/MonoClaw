@@ -29,6 +29,41 @@ SPOT_DIR = os.path.join(DATA, "spots")  # user photos of where they meditated
 os.makedirs(DATA, exist_ok=True)
 os.makedirs(SPOT_DIR, exist_ok=True)
 
+# Unlock everything without touching the paywall itself.
+#
+# The gate is one value: the client's `_isPrem()` is `ME.tier==='premium'` and
+# nothing else, so the honest place to open it is where `tier` is handed to the
+# client — not by deleting renderPremiumGate or flipping rows in the database.
+# A row edit would be invisible, survive nothing, and have to be undone by hand
+# on a volume that is awkward to reach; this is one environment variable and it
+# is auditable from `railway variables`.
+#
+# LUMEN_UNLOCK_ALL=1   every account reads as premium. For testing and demos.
+#                      RevenueCat is live in production, so this is deliberately
+#                      a switch someone has to throw, not a default.
+# Owner emails are always premium — the people building it should never be
+# locked out of the thing they are building.
+UNLOCK_ALL = (os.environ.get("LUMEN_UNLOCK_ALL", "").strip().lower()
+              in ("1", "true", "yes", "on"))
+
+
+def _effective_tier(u):
+    """The tier the client should see. Never downgrades a real subscriber."""
+    try:
+        tier = (u["tier"] if "tier" in u.keys() else "free") or "free"
+    except Exception:
+        tier = "free"
+    if tier == "premium":
+        return tier
+    if UNLOCK_ALL:
+        return "premium"
+    try:
+        if (u["email"] or "").lower() in OWNER_EMAILS:
+            return "premium"
+    except Exception:
+        pass
+    return tier
+
 # ---------------------------------------------------------------------------
 # storage
 # ---------------------------------------------------------------------------
@@ -3185,7 +3220,7 @@ def profile_dict(c, u):
         "streak": u["streak"], "best_streak": u["best_streak"],
         "total_minutes": u["total_minutes"], "total_sessions": u["total_sessions"],
         "weekly_light": wl, "league": lg,
-        "tier": (u["tier"] if "tier" in u.keys() else "free"),
+        "tier": _effective_tier(u),
         "last_journey": (u["last_journey"] if "last_journey" in u.keys() else None),
         "phone": (u["phone"] if "phone" in u.keys() else None),
         "sms_consent": (u["sms_consent"] if "sms_consent" in u.keys() else 0),
