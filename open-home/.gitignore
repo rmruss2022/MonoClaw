@@ -17,3 +17,9 @@ recordings/
 *.sqlite-journal
 certs/
 services/hub/.data/
+
+# Editor backups. 44 of these were sitting untracked in services/hub/src on
+# the Pi, and a `git add -A` swept 41 into a commit — 1.1 MB of stale copies
+# of the files beside them, two of them 1200-line snapshots of index.ts.
+*.bak-*
+*.bak.*
