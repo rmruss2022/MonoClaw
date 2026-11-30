@@ -156,13 +156,15 @@ export function useRing(): RingHook {
           const interesting = t.battery !== undefined || t.charging !== undefined;
           if (interesting || now - lastStatePost.current > STATE_POST_MS) {
             lastStatePost.current = now;
-            void runRef
-              .current("/ring/state", {
-                battery: t.battery,
-                charging: t.charging,
-                rssi: t.rssi,
-              })
-              .catch(() => {});
+            // Forward the whole patch rather than cherry-picking fields. This
+            // listed battery/charging/rssi only, so `hz` — which ble.ts
+            // measures and reports every 2s — was computed, shown in the app,
+            // and then dropped here. It read as null on the hub for three days
+            // while the achieved sample rate was the one number needed to tune
+            // double-tap detection. The hub has its own allowlist, so sending
+            // everything is safe; a second filter here is just another place
+            // for a new field to go missing without a word.
+            void runRef.current("/ring/state", { ...t }).catch(() => {});
           }
         },
         onGesture: (g) => {
