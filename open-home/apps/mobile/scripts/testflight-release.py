@@ -131,8 +131,16 @@ def main():
         if not internal:
             print(f"  skipping external group {name!r} (needs review)")
             continue
-        s, r = call("POST", f"/v1/betaGroups/{g['id']}/relationships/builds",
-                    {"data": [{"type": "builds", "id": pick["id"]}]})
+        # Assign from the BUILD side, not the group side. Apple accepts both
+        # directions in theory; in practice
+        #   POST /v1/betaGroups/{group}/relationships/builds
+        # returns 404 "There is no resource of type 'builds' with id ..." for a
+        # build that is demonstrably VALID and READY_FOR_BETA_TESTING, while
+        # the reverse call below returns 204 for the same two resources with
+        # the same key. Build 35 was stranded by exactly this on 30 Nov. Do not
+        # "simplify" this back to the group side.
+        s, r = call("POST", f"/v1/builds/{pick['id']}/relationships/betaGroups",
+                    {"data": [{"type": "betaGroups", "id": g["id"]}]})
         ok = s in (200, 201, 204)
         print(f"  {name!r}: {'assigned' if ok else f'FAILED {s} {r}'}")
         if ok:
