@@ -5375,6 +5375,16 @@ nav{background:#08080a!important;border-top:1px solid var(--line)!important;
 .jrh-bar{margin:0!important}
 .jrh-count{text-align:left!important}
 
+/* ===== v143 · CTAs are rectangles, not pills =====
+   Co-Star's calls to action are hard-cornered slabs; ours were 999px pills.
+   The pill reads as a consumer wellness app, the rectangle as a press. This
+   squares the primary actions ONLY — buttons the user presses to do the main
+   thing on a screen. Deliberately NOT squared: progress bars, chips, toggles,
+   badges and counters, which all legitimately use a full radius to read as
+   capsules rather than controls, and squaring them would just look broken.
+   /brand is updated in the same pass so the guide and the app agree. */
+.btn,.nh-start,.seal-cta,.jrnext-btn,.seal-share,.pcase-edit{border-radius:0!important}
+
 /* The sit-screen gear. Deliberately quiet: it sits beside the "Rain · 10 min"
    line as a small muted glyph, available but never competing with the clock.
    Brightens on press so it reads as tappable without advertising itself. */
@@ -12197,7 +12207,7 @@ SURVEY_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
   .npends{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:8px}
   .nav{position:sticky;bottom:0;background:linear-gradient(rgba(8,8,10,0),rgba(8,8,10,.94) 35%);padding:16px 20px calc(16px + env(safe-area-inset-bottom))}
   .navin{max-width:600px;margin:0 auto;display:flex;align-items:center;gap:12px}
-  .btn{flex:1;background:transparent;color:#f2efe8;border:1px solid #f2efe8;border-radius:999px;padding:16px;cursor:pointer;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-weight:500;font-size:13px}
+  .btn{flex:1;background:transparent;color:#f2efe8;border:1px solid #f2efe8;border-radius:0;padding:16px;cursor:pointer;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-weight:500;font-size:13px}
   .btn.ghost{flex:0 0 auto;background:none;border:1px solid var(--line);color:var(--text);padding:16px 20px}
   .btn:disabled{opacity:.55}
   .finish{display:block;text-align:center;color:var(--muted);font-size:13px;margin-top:12px;text-decoration:underline;cursor:pointer}
@@ -13221,7 +13231,7 @@ h3{font-family:var(--display);font-weight:360;font-size:21px;color:var(--bright)
 .comp{display:grid;grid-template-columns:repeat(2,1fr);gap:40px}
 .comp .set{display:flex;flex-direction:column;gap:14px;margin-bottom:10px}
 .btn{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
- font-weight:500;border-radius:999px;padding:16px 26px;text-align:center;cursor:pointer;
+ font-weight:500;border-radius:0;padding:16px 26px;text-align:center;cursor:pointer;
  border:1px solid var(--bright);background:transparent;color:var(--bright);
  transition:background .12s linear,color .12s linear}
 .btn:hover{background:var(--bright);color:var(--ink)}

@@ -88,7 +88,7 @@ Three type styles max per graphic; the italic always gets the fewest words.
 
 ## 06 · Components
 
-- **Primary button** — the one filled or outlined control per screen. Mono caps, `.14em`, pill radius. On Ink it's a bone outline on transparent; filled bone with Ink text when it's the single unmissable action.
+- **Primary button** — the one filled or outlined control per screen. Mono caps, `.14em`, **square corners, no radius**. A pill reads as a consumer wellness app; a hard-cornered slab reads as a press, which is the register the rest of this system is in. Capsule radius stays for things that are not controls — progress bars, chips, toggles, counters. On Ink it's a bone outline on transparent; filled bone with Ink text when it's the single unmissable action.
 - **Secondary** — an underlined mono link. The only underline in the system.
 - **Rows over cards.** Lists are flat rows separated by hairlines, not floating cards with gaps. Where a grid is needed, divide it with 1px hairlines rather than spacing.
 - **Selection is a border.** The chosen plan, tab or option gets a brighter or doubled outline — never a fill, never a tick, never a colour.
