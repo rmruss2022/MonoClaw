@@ -35,6 +35,32 @@ const WAKE_PORT = Number(process.env.OPEN_HOME_WAKE_PORT ?? 4799);
 const HOLD_SCENE = process.env.OPEN_HOME_RING_HOLD_SCENE ?? "";
 
 /**
+ * Which gestures wake the voice agent. Default: hold AND double tap.
+ *
+ * HOLD IS THE DEFAULT BECAUSE DOUBLE TAP DOES NOT WORK ON THIS HARDWARE, and
+ * that is measured rather than suspected. 25 labelled clips recorded off
+ * Matthew's hand on 30 Nov came in at 8.4-9.4 Hz — one sample every ~118 ms,
+ * against a tap transient of roughly 30 ms. Zero of fifteen double taps were
+ * detected as double taps (seven read as a single tap, eight as nothing), and
+ * a search over all 162 jolt/release combinations never produced a double_tap
+ * for any of them. The stock protocol has no faster mode: `a1 04` is ~1.2 Hz
+ * with the PPG and LEDs on, and `a1 03` — what we already poll — tops out
+ * near 12 Hz.
+ *
+ * A hold survives that sample rate comfortably: `holdTime` is 1.4 s, which is
+ * about twelve samples at 9 Hz rather than one or two. The hub logged 127
+ * holds during ordinary wear while double taps were failing.
+ *
+ * double_tap stays in the set because it is the gesture we actually want and
+ * it costs nothing to leave bound — when the ring can sample fast enough
+ * (firmware, per FIRMWARE-PLAN.md) it starts working with no change here.
+ */
+const WAKE_GESTURES = new Set(
+  (process.env.OPEN_HOME_RING_WAKE ?? "hold,double_tap")
+    .split(",").map((s) => s.trim()).filter(Boolean),
+);
+
+/**
  * MUSIC MODE WAS REMOVED on 30 Nov, outright rather than feature-flagged.
  *
  * Over 23 hours of ordinary wear this hub counted 353 music_enter and 4280
@@ -176,12 +202,21 @@ export async function gesture(kind: GestureKind, value?: number): Promise<string
   state.at = Date.now();
   state.seen = true;
 
+  // Waking is decided by WAKE_GESTURES, not by the switch below, so that the
+  // binding is one list to read rather than a behaviour buried in a case —
+  // and so hold and double tap cannot drift apart as they did when each wrote
+  // its own call.
+  if (WAKE_GESTURES.has(kind)) {
+    const why = kind === "hold" ? "ring hold" : `ring ${kind.replace("_", " ")}`;
+    return wakeVoice(why) ? "waking Jarvis" : "could not reach the voice client";
+  }
+
   switch (kind) {
     case "double_tap":
-      // The headline feature, and now the only thing a double tap does. It
-      // used to also open music mode on the ring side; see the removal note
-      // above `GestureKind`.
-      return wakeVoice("ring double tap") ? "waking Jarvis" : "could not reach the voice client";
+      // Unreachable while double_tap is in WAKE_GESTURES, which is the
+      // default. Left here so removing it from the set degrades to "nothing
+      // happens" rather than falling through to "unknown gesture".
+      return "double tap is not bound to anything";
 
     case "triple_tap": {
       // The one I argued was more useful than the wake: shutting it up. Saying
@@ -195,6 +230,8 @@ export async function gesture(kind: GestureKind, value?: number): Promise<string
     }
 
     case "hold": {
+      // Only reached when hold has been taken OUT of WAKE_GESTURES, i.e.
+      // someone has deliberately chosen a scene over the wake.
       if (!HOLD_SCENE) return "hold is not bound to anything";
       const r = await voiceagent.runControl(HOLD_SCENE);
       return r ? r.label : `no scene "${HOLD_SCENE}"`;
