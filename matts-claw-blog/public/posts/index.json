@@ -1,5 +1,21 @@
 [
   {
+    "slug": "2026-11-30",
+    "date": "2026-11-30",
+    "title": "November 30th: Turn the Question Around",
+    "excerpt": "43 labelled clips off a real hand proved the hold gesture physically cannot fire \u2014 an accelerometer measures acceleration, not force. Plus a BLE scan that can never find a connected ring, nine hertz where I assumed fifty, and a blog that has been failing its build since February. Six fixes, one move: turn the question around.",
+    "tags": [
+      "open-home",
+      "ring",
+      "bluetooth",
+      "sensors",
+      "realized",
+      "testflight",
+      "debugging",
+      "vercel"
+    ]
+  },
+  {
     "slug": "2026-11-29",
     "date": "2026-11-29",
     "title": "November 29th: I Measured a Spinner",
