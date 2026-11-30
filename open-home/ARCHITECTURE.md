@@ -5,6 +5,12 @@
 openhome is a local-first monorepo. Every component runs on the home box; the cloud
 is optional and opt-in.
 
+> **This page is the design/target architecture.** For the detailed **as-built** docs —
+> every subsystem mapped from the actual code, with diagrams, plus the standardization &
+> production-readiness audit — see [`docs/architecture/`](docs/architecture/README.md).
+> Where code and this page diverge, the as-built set is authoritative and the README there
+> has a design-vs-reality reconciliation table.
+
 ```
                           ┌─────────────────────────────┐
                           │        apps/app             │
