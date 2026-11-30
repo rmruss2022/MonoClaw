@@ -25,9 +25,21 @@
  */
 import { Buffer } from "buffer";
 
-import { Engine, type Gesture, type Sample } from "./gestures";
+// Explicit .ts so this module can be loaded by `node --experimental-strip-types`
+// in ble.test.ts. Metro resolves it either way; Node's ESM loader does not
+// resolve extensionless relative imports, and the discovery tests are worth
+// more than the stylistic consistency.
+import { Engine, type Gesture, type Sample } from "./gestures.ts";
 
 export const RING_SERVICE = "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e";
+/**
+ * The 16-bit id the ring ADVERTISES, expanded to its 128-bit form. Distinct
+ * from RING_SERVICE, which is the UART service it actually exposes over GATT
+ * — the two differ, which is why scanning filtered on RING_SERVICE finds
+ * nothing. Only used when asking the OS which peripherals are already
+ * connected, where either may be the one indexed.
+ */
+export const RING_SERVICE_SHORT = "0000fee7-0000-1000-8000-00805f9b34fb";
 export const RING_WRITE = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 export const RING_NOTIFY = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 
@@ -66,6 +78,40 @@ export function parseAccel(d: Buffer): [number, number, number] | null {
 export function parseBattery(d: Buffer): { level: number; charging: boolean } | null {
   if (d.length < 3 || d[0] !== CMD_BATTERY) return null;
   return { level: d[1], charging: Boolean(d[2]) };
+}
+
+/**
+ * The last ring we connected to.
+ *
+ * Remembered so a cold start can go straight to `manager.devices([id])`
+ * instead of scanning — which matters because a connected ring does not
+ * advertise and so cannot be scanned for at all. AsyncStorage rather than
+ * memory because the point is to survive the app being killed, which is
+ * exactly when the ritual of forgetting and re-pairing used to start.
+ *
+ * Failures are swallowed: not remembering the ring costs a scan, while
+ * throwing here would break connecting entirely.
+ */
+const RING_ID_KEY = "openhome.ring.lastDeviceId";
+
+async function loadRingId(): Promise<string | null> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const AS = require("@react-native-async-storage/async-storage").default;
+    return await AS.getItem(RING_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
+async function saveRingId(id: string): Promise<void> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const AS = require("@react-native-async-storage/async-storage").default;
+    await AS.setItem(RING_ID_KEY, id);
+  } catch {
+    /* a forgotten id costs one scan, nothing more */
+  }
 }
 
 export interface RingTelemetry {
@@ -127,12 +173,42 @@ export class RingLink {
     this.cfg.onLog?.(line);
   }
 
-  /** Scan until the ring appears. Matches the service UUID first, then names. */
+  /**
+   * Find the ring — WITHOUT scanning first, if we possibly can.
+   *
+   * THE BUG THIS FIXES, which cost a "forget the device and re-pair it in iOS
+   * Settings" ritual every single time:
+   *
+   * A BLE peripheral that is ALREADY CONNECTED does not advertise. Scanning is
+   * how you hear advertisements. So the moment the ring was connected — to iOS
+   * itself because it had been paired in Settings, to another app, or still
+   * held by our own previous session — `startDeviceScan` could never see it,
+   * `find()` ran its full 20 s and threw "ring not found", and the only way
+   * out was to make it start advertising again by forgetting it. The app was
+   * looking for a shout from something that was already in the room.
+   *
+   * CoreBluetooth has two retrieval calls for exactly this, and ble-plx
+   * exposes both. They are not scans and return immediately:
+   *   manager.devices([id])              -> retrievePeripherals(withIdentifiers:)
+   *   manager.connectedDevices([svc])    -> retrieveConnectedPeripherals(withServices:)
+   *
+   * Order matters: remembered id, then system-connected, then scan. Scanning
+   * is last because it is the only one that cannot find a connected ring, and
+   * the slowest.
+   */
   async find(timeoutMs = 20000): Promise<any> {
+    const known = await this.retrieveKnown();
+    if (known) return known;
+
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.manager.stopDeviceScan();
-        reject(new Error("ring not found — is it connected to another device?"));
+        reject(
+          new Error(
+            "ring not found. It is not advertising and not already connected — " +
+              "is it on the charger, or held by another device?",
+          ),
+        );
       }, timeoutMs);
 
       // Scanning WITHOUT a UUID filter on purpose: the ring advertises the
@@ -160,6 +236,43 @@ export class RingLink {
   }
 
   /**
+   * The ring without scanning: by remembered id, then by "already connected to
+   * this phone". Returns null if neither finds it, so the caller can scan.
+   *
+   * Every call is wrapped: these are native bridges, and an older ble-plx or a
+   * platform that does not implement one of them must degrade to scanning
+   * rather than take the whole connect path down with it.
+   */
+  private async retrieveKnown(): Promise<any | null> {
+    const id = await loadRingId();
+    if (id) {
+      try {
+        const [d] = (await this.manager.devices([id])) ?? [];
+        if (d) {
+          this.log(`known ring ${id.slice(0, 8)}… — no scan needed`);
+          return d;
+        }
+      } catch (e) {
+        this.log(`devices() unavailable: ${(e as Error).message}`);
+      }
+    }
+    // Both UUIDs: the 128-bit UART service is what the ring actually exposes,
+    // but 0xFEE7 is what it advertises and some stacks index on that.
+    for (const svc of [RING_SERVICE, RING_SERVICE_SHORT]) {
+      try {
+        const list = (await this.manager.connectedDevices([svc])) ?? [];
+        if (list.length) {
+          this.log(`ring already connected to this phone — no scan needed`);
+          return list[0];
+        }
+      } catch (e) {
+        this.log(`connectedDevices() unavailable: ${(e as Error).message}`);
+      }
+    }
+    return null;
+  }
+
+  /**
    * Climb back onto the ring after a drop. Backs off 2s → 30s so a ring that
    * is genuinely off (charging, out of range) does not spin the radio flat,
    * and keeps trying forever so you never have to re-pair by hand.
@@ -183,12 +296,24 @@ export class RingLink {
 
   async connect(dev?: any): Promise<void> {
     const target = dev ?? (await this.find());
-    this.device = await target.connect({ requestMTU: 185 });
+    // A peripheral retrieved via devices()/connectedDevices() may already hold
+    // a live session — connecting again throws on some stacks. Reuse it.
+    let already = false;
+    try {
+      already = await target.isConnected();
+    } catch {
+      /* not all paths implement it; assume not and connect */
+    }
+    this.device = already ? target : await target.connect({ requestMTU: 185 });
+    if (already) this.log("reusing the existing connection");
     // iOS will not bond unless asked, which is what we want: on the Pi, BlueZ
     // offering to bond is what the ring rejected with "invalid parameters",
     // killing every connection until we disabled it.
     this.device = await this.device.discoverAllServicesAndCharacteristics();
     this.log("connected");
+    // Remember it only once the link is proven, so a half-failed attempt does
+    // not leave an id that sends every future cold start down a dead path.
+    if (this.device?.id) void saveRingId(this.device.id);
     this.retryDelay = 0;
     this.cfg.onTelemetry({ connected: true, rssi: target.rssi ?? undefined });
 

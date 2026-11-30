@@ -2,6 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    // ble.ts imports "./gestures.ts" explicitly so Node's ESM loader can load
+    // it directly in ble.test.ts. Safe here because this project never emits
+    // with tsc — Metro and Babel do the transpiling, and tsc is only ever run
+    // with --noEmit as a typecheck.
+    "allowImportingTsExtensions": true,
     "paths": {
       "@/*": [
         "./src/*"
