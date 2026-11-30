@@ -4139,7 +4139,7 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
   color:var(--muted);border-radius:999px;padding:4px 11px;font-size:11.5px;cursor:pointer}
 .mini-modbtn:hover{color:var(--text);border-color:var(--muted)}.mini-modbtn .i{width:12px;height:12px}
 /* life os + speaker */
-.lo-btn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:#171616;border:1px solid #333331;color:var(--purple);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.lo-btn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:#171616;border:1px solid #333331;color:var(--purple);border-radius:0;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
 .back-btn{flex:none;width:34px;height:34px;border-radius:50%;background:#171616;border:1px solid #333331;color:var(--purple);font-size:22px;line-height:1;font-weight:700;cursor:pointer;display:grid;place-items:center;padding:0 0 3px 0}
 .back-btn:active{transform:scale(.94)}
 .lo-btn .i{width:14px;height:14px}
@@ -5163,7 +5163,12 @@ html,body{background:#08080a!important;color:var(--text)!important}
 .sm-card-glow,.planband-glow,.pcolumn-glow,.pcase-frame{display:none!important}
 .pcase:before{display:none!important}.comm-let-ic{box-shadow:none!important;border-radius:4px!important}
 /* buttons → flat mono outline */
-.btn.gold,.ss-save,.si-begin,.sr-done,.comm-read-done{background:transparent!important;color:#f2efe8!important;border:1px solid #f2efe8!important;box-shadow:none!important;border-radius:999px!important;font-family:'IBM Plex Mono',monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-weight:500!important;font-size:12.5px!important}
+/* .btn.gold is (0,2,0) and so OUTRANKS the `.btn{border-radius:0!important}`
+   squaring rule below, !important on both. "Share a letter" stayed a pill
+   through v143 for exactly that reason. Square it HERE, at the declaration
+   that actually wins, rather than adding a third layer that has to outrank
+   this one too. */
+.btn.gold,.ss-save,.si-begin,.sr-done,.comm-read-done{background:transparent!important;color:#f2efe8!important;border:1px solid #f2efe8!important;box-shadow:none!important;border-radius:0!important;font-family:'IBM Plex Mono',monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-weight:500!important;font-size:12.5px!important}
 /* heroes: grayscale + darker scrim */
 .nh-hero{filter:grayscale(1) contrast(1.04)!important}
 .nh-hero-scrim{background:linear-gradient(180deg,rgba(8,8,10,.5),rgba(8,8,10,.18) 42%,rgba(8,8,10,.82))!important}
