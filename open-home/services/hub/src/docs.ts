@@ -14,26 +14,32 @@ const ROOT = new URL("../../../", import.meta.url); // repo root
 export interface DocEntry { slug: string; title: string; file: string; blurb: string; }
 
 export const DOCS: DocEntry[] = [
-  { slug: "brand", title: "Brand", file: "BRAND.md", blurb: "Identity, voice, logo, and palette." },
-  { slug: "business", title: "Business Plan", file: "BUSINESS_PLAN.md", blurb: "Market, model, catalog, and go-to-market." },
-  { slug: "roadmap", title: "Roadmap", file: "ROADMAP.md", blurb: "What's built vs. planned, in phases." },
-  { slug: "concepts", title: "Concepts", file: "CONCEPTS.md", blurb: "Experimental product ideas — the Pod." },
-  { slug: "readme", title: "Overview", file: "README.md", blurb: "What open-home is and why." },
-  { slug: "architecture", title: "Architecture", file: "ARCHITECTURE.md", blurb: "How the pieces fit together." },
-  { slug: "hardware", title: "Hardware", file: "hardware/reference-spec.md", blurb: "The open-home box, three tiers." },
-  { slug: "build", title: "Build Guide", file: "hardware/openhome-mini-build-guide.md", blurb: "Build the mini — a local \"Alexa\" on a Pi 4, with parts links." },
-  { slug: "pod-mesh", title: "Pod Mesh", file: "hardware/openhome-pod-mesh.md", blurb: "Wall-plug pods in every room — agent everywhere, synced music, intercom." },
-  { slug: "sound", title: "Sound", file: "services/speaker/DESIGN.md", blurb: "Speaker service + music app — zones, surround, Spotify. Design + tracker." },
-  { slug: "run-hub", title: "Run on your Pi", file: "hardware/run-the-hub.md", blurb: "Run the hub on your Pi/Mac so speaker + light discovery goes live." },
-  { slug: "loadout", title: "Starter Loadout", file: "hardware/starter-loadout.md", blurb: "A $300 build — hub radios, ESPHome lights, and synced Snapcast speakers, with buy links." },
-  { slug: "contributing", title: "Contributing", file: "CONTRIBUTING.md", blurb: "Ground rules and dev setup." },
+  { slug: "quickstart", title: "Quickstart", file: "docs/quickstart.md", blurb: "Zero to \"Hey Jarvis\" in ~20 minutes." },
+  { slug: "installation", title: "Installation", file: "docs/installation.md", blurb: "One-line installer, manual install, requirements, uninstall." },
+  { slug: "configuration", title: "Configuration", file: "docs/configuration.md", blurb: "Every key and setting in openhome.env." },
+  { slug: "devices", title: "Connecting Devices", file: "docs/devices.md", blurb: "Discover & onboard lights, speakers, sensors — Matter/ESPHome/Zigbee." },
+  { slug: "voice", title: "Voice Guide", file: "docs/voice.md", blurb: "\"Hey Jarvis\" — the full command catalog." },
+  { slug: "app-guide", title: "The App", file: "docs/app-guide.md", blurb: "Every tab in the dashboard and mobile app." },
+  { slug: "scenes", title: "Scenes & Routines", file: "docs/scenes.md", blurb: "Time-of-day scenes — configure light + music + briefing." },
+  { slug: "cooking", title: "Cooking Agent", file: "docs/cooking.md", blurb: "Recipe toolkit + guided cooking mode with timers & history." },
+  { slug: "profile", title: "Your Profile", file: "docs/profile.md", blurb: "The intake form — what the home knows about you." },
+  { slug: "briefings", title: "Daily Briefings", file: "docs/briefings.md", blurb: "Custom morning/evening reports, personalized and spoken." },
+  { slug: "ring", title: "Ring Control", file: "docs/ring.md", blurb: "A wearable trigger — press to run scenes, toggle lights, or wake the assistant." },
+  { slug: "updating", title: "Updating", file: "docs/updating.md", blurb: "Keep the hub current; rollback; deploy your own changes." },
+  { slug: "cli", title: "CLI Reference", file: "docs/cli.md", blurb: "The openhome command and systemd service management." },
+  { slug: "troubleshooting", title: "Troubleshooting", file: "docs/troubleshooting.md", blurb: "Real fixes: OOM, SD corruption, beep-bleed, offline devices, FAQ." },
+  { slug: "security", title: "Security & Privacy", file: "docs/security.md", blurb: "Local-first, the access gate, keys, and voice privacy." },
+  { slug: "api-reference", title: "API Reference", file: "docs/api-reference.md", blurb: "The hub's HTTP+JSON API endpoints." },
+  { slug: "architecture", title: "Architecture", file: "docs/architecture/README.md", blurb: "As-built architecture: hub, devices, voice & agent, cloud & apps." },
+  { slug: "standardization", title: "Standardization Audit", file: "docs/architecture/STANDARDIZATION.md", blurb: "Production-readiness gaps and the prioritized plan." },
 ];
 
 /** Sidebar grouping — organizes the doc index into sections. */
 const DOC_GROUPS: { name: string; slugs: string[] }[] = [
-  { name: "Product", slugs: ["readme", "business", "roadmap", "brand", "concepts"] },
-  { name: "Hardware", slugs: ["hardware", "build", "pod-mesh", "run-hub", "loadout"] },
-  { name: "Engineering", slugs: ["architecture", "sound", "contributing"] },
+  { name: "Get Started", slugs: ["quickstart", "installation", "configuration", "devices"] },
+  { name: "Using openhome", slugs: ["voice", "app-guide", "scenes", "cooking", "profile", "briefings", "ring"] },
+  { name: "Operations", slugs: ["updating", "cli", "troubleshooting", "security"] },
+  { name: "Reference", slugs: ["api-reference", "architecture", "standardization"] },
 ];
 
 /** The single app top bar, shared by every screen. */
@@ -44,6 +50,8 @@ const APPBAR: [string, string, string][] = [
   ["/lights", "Lights", "lights"],
   ["/speakers", "Speakers", "speakers"],
   ["/climate", "Climate", "climate"],
+  ["/cooking", "Cook", "cook"],
+  ["/profile", "You", "you"],
   ["/docs", "Docs", "docs"],
 ];
 function appNav(active: string): string {

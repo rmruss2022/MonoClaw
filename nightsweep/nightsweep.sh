@@ -92,7 +92,20 @@ FORBIDDEN even so: deleting user data or whole files, editing secrets/.env, DB-d
 Write the report to $PLAN using the Write tool, then stop. Context:
 ---
 $(cat "$CTX")"
-  claude -p "$prompt" --allowedTools "Read Grep Glob Bash Write" >/dev/null 2>&1 || true
+  # Retry transient CLI failures and CAPTURE claude's output (the old code sent it
+  # to /dev/null, so when the plan gate started failing there was nothing to inspect).
+  local clog="$WORK/plan-claude-$DATE.log"
+  local attempt ec
+  for attempt in 1 2 3; do
+    if claude -p "$prompt" --allowedTools "Read Grep Glob Bash Write" </dev/null >"$clog" 2>&1; then ec=0; else ec=$?; fi
+    if [ -s "$PLAN" ] && grep -q '## Changes' "$PLAN" && grep -q '## Suggestions for tomorrow' "$PLAN"; then
+      [ "$attempt" -gt 1 ] && echo "   plan: claude succeeded on attempt $attempt"
+      break
+    fi
+    echo "   plan: attempt $attempt did not produce a valid report (claude exit=$ec); claude output tail:"
+    tail -c 600 "$clog" | sed 's/^/     | /'
+    [ "$attempt" -lt 3 ] && sleep 30
+  done
   [ -s "$PLAN" ] && grep -q '## Changes' "$PLAN" && grep -q '## Suggestions for tomorrow' "$PLAN"
 }
 
@@ -148,7 +161,7 @@ PY
 )
   if [ "$changes" = "[]" ] || [ -z "$changes" ]; then echo "   nothing to implement"; : > "$SWEEP_SHA_FILE"; return 0; fi
   claude -p "In repo $ROOT, implement ONLY these changes exactly, keep each minimal. When done, run 'git add' on ONLY the files you changed, then STOP. Do NOT commit, push, deploy, restart services, run railway, or touch secrets/.env. Changes JSON: $changes" \
-    --allowedTools "Read Grep Glob Edit Write Bash" >/dev/null 2>&1 || true
+    --allowedTools "Read Grep Glob Edit Write Bash" </dev/null >"$WORK/implement-claude-$DATE.log" 2>&1 || true
   if [ -z "$(git -C "$ROOT" diff --cached --name-only)" ]; then echo "   no staged changes"; : > "$SWEEP_SHA_FILE"; return 0; fi
   if ! doctor_changes; then
     echo "   DOCTOR failed — reverting the sweep's edits";
