@@ -42,7 +42,7 @@
 - **Exposed Tokens:**
   - Telegram Bot Token: `8450341551:AAGgm2Dz86fTqmW9FbI7X1kMmbwuhsuazQI`
   - Discord Token: `MTQ2OTUyNzU2NzY5NzcxMTEzNA.GlG1Ge...`
-  - Brave Search API: `BSAtmKz07ou7qHHw_h7D5JhrZdMrjQq`
+  - Brave Search API: `[REDACTED — rotated 2026-12-02]`
   - Gateway auth token: `dab4590ec82b21404c36ca9b6ce82438...`
   - Hook tokens: Multiple webhook tokens exposed
 - **Impact:** Full bot takeover, message spoofing, unauthorized access

@@ -337,7 +337,7 @@ const SCAN_SOURCES = [
 ]
 
 async function scrapeFirecrawl(url, formats = ['markdown']) {
-  const apiKey = process.env.FIRECRAWL_API_KEY || 'fc-d05203b38ae149b68feead94856fb92d'
+  const apiKey = process.env.FIRECRAWL_API_KEY
   const resp = await fetch('https://api.firecrawl.dev/v1/scrape', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -711,7 +711,7 @@ const server = http.createServer((req, res) => {
           res.end(JSON.stringify({ error: 'url required' }));
           return;
         }
-        const apiKey = process.env.FIRECRAWL_API_KEY || 'fc-d05203b38ae149b68feead94856fb92d';
+        const apiKey = process.env.FIRECRAWL_API_KEY;
 
         // Use Firecrawl v1 scrape with structured extract
         const fcResp = await fetch('https://api.firecrawl.dev/v1/scrape', {
