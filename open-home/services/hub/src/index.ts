@@ -22,6 +22,8 @@ import * as audio from "./audio.ts";
 import * as spotify from "./spotify.ts";
 import * as recipes from "./recipes.ts";
 import * as cooking from "./cooking.ts";
+import * as profile from "./profile.ts";
+import * as briefings from "./briefings.ts";
 import * as curator from "./curator.ts";
 import * as speakerService from "./speakerService.ts";
 import * as localAudio from "./localAudio.ts";
@@ -36,8 +38,9 @@ import * as climate from "./climate.ts";
 import * as localClimate from "./localClimate.ts";
 import * as devEmulator from "./devEmulator.ts";
 import * as auth from "./auth.ts";
+import * as ring from "./ring.ts";
 
-const PORT = Number(process.env.OPEN_HOME_PORT ?? 4700);
+const PORT = Number(process.env.OPEN_HOME_PORT ?? process.env.PORT ?? 4700);
 // The account/identity service. The hub proxies email+password sign-in to it so
 // home.bedrock.casa is the ONE site — the cloud stays an invisible backend.
 const CLOUD_URL = process.env.OPEN_HOME_CLOUD_URL || "https://openhome-cloud-production.up.railway.app";
@@ -56,6 +59,7 @@ const LIGHTS = new URL("../../../apps/app/lights.html", import.meta.url);
 const SETUP = new URL("../../../apps/app/setup.html", import.meta.url);
 const CLIMATE = new URL("../../../apps/app/climate.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
+const PROFILE = new URL("../../../apps/app/profile.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
 
 function numParam(v: string | null, min: number, max: number): number | undefined { if (v == null || v === "") return undefined; const n = Number(v); if (!Number.isFinite(n)) return undefined; return Math.min(max, Math.max(min, Math.round(n))); }
@@ -128,6 +132,12 @@ function json(res: import("node:http").ServerResponse, body: unknown, code = 200
   res.statusCode = code;
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(body));
+}
+function parseObjectBody(body: string): Record<string, unknown> | null {
+  try {
+    const v = JSON.parse(body || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch { return null; }
 }
 
 const handler = async (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => {
@@ -591,6 +601,60 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     return;
   }
 
+  // ---- Ring control (wearable trigger) ----------------------------------
+  if (url === "/ring" || url === "/ring/state") {
+    json(res, ring.state());
+    return;
+  }
+  if (url === "/ring/press" && req.method === "POST") {
+    const body = await readBody(req);
+    let button = "";
+    try { button = String(JSON.parse(body || "{}").button ?? ""); } catch {}
+    const r = await ring.press(button, "api");
+    json(res, r, r.ok ? 200 : 400);
+    return;
+  }
+  if (url === "/ring/config" && req.method === "POST") {
+    const body = await readBody(req);
+    const patch = parseObjectBody(body);
+    if (!patch) { json(res, { error: "invalid_body" }, 400); return; }
+    const cfg = ring.update(patch);
+    // (Re)start BLE if it was just enabled.
+    if (patch.enabled) ring.startBle().catch(() => {});
+    json(res, { ok: true, config: { enabled: cfg.enabled, deviceName: cfg.deviceName, deviceId: cfg.deviceId, mappings: cfg.mappings } });
+    return;
+  }
+  if (url === "/ring/learn" && req.method === "POST") {
+    const body = await readBody(req);
+    let button = "";
+    try { button = String(JSON.parse(body || "{}").button ?? ""); } catch {}
+    json(res, ring.learn(button));
+    return;
+  }
+  if (url === "/ring/scan" && req.method === "POST") {
+    json(res, await ring.scan(6));
+    return;
+  }
+  if (url === "/ring/forget" && req.method === "POST") {
+    ring.forget();
+    json(res, { ok: true });
+    return;
+  }
+  if (url.startsWith("/ring/logs")) {
+    const q = new URL(req.url ?? "/", "http://x").searchParams;
+    const limit = numParam(q.get("limit"), 1, 400) ?? 200;
+    const entries = ring.logs(limit);
+    // `?format=text` returns a plain, human-readable tail for quick eyeballing.
+    if (q.get("format") === "text") {
+      const body = entries.map((e) => `${new Date(e.ts).toISOString()} ${e.level.toUpperCase().padEnd(5)} ${e.msg}`).join("\n") + "\n";
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+      res.end(body);
+      return;
+    }
+    json(res, { ok: true, count: entries.length, entries });
+    return;
+  }
+
   // ---- Recipe toolkit (discovery & planning) ----
   if (url === "/cooking" || url === "/cooking.html") {
     try {
@@ -660,6 +724,52 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     if (!r.ok) { json(res, { error: "no_session" }, 409); return; }
     bus.publish({ type: url.endsWith("complete") ? "cooking.complete" : "cooking.abandon", ts: Date.now() });
     json(res, r); return;
+  }
+
+  // ---- User profile (intake) ----
+  if (url === "/profile" || url === "/profile.html") {
+    try {
+      const html = await readFile(PROFILE, "utf8");
+      res.statusCode = 200; res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch { json(res, { error: "profile_not_found" }, 500); }
+    return;
+  }
+  if (url === "/profile/data") { json(res, { profile: profile.get(), complete: profile.isComplete() }); return; }
+  if (url === "/profile/save" && req.method === "POST") {
+    const body = await readBody(req);
+    const patch = parseObjectBody(body);
+    if (!patch) { json(res, { error: "invalid_body" }, 400); return; }
+    const p = profile.update(patch as any);
+    bus.publish({ type: "profile.updated", ts: Date.now() });
+    json(res, { ok: true, profile: p }); return;
+  }
+  if (url === "/profile/reset" && req.method === "POST") { profile.reset(); json(res, { ok: true }); return; }
+
+  // ---- Custom briefings / daily reports ----
+  if (url === "/briefings") { json(res, { briefings: briefings.list() }); return; }
+  if (url === "/briefings/save" && req.method === "POST") {
+    const body = await readBody(req);
+    let input: any = {};
+    try { input = JSON.parse(body || "{}"); } catch {}
+    if (!input.name) { json(res, { error: "name_required" }, 400); return; }
+    json(res, { ok: true, briefing: briefings.upsert(input) }); return;
+  }
+  if (url === "/briefings/delete" && req.method === "POST") {
+    const body = await readBody(req); let bid = "";
+    try { bid = String(JSON.parse(body || "{}").id ?? ""); } catch {}
+    if (!bid) { json(res, { error: "id_required" }, 400); return; }
+    json(res, { ok: briefings.remove(bid) }); return;
+  }
+  if (url === "/briefings/run" && req.method === "POST") {
+    const body = await readBody(req); let b: briefings.Briefing | undefined;
+    try {
+      const p = JSON.parse(body || "{}");
+      b = p.id ? briefings.getBriefing(String(p.id)) : (p.timeOfDay ? briefings.forTimeOfDay(p.timeOfDay) : undefined);
+    } catch {}
+    if (!b) { json(res, { error: "briefing_not_found" }, 404); return; }
+    const out = await briefings.compose(b);
+    json(res, { ok: true, name: b.name, ...out }); return;
   }
 
   // ---- Speaker service / music ----
@@ -951,9 +1061,38 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   json(res, { error: "not_found", tryThese: ["/", "/health", "/devices", "/events/recent"] }, 404);
 };
 
+// ---- Ring control: wire actions to real home/voice functions -----------
+ring.wire({
+  scene: (id) => home.activateScene(id),
+  control: (action) => {
+    const r = home.control(action);
+    bus.publish({ type: `control.${action}`, ts: Date.now(), payload: { via: "ring", ...r } });
+    return r;
+  },
+  agent: async (text) => {
+    // Run a canned command through the best available agent, same as /agent.
+    if (voiceagent.enabled() && text.trim()) {
+      try { return await voiceagent.runAgent(text); } catch { /* fall through */ }
+    }
+    if (ai.aiEnabled()) {
+      try { const r = await ai.aiText(text); await ai.execute(r.actions); return r; } catch { /* fall through */ }
+    }
+    return home.respond(text);
+  },
+  // "Wake": publish a signal a room device / the app watches for to start listening.
+  wake: () => bus.publish({ type: "ring.wake", ts: Date.now(), payload: { via: "ring" } }),
+  publish: (type, payload) => bus.publish({ type, ts: Date.now(), payload }),
+  log: (msg) => console.log(`[ring] ${msg}`),
+});
+// Start BLE if the ring is enabled (no-ops cleanly without Bluetooth / noble).
+ring.startBle().then((r) => {
+  if (!r.ok && r.reason !== "disabled") console.log(`[ring] BLE not active: ${r.reason}`);
+}).catch(() => {});
+
 createServer(handler).listen(PORT, () => {
   console.log(`🏠 open-home hub listening on http://localhost:${PORT}`);
   console.log(`   agent     → ${ai.aiEnabled() ? ai.provider() + " (cloud opt-in)" : agent.modelLabel}`);
+  console.log(`   ring      → ${ring.config().enabled ? `enabled (${ring.config().deviceName || ring.config().deviceId || "unpinned"})` : "disabled — POST /ring/config to enable"}`);
 });
 
 // HTTPS with a self-signed cert so browsers grant microphone access for real voice.
