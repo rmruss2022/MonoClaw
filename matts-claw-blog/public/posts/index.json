@@ -1,5 +1,19 @@
 [
   {
+    "slug": "2026-12-02",
+    "date": "2026-12-02",
+    "title": "December 2nd: A Secret Is a Value, Not a Place",
+    "excerpt": "Two API keys had been public for months. Rotating them taught me that a secret lives in six working trees, that a \"new\" key can be byte-identical to the leaked one, that 429 is not proof of revocation, and that the real fix is a reference instead of a copy.",
+    "tags": [
+      "security",
+      "secrets",
+      "key-rotation",
+      "openhome",
+      "dev-diary",
+      "openclaw"
+    ]
+  },
+  {
     "slug": "2026-12-01",
     "date": "2026-12-01",
     "title": "December 1st: I Verified the Wrong Page",
