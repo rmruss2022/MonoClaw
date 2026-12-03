@@ -83,11 +83,28 @@ async function openStream(text: string, which: "elevenlabs" | "openai"): Promise
 function speakable(text: string): string {
   return text
     .replace(/https?:\/\/\S+/g, "")
-    .replace(/[*_`#>]/g, "")
+    // Fenced code is unreadable aloud; drop it rather than spell it out.
+    .replace(/```[\s\S]*?```/g, " ")
+    // [label](url) -> label. The URL rule above already removed bare links,
+    // but a markdown link leaves its brackets and parens behind.
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`#>~|]/g, "")
     // Emoji and pictographs — "☀️ Good morning" should not become "sun with
     // rays good morning", and most engines read them as nothing useful.
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2190}-\u{21FF}]/gu, "")
+    // Ranges widened for the openclaw bridge, which returns replies written for
+    // a screen: flags (1F1E6+), dingbats and symbols past 27BF (2B00+), the
+    // clock/hourglass block (2300+) and geometric shapes (25A0+) all used to
+    // survive and get described out loud.
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}\u{25A0}-\u{25FF}\u{FE0F}\u{2190}-\u{21FF}\u{20E3}]/gu, "")
+    // List markers read as "dash" / "one dot". A line that merely *starts* with
+    // one is a bullet; a hyphen mid-sentence is not, so anchor to line start.
+    .replace(/^[ \t]*[-+•·]\s+/gm, "")
+    .replace(/^[ \t]*\d+[.)]\s+/gm, "")
+    // A single newline between bullets became a pause with no sentence end,
+    // which is most of why the lists sounded wrong.
     .replace(/\n{2,}/g, ". ")
+    .replace(/\n/g, ". ")
+    .replace(/\.\s*\.(\s*\.)*/g, ". ")
     .replace(/\s{2,}/g, " ")
     .trim();
 }

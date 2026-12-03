@@ -145,6 +145,14 @@ Actions you can take (include any that apply):
   Examples: "next song"→next, "go back"→previous, "turn it up"→volume "up", "shuffle"→shuffle_on,
   "what's playing"→now_playing, "like this song"→like, "play my discover weekly"→play query "discover weekly".
 
+- {"type":"ask_openclaw","query":"<the question, rewritten so it stands alone>"}
+  OpenClaw is Matthew's coding agent on his own server. It knows every project,
+  repo, note and decision he has been working on. Use it for anything about HIS
+  work - projects, code, repos, deploys, what shipped, what is still broken.
+  It takes about half a minute, so put a short acknowledgement in "say" such as
+  "Let me ask OpenClaw" - the real answer is spoken when it arrives.
+  NOT for general knowledge or live facts: those are "web_search".
+
 Rules:
 - For anything needing current/live info (weather, news, sports, prices, movie times, opening hours, "today", facts you're unsure of), set "web_search" to a focused query and set "say" to "" — the home will search and ask you again with results.
 - You CAN search the live web. Never say you are unable to look something up: if you do not know it, set "web_search" instead. If results come back empty, say what you do know and that the search found nothing — not that you have no access.
@@ -182,6 +190,24 @@ How to talk to him:
 function run(cmd: string, args: string[], timeout = 8000): Promise<string> {
   return new Promise((resolve) => {
     execFile(cmd, args, { timeout, env: EXEC_ENV }, (err, stdout) => resolve(err ? "" : String(stdout || "")));
+  });
+}
+
+// Ask OpenClaw - Matthew's coding agent on the droplet - over SSH. The hub's key
+// there is pinned to a single forced command, so this cannot open a shell; it
+// writes the question on stdin and reads the reply on stdout. A turn runs ~30s,
+// far too long to hold a spoken reply open, so callers fire this and speak the
+// result when it lands.
+const OPENCLAW_SSH = process.env.OPENCLAW_SSH_HOST || "root@100.81.110.49";
+function askOpenclaw(question: string): Promise<string> {
+  return new Promise((resolve) => {
+    const child = execFile(
+      "ssh",
+      ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-T", OPENCLAW_SSH],
+      { timeout: 420000, env: EXEC_ENV, maxBuffer: 2 * 1024 * 1024 },
+      (err, stdout) => resolve(err ? "" : String(stdout || "").trim()),
+    );
+    child.stdin?.end(question);
   });
 }
 
@@ -761,6 +787,16 @@ async function execActions(actions: any[]): Promise<string[]> {
           done.push(r.lights
             ? `party on, ${r.lights} light${r.lights === 1 ? "" : "s"}${r.bpm ? ` at ${Math.round(r.bpm)} BPM` : ""}`
             : "no colour lights are online to party with");
+          break;
+        }
+        case "ask_openclaw": {
+          const q = String(a.query || "").trim();
+          if (!q) { done.push("no question for OpenClaw"); break; }
+          void (async () => {
+            const reply = await askOpenclaw(q);
+            await speech.speak(reply || "OpenClaw did not answer that one.").catch(() => {});
+          })();
+          done.push("asked OpenClaw");
           break;
         }
         case "lights": {
