@@ -30,6 +30,8 @@ Runs as the foreman-doctor.service systemd unit (sequential — one verification
 a time so heavy tsc runs + screenshots never pile up).
 """
 import base64, json, os, sqlite3, subprocess, sys, time, tempfile, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import oclaw_runs  # v12 subagent_runs reader (payload_json-aware)
 
 STATE_DB   = os.environ.get("OPENCLAW_STATE_DB", "/root/.openclaw/state/openclaw.sqlite")
 ROSTER     = os.environ.get("FOREMAN_ROSTER", "/root/MonoClaw/foreman/projects.json")
@@ -93,28 +95,20 @@ def _save(path, obj):
     os.replace(tmp, path)  # atomic
 
 
-def db_rows(where, params):
-    try:
-        con = sqlite3.connect(f"file:{STATE_DB}?mode=ro", uri=True, timeout=1.5)
-        rows = con.execute(
-            "SELECT run_id, label, workspace_dir, started_at, ended_at FROM subagent_runs "
-            + where, params).fetchall()
-        con.close()
-        return rows
-    except Exception as e:
-        log("state db read failed:", e)
-        return []
-
-
 def done_jobs():
-    """Finished runs within the window, newest first."""
-    cutoff = (time.time() - WINDOW_H * 3600) * 1000
-    return db_rows("WHERE ended_at IS NOT NULL AND ended_at >= ? ORDER BY ended_at DESC LIMIT 100", (cutoff,))
+    """Finished runs within the window, newest first.
+
+    OpenClaw v12 collapsed subagent_runs into run_id/created_at/payload_json;
+    oclaw_runs.read_runs() unpacks the blob back to flat dicts. Rows are dicts
+    now (were sqlite3.Row before), carrying run_id/label/workspace_dir/
+    started_at/ended_at plus task/result/status.
+    """
+    return oclaw_runs.done_jobs(WINDOW_H, limit=100)
 
 
 def running_jobs():
     """Currently-running runs (not ended)."""
-    return db_rows("WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 50", ())
+    return oclaw_runs.running_jobs(limit=50)
 
 
 # --------------------------------------------------------------- pipeline test

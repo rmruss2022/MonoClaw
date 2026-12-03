@@ -10,11 +10,20 @@ Env:
   PORTFOLIO_PORT   (default 18824)
   PORTFOLIO_BASE   optional mount path (default "" = root)
 """
-import os, json, sqlite3, time, threading, urllib.request
+import os, sys, json, sqlite3, time, threading, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # ---- Foreman: live subagent activity, read from OpenClaw's state DB ----
 STATE_DB = os.environ.get("OPENCLAW_STATE_DB", "/root/.openclaw/state/openclaw.sqlite")
+
+
+def _oclaw_runs():
+    """Lazy-load the shared v12 subagent_runs reader from foreman/."""
+    import importlib
+    foredir = os.path.dirname(ROSTER_PATH) if 'ROSTER_PATH' in globals() else "/root/MonoClaw/foreman"
+    if foredir not in sys.path:
+        sys.path.insert(0, foredir)
+    return importlib.import_module("oclaw_runs")
 ROSTER_PATH = os.environ.get("FOREMAN_ROSTER", "/root/MonoClaw/foreman/projects.json")
 _ROSTER_CACHE = {"mtime": 0, "by_slug": {}, "order": []}
 _FALLBACK_COLOR = "#94a3b8"
@@ -184,15 +193,11 @@ def _heartbeat():
 def foreman_data():
     """Snapshot of subagent runs from OpenClaw's state DB, newest first."""
     out = {"ts": int(time.time() * 1000), "jobs": [], "stats": {}}
+    # OpenClaw v12 (2026.12) collapsed subagent_runs to run_id/created_at/
+    # payload_json; oclaw_runs.read_runs() unpacks the blob back to the flat
+    # snake_case dict shape this loop expects (task/label/model/started_at/...).
     try:
-        con = sqlite3.connect(f"file:{STATE_DB}?mode=ro", uri=True, timeout=1.5)
-        con.row_factory = sqlite3.Row
-        rows = con.execute(
-            "SELECT run_id, child_session_key, requester_display_key, task, task_name, "
-            "label, model, workspace_dir, spawn_mode, created_at, started_at, ended_at, "
-            "ended_reason, outcome_json, frozen_result_text FROM subagent_runs "
-            "ORDER BY created_at DESC LIMIT 50").fetchall()
-        con.close()
+        rows = _oclaw_runs().read_runs(limit=50)
     except Exception as e:
         out["error"] = str(e)
         return out
