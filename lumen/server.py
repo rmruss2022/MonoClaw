@@ -11995,132 +11995,179 @@ def site_page():
 <meta name="description" content="__SUB__">
 <meta property="og:title" content="Realized — become who you’re meant to be">
 <meta property="og:description" content="__SUB__"><meta property="og:type" content="website">
-<meta name="theme-color" content="#0b0a12"><link rel="icon" href="/icon.svg">
+<meta name="theme-color" content="#08080a"><link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,340;0,9..144,400;1,9..144,340&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b0a12;--ink:#ece9f5;--mut:#b4acd0;--gold:#f5c977;--purp:#a855f7;--line:#2a2540}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:
- radial-gradient(1200px 700px at 50% -8%,rgba(168,85,247,.30),transparent 60%),
- radial-gradient(900px 600px at 85% 15%,rgba(245,201,119,.14),transparent 55%),var(--bg);
- color:var(--ink);font-family:ui-rounded,-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.6}
-.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
-header{position:sticky;top:0;z-index:9;backdrop-filter:blur(10px);background:rgba(11,10,18,.55);
- padding:14px 0;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
-.logo{font-weight:800;color:var(--gold);font-size:19px;display:flex;align-items:center;gap:8px}
-.logo img{width:26px;height:26px;border-radius:7px}
-.nav{display:flex;gap:18px;align-items:center}.nav a{color:var(--mut);text-decoration:none;font-size:14px;white-space:nowrap}
-.nav a:hover{color:var(--ink)}
-@media(max-width:620px){
- .nav{gap:12px}.nav a.navlink{display:none}
- .btn{padding:10px 16px;font-size:14px}.logo{font-size:17px}
-}
-.btn{display:inline-block;background:linear-gradient(90deg,var(--gold),var(--purp));color:#140f22;font-weight:800;
- text-decoration:none;padding:12px 22px;border-radius:999px;font-size:15px;box-shadow:0 10px 30px rgba(168,85,247,.35);transition:transform .15s}
-.btn:hover{transform:translateY(-2px)}.btn.lg{padding:15px 30px;font-size:16px}
-.hero{text-align:center;padding:60px 0 34px}
-.badge{display:inline-block;border:1px solid var(--line);background:rgba(22,19,38,.7);color:var(--mut);
- border-radius:999px;padding:5px 14px;font-size:12.5px;margin-bottom:20px}
-.hero h1{font-size:clamp(32px,6.5vw,60px);margin:0 0 16px;line-height:1.08;
- background:linear-gradient(90deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p{font-size:clamp(16px,2.6vw,21px);color:var(--mut);max-width:640px;margin:0 auto 28px}
-.orbit{width:96px;height:96px;margin:0 auto 10px;display:block;border-radius:24px;
- filter:drop-shadow(0 0 28px rgba(245,201,119,.6));animation:float 5s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(-10px)}}
-.sub2{color:var(--mut);font-size:13px;margin-top:14px}
-h2.sec{text-align:center;font-size:clamp(22px,4vw,32px);margin:60px 0 6px}
-.lead{text-align:center;color:var(--mut);max-width:560px;margin:0 auto 26px}
-.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
-.f{background:rgba(22,19,38,.7);border:1px solid var(--line);border-radius:18px;padding:22px}
-.fi{margin-bottom:12px}.fi img{width:68px;height:68px;border-radius:16px;object-fit:cover;
- border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.45)}
-.f h3{margin:0 0 6px;color:var(--gold);font-size:18px}.f p{margin:0;color:var(--mut);font-size:14.5px}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.step{background:rgba(22,19,38,.5);border:1px solid var(--line);border-radius:18px;padding:22px;position:relative}
-.sn{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--gold),var(--purp));
- color:#140f22;font-weight:800;display:grid;place-items:center;margin-bottom:10px}
-.step h4{margin:0 0 6px;font-size:16px}.step p{margin:0;color:var(--mut);font-size:14px}
-.quote{text-align:center;max-width:720px;margin:64px auto 0;font-size:clamp(20px,3.4vw,28px);line-height:1.4}
-.quote span{color:var(--gold)}.quote .by{display:block;color:var(--mut);font-size:14px;margin-top:14px}
-.faqs{max-width:720px;margin:14px auto 0}
-.faq{border:1px solid var(--line);border-radius:14px;padding:4px 16px;margin:10px 0;background:rgba(22,19,38,.5)}
-.faq summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:15px;list-style:none}
+:root{--ink:#08080a;--panel:#0b0b0e;--bone:#ece9e2;--bright:#f2efe8;--muted:#7b7971;
+ --hair:rgba(255,255,255,.12);--hair-soft:rgba(255,255,255,.07);
+ --serif:Fraunces,Georgia,'Times New Roman',serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
+ --sans:Inter,system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--ink);color:var(--bone);font-family:var(--sans);
+ font-size:17px;line-height:1.62;letter-spacing:.002em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+img{max-width:100%;display:block}
+.wrap{max-width:880px;margin:0 auto;padding:0 28px}
+/* ---- header / nav ---- */
+header{position:sticky;top:0;z-index:9;background:rgba(8,8,10,.86);backdrop-filter:blur(8px);
+ border-bottom:1px solid var(--hair)}
+.hd{max-width:880px;margin:0 auto;padding:18px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.logo{display:flex;align-items:center;gap:11px;color:var(--bone);text-decoration:none}
+.logo .glyph{color:var(--bone)}
+.logo b{font-family:var(--mono);font-weight:500;letter-spacing:.2em;font-size:14px;text-transform:uppercase}
+.nav{display:flex;gap:22px;align-items:center;font-family:var(--mono);font-size:12px;
+ letter-spacing:.16em;text-transform:uppercase}
+.nav a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:3px}
+.nav a:hover{color:var(--bone);border-color:rgba(255,255,255,.34)}
+.btn{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+ color:var(--bone);text-decoration:none;background:transparent;border:1px solid var(--hair);
+ padding:11px 20px;transition:background .15s,color .15s,border-color .15s}
+.btn:hover{background:var(--bone);color:var(--ink);border-color:var(--bone)}
+.btn.lg{padding:15px 28px;font-size:13px}
+@media(max-width:620px){.nav{gap:14px}.nav a.navlink{display:none}.hd{padding:16px 22px}
+ .wrap{padding:0 22px}.btn{padding:10px 15px}}
+/* ---- hero ---- */
+.hero{position:relative;margin:0 0 4px;border:1px solid var(--hair);overflow:hidden}
+.hero>img{width:100%;height:clamp(420px,66vw,560px);object-fit:cover;filter:grayscale(1) contrast(1.03)}
+.hero-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,.35),rgba(8,8,10,.66))}
+.hero-copy{position:absolute;inset:auto 0 0 0;padding:38px 36px 34px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
+.hero .eyebrow{color:#b9b6ae}
+.hero h1{font-family:var(--serif);font-weight:340;color:var(--bright);
+ font-size:clamp(34px,6.4vw,62px);line-height:1.03;letter-spacing:-.016em;margin:0 0 14px;max-width:16ch}
+.hero h1 em{font-style:italic}
+.hero-sub{color:#d2cfc7;font-size:17px;max-width:50ch;margin:0 0 26px}
+.hero-foot{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#88857f;margin-top:18px}
+/* ---- plates ---- */
+.plate{border-top:1px solid var(--hair);padding:58px 0 0;margin-top:58px}
+.plate h2{font-family:var(--serif);font-weight:340;color:var(--bright);
+ font-size:clamp(28px,4.4vw,40px);line-height:1.1;letter-spacing:-.012em;margin:0 0 16px;max-width:20ch}
+.lead{color:#d7d4cc;margin:0 0 30px;max-width:56ch}
+/* ---- the journal (anchor) ---- */
+.anchor{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;margin-top:46px}
+.anchor-art img{width:100%;border:1px solid var(--hair);filter:grayscale(1) contrast(1.03);display:block}
+.anchor-copy h2{margin:12px 0 14px}
+.anchor-copy>p{color:#d7d4cc;margin:0 0 20px}
+.alist{list-style:none;padding:0;margin:0 0 26px;display:flex;flex-direction:column}
+.alist li{color:#d7d4cc;font-size:15px;padding:13px 0 13px 20px;position:relative;border-top:1px solid var(--hair-soft);line-height:1.5}
+.alist li:first-child{border-top:0}
+.alist li:before{content:'';position:absolute;left:0;top:19px;width:7px;height:1px;background:var(--muted)}
+.anchor-cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0}
+.anchor-cta .price{font-family:var(--serif);font-weight:340;font-size:30px;color:var(--bright)}
+.anchor-cta input{flex:1;min-width:150px;background:var(--panel);border:1px solid var(--hair);
+ padding:12px 16px;color:var(--bone);font-size:14px;font-family:var(--mono);letter-spacing:.04em}
+.anchor-cta input::placeholder{color:#56544e;text-transform:uppercase;letter-spacing:.14em;font-size:11px}
+.anchor-cta input:focus{outline:none;border-color:rgba(255,255,255,.34)}
+.subnote{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#56544e;margin-top:16px;line-height:1.7}
+@media(max-width:720px){.anchor{grid-template-columns:1fr;gap:22px}}
+/* ---- steps ---- */
+.steps{border:1px solid var(--hair)}
+.step{display:grid;grid-template-columns:40px 1fr;column-gap:20px;row-gap:6px;padding:24px;
+ border-bottom:1px solid var(--hair-soft)}
+.step:last-child{border-bottom:0}
+.sn{grid-row:1 / span 2;font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--muted);padding-top:5px}
+.step h4{grid-column:2;align-self:end;font-family:var(--serif);font-weight:400;font-size:20px;color:var(--bright);margin:0;letter-spacing:-.006em}
+.step p{grid-column:2;align-self:start;margin:0;color:#a9a69f;font-size:14.5px;line-height:1.55}
+/* ---- features (framed grayscale rows) ---- */
+.feats{border:1px solid var(--hair)}
+.f{display:grid;grid-template-columns:96px 1fr;column-gap:22px;row-gap:7px;padding:24px;
+ border-bottom:1px solid var(--hair-soft);align-items:center}
+.f:last-child{border-bottom:0}
+.fi{grid-row:1 / span 2;align-self:center}
+.fi img{width:96px;height:96px;object-fit:cover;border:1px solid var(--hair);filter:grayscale(1) contrast(1.03)}
+.f h3{grid-column:2;align-self:end;margin:0;font-family:var(--serif);font-weight:400;color:var(--bright);font-size:21px;letter-spacing:-.006em}
+.f p{grid-column:2;align-self:start;margin:0;color:#a9a69f;font-size:14.5px;line-height:1.55}
+@media(max-width:560px){.f{grid-template-columns:68px 1fr;column-gap:16px}.fi img{width:68px;height:68px}}
+/* ---- quote ---- */
+.quote{border-top:1px solid var(--hair);margin-top:58px;padding:54px 0 0}
+.quote .q{font-family:var(--serif);font-weight:340;font-style:italic;font-size:clamp(22px,3.6vw,32px);
+ line-height:1.3;color:var(--bright);margin:0;max-width:30ch;letter-spacing:-.006em}
+.quote .q b{font-style:normal;font-weight:340;color:var(--bone)}
+.quote .by{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#56544e;margin-top:22px}
+/* ---- faq ---- */
+.faqs{border:1px solid var(--hair);margin-top:4px}
+.faq{border-bottom:1px solid var(--hair-soft);padding:0 22px}
+.faq:last-child{border-bottom:0}
+.faq summary{cursor:pointer;padding:20px 0;font-family:var(--serif);font-weight:400;font-size:18px;
+ color:var(--bone);list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;letter-spacing:-.004em}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:'+';float:right;color:var(--gold);font-size:20px}
-.faq[open] summary::after{content:'–'}.faq p{margin:0 0 14px;color:var(--mut);font-size:14.5px}
-.cta2{text-align:center;padding:70px 0 20px}.cta2 h2{font-size:clamp(24px,4vw,34px);margin:0 0 20px}
-footer{text-align:center;color:var(--mut);font-size:13px;padding:44px 0 64px;border-top:1px solid var(--line);margin-top:50px}
-footer a{color:var(--gold);text-decoration:none}
-.anchor{margin:30px 0 8px}
-.anchor-wrap{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;
- background:linear-gradient(160deg,rgba(245,201,119,.11),rgba(168,85,247,.09));border:1px solid var(--line);border-radius:26px;padding:28px}
-.anchor-art img{width:100%;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.5);border:1px solid var(--line);display:block}
-.abadge{display:inline-block;border:1px solid var(--line);background:rgba(22,19,38,.7);color:var(--gold);border-radius:999px;padding:5px 13px;font-size:12.5px;margin-bottom:12px}
-.anchor-copy h2{font-size:clamp(26px,4vw,38px);margin:0 0 12px;line-height:1.1;
- background:linear-gradient(90deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
-.anchor-copy>p{color:var(--mut);margin:0 0 16px;font-size:16px}
-.alist{list-style:none;padding:0;margin:0 0 20px;display:flex;flex-direction:column;gap:9px}
-.alist li{color:var(--ink);font-size:14.5px;padding-left:24px;position:relative}
-.alist li:before{content:'\2726';position:absolute;left:0;color:var(--gold)}
-.anchor-cta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
-.anchor-cta .price{font-size:26px;font-weight:800;color:var(--ink)}
-.anchor-cta input{flex:1;min-width:160px;background:rgba(11,10,18,.6);border:1px solid var(--line);
- border-radius:999px;padding:12px 18px;color:var(--ink);font-size:15px;font-family:inherit}
-.anchor-cta input:focus{outline:none;border-color:var(--gold)}
-@media(max-width:720px){.anchor-wrap{grid-template-columns:1fr;gap:20px;padding:20px}}
+.faq summary::after{content:'+';font-family:var(--mono);color:var(--muted);font-size:18px;font-weight:400}
+.faq[open] summary::after{content:'–'}
+.faq p{margin:0 0 20px;color:#a9a69f;font-size:14.5px;line-height:1.6;max-width:62ch}
+/* ---- final cta ---- */
+.cta2{border-top:1px solid var(--hair);margin-top:58px;padding:64px 0 0}
+.cta2 h2{font-family:var(--serif);font-weight:340;font-size:clamp(26px,4.4vw,40px);color:var(--bright);margin:0 0 26px;letter-spacing:-.012em;max-width:18ch}
+/* ---- footer ---- */
+footer{margin-top:84px;border-top:1px solid var(--hair);padding:22px 0 72px;
+ display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap;
+ font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#56544e}
+footer a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
+footer a:hover{color:var(--bone);border-color:rgba(255,255,255,.3)}
+footer .glyph{color:#56544e}
+footer .flinks{display:flex;gap:18px;flex-wrap:wrap}
 </style></head><body>
-<header class="wraphd"><div class="wrap" style="display:flex;justify-content:space-between;align-items:center;padding:0">
-<div class="logo"><img src="/icon.svg" alt="Realized"> Realized</div>
+<header><div class="hd">
+<a class="logo" href="/"><span class="glyph"><svg viewBox="0 0 48 42" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" width="24" height="21" aria-hidden="true"><path d="M13 40 V21 A11 11 0 0 1 35 21 V40"/><path d="M24 24.6 l1.35 3.15 3.15 1.35 -3.15 1.35 -1.35 3.15 -1.35 -3.15 -3.15 -1.35 3.15 -1.35Z" fill="currentColor" stroke="none"/></svg></span><b>Realized</b></a>
 <nav class="nav"><a class="navlink" href="#journal">The Journal</a><a class="navlink" href="#how">How it works</a><a class="navlink" href="#features">Features</a><a class="navlink" href="#faq">FAQ</a><a class="btn" href="__APP__">__CTA__</a></nav>
 </div></header>
 <div class="wrap">
-<section class="hero"><img class="orbit" src="/icon.svg" alt="Realized">
-<div class="badge">Now on the App Store</div>
-<h1>__H__</h1><p>__SUB__</p><a class="btn lg" href="__APP__">__CTA__</a>
-<div class="sub2">Free to start · Your journal stays private</div></section>
+<section class="hero">
+<img src="/art/home-hero.jpg" alt="" onerror="this.style.display='none'">
+<div class="hero-veil"></div>
+<div class="hero-copy">
+ <div class="eyebrow">Now on the App Store</div>
+ <h1>__H__</h1><p class="hero-sub">__SUB__</p>
+ <a class="btn lg" href="__APP__">__CTA__</a>
+ <div class="hero-foot">Free to start · Your journal stays private</div>
+</div></section>
 
 <section id="journal" class="anchor">
-<div class="anchor-wrap">
   <div class="anchor-art"><img src="/art/lumen-journal.png" alt="The Realized Journal" loading="lazy" onerror="this.closest('.anchor-art').style.display='none'"></div>
   <div class="anchor-copy">
-    <div class="abadge">★ The anchor · a companion you can hold</div>
+    <div class="eyebrow">The anchor · a companion you can hold</div>
     <h2>The Realized Journal</h2>
-    <p>The guided practice of the app, in your hands. The eight life pillars, the season you're in, and a year of evening prompts — printed on cream dot-grid paper, bound in a linen hardcover with a gold ribbon and gilded edges.</p>
+    <p>The guided practice of the app, in your hands. The eight life pillars, the season you're in, and a year of evening prompts — printed on cream dot-grid paper, bound in a linen hardcover with a ribbon and gilded edges.</p>
     <ul class="alist">
       <li>The 8 pillar lesson plans — the same guided chapters as in-app</li>
       <li>The Season program — name and tend the chapter you're living through</li>
       <li>A year of evening prompts, with open dot-grid pages to go deeper</li>
-      <li>Linen hardcover · gilded edges · gold ribbon · ships worldwide</li>
+      <li>Linen hardcover · gilded edges · ribbon · ships worldwide</li>
     </ul>
     <form id="wl" class="anchor-cta">
       <span class="price">$32</span>
       <input id="wlemail" type="email" placeholder="your@email.com" required>
       <button class="btn" type="submit">Reserve yours</button>
     </form>
-    <div class="sub2" id="wlmsg">Printed to order · reserve yours and we'll email you the moment it ships.</div>
+    <div class="subnote" id="wlmsg">Printed to order · reserve yours and we'll email you the moment it ships.</div>
   </div>
-</div></section>
+</section>
 
-<section id="how"><h2 class="sec">Three minutes a day</h2><p class="lead">A loop simple enough to keep, gratifying enough to miss.</p>
+<section id="how" class="plate"><div class="eyebrow">The loop</div><h2>Three minutes a day</h2><p class="lead">A loop simple enough to keep, gratifying enough to miss.</p>
 <div class="steps">__STEPS__</div></section>
 
-<section id="features"><h2 class="sec">Why it sticks</h2><p class="lead">Everything in Realized is built around one idea: make the practice something you look forward to.</p>
+<section id="features" class="plate"><div class="eyebrow">Why it sticks</div><h2>Built to look forward to</h2><p class="lead">Everything in Realized is built around one idea: make the practice something you look forward to.</p>
 <div class="feats">__FEATS__</div></section>
 
-<div class="quote">"Talk to <span>Marcus Aurelius</span> about your bad week — then watch your light spread across the map."
-<span class="by">— the one meditation app you won't quit on day 3</span></div>
+<section class="quote"><p class="q">Talk to <b>Marcus Aurelius</b> about your bad week — then watch your light spread across the map.</p>
+<span class="by">— the one meditation app you won't quit on day 3</span></section>
 
-<section id="faq"><h2 class="sec">Questions</h2><div class="faqs">__FAQS__</div></section>
+<section id="faq" class="plate"><div class="eyebrow">Questions</div><h2>Before you begin</h2><div class="faqs">__FAQS__</div></section>
 
-<section class="cta2"><h2>Start your streak tonight.</h2><a class="btn lg" href="__APP__">__CTA__</a></section>
+<section class="cta2"><h2>Start your practice tonight.</h2><a class="btn lg" href="__APP__">__CTA__</a></section>
+
+<footer>
+<span class="glyph"><svg viewBox="0 0 48 42" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" width="18" height="16" aria-hidden="true"><path d="M13 40 V21 A11 11 0 0 1 35 21 V40"/><path d="M24 24.6 l1.35 3.15 3.15 1.35 -3.15 1.35 -1.35 3.15 -1.35 -3.15 -3.15 -1.35 3.15 -1.35Z" fill="currentColor" stroke="none"/></svg></span>
+<span class="flinks"><a href="/privacy">Privacy</a><a href="__IG__">Instagram</a><a href="__APP__">App Store</a></span>
+<span>© 2026 Realized</span>
+</footer>
 </div>
-<footer>Realized · <a href="/privacy">Privacy</a> · <a href="__IG__">Instagram</a> · <a href="__APP__">App Store</a><br>© 2026 Realized. Light up the world.</footer>
 <script>
 (function(){var f=document.getElementById('wl');if(!f)return;
  f.addEventListener('submit',function(e){e.preventDefault();
   var em=(document.getElementById('wlemail').value||'').trim();var m=document.getElementById('wlmsg');
   fetch('/api/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em})})
    .then(function(r){return r.json();}).then(function(d){
-     if(d&&d.ok){f.style.display='none';m.textContent='✦ You are on the list — we will email you the moment it ships.';m.style.color='#f5c977';}
+     if(d&&d.ok){f.style.display='none';m.textContent='You are on the list — we will email you the moment it ships.';m.style.color='#f2efe8';}
      else{m.textContent=(d&&d.error)||'Something went wrong — please try again.';}
    }).catch(function(){m.textContent='Something went wrong — please try again.';});
  });})();
