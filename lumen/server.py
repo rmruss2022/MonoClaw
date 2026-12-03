@@ -11581,15 +11581,15 @@ MATERIALS = {
         "timing": "Launch Tue/Wed 12:01am PT, timed with the Apple featuring nomination. Rally the Telegram group in hour one.",
     },
     "website_copy": {
-        "hero_h": "Light up the world, one breath at a time.",
-        "hero_sub": "Realized turns meditation into a daily ritual you'll actually keep — a real Vedic reading each morning, guided voice journeys with the Stoics, and a world map you light up with a photo of every place you sit.",
+        "hero_h": "Become who you're meant to be.",
+        "hero_sub": "Realized is a daily practice of becoming — meditate, plan your life, and feel your highest self as already true. Raise your state each morning, then operate from there.",
         "cta": "Download on iOS",
         "features": [
-            {"t": "A reading written in the sky", "d": "Each day opens with a real Vedic reading — your rāśi and the Moon's nakshatra, grounded in classical Jyotish. Not vague horoscope filler."},
-            {"t": "Atlas", "d": "Photograph every place you meditate and build a photo streak. Travel somewhere new, collect the spot, and see where the world is sitting."},
-            {"t": "Talk to the Stoics", "d": "Short guided voice journeys with real guides. Tell Marcus Aurelius about your week; sit with an archetype for six minutes."},
-            {"t": "A streak worth keeping", "d": "Light, levels, and weekly leagues turn the habit into something you're scared to break — in the best way."},
-            {"t": "A journal that's yours", "d": "Prompts that land, entries that stay private. Share one to the community only if you choose to."},
+            {"t": "Practice", "d": "Guided meditation and a daily raise-your-state visualization. Sit, settle, and feel your highest self as already true before the day touches you."},
+            {"t": "Journeys", "d": "Guided paths through real traditions — the Stoics, Deities & Devotion, Foundations — lesson by lesson, in your own voice guide's company."},
+            {"t": "The Journal", "d": "Deep pillar work, today's Daily letter, and the Season you're in — name the chapter of life you're living and read it back as you grow."},
+            {"t": "Community", "d": "Read a letter from a real member, then sit alongside a worldwide practice. Share one of your own only if you choose to."},
+            {"t": "Leagues & Light", "d": "The habit made visible: earn Light, climb the levels, and rise through a weekly league of brightness tiers you'll want to keep."},
         ],
     },
 }
@@ -11961,12 +11961,12 @@ def site_page():
     w = MATERIALS["website_copy"]
     # brand icon set (real imagery, served from /art) in place of emoji
     feat_set = [
-        ("feat_vedic", "A reading written in the sky", "Each day opens with a real Vedic reading — your sidereal rāśi and the Moon's nakshatra, grounded in classical Jyotish. Add your birth time for your birth star and daśā."),
-        ("feat_pilgrimage", "Atlas", "Photograph every place you sit and build a photo streak. Travel somewhere new for bonus Light, collect the spot, and watch the world's places light up together."),
-        ("feat_stoic", "Walk with the Stoics", "Short guided voice journeys with real guides. Tell Marcus Aurelius about your week and actually be answered."),
-        ("feat_forge", "Meet The Forge", "For when you don't want to be soothed. The Forge replies direct and unsentimental — the obstacle is the way."),
-        ("feat_streak", "An unbreakable streak", "Light, levels, and weekly leagues turn the habit into a flame you're scared to let go out."),
-        ("feat_inward", "Go inward", "A private journal and shadow-work journeys. Sit with what's actually there — and come out a little more whole."),
+        ("feat_vedic", "Practice", "Guided meditation and a daily raise-your-state visualization. Sit, settle, and feel your highest self as already true — before the day touches you."),
+        ("feat_pilgrimage", "Journeys", "Guided paths through real traditions — the Stoics, Deities & Devotion, Foundations — lesson by lesson, in your own voice guide's company."),
+        ("feat_stoic", "The Journal", "Deep pillar work, today's Daily letter, and the Season you're in. Name the chapter of life you're living, walk it, and read it back as you grow."),
+        ("feat_forge", "The Forge", "For when you don't want to be soothed. A guide that replies direct and unsentimental — the obstacle is the way."),
+        ("feat_streak", "Leagues & Light", "The habit made visible: earn Light, climb the levels, and rise through a weekly league of brightness tiers you'll want to keep."),
+        ("feat_inward", "Community", "Read a letter from a real member, then sit alongside a worldwide practice. Your own stays private unless you choose to share it."),
     ]
     feats = "".join(
         f'<div class="f"><div class="fi"><img src="/art/{img}.png" alt="{t}" loading="lazy" '
@@ -11975,18 +11975,18 @@ def site_page():
     steps = "".join(
         f'<div class="step"><div class="sn">{i+1}</div><h4>{t}</h4><p>{d}</p></div>'
         for i, (t, d) in enumerate([
-            ("Open today's sky", "Start with your Vedic reading — your rāśi and the Moon's nakshatra — then pick a guided journey and sit for a few minutes."),
-            ("Light up a place", "Your session ignites your spot on a living world map. Snap a photo of where you sat and add it to your Atlas."),
-            ("Build the streak", "Earn Light, keep your photo streak, climb the weekly league, and journal what surfaced."),
+            ("See it", "Open with a short guided sit and a raise-your-state visualization. Picture your highest self clearly — the one who already has it."),
+            ("Feel it", "Pick a journey, write a letter in the Journal, or name the Season you're in. Settle into the state before you act from it."),
+            ("Become it", "Earn Light, climb the weekly league, and come back tomorrow. A ritual, not a content library — until the state is just who you are."),
         ]))
     faqs = "".join(
         f'<details class="faq"><summary>{q}</summary><p>{a}</p></details>'
         for q, a in [
-            ("Is Realized free?", "Yes — free to start. You can meditate, journal, build streaks, get your daily reading, and light up the map without paying."),
-            ("Is the Vedic reading real astrology?", "Yes. Your sign is your sidereal rāśi (Lahiri ayanāṁśa) and each day centers on the Moon's nakshatra, drawn from classical Jyotish — add your birth time for your birth star and Vimśottarī daśā."),
-            ("Do I have to share my location or photos?", "No. Location is optional and deliberately coarsened, and the photos of your meditation spots are yours — they only appear to others if you choose to share them."),
-            ("Is my journal private?", "Completely. Entries stay yours unless you explicitly choose to share one to the community feed."),
-            ("What makes it different?", "It's the one meditation app that opens with a real Vedic reading, turns every sit into a photo you collect on a world map, and gives you a streak you're actually scared to break."),
+            ("Is Realized free?", "Yes — free to start. You can practice, journal, walk journeys, and build your streak without paying."),
+            ("What actually is it?", "A daily practice of becoming. You meditate, plan your life, and rehearse your highest self — raising your state each morning so you can operate from there. A ritual, not a content library."),
+            ("Do I need to meditate before?", "No experience required. Realized guides you from the first sit — the practice meets you where you are and grows with you."),
+            ("Is my journal private?", "Completely. Deep, Daily, and Season entries stay yours unless you explicitly choose to share one to the community."),
+            ("What makes it different?", "Most apps hand you a library and wish you luck. Realized is one practice with one job: see your highest self, feel it, and become it — a little more each day."),
         ])
     ig_url = "https://instagram.com/" + IG_HANDLE.lstrip("@")
     return (r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -12115,7 +12115,7 @@ footer .flinks{display:flex;gap:18px;flex-wrap:wrap}
 <img src="/art/home-hero.jpg" alt="" onerror="this.style.display='none'">
 <div class="hero-veil"></div>
 <div class="hero-copy">
- <div class="eyebrow">Now on the App Store</div>
+ <div class="eyebrow">See it · Feel it · Become it</div>
  <h1>__H__</h1><p class="hero-sub">__SUB__</p>
  <a class="btn lg" href="__APP__">__CTA__</a>
  <div class="hero-foot">Free to start · Your journal stays private</div>
@@ -12126,11 +12126,11 @@ footer .flinks{display:flex;gap:18px;flex-wrap:wrap}
   <div class="anchor-copy">
     <div class="eyebrow">The anchor · a companion you can hold</div>
     <h2>The Realized Journal</h2>
-    <p>The guided practice of the app, in your hands. The eight life pillars, the season you're in, and a year of evening prompts — printed on cream dot-grid paper, bound in a linen hardcover with a ribbon and gilded edges.</p>
+    <p>The practice of becoming, in your hands. The eight life pillars, the Season you're in, and a year of evening letters — printed on cream dot-grid paper, bound in a linen hardcover with a ribbon and gilded edges.</p>
     <ul class="alist">
-      <li>The 8 pillar lesson plans — the same guided chapters as in-app</li>
-      <li>The Season program — name and tend the chapter you're living through</li>
-      <li>A year of evening prompts, with open dot-grid pages to go deeper</li>
+      <li>The 8 pillar lesson plans — the same deep work as in-app</li>
+      <li>The Season program — name and walk the chapter of life you're in</li>
+      <li>A year of evening letters, with open dot-grid pages to go deeper</li>
       <li>Linen hardcover · gilded edges · ribbon · ships worldwide</li>
     </ul>
     <form id="wl" class="anchor-cta">
@@ -12142,18 +12142,18 @@ footer .flinks{display:flex;gap:18px;flex-wrap:wrap}
   </div>
 </section>
 
-<section id="how" class="plate"><div class="eyebrow">The loop</div><h2>Three minutes a day</h2><p class="lead">A loop simple enough to keep, gratifying enough to miss.</p>
+<section id="how" class="plate"><div class="eyebrow">The practice of becoming</div><h2>See it. Feel it. Become it.</h2><p class="lead">A daily loop simple enough to keep, honest enough to change you.</p>
 <div class="steps">__STEPS__</div></section>
 
-<section id="features" class="plate"><div class="eyebrow">Why it sticks</div><h2>Built to look forward to</h2><p class="lead">Everything in Realized is built around one idea: make the practice something you look forward to.</p>
+<section id="features" class="plate"><div class="eyebrow">What Realized is</div><h2>One practice, not a library</h2><p class="lead">Every part points at one thing: see your highest self, feel it, and become it — a little more each day.</p>
 <div class="feats">__FEATS__</div></section>
 
-<section class="quote"><p class="q">Talk to <b>Marcus Aurelius</b> about your bad week — then watch your light spread across the map.</p>
-<span class="by">— the one meditation app you won't quit on day 3</span></section>
+<section class="quote"><p class="q">You are <b>freer</b> than you were told. Raise your state — and operate from there.</p>
+<span class="by">— see it, feel it, become it</span></section>
 
 <section id="faq" class="plate"><div class="eyebrow">Questions</div><h2>Before you begin</h2><div class="faqs">__FAQS__</div></section>
 
-<section class="cta2"><h2>Start your practice tonight.</h2><a class="btn lg" href="__APP__">__CTA__</a></section>
+<section class="cta2"><h2>Begin · raise your state.</h2><a class="btn lg" href="__APP__">__CTA__</a></section>
 
 <footer>
 <span class="glyph"><svg viewBox="0 0 48 42" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" width="18" height="16" aria-hidden="true"><path d="M13 40 V21 A11 11 0 0 1 35 21 V40"/><path d="M24 24.6 l1.35 3.15 3.15 1.35 -3.15 1.35 -1.35 3.15 -1.35 -3.15 -3.15 -1.35 3.15 -1.35Z" fill="currentColor" stroke="none"/></svg></span>
