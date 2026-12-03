@@ -46,6 +46,15 @@ export const RING_NOTIFY = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 const CMD_RAW_SENSOR = 0xa1;
 const SUB_POLL_ONCE = 0x03;    // one snapshot, PPG untouched, LEDs stay OFF
 const SUB_DISABLE_RAW = 0x02;  // stop the raw block on the way out
+/**
+ * Full stop. `a1 02` halts the stream but leaves the firmware's "raw mode on"
+ * byte SET, and in that state an abrupt link loss can leave the ring neither
+ * advertising nor accepting connections until it touches its charger. That is
+ * the "ring vanished and a scan finds nothing" failure, observed 2026-12-03
+ * for 21 minutes. `a1 05` is the only command that clears the byte (the
+ * charger also clears it), so teardown must send it after `a1 02`.
+ */
+const SUB_FULL_STOP = 0x05;
 const CMD_BATTERY = 0x03;
 const ACCEL_SUBTYPE = 0x03;
 
@@ -425,6 +434,9 @@ export class RingLink {
     try {
       // Turn the raw block off explicitly, or the LEDs can be left on.
       await this.write(buildPacket(CMD_RAW_SENSOR, [SUB_DISABLE_RAW]));
+      // Then clear "raw mode on", or the next dropped link strands the ring
+      // off-air until it is charged. Ordered 02 then 05, matching the stock app.
+      await this.write(buildPacket(CMD_RAW_SENSOR, [SUB_FULL_STOP]));
     } catch {
       /* already gone */
     }

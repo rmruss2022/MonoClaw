@@ -33,16 +33,35 @@ from gestures import COUNTS_PER_G, Config, Engine, Gesture, Sample  # noqa: E402
 HUB = os.environ.get("OPEN_HOME_URL", "http://127.0.0.1:4700").rstrip("/")
 PASSWORD = os.environ.get("OPEN_HOME_PASSWORD", "")
 RING_ADDRESS = os.environ.get("RING_ADDRESS", "")
-RING_NAME = os.environ.get("RING_NAME", "R0")
+# "COLMI Ring 2" is not "R02": the Ring 2 (hardware RT12CR2_V1.0) advertises the
+# name "COLMI Ring 2", which contains no "R0" at all, so the old default hint
+# silently matched nothing. Verified 2026-12-03: the ring advertised as
+# 'COLMI Ring 2' at -46 dBm and this scan reported "no ring found".
+RING_NAME = os.environ.get("RING_NAME", "ring")
+# Which radio. hci0 is the Pi's built-in, which is busy streaming A2DP to the
+# speaker; one radio cannot do that and BLE GATT without starving one of them.
+# hci1 is the USB dongle, dedicated to the ring -- same choice measure.py makes.
+# This module previously ignored the adapter entirely and always used hci0.
+RING_ADAPTER = os.environ.get("RING_ADAPTER", "hci1")
+_BLUEZ = {"adapter": RING_ADAPTER}
 
 # Protocol, from the audit (see AUDIT.md). These are the constants that matter
 # and the reason the LEDs stay off.
 SERVICE_UUID = "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e"
+# What it actually ADVERTISES is the short 16-bit id, not the 128-bit UART
+# service, so matching only on SERVICE_UUID never fires during a scan.
+ADV_SERVICE_UUID = "0000fee7-0000-1000-8000-00805f9b34fb"
 RX_CHAR = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   # we write here
 TX_CHAR = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   # we subscribe here
 CMD_RAW_SENSOR = 0xA1
 SUB_POLL_ONCE = 0x03      # one snapshot, PPG untouched, LEDs stay OFF
 SUB_DISABLE_RAW = 0x02    # stop the raw block (and the LEDs) on the way out
+# Full stop. 0x02 halts the stream but leaves the firmware's "raw mode on" byte
+# SET, and in that state an abrupt link loss leaves the ring neither advertising
+# nor accepting connections until it touches its charger -- the "ring vanished
+# and a scan finds nothing" failure seen for 21 minutes on 2026-12-03. Only
+# 0x05 (or the charger) clears the byte, so teardown sends 02 then 05.
+SUB_FULL_STOP = 0x05
 ACCEL_SUBTYPE = 0x03      # notifications whose data[1] is this carry accel
 
 
@@ -116,13 +135,13 @@ class Hub:
 
 
 def send_gesture(hub: Hub, g: Gesture) -> None:
-    body: dict = {"kind": g.kind}
-    if g.value is not None:
-        body["value"] = g.value
-    r = hub.post("/ring/gesture", body)
+    # `value` carried the roll angle for music mode, which was removed in
+    # e3ef2e8. The field was never on Gesture (kind, at, orientation), so this
+    # raised AttributeError on the FIRST gesture and the bridge could not
+    # deliver a single one. Caught 2026-12-03 by `--simulate double_tap`.
+    r = hub.post("/ring/gesture", {"kind": g.kind})
     did = (r or {}).get("did", "no response from the hub")
-    extra = f" ({g.value:+.0f}°)" if g.value is not None else ""
-    log(f"{g.kind}{extra} -> {did}")
+    log(f"{g.kind} -> {did}")
 
 
 # ------------------------------------------------------------- simulate ----
@@ -179,11 +198,13 @@ async def live(calibrate_only: bool = False) -> int:
     log(f"looking for the ring (name contains {RING_NAME!r})...")
     addr = RING_ADDRESS
     if not addr:
-        found = await BleakScanner.discover(timeout=10.0, return_adv=True)
+        found = await BleakScanner.discover(timeout=20.0, return_adv=True,
+                                            bluez=_BLUEZ)
         best = None
         for dev, adv in found.values():
             name = (adv.local_name or dev.name or "")
-            if SERVICE_UUID in [u.lower() for u in (adv.service_uuids or [])] \
+            uuids = [u.lower() for u in (adv.service_uuids or [])]
+            if SERVICE_UUID in uuids or ADV_SERVICE_UUID in uuids \
                or (RING_NAME and RING_NAME.lower() in name.lower()):
                 if best is None or (adv.rssi or -999) > best[1]:
                     best = (dev.address, adv.rssi)
@@ -194,12 +215,39 @@ async def live(calibrate_only: bool = False) -> int:
         addr, rssi = best
         log(f"found {addr} at {rssi} dBm")
 
+    # Prime BlueZ's service cache. The FIRST connect after the ring starts
+    # advertising reliably resolves ZERO services -- measure.py sees exactly
+    # this and only succeeds on its second attempt. Without priming, the real
+    # connect below finds no UART characteristics and the process exits, so
+    # systemd restarts and pays another 20s scan for the same failure. One
+    # throwaway connect populates the cache and the next one resolves.
+    from bleak import BleakClient as _BC
+    for attempt in range(1, 6):
+        try:
+            async with _BC(addr, timeout=25.0, bluez=_BLUEZ,
+                           services=[SERVICE_UUID]) as _c:
+                nsvc = len(list(_c.services))
+                resolved = (_c.services.get_characteristic(TX_CHAR) is not None
+                            and _c.services.get_characteristic(RX_CHAR) is not None)
+                log(f"prime {attempt}: {nsvc} service(s), "
+                    f"UART {'resolved' if resolved else 'not resolved'}")
+                if resolved:
+                    break
+        except Exception as e:
+            log(f"prime {attempt}: {type(e).__name__}: {str(e)[:70]}")
+        await asyncio.sleep(1.5)
+
     hub = Hub()
     hub.login()
     engine = Engine(lambda g: send_gesture(hub, g), Config())
     peak = {"mag": 0.0, "dev": 0.0}
 
-    async with BleakClient(addr, timeout=20.0) as c:
+    # Narrow service discovery to the UART service. Full discovery times out on
+    # the link supervision timeout and the connect dies inside get_services --
+    # measure.py documents this as "what finally made the link survive", and
+    # this module was reproducing the failure by not narrowing.
+    async with BleakClient(addr, timeout=25.0, bluez=_BLUEZ,
+                           services=[SERVICE_UUID]) as c:
         log("connected")
         got: list[tuple[float, float, float]] = []
 
@@ -208,13 +256,24 @@ async def live(calibrate_only: bool = False) -> int:
             if a:
                 got.append(a)
 
-        await c.start_notify(TX_CHAR, on_notify)
+        # Touch the service table before using it, then resolve the actual
+        # characteristic OBJECTS. Calling start_notify with a UUID string right
+        # after connect races bleak's resolution and fails with
+        # BleakCharacteristicNotFoundError -- measure.py already learned this.
+        svcs = list(c.services)
+        tx_char = c.services.get_characteristic(TX_CHAR)
+        rx_char = c.services.get_characteristic(RX_CHAR)
+        if tx_char is None or rx_char is None:
+            log(f"UART characteristics not resolved ({len(svcs)} service(s)) -- "
+                "retry; the first connect after advertising often resolves none")
+            return 3
+        await c.start_notify(tx_char, on_notify)
         request = build_packet(CMD_RAW_SENSOR, bytes([SUB_POLL_ONCE]))
         t0 = time.monotonic()
         n = 0
         try:
             while True:
-                await c.write_gatt_char(RX_CHAR, request, response=False)
+                await c.write_gatt_char(rx_char, request, response=False)
                 await asyncio.sleep(0.02)
                 while got:
                     x, y, z = got.pop(0)
@@ -243,9 +302,12 @@ async def live(calibrate_only: bool = False) -> int:
                     f"{peak['dev'] * 0.2:.0f}")
             try:
                 await c.write_gatt_char(
-                    RX_CHAR, build_packet(CMD_RAW_SENSOR, bytes([SUB_DISABLE_RAW])),
+                    rx_char, build_packet(CMD_RAW_SENSOR, bytes([SUB_DISABLE_RAW])),
                     response=False)
-                await c.stop_notify(TX_CHAR)
+                await c.write_gatt_char(
+                    rx_char, build_packet(CMD_RAW_SENSOR, bytes([SUB_FULL_STOP])),
+                    response=False)
+                await c.stop_notify(tx_char)
             except Exception:
                 pass
     return 0

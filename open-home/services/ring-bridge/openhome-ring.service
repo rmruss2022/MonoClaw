@@ -1,0 +1,41 @@
+[Unit]
+# Install to ~/.config/systemd/user/ on the hub, then:
+#   systemctl --user daemon-reload && systemctl --user enable --now openhome-ring
+#
+# ONE CENTRAL, ONE OWNER. A Colmi ring accepts a single BLE central and stops
+# advertising while connected, so the Pi and the phone cannot both have it --
+# whoever connects first wins and the other sees nothing. Before enabling this,
+# remove the ring from the phone's Bluetooth settings (the app's "forget" is not
+# enough: on 2026-12-03 the hub was still logging `[ring] state` from the phone
+# afterwards) and confirm the hub stops logging `[ring] state`. Running both
+# hosts at once wasted an afternoon.
+Description=openhome ring bridge (BLE gestures -> hub)
+After=bluetooth.target openhome-hub.service
+Wants=bluetooth.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/pi/openhome/repo/open-home/services/ring-bridge
+EnvironmentFile=/home/pi/.openhome/auth.env
+EnvironmentFile=/home/pi/.openhome/voice.env
+# hci0 is the built-in radio, busy streaming A2DP to the speaker; one radio
+# cannot do that and BLE GATT without starving one of them. hci1 is the USB
+# dongle, dedicated to the ring.
+Environment=RING_ADAPTER=hci1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/pi/openhome/repo/open-home/services/ring-bridge/.venv/bin/python ring_client.py
+# Deliberately NOT pinning RING_ADDRESS: with an address set, live() skips the
+# scan and connects straight to it, which fails instantly while the ring is not
+# advertising -- a 5s loop of fast failures. Scanning gives a 20s window per
+# attempt, so this behaves as a continuous scanner instead.
+#
+# An unpaired ring advertises only while it is ON ITS CHARGER, so the link has
+# to be claimed during a charger dip and then held. Restart=always keeps a
+# scanner running so that dip is all the user has to do.
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
