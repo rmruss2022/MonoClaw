@@ -18,6 +18,7 @@ BASE=/root/.openclaw/workspace
 TTS_DIR="$BASE/media/tts"
 SAVE_PY="$BASE/portal/save_report.py"
 LOG=/root/MonoClaw/portal/digest.log
+TITLE=$(python3 -I -c "import json;print(json.load(open('/root/.openclaw/workspace/portal/data/report_config.json'))['reports'][0].get('title','NYC Pulse'))" 2>/dev/null || echo 'NYC Pulse')
 DATE=$(date +%F)
 MP3="$TTS_DIR/digest-$DATE.mp3"
 VOICE="en-US-GuyNeural"
@@ -48,7 +49,7 @@ if [ -n "$PROMPT" ]; then
 else
   log "WARN: template prompt empty — using built-in fallback prompt"
 PROMPT=$(cat <<'EOF'
-You are composing Matthew's NYC Daily Digest for THIS MORNING. Use web search
+You are composing Matthew's $TITLE for THIS MORNING. Use web search
 for live, current data (today's real date, NYC). Keep it tight, skimmable, and
 friendly — a real morning briefing, not a wall of text.
 
@@ -74,17 +75,59 @@ one NYC thing. Plain prose a person would say out loud.
 Return ONLY the JSON object. No preamble.
 EOF
 )
+PROMPT=${PROMPT//\$TITLE/$TITLE}
+fi
+
+WX=$(python3 -I - <<'PY2' 2>>"$LOG"
+import json, urllib.request
+try:
+    u = ("https://api.open-meteo.com/v1/forecast?latitude=40.7128&longitude=-74.0060"
+         "&current=temperature_2m,apparent_temperature,precipitation,weather_code"
+         "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+         "&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=1")
+    d = json.load(urllib.request.urlopen(u, timeout=12))
+    c, dy = d["current"], d["daily"]
+    print(f'LIVE NYC WEATHER (Open-Meteo, use these exact numbers): '
+          f'current {round(c["temperature_2m"])}F (feels {round(c["apparent_temperature"])}F), '
+          f'high {round(dy["temperature_2m_max"][0])}F, low {round(dy["temperature_2m_min"][0])}F, '
+          f'precipitation chance {dy["precipitation_probability_max"][0]}%.')
+except Exception as e:
+    print("")
+PY2
+)
+if [ -n "$WX" ]; then
+  log "live weather: $WX"
+  PROMPT="$PROMPT
+
+$WX"
+else
+  log "WARN: live weather lookup failed; model will fall back to web search"
 fi
 
 log "calling claude CLI for briefing..."
-RAW=$(timeout 280 claude -p "$PROMPT" --allowedTools "WebSearch WebFetch" 2>>"$LOG")
-CLAUDE_EXIT=$?
+# Retry transient CLI failures (rate-limit / overload / startup contention show up
+# as an instant exit!=0). Capture claude's own stdout+stderr on each miss so the
+# real message is in the log instead of being discarded (the old code threw it away).
+CERR=$(mktemp)
+RAW=""; CLAUDE_EXIT=1
+for attempt in 1 2 3; do
+  RAW=$(timeout 280 claude -p "$PROMPT" --allowedTools "WebSearch WebFetch" </dev/null 2>"$CERR")
+  CLAUDE_EXIT=$?
+  if [ $CLAUDE_EXIT -eq 0 ] && [ -n "$RAW" ]; then
+    [ $attempt -gt 1 ] && log "claude CLI succeeded on attempt $attempt"
+    break
+  fi
+  log "WARN: claude attempt $attempt failed (exit=$CLAUDE_EXIT, empty=$([ -z "$RAW" ] && echo yes || echo no)) | stderr: $(tr '\n' ' ' <"$CERR" | head -c 500) | stdout head: $(printf '%s' "$RAW" | tr '\n' ' ' | head -c 500)"
+  [ $attempt -lt 3 ] && sleep 30
+done
 if [ $CLAUDE_EXIT -ne 0 ] || [ -z "$RAW" ]; then
-  log "ERROR: claude CLI failed (exit=$CLAUDE_EXIT, empty=$([ -z "$RAW" ] && echo yes || echo no))"
+  log "ERROR: claude CLI failed after 3 attempts (exit=$CLAUDE_EXIT, empty=$([ -z "$RAW" ] && echo yes || echo no))"
+  rm -f "$CERR"
   openclaw message send --channel telegram --target "$TARGET" \
-    -m "⚠️ NYC Daily Digest failed: the claude CLI generator errored (exit $CLAUDE_EXIT). Check /root/MonoClaw/portal/digest.log." >/dev/null 2>&1
+    -m "⚠️ $TITLE failed: the claude CLI generator errored (exit $CLAUDE_EXIT) after 3 tries. Check /root/MonoClaw/portal/digest.log." >/dev/null 2>&1
   exit 1
 fi
+rm -f "$CERR"
 
 # Parse the JSON claude returned (tolerate stray prose / code fences around it).
 PARSED=$(BRIEF_RAW="$RAW" python3 -I - "$TTS_DIR/.digest_tmp" <<'PY'
@@ -121,7 +164,7 @@ PY
 if [ "$PARSED" != "ok" ]; then
   log "ERROR: could not parse claude JSON output. Raw head: $(echo "$RAW" | head -c 300)"
   openclaw message send --channel telegram --target "$TARGET" \
-    -m "⚠️ NYC Daily Digest: generated text but couldn't parse it. Check /root/MonoClaw/portal/digest.log." >/dev/null 2>&1
+    -m "⚠️ $TITLE: generated text but couldn't parse it. Check /root/MonoClaw/portal/digest.log." >/dev/null 2>&1
   exit 1
 fi
 
@@ -139,7 +182,7 @@ else
 fi
 
 # Archive into the portal (links the fresh mp3 automatically).
-if python3 "$SAVE_PY" "NYC Daily Digest" <"$BRIEF_FILE" >>"$LOG" 2>&1; then
+if python3 "$SAVE_PY" "$TITLE" "$SPOKEN_FILE" <"$BRIEF_FILE" >>"$LOG" 2>&1; then
   log "report saved to portal"
 else
   log "WARN: save_report.py failed"
@@ -152,10 +195,22 @@ else
   log "ERROR: failed to deliver briefing text"
 fi
 if [ "$HAVE_MP3" = "1" ]; then
-  if openclaw message send --channel telegram --target "$TARGET" --media "$MP3" >>"$LOG" 2>&1; then
+  # The voice note is ~270 KB and uploading it regularly outruns the CLI's
+  # 10s gateway timeout ("GatewayTransportError: gateway timeout after
+  # 10000ms"), even though the same send succeeds on a second attempt. The
+  # text already went out, so this is worth retrying rather than dropping.
+  SENT=0
+  for attempt in 1 2 3; do
+    if openclaw message send --channel telegram --target "$TARGET" --media "$MP3" >>"$LOG" 2>&1; then
+      SENT=1; break
+    fi
+    log "voice note send attempt $attempt failed; retrying"
+    sleep 5
+  done
+  if [ "$SENT" = "1" ]; then
     log "voice note delivered"
   else
-    log "WARN: failed to deliver voice note"
+    log "WARN: failed to deliver voice note after 3 attempts"
   fi
 fi
 

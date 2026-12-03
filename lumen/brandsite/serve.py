@@ -9,8 +9,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         rel = p.lstrip("/")
         if not os.path.splitext(rel)[1] and not os.path.isdir(rel):
             cand = rel + ".html"
-            if os.path.exists(cand):
-                return os.path.join(os.getcwd(), cand)
+            full = os.path.realpath(os.path.join(os.getcwd(), cand))
+            if full.startswith(os.path.realpath(os.getcwd()) + os.sep) and os.path.exists(full):
+                return full
         return super().translate_path(path)
     def log_message(self, *a): pass
 socketserver.TCPServer.allow_reuse_address = True
