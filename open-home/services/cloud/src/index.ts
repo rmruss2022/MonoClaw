@@ -17,6 +17,7 @@ import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { resolve, sep } from "node:path";
 import { accounts, homes, sessions, type Account } from "./db.ts";
 import * as auth from "./auth.ts";
 import { signinPage } from "./pages.ts";
@@ -152,8 +153,12 @@ const MIME: Record<string, string> = {
   ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2",
 };
 function serveStatic(res: ServerResponse, urlPath: string): boolean {
-  const clean = urlPath.replace(/\.\.+/g, "").replace(/^\/+/, "");   // no path traversal
-  const full = PUBLIC_DIR + clean;
+  // Proper path-traversal protection folded in from main's codex hardening:
+  // decode, resolve against PUBLIC_DIR, and reject anything that escapes it.
+  let clean: string;
+  try { clean = decodeURIComponent(urlPath.split("?")[0]).replace(/^\/+/, ""); } catch { return false; }
+  const full = resolve(PUBLIC_DIR, clean);
+  if (full !== resolve(PUBLIC_DIR) && !full.startsWith(resolve(PUBLIC_DIR) + sep)) return false;   // no path traversal
   if (!existsSync(full)) return false;
   try {
     const body = readFileSync(full);
@@ -173,6 +178,19 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
   if (url === "/health") {
     json(res, { status: "ok", service: "openhome-cloud", homeTokens: auth.homeTokenConfigured() });
     return;
+  }
+
+  // One-step installer:  curl -fsSL https://openhome.studio/install | bash
+  // Served as plain text so it also reads cleanly in a browser before running.
+  if (url === "/install" || url === "/install.sh") {
+    const script = PUBLIC_DIR + "install.sh";
+    if (existsSync(script)) {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(readFileSync(script));
+      return;
+    }
   }
 
   if (url === "/api/signup" && method === "POST") return handleAuth(req, res, "signup");
@@ -227,6 +245,7 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
   // Marketing landing page at the root; its assets under /assets/.
   if (url === "/" && serveStatic(res, "/index.html")) return;
   if (url.startsWith("/assets/") && serveStatic(res, url)) return;
+
 
   // Sign-in web entry moved to /login (and /app).
   if (url === "/login" || url === "/app") {

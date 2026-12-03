@@ -35,6 +35,8 @@ const DEFAULTS: Record<string, SceneActions> = {
 
 const store = durableStore<Record<string, SceneActions>>(DATA_DIR, "scene-config.json", "scenes");
 let cfg: Record<string, SceneActions> = store.load({});
+// Seed any missing defaults and persist, so the configured scene is a real saved
+// record (not just an in-memory code default).
 {
   let changed = false;
   for (const [k, v] of Object.entries(DEFAULTS)) { if (!cfg[k]) { cfg[k] = v; changed = true; } }

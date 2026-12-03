@@ -22,6 +22,8 @@ import * as voiceagent from "./voiceagent.ts";
 import * as speech from "./speech.ts";
 import * as audio from "./audio.ts";
 import * as spotify from "./spotify.ts";
+import * as recipes from "./recipes.ts";
+import * as cooking from "./cooking.ts";
 import * as curator from "./curator.ts";
 import * as speakerService from "./speakerService.ts";
 import * as localAudio from "./localAudio.ts";
@@ -67,8 +69,10 @@ const SPEAKERS = new URL("../../../apps/app/speakers.html", import.meta.url);
 const LIGHTS = new URL("../../../apps/app/lights.html", import.meta.url);
 const SETUP = new URL("../../../apps/app/setup.html", import.meta.url);
 const CLIMATE = new URL("../../../apps/app/climate.html", import.meta.url);
+const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
 
+function numParam(v: string | null, min: number, max: number): number | undefined { if (v == null || v === "") return undefined; const n = Number(v); if (!Number.isFinite(n)) return undefined; return Math.min(max, Math.max(min, Math.round(n))); }
 function readBody(req: import("node:http").IncomingMessage): Promise<string> {
   return new Promise((resolve) => {
     let data = "";
@@ -81,6 +85,11 @@ function readBody(req: import("node:http").IncomingMessage): Promise<string> {
 const bus = new EventBus();
 const agent = new Agent(bus);
 void spotify.load(); // restore Spotify sign-in from disk if present
+
+// Cooking timers announce themselves on the bus when they finish.
+cooking.onTimerDone((t, s) => {
+  bus.publish({ type: "cooking.timer.done", ts: Date.now(), payload: { label: t.label, recipe: s.recipeTitle } });
+});
 
 // Heartbeat so the event feed isn't empty on first run.
 setInterval(() => {
@@ -680,7 +689,7 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     // Integrations are reported by PRESENCE ONLY. Never echo a credential.
     const keyed = (v?: string) => !!(v && v.trim());
     const spotifyConnected = (() => {
-      try { return !!spotify.currentProfile?.(); } catch { return false; }
+      try { return spotify.connected(); } catch { return false; }
     })();
 
     const conn = connectivity.status();
@@ -994,6 +1003,77 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     return;
   }
 
+  // ---- Recipe toolkit (discovery & planning) ----
+  if (url === "/cooking" || url === "/cooking.html") {
+    try {
+      const html = await readFile(COOKING, "utf8");
+      res.statusCode = 200; res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch { json(res, { error: "cooking_not_found" }, 500); }
+    return;
+  }
+  if (url === "/recipes") {
+    json(res, { recipes: recipes.listRecipes().map((r) => recipes.summary(r)) });
+    return;
+  }
+  if (url === "/recipes/suggest") {
+    const sp = new URL(req.url ?? "/", "http://x").searchParams;
+    const people = numParam(sp.get("people"), 1, 50);
+    const diet = (sp.get("diet") ?? "").split(",").map((d) => d.trim()).filter(Boolean);
+    const maxMinutes = numParam(sp.get("max"), 1, 1440);
+    const query = sp.get("q") ?? undefined;
+    const hits = recipes.suggest({ people, diet, maxMinutes, query, limit: 8 });
+    json(res, { recipes: hits.map((r) => recipes.summary(r, people)) });
+    return;
+  }
+  if (url.startsWith("/recipes/")) {
+    const sp = new URL(req.url ?? "/", "http://x").searchParams;
+    const servings = numParam(sp.get("servings"), 1, 50);
+    const idPart = decodeURIComponent(url.slice("/recipes/".length));
+    const r = recipes.getRecipe(idPart);
+    if (!r) { json(res, { error: "recipe_not_found", id: idPart }, 404); return; }
+    json(res, { recipe: recipes.detail(r, servings) });
+    return;
+  }
+
+  // ---- Cooking mode (guided session) ----
+  if (url === "/cooking/state") { json(res, { session: cooking.view() }); return; }
+  if (url === "/cooking/history") { json(res, { history: cooking.getHistory() }); return; }
+  if (url === "/cooking/stats") {
+    const rid = new URL(req.url ?? "/", "http://x").searchParams.get("recipeId") || undefined;
+    json(res, { stats: cooking.stats(rid) });
+    return;
+  }
+  if (url === "/cooking/start" && req.method === "POST") {
+    const body = await readBody(req);
+    let recipe = "", servings: number | undefined;
+    try { const p = JSON.parse(body || "{}"); recipe = String(p.recipeId ?? p.recipe ?? ""); if (p.servings) servings = Number(p.servings); } catch {}
+    const r = cooking.start(recipe, servings);
+    if (!r.ok) { json(res, { error: r.error }, 400); return; }
+    bus.publish({ type: "cooking.start", ts: Date.now(), payload: { recipe } });
+    json(res, r); return;
+  }
+  if ((url === "/cooking/next" || url === "/cooking/prev") && req.method === "POST") {
+    const r = url.endsWith("next") ? cooking.next() : cooking.prev();
+    json(res, r, r.ok ? 200 : 409); return;
+  }
+  if (url === "/cooking/goto" && req.method === "POST") {
+    const body = await readBody(req); let step = 1;
+    try { step = Math.trunc(Number(JSON.parse(body || "{}").step ?? 1)) || 1; } catch {}
+    { const r = cooking.goto(step); json(res, r, r.ok ? 200 : 409); return; }
+  }
+  if (url === "/cooking/timer" && req.method === "POST") {
+    const body = await readBody(req); let label: string | undefined, seconds: number | undefined;
+    try { const p = JSON.parse(body || "{}"); label = p.label; if (p.seconds) seconds = Number(p.seconds); } catch {}
+    { const r = cooking.addTimer(label, seconds); json(res, r, r.ok ? 200 : (r.error === "no_session" ? 409 : 400)); return; }
+  }
+  if ((url === "/cooking/complete" || url === "/cooking/abandon") && req.method === "POST") {
+    const r = url.endsWith("complete") ? cooking.complete() : cooking.abandon();
+    if (!r.ok) { json(res, { error: "no_session" }, 409); return; }
+    bus.publish({ type: url.endsWith("complete") ? "cooking.complete" : "cooking.abandon", ts: Date.now() });
+    json(res, r); return;
+  }
+
   // ---- Speaker service / music ----
   if (url === "/speakers") { json(res, { speakers: audio.listSpeakers(), zones: audio.listZones() }); return; }
   if (url === "/audio/state") { json(res, audio.state()); return; }
@@ -1130,6 +1210,7 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
     const cmd = String(p.cmd ?? "");
     let hint: string | undefined;
+    let commandOk = true;
     // Any real light change ends the party first (so "set the lights green" takes over),
     // except brightness (which can ride along) and the party command itself.
     if (party.isOn() && cmd !== "party" && cmd !== "brightness") party.stop(false, `light command "${cmd}"`);
@@ -1137,15 +1218,15 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     // running party being killed by one left nothing in the journal to find.
     console.log(`[lights] command ${cmd}${p.id ? ` id=${p.id}` : ""}${p.on != null ? ` on=${p.on}` : ""}${p.rgb ? ` rgb=${p.rgb.r},${p.rgb.g},${p.rgb.b}` : ""}`);
     switch (cmd) {
-      case "toggle": { const r = await lights.control(String(p.id), { on: !!p.on }); if (!r.ok) hint = r.reason; break; }
-      case "brightness": { const r = await lights.control(String(p.id), { brightness: Number(p.brightness) }); if (!r.ok) hint = r.reason; break; }
-      case "color": { const r = await lights.control(String(p.id), { rgb: p.rgb }); if (!r.ok) hint = r.reason; break; }
-      case "temp": { const r = await lights.control(String(p.id), { colorTempK: Number(p.colorTempK) }); if (!r.ok) hint = r.reason; break; }
+      case "toggle": { const r = await lights.control(String(p.id), { on: !!p.on }); commandOk = r.ok; if (!r.ok) hint = r.reason; break; }
+      case "brightness": { const r = await lights.control(String(p.id), { brightness: Number(p.brightness) }); commandOk = r.ok; if (!r.ok) hint = r.reason; break; }
+      case "color": { const r = await lights.control(String(p.id), { rgb: p.rgb }); commandOk = r.ok; if (!r.ok) hint = r.reason; break; }
+      case "temp": { const r = await lights.control(String(p.id), { colorTempK: Number(p.colorTempK) }); commandOk = r.ok; if (!r.ok) hint = r.reason; break; }
       case "light-room": { lights.setRoom(String(p.id), String(p.room ?? "—")); break; }
-      case "room-power": { const n = await lights.setRoomPower(String(p.room ?? ""), !!p.on); hint = `${p.on ? "On" : "Off"} · ${n} light${n === 1 ? "" : "s"}`; break; }
+      case "room-power": { const n = await lights.setRoomPower(String(p.room ?? ""), !!p.on); commandOk = n > 0; hint = `${p.on ? "On" : "Off"} · ${n} light${n === 1 ? "" : "s"}`; break; }
       case "party": {
         if (p.on === false) { party.stop(); hint = "Party over"; }
-        else { const r = await party.start(); hint = `Party on · ${r.lights} light${r.lights === 1 ? "" : "s"} @ ${Math.round(60000 / r.intervalMs)} fpm`; }
+        else { const r = await party.start(); commandOk = r.ok && r.lights > 0; hint = `Party on · ${r.lights} light${r.lights === 1 ? "" : "s"} @ ${Math.round(60000 / r.intervalMs)} fpm`; }
         break;
       }
       case "scene": { const s = home.activateScene(String(p.id)); hint = (s as any).name ? `${(s as any).name} scene` : undefined; break; }
@@ -1157,7 +1238,7 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       case "commission-light": { const r = await localLights.commission({ code: String(p.code ?? ""), name: p.name, room: p.room }); hint = r.ok ? `Paired ${r.light?.name}` : r.reason; break; }
       default: hint = "Unknown command";
     }
-    json(res, { ok: true, hint, state: lights.state() }); return;
+    json(res, { ok: commandOk, hint, state: lights.state() }); return;
   }
   if (url === "/audio/command" && req.method === "POST") {
     const body = await readBody(req);

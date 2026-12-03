@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Lumen — light up the world, one breath at a time.
+Realized — light up the world, one breath at a time.
 
 A gamified meditation app. Every session you complete adds a point of light to a
 living world map, earns you Light (XP), builds your streak, and moves you up the
@@ -97,6 +97,20 @@ def init_db():
     CREATE TABLE IF NOT EXISTS mod_blocks(
       blocker_id INTEGER, blocked_id INTEGER, created TEXT,
       UNIQUE(blocker_id, blocked_id));
+    CREATE TABLE IF NOT EXISTS letter_replies(
+      id INTEGER PRIMARY KEY, letter_id INTEGER, user_id INTEGER, text TEXT, created TEXT);
+    CREATE INDEX IF NOT EXISTS ix_letter_replies ON letter_replies(letter_id);
+    CREATE TABLE IF NOT EXISTS reply_reports(
+      id INTEGER PRIMARY KEY, reply_id INTEGER, reporter_id INTEGER, created TEXT,
+      UNIQUE(reply_id, reporter_id));
+    -- Season: the structured "season of life" the user fills out. One live doc per
+    -- user (JSON blob of stages/answers/viz), plus an archive of past seasons that
+    -- feeds the next season's retrospective.
+    CREATE TABLE IF NOT EXISTS season_doc(
+      user_id INTEGER PRIMARY KEY, data TEXT, started TEXT, updated TEXT);
+    CREATE TABLE IF NOT EXISTS season_archive(
+      id INTEGER PRIMARY KEY, user_id INTEGER, data TEXT, started TEXT, ended TEXT);
+    CREATE INDEX IF NOT EXISTS ix_season_archive ON season_archive(user_id);
     CREATE TABLE IF NOT EXISTS companions(
       id INTEGER PRIMARY KEY, user_id INTEGER, code TEXT,
       fed INTEGER DEFAULT 0, created TEXT,
@@ -130,6 +144,7 @@ def init_db():
                      ("sms_consent", "sms_consent INTEGER DEFAULT 0"),  # 1 = opted in to SMS notifications
                      ("sms_optout", "sms_optout INTEGER DEFAULT 0"),    # 1 = texted STOP / unsubscribed
                      ("last_journey", "last_journey TEXT"),         # track key of the most recently practiced journey
+                     ("sess_cutoff", "sess_cutoff INTEGER DEFAULT 0"),  # signed session tokens issued before this epoch are rejected (bumped on password reset)
                      ("onboarded_at", "onboarded_at TEXT")):        # when the user completed onboarding (NULL = not yet)
         if col not in cols:
             c.execute(f"ALTER TABLE users ADD COLUMN {ddl}")
@@ -147,7 +162,7 @@ def init_db():
     c.execute("""CREATE TABLE IF NOT EXISTS horoscopes(
       sign TEXT, day TEXT, text TEXT, theme TEXT, soundscape TEXT, created TEXT,
       PRIMARY KEY(sign, day))""")
-    # pre-launch waitlist for the physical Lumen Journal (the anchor product)
+    # pre-launch waitlist for the physical Realized Journal (the anchor product)
     c.execute("""CREATE TABLE IF NOT EXISTS journal_waitlist(
       email TEXT PRIMARY KEY, created TEXT)""")
     # lifecycle email log — one row per (user, dedupe_key); mirrors notif_log so the
@@ -231,26 +246,77 @@ def week_str(d=None):
 # auth (rolodex pattern: pbkdf2 + in-memory token sessions + cookie)
 # ---------------------------------------------------------------------------
 
-SESSIONS = {}  # token -> (email, expires_epoch)
-SESSION_TTL = 60 * 60 * 24 * 30
+SESSIONS = {}  # legacy in-memory fallback: token -> (email, expires_epoch)
+SESSION_TTL = 60 * 60 * 24 * 365  # 1 year — stay signed in until explicit logout
 
 def _hash_pw(pw, salt):
     return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200000).hex()
 
+def _session_secret():
+    """Stable HMAC secret that survives restarts/redeploys, so signed session
+    tokens stay valid across deploys (a redeploy must NOT log everyone out).
+    Prefers $LUMEN_SECRET; otherwise a random secret persisted on the data volume."""
+    s = os.environ.get("LUMEN_SECRET")
+    if s:
+        return s.encode()
+    p = os.path.join(DATA, ".session_secret")
+    try:
+        if os.path.exists(p):
+            data = open(p, "rb").read()
+            if data:
+                return data
+        sec = secrets.token_bytes(32)
+        with open(p, "wb") as f:
+            f.write(sec)
+        try:
+            os.chmod(p, 0o600)
+        except Exception:
+            pass
+        return sec
+    except Exception:
+        return b"lumen-static-fallback-secret-v1"
+
+_SECRET = _session_secret()
+
 def new_session(email):
-    tok = secrets.token_urlsafe(32)
-    SESSIONS[tok] = (email, time.time() + SESSION_TTL)
-    return tok
+    # Stateless signed token: carries its own (email|expiry|signature), so ANY
+    # process validates it with the shared secret — no in-memory store to lose on
+    # restart. This is why a redeploy previously logged everyone out.
+    exp = int(time.time()) + SESSION_TTL
+    msg = "%s|%d" % (email, exp)
+    sig = hmac.new(_SECRET, msg.encode(), hashlib.sha256).hexdigest()[:32]
+    return base64.urlsafe_b64encode(("%s|%s" % (msg, sig)).encode()).decode().rstrip("=")
 
 def session_email(tok):
+    if not tok:
+        return None
+    # Verify a stateless signed token (works across any process / after restart).
+    try:
+        pad = "=" * (-len(tok) % 4)
+        raw = base64.urlsafe_b64decode(tok + pad).decode()
+        email, exp, sig = raw.rsplit("|", 2)
+        if time.time() <= float(exp):
+            good = hmac.new(_SECRET, ("%s|%s" % (email, exp)).encode(),
+                            hashlib.sha256).hexdigest()[:32]
+            if hmac.compare_digest(good, sig):
+                return email
+    except Exception:
+        pass
+    # Legacy fallback for tokens minted before this change (best-effort).
     v = SESSIONS.get(tok)
-    if not v:
+    if v and v[1] > time.time():
+        return v[0]
+    return None
+
+def session_issued(tok):
+    """Issue epoch of a stateless signed token (exp - SESSION_TTL), or None for legacy/invalid tokens."""
+    try:
+        pad = "=" * (-len(tok) % 4)
+        raw = base64.urlsafe_b64decode(tok + pad).decode()
+        _email, exp, _sig = raw.rsplit("|", 2)
+        return int(float(exp)) - SESSION_TTL
+    except Exception:
         return None
-    email, exp = v
-    if time.time() > exp:
-        SESSIONS.pop(tok, None)
-        return None
-    return email
 
 # Catch obvious email typos at signup (a ".con" address can never receive mail).
 _TYPO_DOMAINS = {
@@ -282,8 +348,8 @@ def email_typo_fix(email):
 #   RESEND_API_KEY + MAIL_FROM            -> Resend (https, Railway-friendly)
 #   SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS + MAIL_FROM -> any SMTP provider
 # MAIL_FROM must be an address on a domain you've verified with the provider
-# (e.g. "Lumen <noreply@yourdomain>"). Returns True only if actually accepted.
-MAIL_FROM = os.environ.get("MAIL_FROM", "Lumen <onboarding@resend.dev>")
+# (e.g. "Realized <noreply@yourdomain>"). Returns True only if actually accepted.
+MAIL_FROM = os.environ.get("MAIL_FROM", "Realized <onboarding@resend.dev>")
 
 _PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")  # E.164
 
@@ -371,13 +437,13 @@ def send_email(to, subject, text, html=None):
 
 # (name, weekly_light_threshold, color, color2) — color2 is the gradient partner
 LEAGUES = [
-    ("Ember",     0,    "#ef4444", "#f97316"),
-    ("Spark",     50,   "#f97316", "#fbbf24"),
-    ("Glow",      150,  "#eab308", "#a3e635"),
-    ("Flare",     350,  "#22c55e", "#2dd4bf"),
-    ("Beacon",    700,  "#06b6d4", "#38bdf8"),
-    ("Nova",      1200, "#6366f1", "#818cf8"),
-    ("Supernova", 2000, "#d946ef", "#ec4899"),
+    ("Ember",     0,    "#8a867c", "#a39f93"),
+    ("Spark",     50,   "#9a968a", "#b3afa2"),
+    ("Glow",      150,  "#aaa699", "#c3bfb0"),
+    ("Flare",     350,  "#bab6a8", "#d2cebd"),
+    ("Beacon",    700,  "#c9c5b6", "#e0dccb"),
+    ("Nova",      1200, "#d8d4c4", "#ece8d6"),
+    ("Supernova", 2000, "#e8e3d2", "#fff8e6"),
 ]
 
 def league_for(weekly_light):
@@ -885,7 +951,7 @@ def personal_horoscope(c, u, day):
                    "lord quietly colour the reading.") % (
                    natal["janma"], natal["janma_deity"], natal["janma_shakti"], natal["maha"], natal["antar"])
     prompt = (
-        "You are a gentle, learned voice of Vedic astrology (Jyotish) inside Lumen, a meditation app. "
+        "You are a gentle, learned voice of Vedic astrology (Jyotish) inside Realized, a meditation app. "
         "Write today's short reading for someone whose rashi (Moon/sidereal sign) is %s (%s), ruled by "
         "the graha %s, of a %s, %s nature. Ground it in REAL Jyotish for today: the Moon transits the "
         "nakshatra %s (pada %d), whose presiding deity is %s, whose symbol is %s, and whose shakti "
@@ -1143,7 +1209,7 @@ def shop_for(c, u):
 PROMPTS = [
     "What are you carrying today that isn't yours to hold?",
     "Where did you feel most alive this week — and what were you doing?",
-    "What would you do today if you weren't afraid?",
+    "What is one small thing you did today that moved you toward the person you're becoming?",
     "What is one thing you can set down right now, even for an hour?",
     "Who deserves your gratitude today — and have you told them?",
     "What does your body need that your mind keeps overruling?",
@@ -1181,7 +1247,7 @@ def prompt_for_today():
 
 # ---- Life OS: pillars, focuses, and AI-generated daily prompts -------------
 
-# The eight life pillars of Lumen's deep journaling. The first six grew out of
+# The eight life pillars of Realized's deep journaling. The first six grew out of
 # Ora Health's taxonomy; Finances and Purpose round it into a full wheel of life.
 PILLARS = ["Family", "Relationships", "Career", "Finances",
            "Health", "Hobbies", "Inner Growth", "Purpose"]
@@ -1798,7 +1864,7 @@ def journal_reflect(prompt, text, kind="daily", pillar=None, place=None):
                "are in the arc without rushing them past it." % named)
     else:
         ctx = "This is a daily journal letter — a check-in with themselves."
-    p = ("You are the Keeper — a warm, grounded meditation companion inside Lumen. "
+    p = ("You are the Keeper — a warm, grounded meditation companion inside Realized. "
          "Someone just wrote this private journal entry"
          + (f' responding to the prompt “{prompt}”.' if prompt else ".") + " " + ctx +
          " Reflect back in 1-2 short sentences: name the feeling you hear, mirror one true "
@@ -1837,7 +1903,7 @@ def deep_exercise(c, u, pillar, chapter=None):
                          "AND pillar=? ORDER BY id DESC LIMIT 3", (u["id"], pillar)).fetchall()
         hist = "\n\n".join(f"[{(r['created'] or '')[:10]}] {(r['text'] or '')[:300]}" for r in prev)
         name = (u["name"] or "").split()[0] if u["name"] else ""
-        p = ("You are the Keeper inside Lumen, opening a deep journaling sitting on the "
+        p = ("You are the Keeper inside Realized, opening a deep journaling sitting on the "
              f"person's '{pillar}' pillar. Today's chapter is '{title}' ({invitation}). "
              "Write ONE warm, grounding opening line (max 22 words, second person, no emoji) "
              "that invites them into this chapter. "
@@ -1931,7 +1997,7 @@ def season_exercise(c, u):
         named = next((r["place"] for r in prev if r["place"]), "")
         hist = "\n\n".join(f"[{(r['created'] or '')[:10]}] {(r['text'] or '')[:300]}" for r in prev)
         name = (u["name"] or "").split()[0] if u["name"] else ""
-        p = ("You are the Keeper inside Lumen, opening a 'season of life' sitting — part of a "
+        p = ("You are the Keeper inside Realized, opening a 'season of life' sitting — part of a "
              f"guided arc. Today's chapter is '{title}' ({invitation}). Write ONE warm, grounding "
              "opening line (max 22 words, second person, no emoji) that invites them in. "
              + (f"Their name is {name}. " if name else "")
@@ -1952,7 +2018,7 @@ def journal_insights(rows):
     joined = "\n\n".join(
         f"[{(r['created'] or '')[:10]} · felt {r['mood'] or '—'}] {(r['text'] or '')[:400]}"
         for r in rows)
-    p = ("You are the Keeper inside Lumen. Below are a person's recent private journal letters, "
+    p = ("You are the Keeper inside Realized. Below are a person's recent private journal letters, "
          "newest first. Find the gentle throughline — do not advise or diagnose, just notice with "
          "warmth. Return ONLY JSON: {\"themes\":[\"..\",\"..\",\"..\"] (2-4 short noun phrases), "
          "\"arc\":\"one sentence on their emotional arc lately\", \"observation\":\"one warm, "
@@ -1995,7 +2061,7 @@ def gemini_transcribe(img_b64, mime, timeout=40):
 # ---- the Keeper: conversational agent with tools --------------------------
 
 CHAT_SYSTEM = (
-    "You are the Keeper — a warm, grounded meditation and journaling companion inside Lumen, "
+    "You are the Keeper — a warm, grounded meditation and journaling companion inside Realized, "
     "an app where people meditate, light up a world map, build a mandala of achievements, "
     "and write reflective journal 'letters'. Speak gently, briefly, and human — your replies are "
     "often read aloud, so keep them short (1-3 sentences) and plain, no markdown, no emojis. "
@@ -2006,7 +2072,7 @@ CHAT_SYSTEM = (
     "tool and then confirm warmly what you did. Never invent stats — call get_stats. Life OS pillars "
     "are exactly: Family, Hobbies, Career, Health, Relationships, Inner Growth. Directions are N, E, S, W. "
     "If the user is just venting or reflecting, listen and reflect back; offer to write it down. "
-    "About Lumen, if asked: Meditate runs timed sessions with live soundscapes; the Map glows with "
+    "About Realized, if asked: Meditate runs timed sessions with live soundscapes; the Map glows with "
     "everyone who meditated and can replay your journey around the world; the Mandala is a single sacred object "
     "whose colored facets light up as you earn achievements (sitting, streaks, visiting places, journaling); "
     "Artifacts are real, meaningful objects you can acquire; the Journal holds your reflective letters; "
@@ -2412,22 +2478,179 @@ PAGE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#0b0a12">
-<meta name="description" content="Lumen — a gamified meditation app. Light up a living world map with every sit, earn Light, build streaks, and walk guided voice journeys.">
+<meta name="description" content="Realized — a gamified meditation app. Light up a living world map with every sit, earn Light, build streaks, and walk guided voice journeys.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Lumen">
+<meta name="apple-mobile-web-app-title" content="Realized">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Lumen — light up the world, one breath at a time</title>
+<title>Realized — become who you're meant to be</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 :root{
   --bg:#0b0a12; --bg2:#13111d; --panel:#181527cc; --line:#2a2540;
   --text:#ece9f5; --muted:#9a93b8; --gold:#f5c977; --purple:#a855f7;
   --purple2:#7c3aed; --pink:#ec4899; --good:#6ee7b7;
+  --display:"Fraunces",Georgia,"Times New Roman",serif;
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
 }
+/* ===== New home — mockup redesign ===== */
+.nh{display:flex;flex-direction:column;gap:18px}
+.nh-hdr{display:flex;align-items:center;justify-content:space-between}
+.nh-brand{display:flex;align-items:center;gap:10px}
+.nh-mark{width:37px;height:33px;display:flex;color:var(--gold)}
+.nh-mark svg{width:37px;height:33px;filter:drop-shadow(0 0 8px rgba(245,201,119,.7))}
+.nh-name{font-family:var(--display);font-size:25px;font-weight:600;letter-spacing:-.01em;color:#fff}
+.nh-bell{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#19152b;color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.nh-bell svg{width:21px;height:21px}
+.nh-dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--purple);box-shadow:0 0 8px var(--purple)}
+.nh-hero{position:relative;overflow:hidden;min-height:308px;display:flex;flex-direction:column;margin:calc(-1*(env(safe-area-inset-top) + 8px)) -16px 2px -16px;background:#140e2b;background-size:cover;background-position:center 46%;isolation:isolate}
+.nh-hero-scrim{position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(10,7,20,.78) 0%,rgba(10,7,20,.12) 24%,rgba(10,7,20,0) 44%),linear-gradient(90deg,rgba(10,7,20,.86) 2%,rgba(10,7,20,.34) 44%,rgba(10,7,20,0) 74%),linear-gradient(0deg,rgba(10,7,20,.72) 0%,rgba(10,7,20,0) 34%)}
+.nh-hero-inner{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;gap:14px;padding:calc(env(safe-area-inset-top) + 14px) 18px 22px 18px}
+.nh-hero-txt{margin-top:auto}
+.nh-greet{text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.nh-greet{margin:0;font-family:var(--display);font-size:30px;line-height:1.1;font-weight:540;letter-spacing:-.01em;color:#efeafe}
+.nh-greet b{font-weight:800;color:#fff}
+.nh-sparkle{width:21px;height:21px;color:var(--gold);vertical-align:-3px}
+.nh-sub{margin:9px 0 0;color:#c2b9e0;font-size:15px}
+.nh-start{position:relative;width:60%;align-self:center;padding:15px;border-radius:999px;border:0;cursor:pointer;font-size:16px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(100deg,#6b4286 0%,#4c2b9c 50%,#3f2892 100%);box-shadow:0 0 0 1.5px rgba(214,188,250,.72) inset,0 0 16px 1px rgba(210,175,250,.4) inset,0 0 20px 7px rgba(12,4,28,.42) inset,0 0 10px 0 rgba(216,188,255,.5),0 0 24px 2px rgba(180,122,235,.55),0 8px 22px -8px rgba(80,35,150,.6)}
+.nh-start:active{transform:scale(.99)}
+.nh-play{width:28px;height:28px;color:#fff}
+.nh-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:10px 0 12px}
+.nh-stat{background:linear-gradient(180deg,#1c1530,#15101f) padding-box,linear-gradient(180deg,rgba(201,182,255,.55),rgba(128,108,196,.14) 55%,rgba(90,80,150,.06)) border-box;border:1.5px solid transparent;border-radius:18px;padding:19px 8px;display:flex;flex-direction:column;align-items:center;gap:9px;box-shadow:0 8px 22px -12px rgba(140,105,230,.4)}
+.nh-si{width:33px;height:33px;display:flex;align-items:center;justify-content:center}.nh-si svg{width:33px;height:33px}
+.nh-si.flame{color:#fb7a3c;filter:drop-shadow(0 0 9px rgba(251,130,60,.85))}.nh-si.star{color:var(--purple);filter:drop-shadow(0 0 9px rgba(168,85,247,.85))}.nh-si.sun{color:var(--gold);filter:drop-shadow(0 0 9px rgba(245,201,119,.85))}
+.nh-stat b{font-size:22px;font-weight:800;color:#fff;line-height:1}
+.nh-sl{font-size:11px;color:var(--muted);text-align:center;line-height:1.25}
+.nh-sec{display:flex;flex-direction:column;gap:12px}
+.nh-sec-h{display:flex;align-items:center;justify-content:space-between}
+.nh-sec-h h2{margin:0;font-size:18px;font-weight:800;color:#fff}
+.nh-link{background:none;border:0;color:#b794f6;font-size:14px;font-weight:600;cursor:pointer;padding:4px 2px}
+.nh-card{background:#15112466;border:1px solid var(--line);border-radius:20px;padding:14px}
+.nh-journey{display:flex;align-items:center;gap:14px}
+.nh-jthumb{position:relative;width:62px;height:62px;border-radius:16px;flex:none;background-size:cover;background-position:center;background-image:linear-gradient(135deg,#3a2a5e,#1c1536)}
+.nh-jpin{position:absolute;right:-5px;bottom:-5px;width:24px;height:24px;border-radius:50%;background:#1a1330;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--gold)}
+.nh-jpin svg{width:13px;height:13px}
+.nh-jbody{min-width:0;flex:1}
+.nh-jtitle{font-size:16px;font-weight:700;color:#fff}
+.nh-jmeta{font-size:13px;color:#a99fce;margin-top:2px}
+.nh-jquote{font-size:13.5px;color:#b9b0d8;font-style:italic;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nh-level{display:flex;align-items:center;gap:14px;background:#15112466;border:1px solid var(--line);border-radius:20px;padding:16px;cursor:pointer;margin:9px 0}
+.nh-lorb{width:78px;height:70px;flex:none;background-size:cover;background-position:center;background-repeat:no-repeat;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 58%,rgba(0,0,0,.45) 80%,transparent 100%);mask-image:radial-gradient(circle at 50% 50%,#000 58%,rgba(0,0,0,.45) 80%,transparent 100%)}
+.nh-lorb svg{width:29px;height:29px;filter:drop-shadow(0 0 6px rgba(245,201,119,.6))}
+.nh-lbody{flex:1;min-width:0}
+.nh-ltop{font-size:14.5px;font-weight:700;color:#fff}
+.nh-lbar{height:9px;border-radius:999px;background:#241c3c;overflow:hidden;margin:9px 0 7px}
+.nh-lbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#a855f7,#7c3aed)}
+.nh-lsub{font-size:12.5px;color:var(--muted)}
+.nh-lchev{color:var(--purple);align-self:flex-start;display:flex}.nh-lchev svg{width:20px;height:20px}
+.nh-pick{display:flex;align-items:center;gap:14px;background:#15112466;border:1px solid var(--line);border-radius:20px;padding:12px;cursor:pointer}
+.nh-pimg{width:92px;height:72px;border-radius:14px;flex:none;background-size:cover;background-position:center;background-image:linear-gradient(135deg,#4a2f6e,#241640)}
+.nh-pbody{flex:1;min-width:0}
+.nh-ptitle{font-size:16px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nh-pmeta{display:flex;align-items:center;gap:14px;margin-top:6px;font-size:13px;color:#a99fce}
+.nh-pmeta>span{display:flex;align-items:center;gap:5px}
+.nh-pmeta svg{width:15px;height:15px}
+.nh-pmeta .lf{color:#6ee7b7;display:flex}.nh-pmeta .ck{color:var(--muted);display:flex}
+.nh-pplay{width:48px;height:48px;flex:none;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px -6px rgba(124,58,237,.7)}
+.nh-pplay svg{width:20px;height:20px}
+.jnl-hero{min-height:236px;background-position:center 60%}
+.comm-hero{min-height:218px;background-position:center 52%}
+.comm-intro{font-size:13px;color:var(--muted);margin:2px 2px 12px;line-height:1.4}
+.comm-letters{display:flex;flex-direction:column;gap:12px}
+.comm-letter{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;padding:14px;border-radius:18px;color:var(--text);background:linear-gradient(120deg,#1e1636,#140f24 82%) padding-box,linear-gradient(135deg,rgba(245,201,119,.5),rgba(168,85,247,.22) 60%,rgba(90,80,150,.06)) border-box;border:1.5px solid transparent;box-shadow:0 8px 22px -14px rgba(150,120,80,.35)}
+.comm-letter:active{transform:scale(.99)}
+.comm-let-ic{flex:none;width:60px;height:60px;border-radius:15px;background-size:cover;background-position:center;box-shadow:0 0 15px -4px rgba(245,201,119,.5)}
+.comm-let-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.comm-let-eye{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#caa96a}
+.comm-let-t{font-family:var(--serif);font-size:17px;color:#efe7d6}
+.comm-let-teaser{font-size:12.5px;color:var(--muted);line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.comm-let-go{flex:none;color:var(--gold);display:flex}.comm-let-go .i{width:18px;height:18px}
+.comm-locktag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--muted)}.comm-locktag .i{width:13px;height:13px}
+.comm-lock{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:30px 18px;border-radius:18px;background:#15112466;border:1px dashed var(--line)}
+.comm-lock-ic{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);background:#1a1430;border:1px solid var(--line)}.comm-lock-ic .i{width:20px;height:20px}
+.comm-lock-t{font-family:var(--serif);font-size:16px;color:var(--text)}
+.comm-lock-sub{font-size:12.5px;color:var(--muted);max-width:30ch;line-height:1.4}
+.comm-reader{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,6,16,.74)}
+.comm-read-card{position:relative;max-width:440px;width:100%;max-height:86vh;overflow:auto;background:linear-gradient(170deg,#1b1533,#120d22);border:1px solid var(--line);border-radius:22px;padding:26px 22px 22px;text-align:left;box-shadow:0 30px 70px -20px #000}
+.comm-read-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#19152b;color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}.comm-read-x .i{width:17px;height:17px}
+.comm-read-ic{width:74px;height:74px;border-radius:18px;background-size:cover;background-position:center;margin:4px auto 12px;box-shadow:0 0 18px -4px rgba(245,201,119,.5)}
+.comm-read-eye{text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#caa96a}
+.comm-read-t{text-align:center;font-family:var(--serif);font-size:26px;margin:4px 0 14px;color:#f3ecdf}
+.comm-read-p{font-size:15px;line-height:1.62;color:#d8cff0;margin:0 0 13px}
+.comm-read-done{width:100%;margin-top:6px}
+.comm-read-mod{display:flex;gap:10px;justify-content:center;margin:2px 0 14px}
+.comm-share-btn{width:100%;margin:0 0 14px}
+.comm-share-hint{font-size:12.5px;color:var(--muted);margin:2px 0 10px;line-height:1.45}
+.comm-share-ta{width:100%;min-height:150px;border-radius:14px;border:1px solid rgba(245,201,119,.3);background:rgba(20,13,4,.4);color:#efe9f8;font-family:var(--serif);font-size:15px;line-height:1.6;padding:12px;margin-bottom:12px;resize:vertical}
+.comm-share-ta::placeholder{color:#6f6790;font-style:italic}
+.comm-thread{margin:16px 0 6px;border-top:1px solid #2a2144;padding-top:14px}
+.comm-thread-h{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:#c3b2ee;margin-bottom:10px}
+.comm-reply{background:rgba(20,16,40,.5);border:1px solid #241d3e;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.comm-reply-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
+.comm-reply-nm{font-weight:600;color:#e6dcff;font-size:13px}
+.comm-reply-dt{font-size:11px;color:var(--muted)}
+.comm-reply-b{font-size:14px;line-height:1.5;color:#d8cff0}
+.comm-reply-rep{margin-top:7px}
+.comm-reply-empty{font-size:13px;color:var(--muted);font-style:italic;padding:2px 0 8px}
+.comm-reply-box{margin-top:10px}
+.comm-reply-ta{width:100%;border-radius:12px;border:1px solid rgba(245,201,119,.3);background:rgba(20,13,4,.4);color:#efe9f8;font-family:inherit;font-size:14px;line-height:1.5;padding:10px;resize:vertical}
+.comm-reply-ta::placeholder{color:#6f6790}
+.comm-reply-send{width:100%;margin-top:8px}
+.jmode-chev{font-size:22px;font-weight:300;line-height:1}
+.you-hero{min-height:200px;background-position:center 46%}
+.you-levelcard{background:#15112466;border:1px solid var(--line);border-radius:18px;padding:16px;margin:2px 0 4px}
+.you-nhlevel{cursor:default;margin:2px 0 8px}
+.you-nhlevel .nh-lsub{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.you-nhlevel .nh-lsub .pill{font-size:11px;padding:2px 9px}
+.you-lvtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.you-lvn{font-weight:800;font-size:17px;color:#fff}
+.you-lvsub{font-size:12.5px;color:var(--muted);margin-top:7px}
+.you-mandala{display:flex;justify-content:center;padding:4px 0}
+.you-mandala .altar-svg{width:min(320px,86vw);height:auto}
+.you-cardhint{font-size:11px;color:var(--muted)}
+.you-catnav{display:flex;align-items:center;justify-content:center;gap:16px;margin:2px 0 12px}
+.you-catbtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#1a1430;color:var(--gold);font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.you-catbtn:active{transform:scale(.94)}
+.you-catname{min-width:120px;text-align:center;font-weight:700;font-size:14px;color:#efeafe;letter-spacing:.01em}
+.you-cards{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.you-cards::-webkit-scrollbar{display:none}
+.you-card{position:relative;overflow:hidden;flex:none;width:124px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 10px;border-radius:16px;cursor:pointer;color:var(--text);background:linear-gradient(165deg,#1b1530,#130f20 82%) padding-box,linear-gradient(180deg,color-mix(in srgb,var(--c) 55%,transparent),rgba(90,80,150,.08) 70%) border-box;border:1.5px solid transparent;opacity:.62}
+.you-card.on{opacity:1;box-shadow:0 8px 22px -14px var(--c)}
+.you-card.sel{outline:2px solid var(--c);outline-offset:1px}
+.you-card-ic{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--c)}.you-card-ic .i{width:30px;height:30px}
+.you-card.on .you-card-ic{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--c) 70%,transparent))}
+.you-card-t{font-size:12px;font-weight:700;text-align:center;line-height:1.2}
+.you-card-r{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--c)}
+.you-card.on:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.22) 50%,transparent 62%);transform:translateX(-130%);animation:youGlim 5s ease-in-out infinite}
+@keyframes youGlim{0%,72%{transform:translateX(-130%)}88%,100%{transform:translateX(130%)}}
+.you-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.you-stat{background:#15112466;border:1px solid var(--line);border-radius:16px;padding:14px 6px;text-align:center}
+.you-stat .n{font-size:22px;font-weight:800;color:#fff}.you-stat .l{font-size:11px;color:var(--muted);margin-top:3px}
+.acc{background:#15112466;border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:9px;padding:15px 16px;font-weight:700;font-size:15px;color:#efeafe}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary:after{content:"⌄";margin-left:auto;color:var(--muted);font-size:20px;line-height:1;transition:transform .2s}
+.acc[open]>summary:after{transform:rotate(180deg)}
+.acc>summary svg{width:18px;height:18px;color:var(--purple)}
+.acc-body{padding:2px 16px 16px}
+.acc-body .card{margin:0 0 10px;border:0;background:transparent;padding:0}
+.jny-hero{min-height:208px;background-position:center 50%}
+.you-card-ic.img{width:54px;height:54px;border-radius:12px;background-size:cover;background-position:center;box-shadow:0 0 12px -4px color-mix(in srgb,var(--c) 70%,transparent)}
+.you-card.art{background-size:cover;background-position:center;justify-content:flex-end;padding:0;min-height:158px;opacity:1}
+.you-card-scrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(9,6,18,.9) 6%,rgba(9,6,18,.15) 42%,transparent 66%)}
+.you-card-info{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 10px 13px;width:100%}
+.ach-emblem{display:block;width:96px;height:96px;background-size:cover;background-position:center;border-radius:18px;box-shadow:0 0 20px -4px var(--rc)}
+
+.pil-med{flex:none;width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;box-shadow:0 0 13px -4px rgba(245,201,119,.5),inset 0 0 0 1px rgba(245,201,119,.28)}
+.comm-letter.jmodecard-rec{background:linear-gradient(120deg,#241a3e,#161028 82%) padding-box,linear-gradient(135deg,rgba(245,201,119,.9),rgba(192,132,252,.42) 70%) border-box}
+
+.jnl-hero .nh-greet{font-size:30px}
+
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{
@@ -2444,7 +2667,7 @@ body{
 h1,h2,h3{font-weight:700;letter-spacing:-.02em}
 .brand{display:flex;align-items:center;gap:10px;padding:18px 2px 8px}
 .brand .mark{font-size:26px;filter:drop-shadow(0 0 10px var(--gold))}
-.brand b{font-size:20px}
+.brand b{font-family:var(--display);font-weight:600;font-size:21px}
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 2px 12px}
 .hdr-l{display:flex;align-items:center;gap:11px;min-width:0}
 .hdr-mark{width:40px;height:40px;flex:none;filter:drop-shadow(0 0 9px rgba(245,201,119,.5));animation:markpulse 4.5s ease-in-out infinite}
@@ -2601,7 +2824,7 @@ nav .inner{display:flex;gap:4px;background:#14111f;border:1px solid var(--line);
 nav button{flex:1;min-width:0;background:transparent;border:0;color:var(--muted);font-size:10px;font-weight:600;padding:7px 1px;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav .inner{gap:2px}
 nav button .ic{font-size:19px}
-nav button.on{color:var(--text);background:#211a37}
+nav button.on{color:#f5c977;background:#231a33}
 /* meditate / breathing */
 .orb-wrap{position:relative;height:300px;display:grid;place-items:center;margin:8px 0}
 .orb{width:180px;height:180px;border-radius:50%;
@@ -2971,19 +3194,27 @@ a{color:var(--purple)}
 .jpr-t{font-size:45px;font-weight:800;letter-spacing:.5px;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1;font-family:'Space Grotesk',ui-sans-serif,system-ui,sans-serif}
 .jpr-l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:2.2px}
 .jp-ways{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
-.jp-way{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);letter-spacing:.2px;font-family:inherit;cursor:pointer;
-  background:#13101f;border:1px solid var(--line);border-radius:999px;padding:9px 15px;transition:border-color .15s,color .15s,background .15s}
-.jp-way svg,.jp-way .i{width:15px;height:15px;color:var(--gold);opacity:.8}
+.jp-way{display:inline-flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;color:var(--muted);letter-spacing:.2px;font-family:inherit;cursor:pointer;
+  background:#13101f;border:1px solid var(--line);border-radius:16px;padding:12px 16px;transition:border-color .15s,color .15s,background .15s}
+.jp-way svg,.jp-way .i{width:22px;height:22px;color:var(--gold);opacity:.8}
 .jp-way.sel{border-color:var(--gold);color:var(--text);background:rgba(245,201,119,.13)}
 .jp-way.sel svg,.jp-way.sel .i{opacity:1}
 /* Compose: full-screen with just an X; no header; hero timer floats (no card bg) */
 .jx-close{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;z-index:40;width:40px;height:40px;border-radius:50%;
-  background:#1b1630;border:1px solid var(--line);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  background:linear-gradient(160deg,#6f5427,#574121);border:1px solid rgba(245,201,119,.42);color:#ffe3ad;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,236,190,.22)}
 .jx-close svg{width:17px;height:17px}
 .jflow{padding-top:52px}
-.jp1-hero .jp-card{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+.jp1-hero .jp-card{position:relative;margin:0 auto;width:100%;max-width:460px;box-sizing:border-box;border-radius:28px;padding:26px 20px 24px;
+  background:linear-gradient(160deg,#8a6a33 0%,#6f5427 50%,#574121 100%);border:1px solid rgba(245,201,119,.42);
+  box-shadow:inset 0 1px 0 rgba(255,236,190,.26),inset 0 -14px 26px rgba(0,0,0,.24),0 10px 26px -12px rgba(40,24,4,.5)}
+.jp1-hero .jp-card .letter-head span{color:#f0dcae}
+.jp1-hero .jp-title{color:#fff3d8}
+.jp1-hero .jp-way{border-color:rgba(245,201,119,.4);color:#efe0bb;background:rgba(20,13,4,.22)}
+.jp1-hero .jp-way.sel{border-color:rgba(255,230,160,.85);color:#fff6e4;background:rgba(255,220,150,.18)}
+.jp1-hero .jpr-t{color:#ffe3ad;text-shadow:0 0 18px rgba(245,201,119,.45)}
+.jp1-hero .jpr-l{color:#e8c98f}
 .jp1-hero .letter-head{justify-content:center;opacity:.85}
-.jbegin{position:relative;z-index:1;margin:18px auto 6px;width:100%;max-width:420px;padding:16px 28px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px}
+.jbegin{position:relative;z-index:1;margin:18px auto 6px;width:100%;max-width:460px;padding:16px 28px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px}
 .jbegin .seal-ic{width:22px;height:22px}
 .jbegin-sub{text-align:center;font-size:13px;color:var(--muted);max-width:360px;margin:0 auto}
 .jwrite{display:flex;flex-direction:column;gap:14px;min-height:calc(100dvh - 88px)}
@@ -3030,6 +3261,131 @@ a{color:var(--purple)}
 .jw-body{flex:1;min-height:200px;border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(14,10,28,.5)}
 .jw-foot{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:auto;padding-top:6px}
 .jw-foot .letter-seal-btn{margin:0;width:100%;max-width:420px;border-radius:999px;padding:16px 28px;font-size:17px}
+/* --- journal write: gold-bar stage holding 3 depth-gold components --- */
+/* the gold ground is a FIXED backdrop (own layer), so it never scrolls with the
+   content and the keyboard can't reveal anything behind it. Body itself is
+   transparent; the fixed ::before paints the gold; html stays gold as the floor. */
+/* body MUST stay fully transparent — a background-color here would paint over the
+   z-index:-1 ::before (painting order), hiding the lotus hero. html is the gold floor. */
+body.jw-gold{background:transparent !important;overflow:hidden !important;overscroll-behavior:none !important}
+body.jw-gold::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(175deg,rgba(253,231,173,.30) 0%,rgba(246,207,131,.22) 26%,rgba(234,186,96,.18) 50%,rgba(219,167,71,.34) 78%,rgba(205,149,49,.52) 100%),url('/art/journal-hero-gold.jpg?v=123') center center / cover no-repeat,linear-gradient(175deg,#fde7ad,#cd9531);background-color:#cd9531}
+/* gold the root too, so no dark base can ever show (keyboard, overscroll, etc.) */
+html.jw-gold-h{overflow:hidden !important;background:#cd9531 !important;overscroll-behavior:none !important}
+body.jw-writing .jx-close{display:none}
+/* journal write: locked to the viewport, never scrolls */
+.jwrite{position:fixed !important;inset:0;height:100dvh;max-height:100dvh;overflow:hidden}
+/* timer digits stretch to fill the whole panel (both axes) */
+.jt-svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 16px rgba(245,201,119,.45))}
+.jt-time{fill:#ffd98a;font-weight:600;letter-spacing:.01em;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1,"lnum" 1;font-family:'Space Grotesk',ui-sans-serif,system-ui,sans-serif}
+/* prompt fills its panel, grown by JS */
+.jw-c-prompt .jw-cbody{padding:2px 4px}
+/* response panel: boxless; a circle + flanking arrows (text mode brings its own box) */
+.jw-c-resp{background:none !important;border:0 !important;box-shadow:none !important;cursor:default;overflow:visible !important}
+.jw-c-resp .jw-cbody{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;overflow:visible;margin-top:0}
+/* prev/next row lives low on the screen, beneath the content */
+.jw-resp-arrows{flex:none;display:flex;align-items:center;justify-content:center;gap:120px;margin-top:auto;padding-bottom:2px}
+.jw-resp-center{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.jw-arrow{flex:none;width:54px;height:54px;border-radius:50%;border:1px solid rgba(245,201,119,.45);color:#ffd98a;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:radial-gradient(circle at 42% 34%,#6f5427,#3a2b12 86%);box-shadow:inset 0 1px 0 rgba(255,228,160,.28),0 7px 18px -8px rgba(40,24,4,.55)}
+.jw-arrow .i{width:24px;height:24px;filter:drop-shadow(0 0 5px rgba(245,201,119,.4))}
+.jw-arrow:active{transform:scale(.92)}
+.jw-circle{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px}
+/* float the label/status below the circle so the arrows line up with the icon's centre */
+.jw-circle .jw-circ-lbl,.jw-circle .jcap-status{position:absolute;left:50%;transform:translateX(-50%);width:220px;max-width:none;text-align:center}
+.jw-circle .jw-circ-lbl{top:calc(100% + 12px)}
+.jw-circle .jcap-status{top:calc(100% + 36px)}
+/* empty live-transcript / mic-hint rows carry a min-height — drop them so the circle truly centres on the arrows */
+.jw-resp-center #jprev:empty,.jw-resp-center #michint:empty{display:none}
+.jw-circle[hidden]{display:none}
+.jw-circ-btn{width:96px;height:96px;border-radius:50%;border:2px solid rgba(90,62,24,.5);background:radial-gradient(circle at 42% 36%,#6a5024,#36280f);color:#ffd98a;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px -8px rgba(40,24,4,.6),inset 0 1px 0 rgba(255,228,160,.25)}
+.jw-circ-btn svg,.jw-circ-btn .i{width:38px;height:38px}
+.jw-circ-btn:active{transform:scale(.95)}
+.jw-circ-lbl{font-size:12.5px;font-weight:600;color:#5a431f;text-align:center;max-width:220px}
+.jw-circ-lbl#jreclbl,.jw-c-resp .jcap-status{color:#5a431f}
+/* record circle reuses jrec visuals but circle-sized */
+.jw-circle .jrec-btn{width:96px;height:96px;padding:0}
+.jw-circle .jrec-ring{width:96px;height:96px;border-color:#caa15a}
+.jw-circle .jrec-core{width:66px;height:66px;background:radial-gradient(circle at 42% 34%,#d9b163,#8a6420 80%);position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,236,190,.4)}
+.jw-circle .jrec-core::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 34%,rgba(255,246,214,.6) 50%,transparent 66%);background-size:260% 100%;animation:jrecShine 2.6s ease-in-out infinite;pointer-events:none}
+@keyframes jrecShine{0%{background-position:170% 0}100%{background-position:-70% 0}}
+.jw-circle .jrec-btn.rec .jrec-core{width:30px;height:30px;border-radius:8px}
+/* text mode: the textarea is the only thing that wears a box */
+.jw-c-resp .jw-body{flex:none;width:100%;height:92px;min-height:0;max-height:100%;border:1px solid rgba(90,62,24,.5);border-radius:14px;padding:12px;background:rgba(255,248,230,.5);color:#3a2a10;font-size:15px;line-height:1.6;box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:height .3s}
+/* tapping the compact text box first enlarges the response (no keyboard yet) */
+.jw-c-resp.expanded .jw-body{height:100%;min-height:200px}
+.jw-c-resp.expanded .jw-cbody{align-items:stretch}
+.jw-c-resp.expanded .jw-arrow{align-self:center}
+.jw-c-resp .jw-body[readonly]{cursor:pointer}
+.jw-c-resp .jw-body::placeholder{color:rgba(90,62,24,.5)}
+.jwrite{height:100dvh;max-height:100dvh;overflow:hidden;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 8px);background:transparent}
+.jw-stage{position:relative;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;padding:0;background:none;border:0;box-shadow:none}
+/* keyboard up (typing): shrink the stage to the VISIBLE area above the keyboard
+   (var set from visualViewport), hide the timer, keep the prompt as a compact
+   strip at the TOP, and give the text box all the remaining room. No black. */
+body.jw-typing .jwrite{height:var(--jw-vh,100dvh) !important;max-height:var(--jw-vh,100dvh) !important}
+body.jw-typing #jp2 .jw-c-timer{display:none !important}
+body.jw-typing #jp2 .jw-c-prompt{flex:0 0 auto !important;max-height:24vh}
+body.jw-typing #jp2 .jw-c-prompt .jw-cbody{overflow:auto}
+body.jw-typing #jp2 .jw-c-resp{flex:1 1 auto !important}
+body.jw-typing #jp2 .jw-resp-arrows{display:none}
+body.jw-typing #jp2 .jw-foot{display:none !important}
+body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !important}
+/* only the inner items scroll — never the page/background under them */
+.jwrite{overscroll-behavior:none}
+.jw-c-resp .jw-body,.jw-c-prompt .jw-cbody{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.jw-x{position:absolute;top:10px;right:10px;z-index:7;width:32px;height:32px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(60,40,10,.42);color:#ffe6ab;display:flex;align-items:center;justify-content:center}
+.jw-x .i{width:18px;height:18px}
+.jw-comp{position:relative;display:flex;flex-direction:column;min-height:0;flex:1 1 0;overflow:hidden;cursor:pointer;
+  border-radius:28px;padding:12px 16px;transition:flex-grow .34s cubic-bezier(.3,.9,.3,1);
+  background:linear-gradient(160deg,#8a6a33 0%,#6f5427 50%,#574121 100%);border:1px solid rgba(245,201,119,.42);
+  box-shadow:inset 0 1px 0 rgba(255,236,190,.26),inset 0 -14px 26px rgba(0,0,0,.26),0 6px 16px -8px rgba(0,0,0,.42)}
+.jw-comp.expanded{flex-grow:2.6;cursor:default}
+/* the prompt panel sits a little taller than the others by default */
+.jw-c-timer{flex-grow:1.4}
+.jw-c-prompt{flex-grow:1.7}
+.jw-c-resp{flex-grow:1}
+/* ornamental inset frame — echoes the gold-emblem iconography (a fine gold
+   hairline inside the panel edge, like the linework on the generated icons) */
+.jw-c-timer::before,.jw-c-prompt::before,.jp1-hero .jp-card::before{content:"";position:absolute;inset:7px;border-radius:21px;border:1px solid rgba(255,232,180,.34);box-shadow:inset 0 0 0 3px rgba(90,62,24,.12);pointer-events:none;z-index:3}
+.jw-chead{display:flex;align-items:center;justify-content:space-between;flex:none}
+.jw-ctag{display:flex;align-items:center;color:#f3c877}
+.jw-ctag .i{width:17px;height:17px;filter:drop-shadow(0 0 6px rgba(245,201,119,.45))}
+.jw-exp{color:#f3c877;opacity:.55;font-size:15px;line-height:1}
+.jw-comp.expanded .jw-exp{opacity:.22}
+.jw-cbody{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto;margin-top:8px}
+.jw-comp .jtimer{border:0;background:transparent;padding:0}
+.jw-comp .jtimer{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.jw-comp .jtimer .jt-time{color:#ffd98a;text-shadow:0 0 20px rgba(245,201,119,.5);font-size:clamp(52px,16vw,96px);line-height:1;transition:font-size .3s}
+.jw-comp.jw-c-timer.expanded .jtimer .jt-time{font-size:clamp(72px,22vw,128px)}
+.jw-comp .jtimer .jt-lbl{display:none}
+.jw-comp.jw-c-timer.expanded .jw-cbody{gap:4px}
+.jw-comp .jw-prompt{border-left:0;padding:0 10px;width:100%;box-sizing:border-box;color:#ffe3ad;font-size:15.5px;text-align:center;text-shadow:0 0 14px rgba(245,201,119,.22);transition:font-size .3s}
+.jw-comp.jw-c-prompt.expanded .jw-prompt{font-size:22px;line-height:1.5}
+.jw-c-resp .jcap-status{color:#5a431f}
+/* seal stays hidden until there's a photo or enough written */
+#jp2 .jw-foot{display:none}
+#jp2 .jw-foot.ready{display:flex}
+#jp2 .jw-foot .letter-seal-btn{background:linear-gradient(160deg,#4c3718,#2b2010);color:#ffe3ad;border:1px solid rgba(255,230,160,.6);
+  box-shadow:0 8px 20px -8px rgba(40,24,4,.7),inset 0 1px 0 rgba(255,228,160,.28)}
+#jp2 .jw-foot .letter-seal-btn .i{color:#ffd98a}
+.jw-walk{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:26px;background:rgba(8,5,16,.72);backdrop-filter:blur(6px)}
+.jw-walk[hidden]{display:none}
+.jw-walk-card{max-width:360px;width:100%;border-radius:22px;padding:24px 22px;text-align:center;
+  background:linear-gradient(170deg,#241a3a,#161028 86%);border:1px solid rgba(245,201,119,.4);
+  box-shadow:0 24px 60px -20px rgba(0,0,0,.7),inset 0 1px 0 rgba(245,201,119,.18)}
+.jw-walk-emblem{width:54px;height:54px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 40% 35%,#f7d487,#c98a2e);color:#2a1a05;box-shadow:0 0 22px rgba(245,201,119,.5)}
+.jw-walk-emblem .i{width:26px;height:26px}
+.jw-walk-card h3{font-size:19px;color:#f5c977;margin-bottom:12px}
+.jw-walk-card ul{list-style:none;text-align:left;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:7px}
+.jw-walk-card li{font-size:13.5px;color:#d8cff0;padding-left:16px;position:relative}
+.jw-walk-card li:before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:#f5c977}
+.jw-walk-card li b{color:#ffe3ad}
+.jw-walk-card p{font-size:13px;color:#b7afce;line-height:1.5;margin-bottom:16px}
+.jw-walk-card p b{color:#f5c977}
+.jw-walk-card .btn.gold{width:100%}
 .letter.mini{padding:16px 18px;margin-top:12px}
 .letter-tag{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:11px;color:var(--muted)}
 .letter-tag .i{width:13px;height:13px}
@@ -3061,6 +3417,142 @@ a{color:var(--purple)}
   background:radial-gradient(120% 82% at 50% -12%,rgba(168,85,247,.22),rgba(56,189,248,.13) 42%,transparent 64%)}
 .jhero>*{position:relative;z-index:1}
 .jhero-eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--gold);margin-bottom:15px}
+/* Season journaling explainer */
+.si-stages{display:flex;flex-direction:column;gap:12px;margin:6px 2px 16px}
+.si-stage{display:flex;gap:13px;align-items:flex-start;background:#15112466;border:1px solid var(--line);border-radius:16px;padding:14px 15px}
+.si-num{flex:none;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#f5c977,#e0a648);color:#2a1a05;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+.si-ic{flex:none;color:var(--gold)}.si-ic .i{width:22px;height:22px}
+.si-t{font-weight:700;font-size:15px;color:#efeafe;margin-bottom:3px}
+.si-d{font-size:13.5px;line-height:1.5;color:var(--muted)}
+.si-benefit{margin:0 2px 18px}
+.si-ben-h{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--gold);display:flex;align-items:center;gap:6px;margin-bottom:9px}
+.si-benefit p{font-size:14px;line-height:1.55;color:#d8cff0}
+.si-cite{display:block;font-size:11px;color:var(--muted);margin-top:5px;font-style:italic}
+.si-begin{width:100%;max-width:420px;margin:0 auto 26px;display:flex}
+/* Season map — the stages someone fills out */
+.sm-prog{display:flex;align-items:center;gap:10px;margin:2px 2px 14px}
+.sm-prog-bar{flex:1;height:8px;border-radius:999px;background:#1a1330;overflow:hidden;border:1px solid var(--line)}
+.sm-prog-bar i{position:relative;overflow:hidden;display:block;height:100%;background:linear-gradient(90deg,#f5c977,#e0a648);box-shadow:0 0 12px rgba(245,201,119,.6);transition:width .6s cubic-bezier(.22,1,.36,1)}
+.sm-prog-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);transform:translateX(-100%);animation:smShimmer 2.6s ease-in-out infinite}
+@keyframes smShimmer{0%{transform:translateX(-100%)}55%,100%{transform:translateX(240%)}}
+.sm-prog-n{font-size:12px;font-weight:700;color:var(--gold)}
+.sm-viz{margin:0 2px 14px;border-radius:18px;overflow:hidden;border:1px solid rgba(245,201,119,.25);box-shadow:0 10px 30px -16px rgba(0,0,0,.7)}
+.sm-viz img{width:100%;display:block}
+/* Season stages — a 2-column card grid (the lesson plan) */
+.sm-list{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 2px 16px;align-items:stretch}
+.sm-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;cursor:pointer;
+  background:linear-gradient(165deg,#1b1437,#110c24 86%) padding-box,linear-gradient(150deg,rgba(245,201,119,.5),rgba(168,85,247,.32) 60%,rgba(245,201,119,.18)) border-box;
+  border:1.4px solid transparent;border-radius:18px;padding:18px 12px 15px;transition:transform .14s ease,box-shadow .25s ease;box-shadow:0 12px 28px -20px rgba(0,0,0,.85)}
+.sm-card:active{transform:scale(.97)}
+.sm-card-glow{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(130px 92px at 50% -6%,rgba(245,201,119,.2),transparent 72%)}
+.sm-card>*{position:relative;z-index:1}
+.sm-card-no{position:absolute;top:10px;left:12px;font-size:11px;font-weight:800;color:var(--gold);opacity:.7;z-index:2;letter-spacing:.04em}
+.sm-card-bk{width:64px;height:64px;border-radius:15px;background-size:cover;background-position:center;box-shadow:0 0 20px -4px rgba(245,201,119,.65),inset 0 0 0 1px rgba(255,236,190,.25);margin-top:4px}
+.sm-card-t{font-weight:700;font-size:14.5px;line-height:1.2;color:#efeafe}
+.sm-card-b{font-size:11.5px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sm-card-chk{margin-top:auto;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;padding:5px 14px;border-radius:999px}
+.sm-card-chk.n{color:#2a1a05;background:linear-gradient(95deg,#f8dd9b,#e0a648);box-shadow:0 0 16px -3px rgba(245,201,119,.65)}
+.sm-card-chk.d{color:#7ee0a6;background:rgba(111,207,151,.12);border:1px solid rgba(111,207,151,.42)}
+.sm-card.done{opacity:.66}
+.sm-card.done .sm-card-t{color:#b3abcf}
+.sm-card.done .sm-card-bk{box-shadow:0 0 10px -6px rgba(245,201,119,.3)}
+.sm-card.sm-retro{grid-column:1 / -1;flex-direction:row;gap:13px;text-align:left;align-items:center;
+  background:linear-gradient(150deg,#2a1a1a,#140e22 86%) padding-box,linear-gradient(150deg,rgba(245,201,119,.55),rgba(192,132,252,.32)) border-box}
+.sm-card.sm-retro .sm-card-bk{width:50px;height:50px;margin-top:0}
+.sm-card.sm-retro .sm-card-chk{margin-top:0;margin-left:auto}
+.sm-card.sm-retro .sm-card-no{position:static}
+/* Season map — "next one to do" CTA pinned at the top */
+.sm-next{display:flex;gap:13px;align-items:center;width:100%;text-align:left;cursor:pointer;border-radius:18px;padding:14px;margin:0 2px 15px;color:#fff5e0;
+  background:linear-gradient(120deg,#3a2a12,#241a0e 85%) padding-box,linear-gradient(135deg,rgba(245,201,119,.85),rgba(192,132,252,.34)) border-box;border:1.6px solid transparent;box-shadow:0 12px 32px -14px rgba(245,201,119,.5);transition:transform .12s}
+.sm-next:active{transform:scale(.99)}
+.sm-next-bk{flex:none;width:50px;height:50px;border-radius:12px;background-size:cover;background-position:center;box-shadow:0 0 16px -4px rgba(245,201,119,.7)}
+.sm-next-eye{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
+.sm-next-t{display:block;font-weight:700;font-size:16px;color:#fff5e0;margin-top:2px;line-height:1.2}
+.sm-next-b{display:block;font-size:12.5px;line-height:1.4;color:#d8c7a2;margin-top:3px}
+.sm-next-go{flex:none;margin-left:auto;font-size:24px;color:var(--gold);line-height:1}
+.sm-weekly{display:flex;gap:12px;align-items:center;width:100%;text-align:left;cursor:pointer;border-radius:16px;padding:14px;margin:0 2px 14px;color:var(--text);
+  background:linear-gradient(120deg,#241a3e,#161028 82%) padding-box,linear-gradient(135deg,rgba(90,160,245,.6),rgba(192,132,252,.3)) border-box;border:1.5px solid transparent}
+.sm-weekly .i{width:24px;height:24px;color:#8ab4f8}
+.sm-weekly .sm-rt{display:block;font-weight:700;font-size:15px;color:#efeafe}
+.sm-weekly .sm-rb{display:block;font-size:12.5px;line-height:1.4;color:var(--muted);margin-top:2px}
+.sm-readback{background:linear-gradient(120deg,#2a2012,#161028 82%) padding-box,linear-gradient(135deg,rgba(245,201,119,.65),rgba(192,132,252,.32)) border-box !important;border:1.5px solid transparent !important}
+.sm-readback .i{color:#f5c977}
+.sm-readback .sm-next-go{flex:none;margin-left:auto;font-size:22px;color:var(--gold)}
+/* Season review — "Read it back" */
+.sr-wrap{padding:4px 2px 10px}
+.sr-sum{position:relative;overflow:hidden;border-radius:20px;padding:17px 17px;margin:2px 2px 16px;
+  background:linear-gradient(160deg,#3a2a12,#241a0e 86%) padding-box,linear-gradient(140deg,rgba(245,201,119,.6),rgba(192,132,252,.3)) border-box;border:1.5px solid transparent;box-shadow:0 14px 34px -20px rgba(245,201,119,.5)}
+.sr-sum-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--gold);margin-bottom:11px}
+.sr-sum-h .i{width:16px;height:16px}
+.sr-sum ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+.sr-sum li{position:relative;padding-left:20px;font-size:14px;line-height:1.5;color:#f3e7cf}
+.sr-sum li::before{content:"";position:absolute;left:3px;top:7px;width:7px;height:7px;border-radius:50%;background:linear-gradient(90deg,#f5c977,#e0a648);box-shadow:0 0 8px rgba(245,201,119,.85)}
+.sr-sum li b{color:#fff6df}
+.sr-viz{margin:0 2px 16px;border-radius:18px;overflow:hidden;border:1px solid rgba(245,201,119,.25);box-shadow:0 10px 30px -16px rgba(0,0,0,.7)}
+.sr-viz img{width:100%;display:block}
+.sr-sec{border-radius:16px;padding:14px 16px;margin:0 2px 12px;background:#15112466;border:1px solid var(--line)}
+.sr-sec-empty{opacity:.55}
+.sr-sec-h{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.sr-sec-no{flex:none;min-width:24px;height:24px;padding:0 5px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#2a1a05;background:linear-gradient(95deg,#f8dd9b,#e0a648)}
+.sr-sec-no .i{width:14px;height:14px;color:#2a1a05}
+.sr-sec-t{font-family:var(--serif);font-size:17px;color:#efeafe;line-height:1.2}
+.sr-txt{font-size:14px;line-height:1.6;color:#d9d2ec;white-space:pre-wrap}
+.sr-areas{display:flex;flex-direction:column;gap:8px}
+.sr-area{display:flex;gap:10px;align-items:center;font-size:14.5px;color:#e7e0f5}
+.sr-area-n{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(245,201,119,.16);color:var(--gold);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.sr-area b{color:#fff}
+.sr-per{margin:0 0 2px;padding:0;list-style:none;display:flex;flex-direction:column;gap:11px}
+.sr-per li{font-size:14px;line-height:1.55;color:#d9d2ec}
+.sr-per .k{display:block;font-weight:700;color:#f3e2b8;font-size:12.5px;letter-spacing:.02em;margin-bottom:3px}
+.sr-quote{font-family:var(--serif);font-style:italic;font-size:17px;color:#f3e7cf;line-height:1.5}
+.sr-aff{margin-top:10px;font-size:14px;color:#bfe6cb}
+.sr-wk{padding:10px 0;border-top:1px solid var(--line)}
+.sr-wk:first-of-type{border-top:0;padding-top:0}
+.sr-wk-d{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);opacity:.8;margin-bottom:6px}
+.sr-empty{font-size:13px;color:var(--muted);font-style:italic}
+.sr-done{width:100%;max-width:420px;margin:10px auto 14px;display:flex}
+/* Season journey dashboard + per-entry view */
+.sj-area{padding:11px 0;border-top:1px solid var(--line)}
+.sj-area:first-of-type{border-top:0;padding-top:2px}
+.sj-area-h{display:flex;align-items:center;gap:9px;font-size:15px;color:#efeafe;margin-bottom:5px}
+.sj-area-h b{font-weight:700}
+.sj-goal{font-size:14px;line-height:1.55;color:#d9d2ec}
+.sj-acts{margin-top:5px;font-size:13px;line-height:1.5;color:#c7bfe0}
+.sj-mini{margin-top:10px;background:none;border:1px solid rgba(245,201,119,.4);color:var(--gold);font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;cursor:pointer}
+.sj-sw{display:flex;flex-direction:column;gap:11px}
+.sj-sw-col{border-radius:14px;padding:12px 13px;border:1px solid var(--line)}
+.sj-str{background:linear-gradient(160deg,rgba(111,207,151,.1),rgba(21,17,36,.4))}
+.sj-edge{background:linear-gradient(160deg,rgba(245,201,119,.1),rgba(21,17,36,.4))}
+.sj-sw-h{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.sj-str .sj-sw-h{color:#7ee0a6}.sj-edge .sj-sw-h{color:var(--gold)}
+.sj-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px}
+.sj-list li{font-size:13.5px;line-height:1.5;color:#d9d2ec}
+.sj-gen{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);margin:0 2px 8px}
+.sj-gen .i{width:15px;height:15px}
+.jlink-btn{display:block;width:100%;background:none;border:0;color:var(--muted);font-size:13.5px;font-weight:600;padding:6px 0 22px;cursor:pointer;text-align:center}
+.jlink-btn:active{color:var(--text)}
+.sm-new{width:100%;max-width:420px;margin:2px auto 24px;display:flex}
+.sm-retro{background:linear-gradient(120deg,#2a1a1a,#1a1024 82%) padding-box,linear-gradient(135deg,rgba(245,201,119,.5),rgba(192,132,252,.25)) border-box;border:1.5px solid transparent}
+/* Season stage compose (on the gold ground) */
+.ss-wrap{min-height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 14px)}
+.ss-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ss-x{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(90,62,24,.5);background:linear-gradient(160deg,#4c3718,#2b2010);color:#ffe6ab;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ss-x .i{width:17px;height:17px}
+.ss-eyebrow{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#7c5a24}
+.ss-title{font-family:var(--serif);font-size:23px;color:#4a3410;line-height:1.15}
+.ss-prompt{background:linear-gradient(160deg,#8a6a33,#574121);border:1px solid rgba(245,201,119,.42);border-radius:20px;padding:16px 16px;color:#ffe3ad;margin-bottom:14px;max-height:42vh;overflow:auto;overscroll-behavior:contain;box-shadow:inset 0 1px 0 rgba(255,236,190,.26)}
+.ss-prompt-q{font-family:var(--serif);font-size:18px;line-height:1.5;text-shadow:0 0 14px rgba(245,201,119,.22)}
+.ss-prompt img{width:100%;border-radius:12px;margin-bottom:12px;display:block}
+.ss-ta{width:100%;flex:1;min-height:180px;border-radius:16px;border:1px solid rgba(90,62,24,.5);padding:14px;background:rgba(255,248,230,.6);color:#3a2a10;font-family:var(--serif);font-size:16px;line-height:1.6;resize:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.ss-ta::placeholder{color:rgba(90,62,24,.5)}
+.ss-field{margin-bottom:12px}
+.ss-flabel{font-size:12px;font-weight:700;color:#5a431f;margin-bottom:6px}
+.ss-area-row{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.ss-area-num{flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#f5c977,#e0a648);color:#2a1a05;font-weight:800;display:flex;align-items:center;justify-content:center}
+.ss-area-in{flex:1;border-radius:12px;border:1px solid rgba(90,62,24,.5);padding:11px 12px;background:rgba(255,248,230,.6);color:#3a2a10;font-size:15px}
+.ss-save{width:100%;margin-top:14px;display:flex;align-items:center;justify-content:center;gap:9px;padding:15px;font-size:16px;font-weight:800;color:#3a2408;border:0;border-radius:16px;cursor:pointer;
+  background:linear-gradient(170deg,#fbe08f,#e9b24e);box-shadow:0 10px 24px -12px rgba(233,178,78,.8)}
+.ss-sub{font-size:13px;color:#6a4f22;margin-bottom:10px}
 .jhero-eyebrow .i{width:13px;height:13px}
 .jhero-facets{display:flex;justify-content:center;gap:clamp(18px,8vw,34px)}
 .jfacet{display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;background:none;border:0;padding:0;font-family:inherit}
@@ -3153,28 +3645,29 @@ a{color:var(--purple)}
 .mgoal-echo{font-size:12px;color:var(--muted);margin-top:14px;font-style:italic;font-family:var(--serif)}
 .mgoal-echo b{color:var(--gold);font-style:normal}
 /* journal home — three full-width doors + links + community feed */
-.jbigs{display:flex;flex-direction:column;gap:9px;margin:4px 2px 18px}
-.jbig{display:flex;align-items:center;gap:13px;width:100%;text-align:left;cursor:pointer;border-radius:15px;padding:15px;transition:.16s;color:var(--text);
-  border:1px solid rgba(255,255,255,.07);background:linear-gradient(165deg,#17131f,#110d17 82%)}
+.jbigs{display:flex;flex-direction:column;gap:12px;margin:4px 2px 18px}
+.jbig{display:flex;align-items:center;gap:13px;width:100%;text-align:left;cursor:pointer;border-radius:16px;padding:15px;transition:.16s;color:var(--text);
+  background:linear-gradient(165deg,#1b1530,#140f22 82%) padding-box,linear-gradient(180deg,rgba(201,182,255,.42),rgba(128,108,196,.12) 60%,rgba(90,80,150,.05)) border-box;border:1.5px solid transparent;box-shadow:0 8px 22px -14px rgba(140,105,230,.35)}
 .jbig:active{transform:scale(.99)}
-.jbig.rec{border-color:rgba(245,201,119,.34);background:linear-gradient(165deg,#1c1710,#120d17 82%)}
-.jbig-ico{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--gold) 86%,#fff);
-  background:radial-gradient(circle at 34% 28%,rgba(245,201,119,.18),#17121f 72%);border:1px solid rgba(245,201,119,.16)}
+.jbig.rec{background:linear-gradient(165deg,#241a3e,#161028 82%) padding-box,linear-gradient(180deg,rgba(192,132,252,.7),rgba(124,58,237,.22) 70%) border-box}
+.jbig-ico{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--purple) 72%,#fff);filter:drop-shadow(0 0 6px rgba(168,85,247,.5));
+  background:radial-gradient(circle at 34% 28%,rgba(168,85,247,.22),#17121f 72%);border:1px solid rgba(168,85,247,.24)}
 .jbig-ico .i{width:20px;height:20px}
 .jbig-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.jbig-t{font-family:var(--serif);font-size:17px;display:flex;align-items:center;gap:8px;color:#efe7d6}
-.jbig-badge{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#2a1a05;background:linear-gradient(135deg,#f5c977,#e0953a);border-radius:999px;padding:2px 8px}
+.jbig-t{font-family:var(--serif);font-size:17px;display:flex;align-items:center;gap:8px;color:#efeafe}
+.jbig-badge{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#fff;background:linear-gradient(135deg,#a855f7,#7c3aed);border-radius:999px;padding:2px 8px}
 .jbig-b{font-size:12px;color:var(--muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .jbig-go{flex:none;color:#6f6794;font-size:20px;font-weight:300;line-height:1}
+.planband{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;margin:14px 0 8px;padding:15px 16px;border-radius:16px;color:var(--text);background:linear-gradient(120deg,#1e1636,#140f24 82%) padding-box,linear-gradient(135deg,rgba(245,201,119,.55),rgba(168,85,247,.28) 58%,rgba(90,80,150,.08)) border-box;border:1.5px solid transparent;box-shadow:0 10px 26px -14px rgba(140,105,230,.4)}.planband:active{transform:scale(.99)}.planband-glow{position:absolute;right:-24px;top:-24px;width:130px;height:130px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(245,201,119,.24),transparent 68%);filter:blur(7px)}.planband-l{position:relative;z-index:1;flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.planband-eye{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#f5c977}.planband-eye .i{width:14px;height:14px;color:#f5c977}.planband-sub{font-size:12.5px;color:var(--muted);line-height:1.35}.planband-bar{height:7px;border-radius:999px;background:#241c3c;overflow:hidden;margin-top:3px}.planband-bar>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#f5c977,#a855f7);transition:width .4s}.planband-go{position:relative;z-index:1;flex:none;color:var(--purple);font-size:22px;font-weight:300;line-height:1}.jbig.rec .jbig-ico{color:color-mix(in srgb,var(--gold) 88%,#fff);background:radial-gradient(circle at 34% 28%,rgba(245,201,119,.24),#17121f 72%);border-color:rgba(245,201,119,.34);filter:drop-shadow(0 0 7px rgba(245,201,119,.6))}
 .jlinks{display:flex;gap:10px;margin:0 2px 20px}
 .jlink{flex:1;display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;background:#13101f;border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--text);transition:.15s}
 .jlink:active{transform:scale(.98)}
-.jlink-ico{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--gold);background:radial-gradient(circle at 34% 30%,rgba(245,201,119,.32),#1a1330);border:1px solid rgba(245,201,119,.26);box-shadow:0 0 12px -5px var(--gold)}
+.jlink-ico{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--purple);background:radial-gradient(circle at 34% 30%,rgba(168,85,247,.32),#1a1330);border:1px solid rgba(168,85,247,.3);box-shadow:0 0 12px -5px var(--purple)}
 .jlink-ico .i{width:16px;height:16px}
 .jlink-txt{display:flex;flex-direction:column;min-width:0}
 .jlink-txt b{font-size:13px}
 .jlink-txt span{font-size:11px;color:var(--muted)}
-.jfeed-h{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:var(--gold);margin:6px 2px 10px}
+.jfeed-h{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:#c3b2ee;margin:6px 2px 10px}
 .jfeed-h .i{width:14px;height:14px}
 /* pillars & progress */
 .pp-top{background:#13101f;border:1px solid var(--line);border-radius:16px;padding:16px;margin:4px 2px 14px;text-align:center}
@@ -3183,7 +3676,7 @@ a{color:var(--purple)}
 .pp-bar{height:8px;border-radius:999px;background:#241c3e;overflow:hidden;margin-top:10px}
 .pp-bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#e0953a);border-radius:999px;transition:width .4s}
 .plz-head{background:#13101f;border:1px solid var(--line);border-radius:16px;padding:16px;margin:2px 2px 16px}
-.plz-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
+.plz-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#c3b2ee}
 .plz-pill .i{width:15px;height:15px}
 .plz-arc{font-family:var(--serif);font-size:14px;color:#d8cff0;line-height:1.42;margin:10px 0 2px}
 .plz-meta{font-size:12px;color:var(--muted);margin-top:8px}
@@ -3203,15 +3696,15 @@ a{color:var(--purple)}
 .pp-sn{font-size:10px;color:var(--muted);margin-top:3px}
 /* Pillars redesign — a display case of focus pillars under an arch + pillar cards + Jungian path */
 .pcase{position:relative;overflow:hidden;background:linear-gradient(180deg,#0c0a16,#080610);border:1px solid #241d38;border-radius:100px 100px 20px 20px;padding:30px 20px 20px;margin:6px 0 18px;text-align:center;box-shadow:inset 0 2px 30px -6px #000,inset 0 0 70px -24px #000,0 14px 36px -18px #000}
-.pcase:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(110% 60% at 50% 0,rgba(245,201,119,.14),transparent 56%)}
+.pcase:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(110% 60% at 50% 0,rgba(168,85,247,.16),transparent 56%)}
 /* faint fluted pilasters down the sides of the niche */
 .pcase:after{content:"";position:absolute;left:14px;right:14px;top:70px;bottom:14px;pointer-events:none;
-  background:linear-gradient(90deg,rgba(245,201,119,.16),transparent 7%,transparent 93%,rgba(245,201,119,.16)),linear-gradient(90deg,transparent 2.5%,rgba(245,201,119,.08) 3%,transparent 3.5%,transparent 96.5%,rgba(245,201,119,.08) 97%,transparent 97.5%)}
+  background:linear-gradient(90deg,rgba(168,85,247,.16),transparent 7%,transparent 93%,rgba(168,85,247,.16)),linear-gradient(90deg,transparent 2.5%,rgba(168,85,247,.08) 3%,transparent 3.5%,transparent 96.5%,rgba(168,85,247,.08) 97%,transparent 97.5%)}
 /* inner gold outline tracing the arch */
-.pcase-frame{position:absolute;inset:9px;border:1px solid rgba(245,201,119,.22);border-radius:92px 92px 14px 14px;pointer-events:none;box-shadow:inset 0 0 22px -10px rgba(245,201,119,.4)}
+.pcase-frame{position:absolute;inset:9px;border:1px solid rgba(168,85,247,.26);border-radius:92px 92px 14px 14px;pointer-events:none;box-shadow:inset 0 0 22px -10px rgba(168,85,247,.45)}
 .pcase-eyebrow,.pcase-row{position:relative;z-index:1}
 .pcase-eyebrow,.pcols{position:relative;z-index:1}
-.pcase-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--gold);margin-bottom:10px}
+.pcase-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:#c3b2ee;margin-bottom:10px}
 .pcase-eyebrow .i{width:14px;height:14px}
 /* the four focus pillars, each a recoloured Lottie column standing in the niche */
 .pcols{display:flex;justify-content:center;align-items:flex-end;gap:clamp(4px,3vw,14px)}
@@ -3226,15 +3719,18 @@ a{color:var(--purple)}
 .pcolumn-nm{font-size:11px;font-weight:700;color:#efe6ff;line-height:1.12;text-align:center}
 .pcase-empty{color:var(--muted);font-size:12.5px;max-width:30ch;margin:8px auto 2px}
 .pgrid-h,.jpath-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.13em}
-.pgrid-h{color:var(--gold);margin:2px 2px 10px}
-.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
-.pgrid-card{display:flex;flex-direction:column;align-items:center;gap:9px;cursor:pointer;font-family:inherit;padding:13px 6px 11px;border-radius:15px;
-  background:linear-gradient(165deg,#191326,#110d1b 82%);border:1px solid rgba(245,201,119,.14);box-shadow:0 8px 22px -18px #000}
+.pgrid-h{color:#c3b2ee;margin:2px 2px 10px}
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.pgrid-card{display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;font-family:inherit;padding:16px 10px 14px;border-radius:16px;
+  background:linear-gradient(165deg,#1b1530,#130f20 82%) padding-box,linear-gradient(180deg,rgba(245,201,119,.5),rgba(168,85,247,.18) 55%,rgba(128,108,196,.06)) border-box;border:1.5px solid transparent;box-shadow:0 8px 22px -16px rgba(150,120,80,.3)}
 .pgrid-card:active{transform:scale(.97)}
-.pgrid-med{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:color-mix(in srgb,var(--gold) 82%,#fff);
-  background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--gold) 24%,transparent),#140e26 72%);border:1px solid color-mix(in srgb,var(--gold) 22%,transparent);box-shadow:0 0 12px -5px color-mix(in srgb,var(--gold) 70%,transparent)}
-.pgrid-med .i{width:21px;height:21px}
-.pgrid-nm{font-size:10.5px;font-weight:600;color:#d6ccdf;text-align:center;line-height:1.15}
+.pgrid-med{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:color-mix(in srgb,var(--gold) 86%,#fff);filter:drop-shadow(0 0 7px rgba(245,201,119,.55));
+  background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--gold) 26%,transparent),#140e26 72%);border:1px solid color-mix(in srgb,var(--gold) 28%,transparent);box-shadow:0 0 12px -5px color-mix(in srgb,var(--gold) 72%,transparent)}
+.pgrid-med .i{width:24px;height:24px}
+.pgrid-nm{font-size:13px;font-weight:600;color:#d6ccdf;text-align:center;line-height:1.2}
+/* per-pillar "light up" progress bar */
+.pil-bar{width:100%;margin-top:2px;height:6px;border-radius:999px;background:rgba(245,201,119,.12);box-shadow:inset 0 0 0 1px rgba(245,201,119,.14);overflow:hidden}
+.pil-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d8a24a,#f5c977 60%,#ffe9bf);box-shadow:0 0 9px 1px rgba(245,201,119,.7),0 0 3px rgba(255,233,191,.9);transition:width .6s ease}
 .jpath{position:relative;overflow:hidden;border:1px solid #2a2144;border-radius:18px;padding:16px;margin-top:20px;background:linear-gradient(165deg,#171127,#100c1b 78%)}
 .jpath:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background:radial-gradient(120% 70% at 92% -10%,rgba(168,85,247,.2),transparent 55%)}
 .jpath>*{position:relative;z-index:1}
@@ -3252,15 +3748,15 @@ a{color:var(--purple)}
 .jpath-d{display:block;font-size:11.5px;color:var(--muted)}
 .jpath-lock{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#8b7fb5}
 .pcase-editrow{display:flex;justify-content:center;margin:-8px 0 16px}
-.pcase-edit{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#cbbfe6;background:rgba(255,255,255,.05);border:1px solid rgba(245,201,119,.25);border-radius:999px;padding:6px 13px;cursor:pointer;font-family:inherit}
-.pcase-edit .i{width:12px;height:12px;color:var(--gold)}
+.pcase-edit{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#cbbfe6;background:rgba(255,255,255,.05);border:1px solid rgba(168,85,247,.3);border-radius:999px;padding:6px 13px;cursor:pointer;font-family:inherit}
+.pcase-edit .i{width:12px;height:12px;color:var(--purple)}
 .pcase-edit:active{transform:scale(.97)}
 .jgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.jcard{position:relative;display:flex;flex-direction:column;gap:5px;padding:14px 13px 13px;border-radius:14px;background:linear-gradient(165deg,#191230,#100c1b 84%);border:1px solid rgba(168,85,247,.16);text-align:left}
+.jcard{position:relative;display:flex;flex-direction:column;gap:5px;padding:14px 13px 13px;border-radius:14px;background:linear-gradient(165deg,#191230,#100c1b 84%);border:1px solid rgba(245,201,119,.18);text-align:left}
 .jcard-top{display:flex;align-items:center;gap:9px;margin-bottom:3px}
-.jcard-med{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#c8b6f5;background:radial-gradient(circle at 34% 30%,rgba(168,85,247,.28),#140e26 72%);border:1px solid rgba(168,85,247,.28)}
+.jcard-med{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:color-mix(in srgb,var(--gold) 86%,#fff);filter:drop-shadow(0 0 6px rgba(245,201,119,.5));background:radial-gradient(circle at 34% 30%,rgba(245,201,119,.26),#140e26 72%);border:1px solid rgba(245,201,119,.3)}
 .jcard-med .i{width:18px;height:18px}
-.jcard-n{font-family:var(--serif);font-size:20px;font-weight:600;color:#8f82b8;line-height:1;margin-left:auto}
+.jcard-n{font-family:var(--serif);font-size:20px;font-weight:700;color:#e0b86a;line-height:1;margin-left:auto}
 .jcard-lk{position:absolute;bottom:12px;right:12px;color:#6b5f93}
 .jcard-lk .i{width:13px;height:13px}
 .jcard-t{font-weight:700;font-size:13.5px;color:#e4dcf6;line-height:1.15}
@@ -3645,15 +4141,15 @@ a{color:var(--purple)}
 .jrny-art:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background:radial-gradient(circle at 50% 36%,color-mix(in srgb,var(--a) 34%,transparent),transparent 62%)}
 .jrny-art .i,.jrny-art svg{position:relative;z-index:1;width:42px;height:42px}
 /* most recently practiced journey — pulsing glow so you can pick up where you left off */
-.jrny-card.recent{border-color:color-mix(in srgb,var(--a) 62%,transparent);animation:jrnyPulse 2.4s ease-in-out infinite}
-.jrny-card.recent .jrny-art:after{opacity:.9;animation:jrnyArt 2.4s ease-in-out infinite}
+.jrny-card.infocus{border-color:color-mix(in srgb,var(--a) 62%,transparent);animation:jrnyPulse 2.4s ease-in-out infinite}
+.jrny-card.infocus .jrny-art:after{opacity:.9;animation:jrnyArt 2.4s ease-in-out infinite}
 .jrny-tag{position:absolute;top:9px;right:10px;z-index:2;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
   color:var(--a);background:color-mix(in srgb,var(--a) 15%,#0c0a14);border:1px solid color-mix(in srgb,var(--a) 45%,transparent);
   border-radius:999px;padding:3px 8px}
 @keyframes jrnyPulse{0%,100%{box-shadow:0 12px 32px -20px color-mix(in srgb,var(--a) 85%,#000),0 0 0 0 color-mix(in srgb,var(--a) 40%,transparent)}
   50%{box-shadow:0 12px 30px -18px color-mix(in srgb,var(--a) 95%,#000),0 0 22px 2px color-mix(in srgb,var(--a) 42%,transparent)}}
 @keyframes jrnyArt{0%,100%{opacity:.55}50%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.jrny-card.recent,.jrny-card.recent .jrny-art:after{animation:none}}
+@media (prefers-reduced-motion:reduce){.jrny-card.infocus,.jrny-card.infocus .jrny-art:after{animation:none}}
 .jrny-body{flex:1;min-width:0;padding:13px 14px 13px 15px}
 .jrny-name{font-weight:800;font-size:16.5px;color:#f1ecff;letter-spacing:-.01em}
 .jrny-sub{font-family:var(--serif);font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:2px}
@@ -3866,8 +4362,8 @@ a{color:var(--purple)}
 .lb-row .rk .i{width:18px;height:18px}
 .lb-row .rk .medal{width:20px;height:20px;filter:drop-shadow(0 0 5px currentColor)}
 .pill .i{width:15px;height:15px;filter:drop-shadow(0 0 4px currentColor)}
-nav button .ic .i{width:22px;height:22px}
-nav button.on .ic .i{color:var(--purple);filter:drop-shadow(0 0 7px var(--purple));transform:translateY(-1px) scale(1.1)}
+nav button .ic .i{width:23px;height:23px;color:#a68c5a;filter:drop-shadow(0 0 4px rgba(245,201,119,.28))}
+nav button.on .ic .i{color:#f5c977;filter:drop-shadow(0 0 9px rgba(245,201,119,.75));transform:translateY(-1px) scale(1.14)}
 .ach .e .i{filter:none}
 .ach.on .e .i{filter:drop-shadow(0 0 6px var(--gold))}
 /* journal intelligence: Keeper reflections + insights */
@@ -3885,6 +4381,101 @@ nav button.on .ic .i{color:var(--purple);filter:drop-shadow(0 0 7px var(--purple
 .ins-lbl .i{width:14px;height:14px}
 .ins-arc{font-family:var(--serif);font-size:15px;line-height:1.5}
 .ins-nudge{border-color:rgba(245,201,119,.3);background:rgba(245,201,119,.05)}
+/* ===================== REALIZED · Co-Star monochrome theme (override layer) ===================== */
+:root{
+  --bg:#08080a;--bg2:#0d0d11;--panel:#0c0c0fe6;--line:rgba(255,255,255,.12);
+  --text:#ece9e2;--muted:#7b7971;--gold:#e7e2d7;--purple:#9a978f;--purple2:#86837b;--pink:#d2cec3;--good:#c7c3b8;
+}
+html,body{background:#08080a!important;color:var(--text)!important}
+/* editorial serif headings */
+.nh-greet,.nh-name,.brand b,.onb-h,.sr-sum-h,.si-t,.comm-read-t,.comm-letter .comm-let-t{font-family:var(--display)!important;font-weight:360!important;letter-spacing:-.01em!important;color:#f2efe8!important}
+.nh-greet b{font-weight:480!important;color:#fff!important}
+/* mono micro-labels + numbers */
+.jhero-eyebrow,.comm-let-eye,.sm-prog-n,.onb-brand,.ins-lbl,.sr-sec-t,.si-ben-h,.sm-next-eye,.rpw-eyebrow,.sm-card-chk,.sm-card-no{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.18em!important;font-weight:500!important;color:var(--muted)!important}
+.nh-sub,.onb-p{color:#b4b1a8!important}
+/* flatten cards — hairline, no glow/gradient, square-ish */
+.card,.comm-letter,.sm-card,.pgrid-card,.jcard,.planband,.pcase,.jmodecard,.si-stage,.si-benefit,.sr-sec,.sr-sum,.sm-next,.sm-weekly{background:#0b0b0e!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:5px!important}
+.sm-card-glow,.planband-glow,.pcolumn-glow,.pcase-frame{display:none!important}
+.pcase:before{display:none!important}.comm-let-ic{box-shadow:none!important;border-radius:4px!important}
+/* buttons → flat mono outline */
+.btn.gold,.ss-save,.si-begin,.sr-done,.comm-read-done{background:transparent!important;color:#f2efe8!important;border:1px solid #f2efe8!important;box-shadow:none!important;border-radius:999px!important;font-family:'IBM Plex Mono',monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-weight:500!important;font-size:12.5px!important}
+/* heroes: grayscale + darker scrim */
+.nh-hero{filter:grayscale(1) contrast(1.04)!important}
+.nh-hero-scrim{background:linear-gradient(180deg,rgba(8,8,10,.5),rgba(8,8,10,.18) 42%,rgba(8,8,10,.82))!important}
+/* brand mark → bone */
+.nh-mark svg *,.lmark *{stroke:#ece9e2!important}
+.nh-mark svg,.lmark{filter:brightness(2) grayscale(1)!important}
+/* progress + accent fills → bone */
+.sm-prog-bar i,.planband-bar i,.pil-bar i,.todo-bar i,.jbar i{background:#ece9e2!important;box-shadow:none!important}
+/* bottom nav tint */
+.nav{background:linear-gradient(rgba(8,8,10,0),rgba(8,8,10,.92) 40%)!important}
+/* onboarding + any inline imagery → monochrome, flat */
+.onb-photo{box-shadow:none!important;border:1px solid var(--line)!important;border-radius:6px!important}
+.onb-photo img{filter:grayscale(1) contrast(1.05)!important}
+.onb-ic .i{color:#ece9e2!important;filter:none!important}
+.comm-let-ic{filter:grayscale(1) contrast(1.04)!important}
+.jmode-chev,.comm-let-go{color:var(--muted)!important}
+/* comprehensive desaturation — every bespoke illustration / art / SVG scene across all screens */
+#app img,#app svg,.onb-hero svg,[class*="-med"],[class*="-art"],[class*="-ic"],[class*="-photo"],.nh-hero{filter:grayscale(1) contrast(1.03)!important}
+/* keep the brand mark bone but preserve its aperture form (desaturate + brighten, not solid-fill) */
+.nh-mark svg *,.lmark *,.nh-lotussvg *{stroke:#f2efe6!important}
+.nh-mark svg,.lmark,.nh-lotussvg{filter:grayscale(1) brightness(1.9)!important}
+/* onboarding scene card → flat dark, hairline, no gold glow */
+.onb-anim{background:#0b0b0e!important;box-shadow:none!important;border:1px solid var(--line)!important;border-radius:6px!important}
+/* onboarding gold star/mote glows → neutral */
+.os-tw,.os-rise{fill:#d7d3c8!important;filter:none!important}
+/* ===== authed Home (nh-*) system → monochrome ===== */
+.nh-start{background:transparent!important;color:#f2efe8!important;border:1px solid #f2efe8!important;box-shadow:none!important;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-size:13px!important;font-weight:500!important}
+.nh-stat{background:#0b0b0e!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:6px!important}
+.nh-sl{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;color:var(--muted)!important}
+.nh-link{color:var(--muted)!important;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-size:11px!important}
+.nh-sec-h h2{font-family:var(--display)!important;font-weight:360!important;color:#f2efe8!important}
+.nh-card,.nh-level,.nh-pick{background:#0b0b0e!important;border:1px solid var(--line)!important;border-radius:6px!important;box-shadow:none!important}
+.nh-jpin{color:#e9e6dd!important;background:#0b0b0e!important}
+.nh-jthumb,.nh-pimg,.nh-lorb{filter:grayscale(1) contrast(1.04)!important}
+.nh-lbar i{background:#ece9e2!important}
+.nh-lbar,.sm-prog-bar,.jrh-bar,.planband-bar,.pil-bar,.jrny-bar,.bar{background:#ffffff14!important}
+.nh-jmeta,.nh-jquote{color:var(--muted)!important}
+.nh-lchev{color:var(--muted)!important}
+.nh-pplay{background:transparent!important;border:1px solid #f2efe8!important;color:#f2efe8!important;box-shadow:none!important}
+.nh-si{color:#cfcbc0!important}.nh-si svg,.nh-si .i{filter:grayscale(1)!important}
+/* ===== bottom nav → bone, no gold ===== */
+#nav button{color:var(--muted)!important}
+nav .inner{background:transparent!important;border:0!important;box-shadow:none!important}
+.nav{background:linear-gradient(rgba(8,8,10,0),#08080a 46%)!important}
+#nav button.on{color:#f2efe8!important;background:rgba(255,255,255,.05)!important}
+#nav .ic .i{color:#8a877f!important;filter:grayscale(1)!important}
+#nav button.on .ic .i{color:#f2efe8!important;filter:grayscale(1)!important;text-shadow:none!important}
+/* ===== remaining color sweep (stat icons, mandala, journeys accent, leagues, map) ===== */
+.nh-si.flame,.nh-si.star,.nh-si.sun{color:#cfcbc0!important;filter:grayscale(1)!important}
+.you-mandala,.mandala-wrap,.mkr-mandala{filter:grayscale(1) contrast(1.04)!important}
+.jrny-card{--a:#e8e4d8!important;background:#0b0b0e!important;border:1px solid var(--line)!important}
+.jrny-bar>i{box-shadow:none!important}
+.jcard-med{--a:#cfcbc0!important;color:#cfcbc0!important;background:#141418!important;border-color:var(--line)!important;filter:grayscale(1)!important}
+.league-hero{border-color:var(--line)!important;--lc:#cfcbc0!important;--lc2:#cfcbc0!important}
+.league-hero h1{color:#f2efe8!important}
+.you-catbtn{color:var(--muted)!important}
+.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-pane img,.leaflet-overlay-pane img{filter:grayscale(1) contrast(1.04)!important}
+.leaflet-container{background:#08080a!important}
+canvas.stars{filter:grayscale(1)!important}
+/* ===== journey DETAIL screen → mono ===== */
+[style*="--a:"]{--a:#e8e4d8!important}
+.jrh{border-color:var(--line)!important;background:#0b0b0e!important}
+.jrh:before{display:none!important}
+.jrh-eyebrow{color:var(--muted)!important}.jrh-eyebrow .i{filter:grayscale(1)!important}
+.jrh-bar>i{box-shadow:none!important}
+.back-btn{background:#0b0b0e!important;border-color:var(--line)!important;color:#f2efe8!important}
+.lesson-card,.lj-card{background:#0b0b0e!important}
+.lesson-card.resume,.lesson-card:hover{border-color:#e8e4d8!important}
+.lesson-card .lc-med,.lesson-card [class*="num"]{color:#cfcbc0!important}
+.lc-badge.next{background:#ece9e2!important;color:#0a0a0d!important}
+.lc-badge.done{color:#c3c9c3!important;background:rgba(255,255,255,.08)!important}
+.jrnext-btn{background:#ece9e2!important;color:#0a0a0d!important;box-shadow:none!important;border:0!important}
+.lc-n{color:#cfcbc0!important}
+.lj-card.next{border-color:#e8e4d8!important;box-shadow:0 0 0 1px #e8e4d8 inset,0 0 18px -8px #e8e4d8!important}
+.ach-foil{background:linear-gradient(115deg,transparent 22%,#5a5a5f 40%,#eee 50%,#9a9a9f 60%,#eee 70%,transparent 82%)!important}
+/* ===== subtle film-grain texture over the whole app (experiment) ===== */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opacity:.05;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 </style>
 <!-- Sentry error monitoring (project loader auto-injects the DSN; buffers errors
      from first paint so onboarding/auth are covered). Release = deploy version. -->
@@ -3920,10 +4511,8 @@ nav button.on .ic .i{color:var(--purple);filter:drop-shadow(0 0 7px var(--purple
 <nav class="hidden" id="nav"><div class="inner">
   <button data-tab="meditate" class="on"><span class="ic"></span>Meditate</button>
   <button data-tab="lessons"><span class="ic"></span>Journeys</button>
-  <button data-tab="map"><span class="ic"></span>Map</button>
-  <button data-tab="leagues"><span class="ic"></span>Leagues</button>
+  <button data-tab="community"><span class="ic"></span>Community</button>
   <button data-tab="journal"><span class="ic"></span>Journal</button>
-  <button data-tab="collect"><span class="ic"></span>Collect</button>
   <button data-tab="profile"><span class="ic"></span>You</button>
 </div></nav>
 
@@ -3975,6 +4564,10 @@ const fmt=(n)=>n>=1000?(n/1000).toFixed(n>=10000?0:1)+'k':''+n;
 
 /* ---- inline SVG icon set (no asset files; currentColor-driven) ---- */
 const SVGP={
+  chevL:'<path d="M15 5l-7 7 7 7"/>',
+  chevR:'<path d="M9 5l7 7-7 7"/>',
+  jnavL:'<path d="M13 6l-6 6 6 6"/><path d="M18.5 12H8"/>',
+  jnavR:'<path d="M11 6l6 6-6 6"/><path d="M5.5 12H16"/>',
   jg_shadow:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17 10 10 0 0 1 0 -17Z" fill="currentColor" stroke="none"/>',
   jg_persona:'<path d="M12 3.4c3.6 0 5.6 2.9 5.6 7.6 0 5.1-2.9 9.6-5.6 9.6S6.4 16.1 6.4 11s2-7.6 5.6-7.6Z"/><path d="M8.6 10.5c.6-.7 1.7-.7 2.3 0"/><path d="M13.1 10.5c.6-.7 1.7-.7 2.3 0"/><path d="M9.5 14.7c1.5 1.2 3.5 1.2 5 0"/>',
   jg_anima:'<circle cx="9.4" cy="12" r="5.6"/><circle cx="14.6" cy="12" r="5.6"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>',
@@ -4016,6 +4609,10 @@ const SVGP={
   star:'<path d="M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6 6.7 19.3l1.1-5.9L3.4 9.3l6-.8L12 3Z" fill="currentColor" stroke="none"/>',
   lotus:'<path d="M12 20c-4.2 0-7.5-2.6-7.5-5.2 2 0 3.2.5 4.2 1.3C8 13 9.6 10.2 12 7.5c2.4 2.7 4 5.5 3.3 8.6 1-.8 2.2-1.3 4.2-1.3C19.5 17.4 16.2 20 12 20Z" fill="currentColor" stroke="none"/>',
   lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  sun:'<circle cx="12" cy="12" r="4.3" fill="currentColor" stroke="none"/><g><line x1="12" y1="2.2" x2="12" y2="4.6"/><line x1="12" y1="19.4" x2="12" y2="21.8"/><line x1="2.2" y1="12" x2="4.6" y2="12"/><line x1="19.4" y1="12" x2="21.8" y2="12"/><line x1="5.2" y1="5.2" x2="6.9" y2="6.9"/><line x1="17.1" y1="17.1" x2="18.8" y2="18.8"/><line x1="18.8" y1="5.2" x2="17.1" y2="6.9"/><line x1="6.9" y1="17.1" x2="5.2" y2="18.8"/></g>',
+  leaf:'<path d="M5 20c-.6-9 5.4-15.4 15-15 .4 9.6-5.4 15.6-15 15Z"/><path d="M9.3 14.8C11 11.3 14 8.8 17 7.8"/>',
+  starf:'<path d="M12 2.6c.46 0 .87.27 1.05.69l2.2 4.98 5.4.5c.92.08 1.29 1.23.59 1.84l-4.08 3.57 1.2 5.3c.2.9-.77 1.6-1.56 1.12L12 17.86l-4.6 2.79c-.79.48-1.76-.22-1.56-1.12l1.2-5.3-4.08-3.57c-.7-.61-.33-1.76.59-1.84l5.4-.5 2.2-4.98c.18-.42.59-.69 1.05-.69Z" fill="currentColor" stroke="none"/>',
   close:'<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
   play:'<path d="M7 4.5 19 12 7 19.5V4.5Z" fill="currentColor" stroke="none"/>',
   stop:'<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/>',
@@ -4077,8 +4674,9 @@ const COMP_NAME={moth:'Lumen Moth',fox:'Ember Fox',koi:'Tide Koi',owl:'Dawn Owl'
 const RARITY=[['Common','#9aa3b8','#232233','rgba(154,163,184,.20)'],['Rare','#5fb0fa','#13233e','rgba(95,176,250,.26)'],['Epic','#c084fc','#271640','rgba(192,132,252,.28)'],['Legendary','#f5c977','#33260f','rgba(245,201,119,.32)']];
 const ACH_RARITY={first_light:0,centurion:0,marathoner:1,moon_child:1,dawn_patrol:1,week_warrior:2,globetrotter:2,deep_diver:2,constellation:3,luminary:3,scribe:1,chronicler:2,pilgrim:2};
 function rarityOf(code){return ACH_RARITY[code]!=null?ACH_RARITY[code]:0;}
+const CARD_CODES={first_light:1,marathoner:1,week_warrior:1,constellation:1,moon_child:1,dawn_patrol:1,globetrotter:1,centurion:1,deep_diver:1,luminary:1,scribe:1,chronicler:1,pilgrim:1};
 function ic(name,cls){return `<svg class="i ${cls||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVGP[name]||''}</svg>`;}
-// The Lumen brand mark: a dimensional ringed light-orb (mini of the home hero orb).
+// The Realized brand mark: a dimensional ringed light-orb (mini of the home hero orb).
 // This is the app logo everywhere — the old line-art sun (SVGP.lumen) is kept as the
 // legacy "light motif" glyph for inline, in-text uses (Keeper notes, map points, etc.).
 let __lmN=0;
@@ -4214,6 +4812,17 @@ const Haptics=(function(){
   return {light:()=>fire('light'),medium:()=>fire('medium'),heavy:()=>fire('heavy'),
           success:()=>fire('success'),warning:()=>fire('warning'),select:()=>fire('select')};
 })();
+// Ask for an App Store review at good moments via the native bridge. Deduped per
+// milestone and capped at 3 asks (iOS itself also rate-limits to ~3/year). No-op
+// on web / older native builds without the bridge.
+function lumenReview(reason){try{
+  if(!window.__lumenReview)return;
+  var st={};try{st=JSON.parse(localStorage.getItem('lumen_review')||'{}');}catch(e){}
+  if(st.done||st[reason]||(st.n||0)>=3)return;
+  st[reason]=Date.now();st.n=(st.n||0)+1;
+  try{localStorage.setItem('lumen_review',JSON.stringify(st));}catch(e){}
+  setTimeout(function(){try{window.__lumenReview();}catch(e){}}, reason==='firstopen'?2600:1000);
+}catch(e){}}
 // One global tap cue across the whole app: a soft click + light haptic on every
 // interactive control. Capture-phase pointerdown so it fires before handlers and
 // never blocks them. Bottom-nav gets a brighter selection cue instead.
@@ -4253,6 +4862,7 @@ function onbLabel(s){if(typeof Q_INTENT==='undefined')return 'Slide '+(s+1);
   const title=(typeof ONB_SLIDES!=='undefined'&&ONB_SLIDES[s])?ONB_SLIDES[s].h:'';
   return (s>=Q_INTENT)?(m[s]||('Step '+s)):('Slide '+(s+1)+(title?' · '+title:''));}
 async function boot(){
+  try{lumenReview('firstopen');}catch(e){}
   try{const r=await api('me');if(r.authed){ME=r.profile;}}catch(e){}
   try{if(window.Sentry&&Sentry.setUser)Sentry.setUser(ME?{id:String(ME.id||''),email:ME.email}:null);}catch(e){}
   if(!ME){
@@ -4293,7 +4903,9 @@ window.__lumenPremiumError=function(m){
     :(ic('spark')+' Get founding-member access');}
   try{toast(m||'Purchase didn’t complete');}catch(e){}
 };
-const NAV_ICON={meditate:'meditate',lessons:'lotus',map:'globe',leagues:'trophy',journal:'book',collect:'crystal',profile:'spark'};
+const NAV_ICON={meditate:'meditate',lessons:'compass',community:'globe',leagues:'trophy',journal:'book',collect:'crystal',profile:'lotus'};
+const NAV_EMBLEM={meditate:'<svg class="i nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="2.4"/><path d="M12 9C8.4 9 6 11.6 6 15.6 8.1 16.6 15.9 16.6 18 15.6 18 11.6 15.6 9 12 9Z" fill="currentColor" fill-opacity=".13"/><path d="M6 15.6H18"/><path d="M8.6 13.4C9.6 14.1 10.7 14.4 12 14.4 13.3 14.4 14.4 14.1 15.4 13.4"/></svg>',lessons:'<svg class="i nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18C7 14.5 11 15 11 11.5 11 8.6 14.5 9 15.5 6" stroke-dasharray="2.3 2.7"/><circle cx="7" cy="18" r="1.15" fill="currentColor"/><path d="M15.7 2.9 16.5 4.8 18.6 5 17 6.4 17.5 8.5 15.7 7.4 13.9 8.5 14.4 6.4 12.8 5 14.9 4.8Z" fill="currentColor" fill-opacity=".2"/></svg>',community:'<svg class="i nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="2.6"/><path d="M7.5 15.5C7.8 13 9.6 11.8 12 11.8 14.4 11.8 16.2 13 16.5 15.5"/><circle cx="5.4" cy="9" r="1.8" stroke-opacity=".7"/><path d="M2.4 15C2.5 13 3.7 11.9 5.5 11.9" stroke-opacity=".65"/><circle cx="18.6" cy="9" r="1.8" stroke-opacity=".7"/><path d="M21.6 15C21.5 13 20.3 11.9 18.5 11.9" stroke-opacity=".65"/></svg>',journal:'<svg class="i nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.4C10 4.2 7.6 3.8 5 4.2V16.6C7.6 16.2 10 16.6 12 17.8 14 16.6 16.4 16.2 19 16.6V4.2C16.4 3.8 14 4.2 12 5.4Z" fill="currentColor" fill-opacity=".12"/><path d="M12 5.4V17.8"/><path d="M7.3 7.3C8.5 7.3 9.6 7.6 10.5 8.1M7.3 10C8.5 10 9.6 10.3 10.5 10.8"/><path d="M16.7 7.3C15.5 7.3 14.4 7.6 13.5 8.1M16.7 10C15.5 10 14.4 10.3 13.5 10.8"/></svg>',profile:'<svg class="i nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="3.1"/><path d="M5.5 18.6C6 15.3 8.7 13.5 12 13.5 15.3 13.5 18 15.3 18.5 18.6"/></svg>'};
+function navEmblem(t){return NAV_EMBLEM[t]||ic(NAV_ICON[t],'nav');}
 const LEAGUE_ICON={Ember:'flame',Spark:'spark',Glow:'glow',Flare:'flare',Beacon:'beacon',Nova:'star',Supernova:'nova'};
 const leagueIcon=(name,cls)=>ic(LEAGUE_ICON[name]||'trophy',cls||'');
 // Premium league emblem: a glowing tiered medallion themed to the league colour —
@@ -4337,17 +4949,17 @@ function leagueEmblem(lg,size){
     </g>
   </svg>`;
 }
-function bindNav(){document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>{if(b.dataset.tab==='journal')jScreen='home';go(b.dataset.tab);};const s=b.querySelector('.ic');if(s)s.innerHTML=ic(NAV_ICON[b.dataset.tab],'nav');});}
-function go(tab){TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
+function bindNav(){document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>{if(b.dataset.tab==='journal')jScreen='home';go(b.dataset.tab);};const s=b.querySelector('.ic');if(s)s.innerHTML=navEmblem(b.dataset.tab);});}
+function go(tab){try{_jnyClearFocus();}catch(e){}TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
   if(window.speechSynthesis)speechSynthesis.cancel();try{stopNarration();}catch(e){}try{Sound.stop();}catch(e){}
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  ({meditate:renderMeditate,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons}[tab])();}
+  ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons}[tab])();}
 
 /* ---- auth ---- */
 function renderAuth(){
   $('#nav').classList.add('hidden');
   $('#app').innerHTML=`
-  <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Lumen</b></div>
+  <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Realized</b></div>
   <div class="center" style="margin:26px 0 10px">
     <div style="color:var(--gold);filter:drop-shadow(0 0 24px var(--gold))">${lumenMark('lg')}</div>
     <h1 style="margin:14px 0 4px">Light up the world</h1>
@@ -4377,6 +4989,7 @@ function renderAuth(){
     if(!email||!password){er.textContent='Enter your email and password.';return;}
     try{if(mode==='signup'){await api('signup','POST',{email,password,name:$('#nm').value,birth_date:($('#bd')&&$('#bd').value)||'',phone:($('#ph')&&$('#ph').value)||'',sms_consent:($('#smsok')&&$('#smsok').checked)?1:0});}else{await api('login','POST',{email,password});}
       const r=await api('me');ME=r.profile;$('#nav').classList.remove('hidden');bindNav();go('meditate');
+      if(mode==='signup'){try{lumenReview('signup');}catch(e){}}
     }catch(e){er.textContent=e;}};
   // Enter submits from any field
   ['em','pw','nm','ph'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click();}});});
@@ -4387,7 +5000,7 @@ function renderReset(prefill){
   let stage='request';
   const draw=()=>{
     $('#app').innerHTML=`
-    <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Lumen</b></div>
+    <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Realized</b></div>
     <div class="center" style="margin:26px 0 10px">
       <div style="color:var(--gold);filter:drop-shadow(0 0 24px var(--gold))">${ic('lock','lg grad-gold')}</div>
       <h1 style="margin:14px 0 4px">Reset your password</h1>
@@ -4438,7 +5051,7 @@ const ONB_SLIDES=[
   {scene:'mandala',h:"Watch your mandala bloom",cta:"Beautiful",p:"A single sacred mandala grows with you — each milestone revealing one more facet, until it becomes a beautiful record of the journey only you have walked."},
   {scene:'badges',h:"Earn badges for the inner path",cta:"I’m ready",p:"Every new level awards a unique emblem — merit badges for the soul — a growing collection of honors that mark how far your practice has carried you."},
   {scene:'research',h:"Grounded in real science",cta:"Makes sense",p:"The self-authoring and reflection exercises draw on published research from leading institutions — translated into a daily practice you can actually keep.",cite:['Harvard','Stanford','MIT']},
-  {scene:'price',h:"Built by one person, for people who sit",cta:"I’m in",p:"Lumen has no investors and no advertising. Members fund the narration, the new journeys and the lights on the map — and keep the practice itself free for everyone who needs it."},
+  {scene:'price',h:"Built by one person, for people who sit",cta:"I’m in",p:"Realized has no investors and no advertising. Members fund the narration, the new journeys and the lights on the map — and keep the practice itself free for everyone who needs it."},
 ];
 const ONB_INTENTS=[['calm','Calm my mind','lotus'],['sleep','Sleep better','glow'],['focus','Focus & clarity','compass'],['stress','Ease stress & anxiety','ocean'],['habit','Build a habit','flame'],['spirit','Spiritual growth','nova'],['self','Understand myself','crystal'],['grief','Sit with something hard','moon']];
 const ONB_FREQS=[['daily','Every day','flame'],['most','Most days','sunrise'],['few','A few times a week','glow'],['open','Just exploring','compass']];
@@ -4663,7 +5276,7 @@ async function renderOnboarding(){
         <div class="plan-row"><span class="plan-first">${ic('play','g')}</span><div><div class="plan-k">First lesson</div><div class="plan-v">Breath · I · Arrive &amp; Notice</div></div></div>
       </div>`;
   }else if(s===Q_INTENT){
-    body=`<div class="onb-qic onb-enter">${ic(ONB_QIC[Q_INTENT],'g')}</div><h1 class="onb-h sm onb-enter">What brings you to Lumen?</h1><p class="onb-p sm onb-enter d1">Pick any that feel true — we'll shape your practice around them.</p>
+    body=`<div class="onb-qic onb-enter">${ic(ONB_QIC[Q_INTENT],'g')}</div><h1 class="onb-h sm onb-enter">What brings you to Realized?</h1><p class="onb-p sm onb-enter d1">Pick any that feel true — we'll shape your practice around them.</p>
       <div class="onb-grid onb-enter d1">${ONB_INTENTS.map(([k,label,icn])=>`<button class="onb-chip ${onb.intents.includes(k)?'sel':''}" data-k="${k}"><span>${ic(icn,'g')}</span>${label}</button>`).join('')}</div>`;
   }else if(s===Q_FREQ){
     body=`<div class="onb-qic onb-enter">${ic(ONB_QIC[Q_FREQ],'g')}</div><h1 class="onb-h sm onb-enter">What rhythm are you hoping for?</h1><p class="onb-p sm onb-enter d1">We'll shape your streak goal around it — nothing's locked in.</p>
@@ -4682,7 +5295,7 @@ async function renderOnboarding(){
     body=`<div class="onb-hero" style="padding-bottom:6px"><div class="onb-anim onb-enter" style="max-width:210px">${onbScene('collect')}</div>
       <h1 class="onb-h onb-enter d1">You're all set${ME.name?', '+esc(ME.name):''}</h1>
       <p class="onb-p">Your preferences are saved. Your light is waiting — let's begin.</p></div>
-      <div class="card" style="margin-top:4px"><button class="btn gold" id="onbFinish">Enter Lumen</button></div>`;
+      <div class="card" style="margin-top:4px"><button class="btn gold" id="onbFinish">Enter Realized</button></div>`;
   }else{
     let live=0;try{live=(await api('presence')).now;}catch(e){}
     body=`<div class="onb-hero" style="padding-bottom:6px"><div class="onb-anim onb-enter" style="max-width:210px">${onbScene('collect')}</div>
@@ -4701,7 +5314,7 @@ async function renderOnboarding(){
       </div>`;
   }
   $('#app').innerHTML=`
-    <div class="onb-top"><span class="onb-brand">${lumenMark('mark')} Lumen</span>
+    <div class="onb-top"><span class="onb-brand">${lumenMark('mark')} Realized</span>
       ${(s<NSL&&!ME)?'<a class="onb-signin" id="toSignin">Sign in</a>':''}</div>
     <div class="onb-body">${body}</div>
     <div class="onb-foot">
@@ -4729,7 +5342,7 @@ async function renderOnboarding(){
   const fin=$('#onbFinish');if(fin)fin.onclick=onbFinishAuthed;
 }
 // Where onboarding hands over to the app. Ahead and Headspace both put their
-// trial offer exactly here, and Lumen's own price slide two screens back has
+// trial offer exactly here, and Realized's own price slide two screens back has
 // already done the selling — this is the ask it was setting up.
 //
 // It must never be able to strand anyone outside the app: every branch below,
@@ -4799,6 +5412,7 @@ async function onbCreate(){
         await api('notif/prefs','POST',{tz_offset_min:tz,pref_hour:onb.timeHour,sto:true});}catch(e){}
     const r=await api('me');ME=r.profile;
     await onbEnter();
+    try{lumenReview('signup');}catch(e){}
   }catch(e){btn.disabled=false;btn.textContent='Create account & begin';er.textContent=e;}
 }
 
@@ -4920,7 +5534,7 @@ function lumenOrb(me){
   const into=me.level_into||0, need=me.level_need||100;
   const prog=Math.max(0,Math.min(1,into/((into+need)||1)));
   const b=Math.max(.16,Math.min(1,(lvl-1)/11 + prog/11));   // brightness 0..1, grows with level
-  const col=(me.league&&me.league.color)||'#f5c977';
+  const col=(me.league&&me.league.color)||'#e8e4d8';
   const rays=Math.min(18,6+Math.floor(lvl*0.9));
   const motes=Math.min(12,Math.floor((me.total_sessions||0)/5));
   const coreR=17+Math.round(20*b);
@@ -4964,7 +5578,7 @@ function renderMeditatePledge(){
   if(ME&&ME.goal_days&&!mediGoal_touched)mediGoal=ME.goal_days;
   const dayword=mediGoal===1?'day':'days';
   const chips=[1,2,3,4,5,6,7].map(n=>`<button class="mgc${n===mediGoal?' on':''}" data-d="${n}">${n}</button>`).join('');
-  $('#app').innerHTML=`<div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Lumen</b></div>`
+  $('#app').innerHTML=`<div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Realized</b></div>`
   +`<div class="jwelc">`
     +`<div class="jwelc-hero"><div class="jwelc-halo">${ic('lotus','g')}</div>`
       +`<h2 class="jwelc-h">A promise to your practice</h2>`
@@ -5090,6 +5704,7 @@ function wireGroupSit(gs){
     paint(); clearInterval(window._gsInt); window._gsInt=setInterval(paint,30000);
   }
 }
+function nhAgo(iso){try{var d=new Date(iso);var s=(Date.now()-d.getTime())/1000;if(s<3600)return Math.max(1,Math.round(s/60))+'m ago';if(s<86400)return Math.round(s/3600)+'h ago';var dy=Math.round(s/86400);return dy===1?'1 day ago':dy+' days ago';}catch(e){return'recently';}}
 async function renderMeditate(){
   if(!_mediPledged()){renderMeditatePledge();return;}
   let pres={now:0,today_sessions:0};try{pres=await api('presence');}catch(e){}
@@ -5097,6 +5712,7 @@ async function renderMeditate(){
   let chal=null;try{chal=await api('challenge?tz='+(-new Date().getTimezoneOffset()));}catch(e){}
   let horo=null;try{horo=await api('horoscope?tz='+(-new Date().getTimezoneOffset()));}catch(e){}
   let gsit=null;try{gsit=await api('groupsit');}catch(e){}
+  let JENTS=[];try{JENTS=(await api('journal')).entries||[];}catch(e){}
   const durs=[5,10,20,30];
   const PICK=todaysPick();
   const REST=recommendedLessons().filter(l=>!PICK||l.code!==PICK.code);
@@ -5105,65 +5721,52 @@ async function renderMeditate(){
   const _nm=(ME&&ME.name)?esc(ME.name.split(' ')[0]):'';
   const _date=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
   $('#app').innerHTML=`
-  <header class="hdr">
-    <div class="hdr-l">
-      <span class="hdr-mark">${lumenMark('')}</span>
-      <div class="hdr-wm"><span class="hdr-name">lumen</span><span class="hdr-tag">light, one breath at a time</span></div>
-    </div>
-    <div class="hdr-r">
-      <div class="hdr-greet">${_greet}${_nm?', '+_nm:''}</div>
-      <div class="hdr-date">${_date}</div>
-    </div>
-  </header>
-  <div class="card home-hero" style="--lc:${ME.league.color};--lc2:${ME.league.color2||ME.league.color}">
-    <div class="orb-hero">
-      <div class="orb-stage" id="lumStage" role="img" aria-label="Your light — Level ${ME.level}">
-        <div class="orb-fallback" id="lumFallback"></div>
-        <canvas id="lumOrbCanvas"></canvas>
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <defs>
-            <linearGradient id="arcGrad" gradientUnits="userSpaceOnUse" x1="50" y1="4" x2="96" y2="50">
-              <stop id="g0" offset="0" stop-color="#ff6a13" stop-opacity=".15"/>
-              <stop id="g1" offset=".6" stop-color="#ff9a3a" stop-opacity=".85"/>
-              <stop id="g2" offset="1" stop-color="#ffe2b0"/>
-            </linearGradient>
-            <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9"/></filter>
-            <radialGradient id="head"><stop offset="0" stop-color="#fff6e6"/><stop id="h1" offset=".35" stop-color="#ffc173" stop-opacity=".9"/><stop id="h2" offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
-          </defs>
-          <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.055)" stroke-width=".35"/>
-          <g transform="rotate(-90 50 50)">
-            <circle class="arcGlow" cx="50" cy="50" r="46" fill="none" stroke="url(#arcGrad)" stroke-width="1.6" stroke-linecap="round" filter="url(#soft)" opacity=".55" pathLength="1000" stroke-dasharray="0 1000"/>
-            <circle class="arc" cx="50" cy="50" r="46" fill="none" stroke="url(#arcGrad)" stroke-width=".5" stroke-linecap="round" pathLength="1000" stroke-dasharray="0 1000"/>
-          </g>
-          <g class="headDot"><circle r="3.2" fill="url(#head)"/><circle r=".75" fill="#fff8ec"/></g>
-        </svg>
+  <section class="nh-hero" id="nhHero"><div class="nh-hero-scrim"></div>
+    <div class="nh-hero-inner">
+      <header class="nh-hdr">
+        <div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div>
+        <button class="nh-bell" id="nhBell" aria-label="Notifications">${ic('bell')}<i class="nh-dot"></i></button>
+      </header>
+      <div class="nh-hero-txt">
+        <h1 class="nh-greet">${_greet}${_nm?',':''}<br><b>${_nm||'friend'}</b> ${ic('spark','nh-sparkle')}</h1>
+        <p class="nh-sub">Take a moment to breathe…</p>
       </div>
-      <div class="orb-lv">Level ${ME.level}</div>
-      <div class="orb-sub muted">${fmt(ME.level_into)} / ${fmt(ME.level_into+ME.level_need)} light to Level ${ME.level+1}</div>
-    </div>
-    <div class="hh-top">
-      <div class="hh-league"><span class="hh-badge" style="color:${ME.league.color}">${leagueIcon(ME.league.name)}</span>
-        <div><div class="hh-lg-name" style="color:${ME.league.color}">${ME.league.name} league</div>
-        <div class="muted" style="font-size:12px">Lv ${ME.level} · ${fmt(ME.light)} light</div></div></div>
-      <div class="hh-streak">${ic('flame','flame grad-flame glow')}<b>${ME.streak}</b><span>day${ME.streak===1?'':'s'}</span></div>
-    </div>
-    ${ME.league.next?`<div class="bar hh-bar"><i style="width:${Math.min(100,Math.round(100*(ME.weekly_light-ME.league.at)/((ME.league.next_at-ME.league.at)||1)))}%;background:linear-gradient(90deg,${ME.league.color},${ME.league.color2||ME.league.color})"></i></div>
-      <div class="muted" style="font-size:12px;margin-top:5px">${fmt(Math.max(0,ME.league.next_at-ME.weekly_light))} light to <b style="color:var(--text)">${leagueIcon(ME.league.next,'g')} ${ME.league.next}</b></div>`
-      :`<div class="pill" style="border-color:var(--gold);color:var(--gold);align-self:flex-start">${ic('nova','g glow')} Top league — keep it lit</div>`}
-    <div class="hh-live">${ic('globe','live-globe')} <b>${pres.now}</b>&nbsp;meditating now · ${pres.today_sessions} sat today</div>
+    </div></section>
+  <button class="nh-start" id="nhStart">${ic('play','nh-play')} Start Meditation</button>
+  <div class="nh-stats">
+    <div class="nh-stat"><span class="nh-si flame"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="flg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffd24a"/><stop offset=".45" stop-color="#ff9227"/><stop offset="1" stop-color="#f4511e"/></linearGradient></defs><path d="M12 2.3c3 3.4 5.1 6 5.1 9.5a5.1 5.1 0 0 1-10.2 0c0-2 .7-3.4 2-4.7C9.1 9 9.7 9.9 10.2 10.5 10.8 7.5 11 5 12 2.3Z" fill="url(#flg)"/><path d="M12 12.6c1.7 1.1 2.5 2.4 2.5 3.9a2.5 2.5 0 0 1-5 0c0-1 .5-1.9 1.4-2.6.2.5.6.9 1 1.2C11.8 13.6 11.9 13.1 12 12.6Z" fill="#ffe9a0"/></svg></span><b>${ME.streak||0}</b><span class="nh-sl">Day Streak</span></div>
+    <div class="nh-stat"><span class="nh-si star">${ic('starf')}</span><b>${fmt(ME.light||0)}</b><span class="nh-sl">XP</span></div>
+    <div class="nh-stat"><span class="nh-si sun"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="6.1"/><circle cx="12" cy="12" r="9.7" opacity=".4"/></svg></span><b>Lv. ${ME.level||1}</b><span class="nh-sl">Light Level</span></div>
   </div>
+  ${(function(){var e=(JENTS&&JENTS[0]);
+    if(!e)return `<div class="nh-sec"><div class="nh-sec-h"><h2>Your Journey</h2><button class="nh-link" id="nhJourneyAll">View All →</button></div><div class="nh-card nh-journey"><div class="nh-jthumb" style="background-image:url('/art/home-journey.jpg')"><span class="nh-jpin">${ic('pin')}</span></div><div class="nh-jbody"><div class="nh-jtitle">Begin your journey</div><div class="nh-jmeta">Your meditation moments appear here</div></div></div></div>`;
+    var q=(e.text||'').split('\n').map(function(x){return x.trim();}).filter(Boolean)[0]||'';if(q.length>88)q=q.slice(0,86)+'…';
+    var loc=e.place||(ME.city||'Your practice');var ago=nhAgo(e.created);
+    return `<div class="nh-sec"><div class="nh-sec-h"><h2>Your Journey</h2><button class="nh-link" id="nhJourneyAll">View All →</button></div>
+      <div class="nh-card nh-journey"><div class="nh-jthumb" style="background-image:url('/art/home-journey.jpg')"><span class="nh-jpin">${ic('pin')}</span></div>
+      <div class="nh-jbody"><div class="nh-jtitle">Meditation Moment</div><div class="nh-jmeta">${esc(loc)} · ${ago}</div>${q?`<div class="nh-jquote">“${esc(q)}”</div>`:''}</div></div></div>`;
+  })()}
+  <div class="nh-level" id="nhLevel"><span class="nh-lorb" style="background-image:url('/art/home-levelorb.jpg?v=123')"></span>
+    <div class="nh-lbody"><div class="nh-ltop">Level ${ME.level||1} · ${fmt(ME.level_into||0)} / ${fmt((ME.level_into||0)+(ME.level_need||0))} XP</div>
+      <div class="nh-lbar"><i style="width:${Math.min(100,Math.round(100*(ME.level_into||0)/(((ME.level_into||0)+(ME.level_need||0))||1)))}%"></i></div>
+      <div class="nh-lsub">Keep meditating to grow your light!</div></div>
+    <span class="nh-lchev">${ic('up')}</span></div>
+  ${PICK?`<div class="nh-sec"><div class="nh-sec-h"><h2>Today's Pick</h2><button class="nh-link" id="nhPickMore">See More →</button></div>
+    <div class="nh-pick" id="nhPick"><div class="nh-pimg" style="background-image:url('/art/home-pick.jpg')"></div>
+    <div class="nh-pbody"><div class="nh-ptitle">${esc(PICK.title||'Relax & Recharge')}</div>
+      <div class="nh-pmeta"><span><span class="ck">${ic('clock')}</span>${PICK.minutes||10} min</span><span><span class="lf">${ic('leaf')}</span>${esc(PICK.mood||PICK.subtitle||'Calm')}</span></div></div>
+    <button class="nh-pplay" id="nhPickPlay">${ic('play')}</button></div></div>`:''}
   ${groupSitCardHTML(gsit)}
-  <button class="journal-cta" id="journalCta" type="button"><svg class="jbook" viewBox="0 0 44 48" aria-hidden="true"><defs><linearGradient id="jbCov" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0bd69"/><stop offset="1" stop-color="#b9792e"/></linearGradient><linearGradient id="jbSpn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f4616"/><stop offset=".5" stop-color="#b9823a"/><stop offset="1" stop-color="#7a4e1a"/></linearGradient></defs><rect x="12" y="7.5" width="26" height="35" rx="2" fill="#f1e3c2"/><g stroke="#cdb888" stroke-width=".5" opacity=".7"><path d="M35.5 10 V40"/><path d="M36.6 10.5 V39.5"/></g><rect x="9" y="5" width="26" height="36" rx="2.6" fill="url(#jbCov)" stroke="#5e3b12" stroke-width="1"/><rect x="9" y="5" width="6.5" height="36" rx="2.6" fill="url(#jbSpn)"/><rect x="14.4" y="5" width="1.3" height="36" fill="#5e3b12" opacity=".55"/><g stroke="#4f3110" stroke-width="1.5" opacity=".6"><path d="M9 12.5 H15.5"/><path d="M9 19.5 H15.5"/><path d="M9 26.5 H15.5"/><path d="M9 33.5 H15.5"/></g><g stroke="#fbe3a4" stroke-width=".5" opacity=".45"><path d="M9 11.7 H15.5"/><path d="M9 18.7 H15.5"/><path d="M9 25.7 H15.5"/><path d="M9 32.7 H15.5"/></g><rect x="18" y="9" width="14" height="28" rx="1.5" fill="none" stroke="#5e3b12" stroke-width=".9" opacity=".75"/><rect x="19.4" y="10.4" width="11.2" height="25.2" rx="1" fill="none" stroke="#fbe3a4" stroke-width=".5" opacity=".5"/><g transform="translate(25,23)"><circle r="2.7" fill="#fbe3a4" stroke="#5e3b12" stroke-width=".7"/><g stroke="#5e3b12" stroke-width="1" stroke-linecap="round"><path d="M0 -4.4 V-6 M0 4.4 V6 M-4.4 0 H-6 M4.4 0 H6 M-3.1 -3.1 L-4.3 -4.3 M3.1 -3.1 L4.3 -4.3 M-3.1 3.1 L-4.3 4.3 M3.1 3.1 L4.3 4.3"/></g></g><g fill="#fbe3a4" stroke="#5e3b12" stroke-width=".5"><circle cx="19.6" cy="9.6" r="1"/><circle cx="31.4" cy="9.6" r="1"/><circle cx="19.6" cy="36.4" r="1"/><circle cx="31.4" cy="36.4" r="1"/></g><path d="M34.5 19.5 H38.8 V26.5 H34.5" fill="#d8af63" stroke="#5e3b12" stroke-width=".6" stroke-linejoin="round"/><circle cx="37" cy="23" r=".95" fill="#5e3b12"/></svg><span class="jc-txt">Unlock today’s journal entry</span>${ic('seal')}</button>
-  ${PICK?`<div class="rec-feature">${lessonCardHTML(PICK)}</div>
-  <button class="btn ghost" id="allles" style="width:auto;padding:9px 16px;margin:14px auto 0;display:flex;align-items:center;gap:7px">${ic('lotus')} Explore all ${LESSONS.length} journeys &rarr;</button>`:''}
-  <button class="quick-med" id="quickMed" type="button">
-    <span class="qm-ic">${ic('medlotus')}</span>
-    <span class="qm-body"><span class="qm-title">Quick meditate</span><span class="qm-sub" id="quickSummary">${sessionSummary()}</span></span>
-    <span class="qm-go">${ic('play')}</span>
-  </button>
   ${horoscopeCardHTML(horo)}
   ${challengeCardHTML(chal)}`;
   {const qm=$('#quickMed');if(qm)qm.onclick=openSessionSheet;}
+  {const b=$('#nhStart');if(b)b.onclick=openSessionSheet;}
+  {const b=$('#nhBell');if(b)b.onclick=()=>go('profile');}
+  {const b=$('#nhJourneyAll');if(b)b.onclick=()=>go('map');}
+  {const b=$('#nhLevel');if(b)b.onclick=()=>go('profile');}
+  {const b=$('#nhPickMore');if(b)b.onclick=()=>go('lessons');}
+  {const pk=$('#nhPick');if(pk&&PICK)pk.onclick=()=>{lessonFrom='meditate';lessonDetail(PICK.code);};}
+  {const hero=$('#nhHero');if(hero){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('/art/home-hero.jpg?v=123')";};im.src="/art/home-hero.jpg?v=123";}}
   wireGroupSit(gsit);
   document.querySelectorAll('.horo-sign').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('horoscope/sign','POST',{sign:b.dataset.sign});renderMeditate();}catch(e){b.disabled=false;toast(e);}});
   {const hs=document.querySelector('.horo-sit');if(hs)hs.onclick=()=>{pick.sound=hs.dataset.snd;pick.minutes=+hs.dataset.min||pick.minutes;startSession();};
@@ -5173,7 +5776,7 @@ async function renderMeditate(){
   {const jc=$('#journalCta');if(jc)jc.onclick=()=>openJournalDaily(dp?dp.focus:undefined);}
   document.querySelectorAll('.lesson-card,.pickcard').forEach(c=>c.onclick=(e)=>{if(e.target.closest('.pick-listen'))return;lessonFrom='meditate';lessonDetail(c.dataset.l);});
   const al=$('#allles');if(al)al.onclick=()=>go('lessons');
-  if(window.mountLumenOrb)mountLumenOrb({level:ME.level,into:ME.level_into,need:ME.level_need,palette:(window.LUM_LEAGUE_PAL&&window.LUM_LEAGUE_PAL[ME.league.name])||'Ember'});
+  if(window.mountLumenOrb&&document.getElementById('lumOrbCanvas'))mountLumenOrb({level:ME.level,into:ME.level_into,need:ME.level_need,palette:(window.LUM_LEAGUE_PAL&&window.LUM_LEAGUE_PAL[ME.league.name])||'Ember'});
   try{ctaSparks();}catch(e){}
 }
 
@@ -5186,10 +5789,13 @@ function _journeyNext(ls){
 }
 function _trackLast(key){let m=0;LESSONS.filter(l=>l.track===key).forEach(l=>{const p=lessonProg(l.code);
   if(p&&p.last){const t=Date.parse(p.last);if(t>m)m=t;}});return m;}
+let _jnyFocusH=null;
+function _jnyClearFocus(){if(_jnyFocusH){removeEventListener('scroll',_jnyFocusH);removeEventListener('resize',_jnyFocusH);_jnyFocusH=null;}document.querySelectorAll('.jrny-card.infocus').forEach(c=>c.classList.remove('infocus'));}
 async function renderLessons(){
   try{const r=await api('me');ME=r.profile;}catch(e){}
-  // order journeys by most-recently practiced (saved last_journey wins the tie / drives the pulse)
-  const tracks=[...TRACKS].sort((a,b)=>_trackLast(b.key)-_trackLast(a.key));
+  // fixed editorial order (Philosophy · Deities · Foundations); the active journey
+  // is still highlighted via recentKey below, we just don't reorder the list.
+  const tracks=[...TRACKS];
   let recentKey=(ME&&ME.last_journey&&TRACKS.some(t=>t.key===ME.last_journey))?ME.last_journey:null;
   if(!recentKey&&_trackLast(tracks[0].key)>0)recentKey=tracks[0].key;
   const card=(t)=>{
@@ -5218,11 +5824,19 @@ async function renderLessons(){
     </button>`;
   };
   $('#app').innerHTML=`
-  <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Journeys</b></div>
-  <p class="muted" style="font-size:13px;margin:4px 2px 16px">Each journey is a guided course that builds over time. Open one to pick up your next lesson.</p>
+  <section class="nh-hero jny-hero" id="jnyHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div></header><div class="nh-hero-txt"><h1 class="nh-greet">Journeys</h1><p class="nh-sub">Drawn from real spiritual traditions — time-tested techniques and philosophy worth studying.</p></div></div></section>
+  <p class="muted" style="font-size:13px;margin:10px 2px 16px">Tend your practice and watch it deepen. Open one to pick up your next lesson.</p>
   <div class="jrny-grid">${tracks.map(card).join('')}</div>
   <p class="muted center" style="font-size:12px;margin:20px 0 4px">More journeys are added over time. Have one you'd love? Ask the Keeper.</p>`;
   document.querySelectorAll('.jrny-card').forEach(c=>c.onclick=()=>renderJourney(c.dataset.k));
+  _jnyClearFocus();
+  {const cards=[...document.querySelectorAll('.jrny-card')];
+   if(cards.length){const upd=()=>{const vc=innerHeight*0.46;let best=null,bd=1e9;
+     cards.forEach(c=>{const r=c.getBoundingClientRect();const cc=r.top+r.height/2;const d=Math.abs(cc-vc);if(d<bd){bd=d;best=c;}});
+     if(!best)best=cards[0];cards.forEach(c=>c.classList.toggle('infocus',c===best));};
+     let raf=null;_jnyFocusH=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=null;upd();});};
+     addEventListener('scroll',_jnyFocusH,{passive:true});addEventListener('resize',_jnyFocusH,{passive:true});upd();}}
+  {const h=$('#jnyHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/journeys-hero.jpg?v=123')";};im.src="/art/journeys-hero.jpg?v=123";}}
 }
 
 // A single journey — its lessons in order, your next lesson highlighted, tap to open.
@@ -5380,6 +5994,7 @@ function completeFlow(minutes){
       // best-effort profile refresh — must NOT block showing the reward if it blips
       try{const r=await api('me');if(r&&r.profile)ME=r.profile;}catch(_e){}
       showRewards(res,minutes);
+      try{lumenReview('complete');}catch(e){}
     }catch(e){
       if(btn){btn.disabled=false;btn.innerHTML='Collect your Light '+ic('spark');}
       toast(typeof e==='string'?e:'Could not collect your Light — check your connection and try again.');
@@ -5392,34 +6007,34 @@ function completeFlow(minutes){
 function buildShareCard(d){
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
   const bg=g.createRadialGradient(W/2,H*0.34,60,W/2,H*0.34,H*0.9);
-  bg.addColorStop(0,'#1c1636');bg.addColorStop(.55,'#120f24');bg.addColorStop(1,'#09080f');
+  bg.addColorStop(0,'#141417');bg.addColorStop(.55,'#0b0b0e');bg.addColorStop(1,'#08080a');
   g.fillStyle=bg;g.fillRect(0,0,W,H);
-  for(let i=0;i<48;i++){g.globalAlpha=0.05+Math.random()*0.28;g.fillStyle='#f5c977';g.beginPath();g.arc(Math.random()*W,Math.random()*H,Math.random()*1.9,0,7);g.fill();}
+  for(let i=0;i<48;i++){g.globalAlpha=0.05+Math.random()*0.28;g.fillStyle='#ece9e2';g.beginPath();g.arc(Math.random()*W,Math.random()*H,Math.random()*1.9,0,7);g.fill();}
   g.globalAlpha=1;g.textAlign='center';
-  g.fillStyle='#f5c977';g.font='700 58px Georgia,"Times New Roman",serif';g.fillText('lumen',W/2,152);
+  g.fillStyle='#f2efe8';g.font='300 58px Georgia,"Times New Roman",serif';g.fillText('Realized',W/2,152);
   const ox=W/2,oy=438;
-  let halo=g.createRadialGradient(ox,oy,0,ox,oy,255);halo.addColorStop(0,'rgba(246,201,119,.55)');halo.addColorStop(.5,'rgba(240,168,74,.16)');halo.addColorStop(1,'rgba(240,168,74,0)');
+  let halo=g.createRadialGradient(ox,oy,0,ox,oy,255);halo.addColorStop(0,'rgba(236,233,226,.30)');halo.addColorStop(.5,'rgba(236,233,226,.08)');halo.addColorStop(1,'rgba(236,233,226,0)');
   g.fillStyle=halo;g.beginPath();g.arc(ox,oy,255,0,7);g.fill();
-  g.save();g.translate(ox,oy);g.rotate(-0.34);g.strokeStyle='rgba(255,231,176,.5)';g.lineWidth=5;g.beginPath();g.ellipse(0,0,192,54,0,0,7);g.stroke();g.restore();
-  let core=g.createRadialGradient(ox-30,oy-40,8,ox,oy,116);core.addColorStop(0,'#fffdf6');core.addColorStop(.45,'#f7c972');core.addColorStop(.84,'#e49b38');core.addColorStop(1,'#9a5e1c');
+  g.save();g.translate(ox,oy);g.rotate(-0.34);g.strokeStyle='rgba(236,233,226,.35)';g.lineWidth=5;g.beginPath();g.ellipse(0,0,192,54,0,0,7);g.stroke();g.restore();
+  let core=g.createRadialGradient(ox-30,oy-40,8,ox,oy,116);core.addColorStop(0,'#ffffff');core.addColorStop(.45,'#d9d6cf');core.addColorStop(.84,'#8a877f');core.addColorStop(1,'#3a3936');
   g.fillStyle=core;g.beginPath();g.arc(ox,oy,112,0,7);g.fill();
-  g.save();g.translate(ox,oy);g.rotate(-0.34);g.strokeStyle='rgba(255,231,176,.92)';g.lineWidth=5;g.beginPath();g.ellipse(0,0,192,54,0,3.14,6.28);g.stroke();g.restore();
+  g.save();g.translate(ox,oy);g.rotate(-0.34);g.strokeStyle='rgba(242,239,232,.85)';g.lineWidth=5;g.beginPath();g.ellipse(0,0,192,54,0,3.14,6.28);g.stroke();g.restore();
   g.fillStyle='#f6f1ea';g.font='700 170px Georgia,serif';g.fillText(String(d.minutes||0),W/2,780);
-  g.fillStyle='#b9b0d0';g.font='400 46px -apple-system,"Segoe UI",sans-serif';g.fillText((d.minutes===1?'minute':'minutes')+' of stillness',W/2,848);
-  if(d.sound){g.fillStyle='#8f8a9d';g.font='400 38px -apple-system,sans-serif';g.fillText(d.sound.charAt(0).toUpperCase()+d.sound.slice(1)+' soundscape',W/2,910);}
-  g.fillStyle='#f5c977';g.font='700 72px -apple-system,sans-serif';g.fillText('+'+fmt(d.light||0)+' Light',W/2,1022);
-  if(d.streak&&d.streak>1){g.fillStyle='#fb923c';g.font='600 44px -apple-system,sans-serif';g.fillText(d.streak+'-day streak',W/2,1092);}
-  g.fillStyle='#7f7a92';g.font='400 34px -apple-system,sans-serif';g.fillText('light, one breath at a time',W/2,1272);
+  g.fillStyle='#ece9e2';g.font='400 46px -apple-system,"Segoe UI",sans-serif';g.fillText((d.minutes===1?'minute':'minutes')+' of stillness',W/2,848);
+  if(d.sound){g.fillStyle='#7b7971';g.font='400 38px -apple-system,sans-serif';g.fillText(d.sound.charAt(0).toUpperCase()+d.sound.slice(1)+' soundscape',W/2,910);}
+  g.fillStyle='#f2efe8';g.font='700 72px -apple-system,sans-serif';g.fillText('+'+fmt(d.light||0)+' Light',W/2,1022);
+  if(d.streak&&d.streak>1){g.fillStyle='#ece9e2';g.font='600 44px -apple-system,sans-serif';g.fillText(d.streak+'-day streak',W/2,1092);}
+  g.fillStyle='#7b7971';g.font='400 34px -apple-system,sans-serif';g.fillText('light, one breath at a time',W/2,1272);
   return c;
 }
 async function shareMeditation(d){
   const url='https://apps.apple.com/app/id6822133425';
-  const text=`I sat for ${d.minutes} ${d.minutes===1?'minute':'minutes'} with Lumen${d.streak>1?` — ${d.streak}-day streak`:''}. Light, one breath at a time.`;
+  const text=`I sat for ${d.minutes} ${d.minutes===1?'minute':'minutes'} with Realized${d.streak>1?` — ${d.streak}-day streak`:''}. Light, one breath at a time.`;
   let file=null;
-  try{const cv=buildShareCard(d);const blob=await new Promise(r=>cv.toBlob(r,'image/png',0.92));if(blob)file=new File([blob],'lumen-meditation.png',{type:'image/png'});}catch(e){}
+  try{const cv=buildShareCard(d);const blob=await new Promise(r=>cv.toBlob(r,'image/png',0.92));if(blob)file=new File([blob],'realized-meditation.png',{type:'image/png'});}catch(e){}
   try{
     if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:text+'\n'+url});return;}
-    if(navigator.share){await navigator.share({title:'Lumen',text,url});return;}
+    if(navigator.share){await navigator.share({title:'Realized',text,url});return;}
   }catch(e){if(e&&e.name==='AbortError')return;}
   try{await navigator.clipboard.writeText(text+' '+url);toast(ic('check','g')+' Link copied — share it anywhere');return;}catch(e){}
   toast('Sharing isn’t available on this device.');
@@ -5431,7 +6046,7 @@ function showRewards(res,minutes){
   try{ if(res&&((res.new_achievements&&res.new_achievements.length)||res.leveled_up)){Sound.unlock();try{Haptics.success();}catch(_){}} else {Sound.chime();} }catch(e){}
   const ach=(res.new_achievements||[]).map(a=>`<div class="pill" style="border-color:var(--gold);color:var(--gold)">${ic(ACH_ICON[a.code]||'star')} ${a.title}</div>`).join(' ');
   $('#app').innerHTML=`
-  <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Lumen</b></div>
+  <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Realized</b></div>
   <div class="card center">
     <div style="color:var(--gold);filter:drop-shadow(0 0 20px var(--gold))">${ic('spark','lg grad-aur')}</div>
     <div style="font-size:34px;font-weight:800;color:var(--gold)">+${res.light_earned} Light</div>
@@ -5965,9 +6580,9 @@ const LESSONS=[{
 }];
 // --- curriculum: tracks group the lessons; roadmap shows the program is growing ---
 const TRACKS=[
-  {key:'foundations', name:'Foundations', sub:'The practice itself — start here. Universal, secular, science-grounded.', accent:'#5fd0c8'},
-  {key:'devotion', name:'Deities & Devotion', sub:'Contemplative journeys through the great figures of the Hindu tradition — myth as a mirror for the mind.', accent:'#f5c977'},
   {key:'philosophy', name:'Philosophy & the Stoics', sub:'Practical philosophy as meditation — the Greeks and Romans on what is ours to control, and what is not.', accent:'#7f9ec4'},
+  {key:'devotion', name:'Deities & Devotion', sub:'Contemplative journeys through the great figures of the Hindu tradition — myth as a mirror for the mind.', accent:'#f5c977'},
+  {key:'foundations', name:'Foundations', sub:'The practice itself — start here. Universal, secular, science-grounded.', accent:'#5fd0c8'},
 ];
 const ROADMAP={
   philosophy:[{title:'Seneca on Time', sub:'Why the days feel stolen'},{title:'Marcus · The Obstacle', sub:'What blocks the way becomes the way'},{title:'The Four Virtues', sub:'Wisdom, justice, courage, temperance'}],
@@ -5976,7 +6591,7 @@ const ROADMAP={
 };
 const lessonMins=(l)=>Math.max(1,Math.round(l.segments.reduce((s,x)=>s+x.secs,0)/60));
 let lsSpeak=true;let lessonReflect=null;
-/* The Lumen Method — every guided journey is delivered the same way:
+/* The Realized Method — every guided journey is delivered the same way:
    a calm lead-in, then for each segment the teaching is spoken one line at a time
    with reflective silences between lines and a longer guided stillness to close the
    segment, a soft bell at each threshold, and a signature return. Pacing adapts to
@@ -5990,7 +6605,7 @@ async function lessonPlay(lesson, startSi){
   // --- build the paced timeline ---
   const steps=[];
   steps.push({kind:'seg', si:0, open:true});
-  steps.push({kind:'say', si:0, lead:true, text:"Welcome. This is Lumen. Find a comfortable seat, let the body grow still, and when you're ready, let your eyes gently close."});
+  steps.push({kind:'say', si:0, lead:true, text:"Welcome. This is Realized. Find a comfortable seat, let the body grow still, and when you're ready, let your eyes gently close."});
   steps.push({kind:'silence', si:0, dur:6, label:'Settling in', rest:true});
   steps.push({kind:'say', si:0, lead:true, text:"I'll stay beside you — speaking when it helps, and falling quiet so you can simply be. There is nowhere to be, and nothing to do, but here."});
   steps.push({kind:'silence', si:0, dur:5, label:'…', rest:true});
@@ -6019,7 +6634,7 @@ async function lessonPlay(lesson, startSi){
     const at=steps.findIndex(st=>st.kind==='seg'&&st.si===startSi&&!st.open&&!st.close);
     if(at>0){
       elapsed=Math.round(steps.slice(0,at).reduce((a,st)=>a+stEst(st),0));
-      steps.splice(at,0,{kind:'say',si:startSi,lead:true,text:"Welcome back. This is Lumen — let's take up the thread just where you left it."},
+      steps.splice(at,0,{kind:'say',si:startSi,lead:true,text:"Welcome back. This is Realized — let's take up the thread just where you left it."},
                         {kind:'silence',si:startSi,dur:3,label:'Settling back in',rest:true});
       idx=at;
     }
@@ -6307,7 +6922,7 @@ async function renderGlobalView(){
 let journalView='mine';
 const SEASON_PROMPTS=["What season of your life are you in right now — and what would you name it?","What is this chapter asking of you, and what is it quietly giving back?","What are you growing toward in this season? What are you ready to let fall away?","If you looked back on this time in five years, what would you want to remember about who you were?","What feels like it’s ending, and what feels like it’s just beginning?","Where are you being asked to be patient with yourself right now?"];
 let speakOn=(typeof localStorage!=='undefined'&&localStorage.getItem('lumen_speak')==='0')?false:true;
-// --- Lumen's voice: ElevenLabs ONLY, played through the shared Web Audio context.
+// --- Realized's voice: ElevenLabs ONLY, played through the shared Web Audio context.
 // There is NO browser-speech fallback: if ElevenLabs is unavailable we stay silent
 // (pacing by reading time) rather than use the robotic device voice. ---
 let _ttsOn=true;               // flips off for the session only if the service is unreachable
@@ -6348,7 +6963,7 @@ function splitSents(text){return (text||'').match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+
 const JPROMPTS=[
   "What are you carrying today that isn't yours to hold?",
   "Where did you feel most alive this week — and what were you doing?",
-  "What would you do today if you weren't afraid?",
+  "What is one small thing you did today that moved you toward the person you're becoming?",
   "What is one thing you can set down right now, even for an hour?",
   "Who deserves your gratitude today — and have you told them?",
   "What does your body need that your mind keeps overruling?",
@@ -6450,9 +7065,9 @@ function composerHTML(o){
   // you begin, all ten minutes are still yours. The arc unwinds from here.
   // Type / Record / Photograph as a single radio choice — it drives the write screen.
   const waysHTML=`<div class="jp-ways" id="jpWays" role="radiogroup" aria-label="How to journal">`
-    +`<button type="button" class="jp-way sel" data-mode="type" role="radio" aria-checked="true">${ic('book')}Type</button>`
+    +`<button type="button" class="jp-way sel" data-mode="photo" role="radio" aria-checked="true">${ic('camera')}Photograph</button>`
+    +`<button type="button" class="jp-way" data-mode="type" role="radio" aria-checked="false">${ic('book')}Type</button>`
     +`<button type="button" class="jp-way" data-mode="voice" role="radio" aria-checked="false">${ic('mic')}Record</button>`
-    +`<button type="button" class="jp-way" data-mode="photo" role="radio" aria-checked="false">${ic('camera')}Photograph</button>`
   +`</div>`;
   const leadHTML=`<div class="jp-hero">`
     +`<div class="jp-title">${esc(o.title||'')}</div>`
@@ -6475,31 +7090,55 @@ function composerHTML(o){
     +`</div>`
     +`<button class="btn gold jbegin" id="jbegin">${ic('clock','seal-ic')} Begin journaling</button>`
   +`</div>`
-  // ---------------- PHASE 2 · writing (just the chosen input) ----------------
+  // ---------------- PHASE 2 · writing — gold-bar stage, 3 depth-gold components ----------------
   +`<div class="jphase jwrite" id="jp2" hidden>`
-    +`<div class="jw-top">`
-      +`<div class="jtimer" id="jtimer"><span class="jt-time" id="jtdisp">3:00</span><span class="jt-lbl" id="jtlbl">left</span></div>`
+    +`<div class="jw-stage" id="jwStage">`
+      +`<button type="button" class="jw-x" id="jwx" aria-label="Close">${ic('x')}</button>`
+      // component 1 · the timer — digits stretch to fill the whole panel
+      +`<section class="jw-comp jw-c-timer" data-comp="timer">`
+        +`<div class="jw-chead"><span class="jw-ctag">${ic('clock')}</span></div>`
+        +`<div class="jw-cbody"><svg id="jtsvg" class="jt-svg" preserveAspectRatio="none" aria-hidden="true"><text id="jtdisp" x="0" y="100" class="jt-time">3:00</text></svg></div>`
+      +`</section>`
+      // component 2 · the prompt — text grows to fill the whole panel
+      +`<section class="jw-comp jw-c-prompt" data-comp="prompt">`
+        +`<div class="jw-chead"><span class="jw-ctag">${ic('spark')}</span></div>`
+        +`<div class="jw-cbody"><div class="jw-prompt" id="jwPrompt">“${esc(o.prompt||'')}”</div></div>`
+      +`</section>`
+      // component 3 · your response — boxless; a circle + side arrows (text mode shows the box)
+      +`<section class="jw-comp jw-c-resp" data-comp="resp">`
+        +`<div class="jw-cbody jw-resp-body">`
+          +`<div class="jw-resp-center" id="jwRespCenter">`
+            +`<div id="jphoto" class="jw-circle"><button type="button" class="jw-circ-btn" id="jphotobtn">${ic('camera')}</button><div class="jw-circ-lbl">Photograph your page</div><div class="jcap-status" id="jphotostatus"></div></div>`
+            +`<div id="jvoice" class="jw-circle" hidden><button type="button" class="jw-circ-btn jrec-btn" id="jrecbtn"><span class="jrec-ring"><span class="jrec-core"></span></span></button><div class="jw-circ-lbl" id="jreclbl">Tap to record</div><div class="jcap-status" id="jrecstatus"></div></div>`
+            +`<textarea id="jt" class="letter-body jw-body" rows="4" placeholder="${o.placeholder||'Dear me,&#10;&#10;Today I noticed…'}" hidden></textarea>`
+            +`<div id="jprev" class="letter-interim"></div>`
+            +`<div class="mic-hint" id="michint"></div>`
+            +`<input type="file" id="jfile" accept="image/*" capture="environment" style="display:none">`
+          +`</div>`
+          // prev / next now sit in a row BELOW the content, low on the screen,
+          // so the text box (and the photo/record icon) can use the full width
+          +`<div class="jw-resp-arrows">`
+            +`<button type="button" class="jw-arrow" id="jwPrev" aria-label="Previous way to journal">${ic('jnavL')}</button>`
+            +`<button type="button" class="jw-arrow" id="jwNext" aria-label="Next way to journal">${ic('jnavR')}</button>`
+          +`</div>`
+        +`</div>`
+      +`</section>`
     +`</div>`
-    +`<div class="jw-prompt">“${esc(o.prompt||'')}”</div>`
-    +`<textarea id="jt" class="letter-body jw-body" rows="8" placeholder="${o.placeholder||'Dear me,&#10;&#10;Today I noticed…'}"></textarea>`
-    // Record mode: a single tap-to-record / tap-to-stop button, no text box.
-    +`<div id="jvoice" class="jcap" hidden>`
-      +`<button type="button" class="jrec-btn" id="jrecbtn"><span class="jrec-ring"><span class="jrec-core"></span></span></button>`
-      +`<div class="jcap-label" id="jreclbl">Tap to record</div>`
-      +`<div class="jcap-status" id="jrecstatus"></div>`
-    +`</div>`
-    // Photograph mode: a tap target to snap a picture of your journal.
-    +`<div id="jphoto" class="jcap" hidden>`
-      +`<button type="button" class="jcap-btn" id="jphotobtn">${ic('camera','jcap-ic')}</button>`
-      +`<div class="jcap-label">Tap to take a picture of your journal</div>`
-      +`<div class="jcap-status" id="jphotostatus"></div>`
-    +`</div>`
-    +`<div id="jprev" class="letter-interim"></div>`
-    +`<div class="mic-hint" id="michint"></div>`
-    +`<input type="file" id="jfile" accept="image/*" capture="environment" style="display:none">`
     +`<div class="jw-foot">`
       +`<button class="btn gold letter-seal-btn" id="jsave">${ic('seal','seal-ic')} Seal &amp; keep</button>`
     +`</div>`
+    // first-run walkthrough
+    +`<div class="jw-walk" id="jwWalk" hidden><div class="jw-walk-card">`
+      +`<div class="jw-walk-emblem">${ic('book')}</div>`
+      +`<h3>Your journal, in three parts</h3>`
+      +`<ul>`
+        +`<li><b>Timer</b> — a few unhurried minutes.</li>`
+        +`<li><b>Prompt</b> — what to sit with.</li>`
+        +`<li><b>Your page</b> — a photo, a few typed lines, or a voice note.</li>`
+      +`</ul>`
+      +`<p>Tap any section to <b>enlarge</b> it. Use the <b>arrows</b> to switch between <b>photo · text · voice</b> — start by <b>photographing your handwritten page</b> to anchor the practice.</p>`
+      +`<button class="btn gold" id="jwWalkGo">Begin</button>`
+    +`</div></div>`
   +`</div>`
   +`</div>`;
 }
@@ -6510,7 +7149,7 @@ function jStartTimer(secs){
   jStopTimer();
   let left=(typeof secs==='number')?secs:180;   // 3:00 — bite-sized
   const disp=$('#jtdisp'),lbl=$('#jtlbl');
-  const paint=()=>{if(disp)disp.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;};
+  const paint=()=>{if(disp)disp.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;jFitTimer();};
   paint();
   jTimerInt=setInterval(()=>{
     left--;
@@ -6561,7 +7200,7 @@ async function toggleRecord(){
         const r=await api('journal/transcribe-audio','POST',{audio:dataUrl,filename:'note.'+ext});
         const t=$('#jt'),add=(r.text||'').trim();
         const rst2=$('#jrecstatus');
-        if(add){t.value=(t.value.trim()?t.value.trim()+'\n\n':'')+add;try{Haptics.success();}catch(e){}
+        if(add){t.value=(t.value.trim()?t.value.trim()+'\n\n':'')+add;try{jUpdateSeal();}catch(e){}try{Haptics.success();}catch(e){}
           const wc=(t.value.match(/\S+/g)||[]).length;if(rst2)rst2.innerHTML=ic('check','g')+' Recorded — '+wc+' words. Record more or seal it.';toast('Transcribed '+ic('spark','g'));}
         else {if(rst2)rst2.textContent='Didn’t catch any words — tap to try again.';toast('Didn’t catch any words — try again.');}
       }catch(e){const rst3=$('#jrecstatus');if(rst3)rst3.textContent='Couldn’t transcribe that — tap to try again.';toast(typeof e==='string'?e:'Couldn’t transcribe that — try again.');}
@@ -6575,7 +7214,7 @@ async function toggleRecord(){
   }catch(e){ toast('Couldn’t start recording.'); _jRecUI(false); }
 }
 
-// Speak a journal prompt through Lumen's ElevenLabs voice (narrate), not the
+// Speak a journal prompt through Realized's ElevenLabs voice (narrate), not the
 // on-device Web Speech voice, so the journal matches the rest of the app.
 function sayPrompt(t){try{stopNarration();}catch(e){}if(t)narrate(t);}
 // Full-page narration for a guided sitting — reads the Keeper's opening, the
@@ -6595,22 +7234,135 @@ let jComposePhase='prompt';
 // value without having to remember to reset it. jGetPrompt is kept so the
 // write phase can narrate the prompt it was holding back.
 let jPromptDeferred=false;let jGetPrompt=null;
-let jChosenMode='type';  // Type / Record / Photograph radio from phase 1
+let jChosenMode='photo';  // Photograph / Type / Record — starts on photo (physical anchor)
+let jPhotoTaken=false;    // an uploaded photo counts as 'enough' to seal
 function enterWritePhase(){
   jComposePhase='write';
   const p1=$('#jp1'),p2=$('#jp2');if(p1)p1.hidden=true;if(p2)p2.hidden=false;
   try{Haptics.medium();}catch(e){}
   jStartTimer(180);
-  // Show just the chosen input. Type = text box; Record = a tap-to-record button;
-  // Photograph = a tap-to-snap target. Voice/photo results fill the hidden textarea.
-  const mode=jChosenMode||'type';
-  const ta=$('#jt'),jv=$('#jvoice'),jph=$('#jphoto');
-  if(ta)ta.hidden=(mode!=='type');
-  if(jv)jv.hidden=(mode!=='voice');
-  if(jph)jph.hidden=(mode!=='photo');
-  if(mode==='type'&&ta)setTimeout(()=>{try{ta.focus();}catch(e){}},80);
-  _jRecUI(false);
+  jPhotoTaken=false;
+  try{document.body.classList.add('jw-gold','jw-writing');document.documentElement.classList.add('jw-gold-h');}catch(e){}   // whole-screen gold ground; jw-writing hides the back-X (jp2 has its own)
+  const walking=jMaybeWalk();          // show the 3-part walkthrough on first ever open
+  jSetWriteMode(jChosenMode||'photo',walking); // suppress auto-focus while the walkthrough is up
+  jUpdateSeal();
+  jFitTimer();jFitPrompt();setTimeout(()=>{jFitTimer();jFitPrompt();},80);
+  jWatchFit();   // refit the moment the flex panels settle into their real size
   try{window.scrollTo(0,0);}catch(e){}
+}
+// The timer/prompt panels only reach full height after flex layout settles, so
+// a one-shot fit measures them while collapsed. Observe their boxes and refit
+// whenever they resize (layout settle, expand/collapse, rotation).
+let _jFitRO=null;
+function jWatchFit(){
+  try{
+    if(!window.ResizeObserver)return;
+    if(_jFitRO){_jFitRO.disconnect();}
+    _jFitRO=new ResizeObserver(()=>{jFitTimer();jFitPrompt();});
+    document.querySelectorAll('#jp2 .jw-c-timer .jw-cbody,#jp2 .jw-c-prompt .jw-cbody').forEach(el=>_jFitRO.observe(el));
+  }catch(e){}
+}
+// Reveal "Seal & keep" only once there's a photo uploaded or enough written.
+function jUpdateSeal(){
+  const foot=document.querySelector('#jp2 .jw-foot'); if(!foot)return;
+  const ta=$('#jt'); const len=ta?ta.value.trim().length:0;
+  foot.classList.toggle('ready', jPhotoTaken || len>=12);
+}
+// Show just the chosen input inside the response component, light up the bottom
+// switcher, and expand the response so the chosen input is roomy.
+const JMODES=['photo','type','voice'];  // arrow-cycle order
+function jCycleMode(dir){
+  const i=JMODES.indexOf(jChosenMode);const n=JMODES.length;
+  jSetWriteMode(JMODES[((i<0?0:i)+dir+n)%n]);
+  try{Haptics.select();}catch(e){}try{Sound.pop();}catch(e){}
+}
+function jSetWriteMode(m,noFocus){
+  jChosenMode=m;
+  const ta=$('#jt'),jv=$('#jvoice'),jph=$('#jphoto');
+  if(ta)ta.hidden=(m!=='type');
+  if(jv)jv.hidden=(m!=='voice');
+  if(jph)jph.hidden=(m!=='photo');
+  // the response panel only wears a box in text mode (the textbox); circle otherwise
+  const resp=document.querySelector('#jp2 .jw-c-resp');if(resp)resp.classList.toggle('has-box',m==='type');
+  if(m!=='voice'&&jMediaRec&&jMediaRec.state==='recording'){try{jMediaRec.stop();}catch(e){}}
+  _jRecUI(false);
+  // switching modes always resets the stage to equal panels (collapse any expand)
+  jExpand(null);
+  // text mode starts as a compact, read-only box — a tap enlarges it first (no
+  // keyboard), then a second tap focuses it to write. Other modes clear that.
+  if(ta){ta.readOnly=(m==='type');try{ta.blur();}catch(e){}}
+  jFitTimer();jFitPrompt();
+}
+// --- keyboard-aware typing mode ---------------------------------------------
+// When the textarea is focused the on-screen keyboard covers the bottom of the
+// screen. 100dvh doesn't shrink for it, so we read the real visible height from
+// visualViewport and clamp the stage to it: the prompt stays a compact strip at
+// the top, the text box fills the space ABOVE the keyboard, and the gold ground
+// covers everything (no dark base peeking out behind the keyboard).
+function jSyncKbd(){
+  const vv=window.visualViewport; if(!vv)return;
+  document.documentElement.style.setProperty('--jw-vh', Math.round(vv.height)+'px');
+}
+let _jvvBound=false;
+function jBindKbd(){
+  const vv=window.visualViewport; if(!vv||_jvvBound)return; _jvvBound=true;
+  vv.addEventListener('resize',jSyncKbd); vv.addEventListener('scroll',jSyncKbd);
+}
+function jKbdFocus(){
+  document.body.classList.add('jw-typing');
+  jBindKbd(); jSyncKbd();
+  // the keyboard animates in over a few hundred ms — keep re-measuring + refit
+  [80,220,420].forEach(t=>setTimeout(()=>{jSyncKbd();jFitPrompt();},t));
+}
+function jKbdBlur(){
+  document.body.classList.remove('jw-typing');
+  document.documentElement.style.removeProperty('--jw-vh');
+  setTimeout(()=>{jFitTimer();jFitPrompt();},60);
+}
+// Accordion: the tapped component grows to ~half the stage; the others shrink.
+function jExpand(which){
+  document.querySelectorAll('#jwStage .jw-comp').forEach(c=>c.classList.toggle('expanded',c.dataset.comp===which));
+  jFitTimer();jFitPrompt();setTimeout(()=>{jFitTimer();jFitPrompt();},370); // refit after the transition
+}
+// Stretch the countdown so the digits fill the ENTIRE panel (both axes) — the
+// SVG viewBox is set to the glyphs' tight bbox and preserveAspectRatio=none, so
+// the text stretches vertically and horizontally to fill the box with no clip.
+let _jFitRAF=null;
+function jFitTimer(){
+  if(_jFitRAF)cancelAnimationFrame(_jFitRAF);
+  _jFitRAF=requestAnimationFrame(()=>{
+    const svg=$('#jtsvg'),t=$('#jtdisp');if(!svg||!t)return;
+    let bb;try{bb=t.getBBox();}catch(e){return;}
+    if(!bb||!bb.width||!bb.height)return;
+    const pad=bb.height*0.1;
+    svg.setAttribute('viewBox',`${bb.x-pad} ${bb.y-pad} ${bb.width+pad*2} ${bb.height+pad*2}`);
+  });
+}
+// Grow the prompt text so it fills its panel (with padding) — largest readable size.
+let _jFitPromptRAF=null;
+function jFitPrompt(){
+  if(_jFitPromptRAF)cancelAnimationFrame(_jFitPromptRAF);
+  _jFitPromptRAF=requestAnimationFrame(()=>{
+    const box=document.querySelector('#jp2 .jw-c-prompt .jw-cbody'),el=$('#jwPrompt');
+    if(!box||!el)return;
+    // Leave a safe margin so text never touches (or clips past) the panel edges.
+    const PAD=12;
+    const W=box.clientWidth-PAD*2,H=box.clientHeight-PAD*2;if(W<=0||H<=0)return;
+    // Pin the text to the box width so it WRAPS; then grow the font until it
+    // fills the panel height (without a long word spilling past the width).
+    el.style.width=W+'px';el.style.boxSizing='border-box';el.style.whiteSpace='normal';el.style.lineHeight='1.25';
+    el.style.transition='none';   // measure at the exact set size, not mid-animation
+    let lo=14,hi=200,best=14;
+    while(lo<=hi){const mid=(lo+hi)>>1;el.style.fontSize=mid+'px';
+      if(el.scrollHeight<=H&&el.scrollWidth<=W){best=mid;lo=mid+1;}else hi=mid-1;}
+    el.style.fontSize=best+'px';
+  });
+}
+try{addEventListener('resize',()=>{if(jComposePhase==='write'){jFitTimer();jFitPrompt();}});}catch(e){}
+function jMaybeWalk(){
+  let seen=false;try{seen=localStorage.getItem('lumen_jwrite_walk')==='1';}catch(e){}
+  const w=$('#jwWalk');if(w)w.hidden=seen;
+  return !seen;
 }
 // Update the record button's look + label for the current recording state.
 function _jRecUI(recording){
@@ -6620,6 +7372,7 @@ function _jRecUI(recording){
 }
 function exitToPrompt(){
   jComposePhase='prompt';
+  try{document.body.classList.remove('jw-writing');}catch(e){}   // stay gold on the prompt screen; just restore the back-X
   jStopTimer();
   if(jMediaRec&&jMediaRec.state==='recording'){try{jMediaRec.stop();}catch(e){}}
   const p1=$('#jp1'),p2=$('#jp2');if(p2)p2.hidden=true;if(p1)p1.hidden=false;
@@ -6627,15 +7380,39 @@ function exitToPrompt(){
 }
 function wireComposerCommon(getPrompt){
   jGetPrompt=getPrompt;
+  try{document.body.classList.add('jw-gold');document.body.classList.remove('jw-writing');document.documentElement.classList.add('jw-gold-h');}catch(e){}  // the whole journal flow sits on the gold ground now
   // Type / Record / Photograph radio — selecting one sets the write-screen input.
-  jChosenMode='type';
+  jChosenMode='photo';
   document.querySelectorAll('#jpWays .jp-way').forEach(b=>b.onclick=()=>{
     jChosenMode=b.dataset.mode;
     document.querySelectorAll('#jpWays .jp-way').forEach(x=>{const on=x===b;x.classList.toggle('sel',on);x.setAttribute('aria-checked',on?'true':'false');});
     try{Sound.pop();}catch(e){} try{Haptics.select();}catch(e){}
   });
   const begin=$('#jbegin');if(begin)begin.onclick=enterWritePhase;
-  const f=$('#jfile');if(f)f.onchange=(e)=>transcribePhoto(e.target.files&&e.target.files[0]);
+  // write-stage wiring (jp2 is in the DOM already, just hidden)
+  jChosenMode='photo';
+  // tap anywhere on the timer/prompt section to enlarge it (tap again to reset)
+  document.querySelectorAll('#jwStage .jw-comp[data-comp="timer"],#jwStage .jw-comp[data-comp="prompt"]').forEach(c=>{c.onclick=()=>{try{Haptics.select();}catch(e){}jExpand(c.classList.contains('expanded')?null:c.dataset.comp);};});
+  const jwp=$('#jwPrev');if(jwp)jwp.onclick=()=>jCycleMode(-1);
+  const jwn=$('#jwNext');if(jwn)jwn.onclick=()=>jCycleMode(1);
+  const jwxb=$('#jwx');if(jwxb)jwxb.onclick=()=>{try{Haptics.light();}catch(e){}exitToPrompt();};
+  const jwgo=$('#jwWalkGo');if(jwgo)jwgo.onclick=()=>{const w=$('#jwWalk');if(w)w.hidden=true;try{localStorage.setItem('lumen_jwrite_walk','1');}catch(e){}jSetWriteMode(jChosenMode||'photo');};
+  const f=$('#jfile');if(f)f.onchange=(e)=>{jPhotoTaken=true;jUpdateSeal();transcribePhoto(e.target.files&&e.target.files[0]);};
+  const jtEl=$('#jt');if(jtEl)jtEl.addEventListener('input',jUpdateSeal);
+  if(jtEl){jtEl.addEventListener('focus',jKbdFocus);jtEl.addEventListener('blur',jKbdBlur);}
+  // First tap on the compact text box enlarges the response (no keyboard). It's
+  // read-only until then, so the tap can't focus it; once enlarged we make it
+  // editable, and the next tap focuses it to write.
+  if(jtEl)jtEl.addEventListener('click',(e)=>{
+    const resp=document.querySelector('#jp2 .jw-c-resp');
+    if(jChosenMode==='type'&&resp&&!resp.classList.contains('expanded')){
+      e.preventDefault();
+      try{Haptics.select();}catch(_){}
+      jExpand('resp');
+      jtEl.readOnly=false;            // now editable — but don't focus yet
+      try{jtEl.blur();}catch(_){}
+    }
+  });
   const recb=$('#jrecbtn');if(recb)recb.onclick=()=>{try{Haptics.medium();}catch(e){}toggleRecord();};
   const phb=$('#jphotobtn');if(phb)phb.onclick=()=>{try{Haptics.medium();}catch(e){}const ff=$('#jfile');if(ff)ff.click();};
   // On open: start the ambient background music + an ElevenLabs welcome line.
@@ -6653,7 +7430,7 @@ function sealHandler(payload){
     // completion screen, so the writer decides after they've read it back.
     const btn=$('#jsave');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing & reflecting…`;
     try{const r=await api('journal','POST',{text:t,prompt:ex.prompt||'',share:false,kind:ex.kind,pillar:ex.pillar||'',place:ex.place||'',chapter:ex.chapter||null});
-      $('#jt').value='';try{jStopTimer();}catch(_){}if(r&&r.week)jWeek={counts:r.week.counts};showJournalSealed(r,words,false);}catch(e){toast(e);}finally{btn.disabled=false;btn.innerHTML=orig;}
+      $('#jt').value='';try{jStopTimer();}catch(_){}try{document.body.classList.remove('jw-gold','jw-writing');document.documentElement.classList.remove('jw-gold-h');document.body.classList.remove('jw-typing');}catch(_){}if(r&&r.week)jWeek={counts:r.week.counts};showJournalSealed(r,words,false);}catch(e){toast(e);}finally{btn.disabled=false;btn.innerHTML=orig;}
   };
 }
 
@@ -6864,12 +7641,344 @@ function renderPremiumGate(title,why){
     }catch(e){toast(e);b.disabled=false;b.innerHTML=ic('spark')+' Get founding-member access';}
   };
 }
+const COMM_LOTUS='<svg class="nh-lotussvg" viewBox="0 0 48 42" fill="none" stroke="#f5c977" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M13 40 V21 A11 11 0 0 1 35 21 V40"/><path d="M24 24.6 l1.35 3.15 3.15 1.35 -3.15 1.35 -1.35 3.15 -1.35 -3.15 -3.15 -1.35 3.15 -1.35Z" fill="#f5c977" stroke="none"/></svg>';
+const COMM_LETTERS=[
+ {ic:'comm-quill',t:'On Beginning Again',by:'A letter from the Keeper',teaser:'You have not fallen behind. The cushion keeps no grudge.',
+  body:['If it has been a day or a year, the breath is still here, patient as ever. Practice is not a streak you broke; it is a room you can walk back into at any hour.',
+        'Do not spend your first minutes paying penance for the days you missed. Sit. Breathe. Let the mind be loud if it needs to be. You came back — that is the whole of it.',
+        'Begin again, and again, and again. That returning is the practice. There is nothing to catch up on, only this breath to arrive for.']},
+ {ic:'comm-leaf',t:'On Stillness',by:'A letter from the Keeper',teaser:'The quiet you are looking for is already underneath the noise.',
+  body:['Stillness is not the absence of thought. It is the space the thoughts move through — and that space is never disturbed, no matter how busy the weather on its surface.',
+        'You do not have to force the mind quiet. Follow a single breath the whole way in and the whole way out, and you will feel the floor of stillness that was always holding you.',
+        'Rest there as long as you can. When you are carried off, come back. The stillness is not going anywhere; it is you, underneath.']},
+ {ic:'comm-letter',t:'On Letting Go',by:'A letter from the Keeper',teaser:'Some things you carry only because no one told you to set them down.',
+  body:['Notice what you are gripping right now — a worry, a plan, a version of how today was supposed to go. Feel the small muscular effort of holding it.',
+        'On the next out-breath, loosen that grip by ten percent. Not forever. Just for this breath. You can pick it back up after, if you still want it.',
+        'This is all letting go ever is: a long series of small releases, one breath at a time. You do not have to drop everything. Only this, only now.']},
+];
+let _commLetters=COMM_LETTERS;
+async function renderCommunity(){
+  const unlocked=(function(){try{return localStorage.getItem('lumen_comm_read')==='1';}catch(e){return false;}})();
+  // Fetch the feed always — the "Letters" at the top are real letters shared by
+  // other members. (Reading one still unlocks the full community below.)
+  let fd=null; try{fd=await api('feed');}catch(e){}
+  const mine=fd&&fd.me;
+  const allFeed=(fd&&fd.feed)||[];
+  const _firstLine=(t)=>{t=(t||'').trim().replace(/\s+/g,' ');const m=t.match(/^(.{0,54}?[.!?])(\s|$)/);let s=m?m[1]:t.slice(0,54);if(!m&&t.length>54)s=s.replace(/\s+\S*$/,'')+'…';return s;};
+  // real letters from OTHER users (shared journal entries with enough text)
+  const userLetters=allFeed.filter(f=>f.type==='letter'&&(f.text||'').trim().length>24&&f.author_id&&f.author_id!==mine).slice(0,3);
+  const usingUser=userLetters.length>0;
+  _commLetters = usingUser ? userLetters.map((f,i)=>({
+      ic:['comm-letter','comm-quill','comm-leaf'][i%3],
+      by:`A letter from ${f.name||'a member'}`,
+      t:_firstLine(f.text),
+      teaser:(f.text.trim().slice(0,110)+(f.text.trim().length>110?'…':'')),
+      body:f.text.trim().split(/\n{2,}|\n/).filter(x=>x.trim()),
+      meta:niceDate(f.created), id:f.id, author_id:f.author_id, user:true
+    })) : COMM_LETTERS;
+  const featuredIds=new Set(usingUser?userLetters.map(f=>f.id):[]);
+  const feedBelow=allFeed.filter(f=>!featuredIds.has(f.id));
+  const mod=f=>(f.author_id&&f.author_id!==mine)?`<div class="mini-mod"><button class="mini-modbtn" data-report="${f.id}">${ic('flag')} Report</button><button class="mini-modbtn" data-block="${f.author_id}">Block</button></div>`:'';
+  const fcard=f=>f.type==='spot'
+    ? `<div class="letter mini spot-post"><img class="spot-img" src="${esc(f.photo)}" alt="meditation spot" onerror="this.remove()"><div class="spot-meta"><div class="letter-head"><span>${esc(f.name)||'Someone'}</span><span class="letter-tag">${niceDate(f.created)}</span></div><div class="spot-where">${ic('pin','g')} ${esc(f.city)||'Somewhere on Earth'} · ${f.minutes} min · ${SS_LABEL[f.soundscape]||esc(f.soundscape)}</div>${f.text?`<div class="mini-body">${esc(f.text)}</div>`:''}${f.mood?`<div class="mini-mood">— felt ${esc(f.mood)}</div>`:''}${mod(f)}</div></div>`
+    : `<div class="letter mini"><div class="letter-head"><span>${esc(f.name)}</span><span class="letter-tag">${niceDate(f.created)}</span></div><div class="mini-body">${esc(f.text)}</div>${f.mood?`<div class="mini-mood">— felt ${esc(f.mood)}</div>`:''}${mod(f)}</div>`;
+  const letterCard=(l,i)=>`<button class="comm-letter" data-i="${i}"><span class="comm-let-ic" style="background-image:url('/art/${l.ic}.jpg?v=62')"></span><span class="comm-let-body"><span class="comm-let-eye">${esc(l.by)}${l.meta?' · '+esc(l.meta):''}</span><span class="comm-let-t">${esc(l.t)}</span><span class="comm-let-teaser">${esc(l.teaser)}</span></span><span class="comm-let-go">${ic('book')}</span></button>`;
+  const introTxt=usingUser?'Letters shared by other meditators. Open one to unlock the community below.':'Three letters to read slowly. Open one to unlock the community below.';
+  $('#app').innerHTML=`<section class="nh-hero comm-hero" id="commHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div></header><div class="nh-hero-txt"><h1 class="nh-greet">Community</h1><p class="nh-sub">Read a letter, then sit with everyone.</p></div></div></section>`
+    +`<div class="nh-sec-h" style="margin:2px 2px 0"><h2>Letters</h2></div>`
+    +`<p class="comm-intro">${introTxt}</p>`
+    +`<button class="btn gold comm-share-btn" id="commShare">${ic('book','seal-ic')} Share a letter</button>`
+    +`<div class="comm-letters">`+_commLetters.map(letterCard).join('')+`</div>`
+    +`<div class="nh-sec-h" style="margin:20px 2px 10px"><h2>The Community</h2>${unlocked?'':`<span class="comm-locktag">${ic('lock')} Locked</span>`}</div>`
+    +(unlocked
+       ? `<div id="commFeed">`+(feedBelow.length?feedBelow.map(fcard).join(''):`<div class="card center muted">Nothing shared yet. Meditate, snap your spot, and be the first.</div>`)+`</div>`
+       : `<div class="comm-lock"><span class="comm-lock-ic">${ic('lock')}</span><div class="comm-lock-t">The community is resting</div><div class="comm-lock-sub">Read one of the letters above to open everyone's posts.</div></div>`);
+  {const h=$('#commHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/comm-hero.jpg?v=123')";};im.src="/art/comm-hero.jpg?v=123";}}
+  document.querySelectorAll('.comm-letter').forEach(b=>b.onclick=()=>openCommLetter(+b.dataset.i));
+  {const sb=$('#commShare');if(sb)sb.onclick=openShareLetter;}
+  if(unlocked){
+    document.querySelectorAll('.mini-modbtn[data-report]').forEach(b=>b.onclick=async()=>{try{await api('feed/report','POST',{id:+b.dataset.report});}catch(e){}toast('Reported — hidden from your feed.');renderCommunity();});
+    document.querySelectorAll('.mini-modbtn[data-block]').forEach(b=>b.onclick=async()=>{try{await api('feed/block','POST',{author_id:+b.dataset.block});}catch(e){}toast('Blocked.');renderCommunity();});
+  }
+}
+function openCommLetter(i){
+  const l=_commLetters[i]; if(!l)return;
+  try{localStorage.setItem('lumen_comm_read','1');}catch(e){}
+  const modRow=l.user?`<div class="comm-read-mod"><button class="mini-modbtn" id="crrep">${ic('flag')} Report</button><button class="mini-modbtn" id="crblk">Block</button></div>`:'';
+  // Real member letters can be read AND written back to — any number of times.
+  const thread=l.user?`<div class="comm-thread"><div class="comm-thread-h">Responses</div><div id="comm-thread-list"><div class="comm-reply-empty">Loading…</div></div>`
+    +`<div class="comm-reply-box"><textarea id="comm-reply-text" class="comm-reply-ta" rows="2" placeholder="Write back to ${esc((l.by||'').replace('A letter from ','')||'them')}…"></textarea><button class="btn gold comm-reply-send" id="comm-reply-send">${ic('book')} Respond</button></div></div>`:'';
+  const ov=el(`<div class="comm-reader"><div class="comm-read-card"><button class="comm-read-x" id="crx" aria-label="Close">${ic('close')}</button><span class="comm-read-ic" style="background-image:url('/art/${l.ic}.jpg?v=62')"></span><div class="comm-read-eye">${esc(l.by)}${l.meta?' · '+esc(l.meta):''}</div><h1 class="comm-read-t">${esc(l.t)}</h1>${l.body.map(p=>`<p class="comm-read-p">${esc(p)}</p>`).join('')}${modRow}${thread}<button class="btn gold comm-read-done" id="crdone">Close &amp; open the community</button></div></div>`);
+  document.body.appendChild(ov);
+  const close=()=>{ov.remove();if(TAB==='community')renderCommunity();};
+  ov.querySelector('#crx').onclick=close;
+  ov.querySelector('#crdone').onclick=close;
+  const rep=ov.querySelector('#crrep');if(rep)rep.onclick=async()=>{try{await api('feed/report','POST',{id:l.id});}catch(e){}toast('Reported — thank you.');close();};
+  const blk=ov.querySelector('#crblk');if(blk)blk.onclick=async()=>{try{await api('feed/block','POST',{author_id:l.author_id});}catch(e){}toast('Blocked.');close();};
+  ov.addEventListener('click',e=>{if(e.target===ov)close();});
+  if(l.user&&l.id){
+    const loadThread=async()=>{
+      let t=null; try{t=await api('letter/thread?id='+l.id);}catch(e){}
+      const me=t&&t.me; const reps=(t&&t.replies)||[];
+      const box=ov.querySelector('#comm-thread-list'); if(!box)return;
+      box.innerHTML = reps.length ? reps.map(r=>`<div class="comm-reply"><div class="comm-reply-h"><span class="comm-reply-nm">${esc(r.name||'Someone')}</span><span class="comm-reply-dt">${niceDate(r.created)}</span></div><div class="comm-reply-b">${esc(r.text)}</div>${(r.author_id&&r.author_id!==me)?`<button class="mini-modbtn comm-reply-rep" data-rid="${r.id}">${ic('flag')} Report</button>`:''}</div>`).join('') : `<div class="comm-reply-empty">No responses yet. Be the first to write back.</div>`;
+      box.querySelectorAll('.comm-reply-rep').forEach(b=>b.onclick=async()=>{try{await api('letter/reply/report','POST',{id:+b.dataset.rid});}catch(e){}toast('Reported — thank you.');loadThread();});
+    };
+    loadThread();
+    const sb=ov.querySelector('#comm-reply-send');
+    if(sb)sb.onclick=async()=>{const ta=ov.querySelector('#comm-reply-text');const v=(ta.value||'').trim();if(!v)return;sb.disabled=true;try{await api('letter/reply','POST',{letter_id:l.id,text:v});ta.value='';try{Haptics.select();}catch(e){}await loadThread();}catch(e){toast(e);}finally{sb.disabled=false;}};
+  }
+}
+// Share a letter to the community — intelligently pre-filled from your most
+// recent private reflection, which you can edit or replace before sharing.
+async function openShareLetter(){
+  let draft='';
+  try{const r=await api('journal');const es=(r&&r.entries)||[];const mine=es.find(e=>e.text&&e.text.trim().length>12&&!e.shared)||es.find(e=>e.text&&e.text.trim());if(mine)draft=mine.text.trim();}catch(e){}
+  const ov=el(`<div class="comm-reader"><div class="comm-read-card"><button class="comm-read-x" id="shx" aria-label="Close">${ic('close')}</button><div class="comm-read-eye">Share a letter</div><h1 class="comm-read-t">Write to the community</h1><p class="comm-share-hint">${draft?'Pulled from your latest reflection — edit it, then share. Only what you send here is public.':'A few honest lines from your practice. Only what you send here is public.'}</p><textarea id="shtext" class="comm-share-ta" rows="7" placeholder="Dear fellow traveler,&#10;&#10;Today I noticed…">${esc(draft)}</textarea><button class="btn gold comm-read-done" id="shsend">${ic('seal','seal-ic')} Share with the community</button></div></div>`);
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.querySelector('#shx').onclick=close;
+  ov.addEventListener('click',e=>{if(e.target===ov)close();});
+  ov.querySelector('#shsend').onclick=async()=>{
+    const v=(ov.querySelector('#shtext').value||'').trim(); if(v.length<4){toast('Write a few words first.');return;}
+    const btn=ov.querySelector('#shsend');btn.disabled=true;
+    try{await api('journal','POST',{text:v,prompt:'',kind:'daily',share:true});
+      try{localStorage.setItem('lumen_comm_read','1');}catch(e){}
+      try{Haptics.medium();}catch(e){}
+      toast('Shared — thank you for lighting the way.');close();if(TAB==='community')renderCommunity();
+    }catch(e){toast(e);btn.disabled=false;}
+  };
+}
+// Season journaling explainer — what the mode is, the three stages, and the
+// evidence behind it. Shown when you open Season (before composing).
+function renderSeasonIntro(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  const stages=[
+    ['season','Name your season','Give the chapter of life you’re living through a name — “The Rebuild,” “Letting Go,” “The Long Wait.” Naming it is the first step to seeing it clearly.'],
+    ['book','Walk it, sitting by sitting','Season isn’t one entry. You return over several sittings, and each prompt widens the lens — what’s ending, what’s beginning, what this time is quietly asking of you.'],
+    ['lumen','Read it back','The Keeper gathers your sittings and reflects the throughline, so the shape of the chapter you’re living becomes something you can actually see.'],
+  ];
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="siHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="siBack">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic('season')} Season journaling</div><h1 class="nh-greet">The chapter you’re in</h1><p class="nh-sub">Most journaling is about today. Season is about the arc — the whole stretch of life you’re moving through right now.</p></div></div></section>`
+    +`<div class="si-stages">`+stages.map((s,i)=>`<div class="si-stage"><span class="si-num">${i+1}</span><span class="si-ic">${ic(s[0])}</span><div class="si-body"><div class="si-t">${s[1]}</div><div class="si-d">${s[2]}</div></div></div>`).join('')+`</div>`
+    +`<div class="card si-benefit"><div class="si-ben-h">${ic('spark')} Why it helps</div><p>Stepping back to write about your life’s larger arc and goals is one of the most striking findings in the research: it <b>lifted mood for months</b> afterward and even <b>cut illness-related doctor visits</b> later on.<span class="si-cite">King, 2001 · “The Health Benefits of Writing about Life Goals”</span></p><p class="muted" style="margin-top:9px">Naming a season gives you perspective, turns a blur of days into a story with meaning, and makes the hard stretches feel navigable instead of endless.</p></div>`
+    +`<button class="btn gold si-begin" id="siBegin">${ic('seal','seal-ic')} Begin your season</button>`;
+  const back=$('#siBack');if(back)back.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
+  const begin=$('#siBegin');if(begin)begin.onclick=()=>{journalMode='season';jSeason='';jScreen='compose';renderJournal();};
+  {const h=$('#siHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
+  const bg=$('#siBegin');if(bg)bg.onclick=()=>seasonBegin();
+}
+// ===================== SEASON: a structured season-of-life you fill out =====================
+let seasonDoc=null, seasonPrior=false, seasonStageKey=null, seasonReturn='map';
+const SEASON_DAYS=60;
+const SEASON_STAGES=[
+  {key:'areas', kind:'areas', title:'Your five focus areas', blurb:'The five parts of your life that matter most right now — ranked.'},
+  {key:'working', kind:'perarea', title:'What you’re working toward', blurb:'In each area, what you’re moving toward this season.', q:a=>`In <b>${esc(a)}</b> — what are you working toward this season? What would real progress look like?`},
+  {key:'actions', kind:'perarea', title:'Daily & weekly actions', blurb:'The top 3 things you can actually do for each area.', q:a=>`Your top 3 daily / weekly actions for <b>${esc(a)}</b>.`},
+  {key:'constraints', kind:'text', title:'Constraints & stressors', blurb:'What’s pulling at you — and where it belongs.', q:'What are the main constraints or stressors in your life right now? Name them, and decide where each one belongs so it stops bleeding into everything.'},
+  {key:'growth', kind:'text', title:'Your biggest opportunity', blurb:'Where the most growth is hiding this season.', q:'What is your single biggest opportunity for growth this season? If you did the work here, what would make this time most worth it?'},
+  {key:'support', kind:'text', title:'Your support system', blurb:'Who holds you up — and how to lean on it better.', q:'Who and what is your support this season? How can you let yourself be supported — and support yourself — better?'},
+  {key:'visualize', kind:'text', title:'Visualize it', blurb:'Your life with these goals already in place.', q:'Picture your life with these goals already implemented. Walk through an ordinary day — what does it feel like, and who are you being?'},
+  {key:'name', kind:'name', title:'Name this season', blurb:'Now that it’s clear — what is this chapter called?', q:'Give this season a name, then summarize it in a few honest lines.'},
+  {key:'quote', kind:'quote', title:'A quote & an affirmation', blurb:'Two lines to carry through the season.'},
+];
+const RETRO_STAGE={key:'retro', kind:'retro', title:'Look back first', blurb:'Before the new season — what the last one taught you.'};
+function seasonStages(){ return seasonPrior ? [RETRO_STAGE].concat(SEASON_STAGES) : SEASON_STAGES.slice(); }
+function _stDone(k){ return !!(seasonDoc&&seasonDoc.stages&&seasonDoc.stages[k]&&seasonDoc.stages[k].done); }
+function _seasonAge(){ if(!seasonDoc||!seasonDoc.started)return 0; return Math.floor((Date.now()-new Date(seasonDoc.started).getTime())/86400000); }
+async function seasonSave(){ if(!seasonDoc)return; seasonDoc.updated=new Date().toISOString(); try{await api('season','POST',{season:seasonDoc});}catch(e){} }
+async function seasonBegin(){
+  try{const r=await api('season');seasonDoc=r.season;seasonPrior=!!r.has_prior;}catch(e){seasonDoc=null;seasonPrior=false;}
+  if(!seasonDoc){seasonDoc={started:new Date().toISOString(),name:'',areas:[],stages:{},weekly:[]};await seasonSave();}
+  if(!seasonDoc.stages)seasonDoc.stages={}; if(!seasonDoc.areas)seasonDoc.areas=[]; if(!seasonDoc.weekly)seasonDoc.weekly=[];
+  jScreen='seasonmap';renderJournal();
+}
+// SVG radial map of the five ranked focus areas — app-styled, no API needed
+function seasonRadialSVG(items){
+  const cx=500,cy=512,R=330,N=items.length||5; let seed=7;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  let stars='';for(let i=0;i<140;i++){const x=rnd()*1000,y=rnd()*1000,r=rnd()*1.7+.4,g=rnd()<.25;stars+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="${g?'#f5c977':'#cfc8e8'}" opacity="${(rnd()*.55+.2).toFixed(2)}"/>`;}
+  let spokes='',nodes='';
+  items.forEach((it,i)=>{const a=(-90+i*(360/N))*Math.PI/180,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a);
+    spokes+=`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="url(#spk)" stroke-width="3.5" opacity=".8"/><circle cx="${(cx+(x-cx)*.5).toFixed(1)}" cy="${(cy+(y-cy)*.5).toFixed(1)}" r="3" fill="#ffe9ad" opacity=".8"/>`;
+    const nr=78,lbl=esc((it.t||'').slice(0,15));
+    nodes+=`<g filter="url(#gl)"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${nr+10}" fill="url(#halo)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${nr}" fill="url(#nd)" stroke="#ffe9ad" stroke-width="2.5"/><text x="${x.toFixed(1)}" y="${(y-nr+30).toFixed(1)}" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="21" fill="#2a1a05">${i+1}</text><text x="${x.toFixed(1)}" y="${(y+12).toFixed(1)}" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="25" fill="#2a1a05">${lbl}</text></g>`;});
+  return `<svg viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="bg" cx="50%" cy="48%" r="62%"><stop offset="0%" stop-color="#2a1d4d"/><stop offset="42%" stop-color="#1a1133"/><stop offset="100%" stop-color="#0b0718"/></radialGradient><radialGradient id="core" cx="50%" cy="42%" r="60%"><stop offset="0%" stop-color="#fff6d9"/><stop offset="38%" stop-color="#f5c977"/><stop offset="100%" stop-color="#9c6f22"/></radialGradient><radialGradient id="nd" cx="50%" cy="38%" r="65%"><stop offset="0%" stop-color="#f8e2a6"/><stop offset="45%" stop-color="#e3b25f"/><stop offset="100%" stop-color="#7c541c"/></radialGradient><radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#f5c977" stop-opacity=".45"/><stop offset="70%" stop-color="#f5c977" stop-opacity="0"/></radialGradient><linearGradient id="spk" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#f5c977" stop-opacity=".9"/><stop offset="100%" stop-color="#f5c977" stop-opacity=".35"/></linearGradient><filter id="gl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="1000" height="1000" fill="url(#bg)"/>${stars}${spokes}<g filter="url(#gl)"><circle cx="${cx}" cy="${cy}" r="132" fill="url(#halo)"/><circle cx="${cx}" cy="${cy}" r="90" fill="url(#core)" stroke="#fff3cf" stroke-width="3"/><text x="${cx}" y="${cy-4}" text-anchor="middle" font-family="serif" font-style="italic" font-size="33" fill="#3a2408">This</text><text x="${cx}" y="${cy+30}" text-anchor="middle" font-family="serif" font-style="italic" font-size="33" fill="#3a2408">Season</text></g>${nodes}</svg>`;
+}
+function seasonVizURL(){const a=(seasonDoc&&seasonDoc.areas)||[];if(a.length<2)return '';return 'data:image/svg+xml;utf8,'+encodeURIComponent(seasonRadialSVG(a));}
+async function renderSeasonMap(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  if(!seasonDoc){return seasonBegin();}
+  const stages=seasonStages(),done=stages.filter(s=>_stDone(s.key)).length,tot=stages.length,pct=Math.round(100*done/tot);
+  const viz=seasonVizURL(),age=_seasonAge();
+  const nextStage=stages.find(s=>!_stDone(s.key));  // the next entry they're supposed to do
+  const nextCard=nextStage
+    ? `<button class="sm-next" id="smNext" data-k="${nextStage.key}"><span class="sm-next-bk" style="background-image:url('/art/season-book.jpg?v=123')"></span><span style="flex:1;min-width:0"><span class="sm-next-eye">${done?'Continue · next up':'Start here'}</span><span class="sm-next-t">${esc(nextStage.title)}</span><span class="sm-next-b">${nextStage.blurb}</span></span><span class="sm-next-go">›</span></button>`
+    : `<button class="sm-next" id="smNext" data-k="journey"><span class="sm-next-bk" style="background-image:url('/art/season-book-done.jpg?v=123')"></span><span style="flex:1;min-width:0"><span class="sm-next-eye">Season complete ✦</span><span class="sm-next-t">See your journey</span><span class="sm-next-b">Every stage is sealed — the shape of your whole chapter.</span></span><span class="sm-next-go">›</span></button>`;
+  const row=(s,i)=>{const d=_stDone(s.key);const retro=s.key==='retro';const num=retro?'★':(seasonPrior?i:i+1);
+    return `<button class="sm-card${d?' done':''}${retro?' sm-retro':''}" data-k="${s.key}"><span class="sm-card-glow"></span>`
+      +`<span class="sm-card-no">${num}</span>`
+      +`<span class="sm-card-bk" style="background-image:url('/art/${d?'season-book-done':'season-book'}.jpg?v=112')"></span>`
+      +`<span class="sm-card-t">${esc(s.title)}</span>`
+      +`<span class="sm-card-b">${s.blurb}</span>`
+      +`<span class="sm-card-chk ${d?'d':'n'}">${d?'✓ Done':'Begin'}</span></button>`;};
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="smHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="smBack">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic('season')} Season</div><h1 class="nh-greet">${seasonDoc.name?esc(seasonDoc.name):'This season'}</h1><p class="nh-sub">Fill it out stage by stage — it becomes the map you live by.</p></div></div></section>`
+    +nextCard
+    +`<div class="sm-prog"><span class="sm-prog-n">${done}/${tot}</span><div class="sm-prog-bar"><i style="width:${pct}%"></i></div></div>`
+    +(viz?`<div class="sm-viz"><img src="${viz}" alt="your focus areas"></div>`:'')
+    +`<div class="sm-list">`+stages.map(row).join('')+`</div>`
+    +(done?`<button class="sm-weekly sm-readback" id="smJourney">${ic('compass')}<span style="flex:1"><span class="sm-rt">See your journey</span><span class="sm-rb">Your chapter at a glance — summary, your five, your week, strengths.</span></span><span class="sm-next-go">›</span></button>`:'')
+    +`<button class="sm-weekly" id="smWeekly">${ic('sunrise')}<span style="flex:1"><span class="sm-rt">Weekly review &amp; plan</span><span class="sm-rb">Sunday night — review your season, then plan the week.</span></span></button>`
+    +(age>=SEASON_DAYS?`<button class="btn gold sm-new" id="smNew">${ic('seal','seal-ic')} Start a new season</button>`:'');
+  {const h=$('#smHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
+  const bk=$('#smBack');if(bk)bk.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
+  {const nx=$('#smNext');if(nx)nx.onclick=()=>{if(nx.dataset.k==='journey'){jScreen='seasonjourney';}else{seasonReturn='map';seasonStageKey=nx.dataset.k;jScreen='seasonstage';}renderJournal();};}
+  document.querySelectorAll('.sm-card').forEach(b=>b.onclick=()=>{const k=b.dataset.k;seasonStageKey=k;if(_stDone(k)){jScreen='seasonentry';}else{seasonReturn='map';jScreen='seasonstage';}renderJournal();});
+  {const rv=$('#smJourney');if(rv)rv.onclick=()=>{jScreen='seasonjourney';renderJournal();};}
+  const w=$('#smWeekly');if(w)w.onclick=()=>{seasonReturn='map';seasonStageKey='weekly';jScreen='seasonstage';renderJournal();};
+  const nw=$('#smNew');if(nw)nw.onclick=async()=>{try{await api('season/new','POST',{});}catch(e){}toast('New season started — a fresh page.');seasonDoc=null;seasonBegin();};
+}
+// ===================== SEASON REVIEW — "Read it back": gather every response =====================
+function _sstage(k){return (seasonDoc&&seasonDoc.stages&&seasonDoc.stages[k])||{};}
+function _firstline(t){t=(t||'').trim().replace(/\s+/g,' ');if(t.length>96)t=t.slice(0,94).replace(/[\s,.;:]+\S*$/,'')+'…';return t;}
+function _seasonReviewBody(k){
+  const st=_sstage(k);
+  if(k==='areas'){const a=((seasonDoc.areas)||[]).slice().sort((x,y)=>(x.rank||99)-(y.rank||99));if(!a.length)return '';
+    return `<div class="sr-areas">`+a.map((it,i)=>`<div class="sr-area"><span class="sr-area-n">${it.rank||i+1}</span><span><b>${esc(it.t)}</b></span></div>`).join('')+`</div>`;}
+  if(k==='working'||k==='actions'){const per=st.per||{};const ks=Object.keys(per);if(!ks.length)return '';
+    return `<ul class="sr-per">`+ks.map(a=>`<li><span class="k">${esc(a)}</span>${esc(per[a])}</li>`).join('')+`</ul>`;}
+  if(k==='name'){const t=st.text||'';if(!seasonDoc.name&&!t)return '';return (seasonDoc.name?`<div class="sr-quote">“${esc(seasonDoc.name)}”</div>`:'')+(t?`<div class="sr-txt" style="margin-top:9px">${esc(t)}</div>`:'');}
+  if(k==='quote'){if(!st.quote&&!st.affirmation)return '';return (st.quote?`<div class="sr-quote">“${esc(st.quote)}”</div>`:'')+(st.affirmation?`<div class="sr-aff">✦ ${esc(st.affirmation)}</div>`:'');}
+  if(k==='retro'){return [['What went well',st.well],['What didn’t',st.bad],['Next time, better',st.better]].filter(x=>x[1]).map(x=>`<ul class="sr-per"><li><span class="k">${x[0]}</span>${esc(x[1])}</li></ul>`).join('');}
+  const t=st.text||'';if(!t)return '';return `<div class="sr-txt">${esc(t)}</div>`;
+}
+function _seasonThroughline(){
+  const S=seasonDoc;const areas=((S.areas)||[]).slice().sort((x,y)=>(x.rank||99)-(y.rank||99));
+  const working=(_sstage('working').per)||{};const q=_sstage('quote');const bits=[];
+  if(S.name)bits.push(`This season is <b>${esc(S.name)}</b>.`);
+  if(areas.length)bits.push(`You're centering ${areas.map(a=>`<b>${esc(a.t)}</b>`).join(' · ')}.`);
+  areas.forEach(a=>{const w=working[a.t];if(w)bits.push(`In ${esc(a.t)}, toward ${esc(_firstline(w))}`);});
+  const g=_sstage('growth').text;if(g)bits.push(`Your biggest opening: ${esc(_firstline(g))}`);
+  const sup=_sstage('support').text;if(sup)bits.push(`Leaning on ${esc(_firstline(sup))}`);
+  if(q&&q.affirmation)bits.push(`Carrying: <i>“${esc(q.affirmation)}”</i>`);
+  return bits;
+}
+// ===================== SEASON JOURNEY — the chapter at a glance (its own page) =====================
+function renderSeasonJourney(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  if(!seasonDoc){return seasonBegin();}
+  const S=seasonDoc;
+  const areas=((S.areas)||[]).slice().sort((x,y)=>(x.rank||99)-(y.rank||99));
+  const working=(_sstage('working').per)||{};const actions=(_sstage('actions').per)||{};
+  const viz=seasonVizURL();
+  const bits=_seasonThroughline();
+  const sumHtml=bits.length?`<div class="sr-sum"><div class="sr-sum-h">${ic('spark')} The throughline</div><ul>${bits.map(b=>`<li>${b}</li>`).join('')}</ul></div>`
+    :`<div class="sr-sum"><div class="sr-sum-h">${ic('spark')} The throughline</div><p class="sr-empty">Fill out a few stages and your season's shape gathers here.</p></div>`;
+  // the five & what you're doing
+  const doingHtml=areas.length?`<div class="sr-sec"><div class="sr-sec-h"><span class="sr-sec-no">${ic('compass')}</span><span class="sr-sec-t">Your five &amp; what you're doing</span></div>`
+    +areas.map(a=>{const w=working[a.t],act=actions[a.t];return `<div class="sj-area"><div class="sj-area-h"><span class="sr-area-n">${a.rank||''}</span><b>${esc(a.t)}</b></div>`
+      +(w?`<div class="sj-goal">${esc(w)}</div>`:'<div class="sr-empty">Goal not set yet.</div>')
+      +(act?`<div class="sj-acts">▸ ${esc(act)}</div>`:'')+`</div>`;}).join('')+`</div>`
+    :`<div class="sr-sec"><div class="sr-sec-h"><span class="sr-sec-no">${ic('compass')}</span><span class="sr-sec-t">Your five focus areas</span></div><div class="sr-empty">Name your five areas to begin.</div></div>`;
+  // this week
+  const wk=(S.weekly)||[];const w0=wk[0];
+  const weekHtml=`<div class="sr-sec"><div class="sr-sec-h"><span class="sr-sec-no">${ic('sunrise')}</span><span class="sr-sec-t">This week's plan</span></div>`
+    +(w0?`<div class="sr-wk-d">${w0.created?esc(new Date(w0.created).toLocaleDateString(undefined,{month:'short',day:'numeric'})):''}</div>`+(w0.review?`<ul class="sr-per"><li><span class="k">Reviewed</span>${esc(w0.review)}</li></ul>`:'')+(w0.plan?`<ul class="sr-per"><li><span class="k">The week ahead</span>${esc(w0.plan)}</li></ul>`:'')
+      :`<div class="sr-empty">No weekly plan yet.</div><button class="sj-mini" id="sjWeek">Plan this week ›</button>`)
+    +`</div>`;
+  // strengths & growth edges (drawn from the retro + constraints + opportunity)
+  const retro=_sstage('retro');const strengths=[];if(retro.well)strengths.push(retro.well);
+  const edges=[];const cst=_sstage('constraints').text;if(cst)edges.push(cst);const grw=_sstage('growth').text;if(grw)edges.push(grw);if(retro.bad)edges.push(retro.bad);
+  const swHtml=`<div class="sr-sec"><div class="sr-sec-h"><span class="sr-sec-no">${ic('seal')}</span><span class="sr-sec-t">Strengths &amp; growth edges</span></div><div class="sj-sw">`
+    +`<div class="sj-sw-col sj-str"><div class="sj-sw-h">Strengths</div>`+(strengths.length?`<ul class="sj-list">`+strengths.map(x=>`<li>${esc(x)}</li>`).join('')+`</ul>`:`<div class="sr-empty">Surfaces from your weekly look-backs and the end-of-season retrospective.</div>`)+`</div>`
+    +`<div class="sj-sw-col sj-edge"><div class="sj-sw-h">Growth edges</div>`+(edges.length?`<ul class="sj-list">`+edges.map(x=>`<li>${esc(x)}</li>`).join('')+`</ul>`:`<div class="sr-empty">Your constraints and biggest opportunity gather here.</div>`)+`</div>`
+    +`</div></div>`;
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="srHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="srBack">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic('compass')} Season · Your journey</div><h1 class="nh-greet">${S.name?esc(S.name):'This season'}</h1><p class="nh-sub">The shape of this chapter — at a glance.</p></div></div></section>`
+    +`<div class="sr-wrap">`
+    +(viz?`<div class="sr-viz"><img src="${viz}" alt="your focus areas"></div>`:'')
+    +sumHtml+doingHtml+weekHtml+swHtml
+    +`<button class="btn gold sr-done" id="srDone">${ic('seal','seal-ic')} Back to your season</button></div>`;
+  {const h=$('#srHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
+  const back=()=>{jScreen='seasonmap';renderJournal();};
+  const bk=$('#srBack');if(bk)bk.onclick=back;const dn=$('#srDone');if(dn)dn.onclick=back;
+  const wkb=$('#sjWeek');if(wkb)wkb.onclick=()=>{seasonReturn='map';seasonStageKey='weekly';jScreen='seasonstage';renderJournal();};
+}
+// ===================== SEASON ENTRY — read back one sealed entry, with its artifact + edit =====================
+function renderSeasonEntry(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  if(!seasonDoc){return seasonBegin();}
+  const key=seasonStageKey;const sts=seasonStages();const s=sts.find(x=>x.key===key);
+  if(!s){jScreen='seasonmap';return renderJournal();}
+  const st=_sstage(key);const body=_seasonReviewBody(key);
+  const viz=(key==='areas')?seasonVizURL():'';const img=st.image||'';
+  const i=sts.indexOf(s);const num=key==='retro'?'★':(seasonPrior?i:i+1);
+  const gen=(viz||img)?`<div class="sj-gen">${ic('spark')} Generated from your work</div>`:'';
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="seHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="seClose">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic('book')} Season · Entry ${num}</div><h1 class="nh-greet">${esc(s.title)}</h1><p class="nh-sub">${s.blurb||''}</p></div></div></section>`
+    +`<div class="sr-wrap">`
+    +(gen?gen:'')
+    +(img?`<div class="sr-viz"><img src="${esc(img)}" alt="your visualization"></div>`:'')
+    +(viz?`<div class="sr-viz"><img src="${viz}" alt="your focus areas"></div>`:'')
+    +(body?`<div class="sr-sec"><div class="sr-sec-h"><span class="sr-sec-no">${ic('book')}</span><span class="sr-sec-t">What you wrote</span></div>${body}</div>`
+      :`<div class="sr-sec"><div class="sr-empty">You haven't written this entry yet.</div></div>`)
+    +`<button class="btn gold sr-done" id="seEdit">${ic('seal','seal-ic')} ${body?'Add to or edit this entry':'Begin this entry'}</button>`
+    +`<button class="jlink-btn" id="seBack">‹ Back to your season</button></div>`;
+  {const h=$('#seHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
+  const back=()=>{jScreen='seasonmap';renderJournal();};
+  const ed=$('#seEdit');if(ed)ed.onclick=()=>{seasonReturn='entry';jScreen='seasonstage';renderJournal();};
+  const c=$('#seClose');if(c)c.onclick=back;const b2=$('#seBack');if(b2)b2.onclick=back;
+}
+function _seasonAreas(){const a=(seasonDoc&&seasonDoc.areas)||[];return a.map(x=>x.t);}
+function renderSeasonStage(){
+  let s=seasonStageKey==='weekly'?{key:'weekly',kind:'weekly',title:'Weekly review & plan'}:seasonStages().find(x=>x.key===seasonStageKey);
+  if(!s){jScreen='seasonmap';return renderJournal();}
+  try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
+  const st=(seasonDoc.stages&&seasonDoc.stages[s.key])||{};
+  const viz=seasonVizURL();
+  const head=`<div class="ss-top"><button class="ss-x" id="ssX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div></div>`;
+  const pbox=(html,withViz)=>`<div class="ss-prompt">${(withViz&&viz)?`<img src="${viz}" alt="your season">`:''}<div class="ss-prompt-q">${html}</div></div>`;
+  let body='';
+  if(s.kind==='areas'){
+    const cur=_seasonAreas();const rows=[0,1,2,3,4].map(i=>`<div class="ss-area-row"><span class="ss-area-num">${i+1}</span><input class="ss-area-in" id="ssa${i}" maxlength="28" placeholder="${['Most important…','Second…','Third…','Fourth…','Fifth…'][i]}" value="${esc(cur[i]||'')}"></div>`).join('');
+    body=pbox('The five areas of your life that matter most right now. Rank them 1–5 — most important first.')+`<div>${rows}</div>`;
+    $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save &amp; see your map</button></div>`;
+    $('#ssSave').onclick=async()=>{const arr=[0,1,2,3,4].map(i=>(($('#ssa'+i)||{}).value||'').trim()).filter(Boolean).map((t,i)=>({t,rank:i+1}));if(arr.length<3){toast('Name at least three areas.');return;}seasonDoc.areas=arr;seasonDoc.stages[s.key]={done:true};await seasonSave();try{Haptics.medium();}catch(e){}back();};
+  } else if(s.kind==='perarea'){
+    const areas=_seasonAreas();if(!areas.length){toast('Do “Your five focus areas” first.');back();return;}
+    const per=(st.per)||{};
+    const flds=areas.map((a,i)=>`<div class="ss-field"><div class="ss-flabel">${i+1}. ${esc(a)}</div><textarea class="ss-ta" id="ssp${i}" style="min-height:92px" placeholder="…">${esc(per[a]||'')}</textarea></div>`).join('');
+    body=pbox(typeof s.q==='function'?'For each of your five areas:':esc(s.q),true)+`<div>${flds}</div>`;
+    $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save</button></div>`;
+    $('#ssSave').onclick=async()=>{const per={};let n=0;areas.forEach((a,i)=>{const v=(($('#ssp'+i)||{}).value||'').trim();if(v){per[a]=v;n++;}});seasonDoc.stages[s.key]={done:n>0,per};await seasonSave();try{Haptics.medium();}catch(e){}back();};
+  } else if(s.kind==='quote'){
+    body=pbox('Two lines to carry through the season.')+`<div class="ss-field"><div class="ss-flabel">A quote</div><textarea class="ss-ta" id="ssq" style="min-height:90px" placeholder="A line that steadies you…">${esc(st.quote||'')}</textarea></div><div class="ss-field"><div class="ss-flabel">An affirmation</div><textarea class="ss-ta" id="ssaf" style="min-height:90px" placeholder="Something true you’ll tell yourself…">${esc(st.affirmation||'')}</textarea></div>`;
+    $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save</button></div>`;
+    $('#ssSave').onclick=async()=>{const quote=(($('#ssq')||{}).value||'').trim(),affirmation=(($('#ssaf')||{}).value||'').trim();seasonDoc.stages[s.key]={done:!!(quote||affirmation),quote,affirmation};await seasonSave();try{Haptics.medium();}catch(e){}back();};
+  } else if(s.kind==='name'){
+    body=pbox(esc(s.q))+`<div class="ss-field"><div class="ss-flabel">Season name</div><input class="ss-area-in" id="ssnm" maxlength="40" placeholder="e.g. “The Rebuild”" value="${esc(seasonDoc.name||'')}"></div><textarea class="ss-ta" id="ssbody" placeholder="What this season is about…">${esc(st.text||'')}</textarea>`;
+    $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save</button></div>`;
+    $('#ssSave').onclick=async()=>{const nm=(($('#ssnm')||{}).value||'').trim(),tx=(($('#ssbody')||{}).value||'').trim();seasonDoc.name=nm;seasonDoc.stages[s.key]={done:!!(nm||tx),text:tx};await seasonSave();try{Haptics.medium();}catch(e){}back();};
+  } else if(s.kind==='retro'){
+    body=pbox('Before you begin again — look back at your last season.')+`<div class="ss-field"><div class="ss-flabel">What went well</div><textarea class="ss-ta" id="ssw" style="min-height:90px">${esc(st.well||'')}</textarea></div><div class="ss-field"><div class="ss-flabel">What didn’t</div><textarea class="ss-ta" id="ssb" style="min-height:90px">${esc(st.bad||'')}</textarea></div><div class="ss-field"><div class="ss-flabel">What you’ll do better this time</div><textarea class="ss-ta" id="ssbt" style="min-height:90px">${esc(st.better||'')}</textarea></div>`;
+    $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save</button></div>`;
+    $('#ssSave').onclick=async()=>{const well=(($('#ssw')||{}).value||'').trim(),bad=(($('#ssb')||{}).value||'').trim(),better=(($('#ssbt')||{}).value||'').trim();seasonDoc.stages[s.key]={done:!!(well||bad||better),well,bad,better};await seasonSave();try{Haptics.medium();}catch(e){}back();};
+  } else if(s.kind==='weekly'){
+    body=pbox('Sunday night. Review your season — your top priorities and how it’s going — then plan the week with them in mind.',true)
+      +`<div class="ss-field"><div class="ss-flabel">Reviewing this season</div><textarea class="ss-ta" id="ssrv" style="min-height:90px" placeholder="How are your focus areas going? What slipped, what held?"></textarea></div>`
+      +`<div class="ss-field"><div class="ss-flabel">The week ahead</div><textarea class="ss-ta" id="sspl" style="min-height:120px" placeholder="Goals · intentions · stressors that may come up · how you’ll meet them"></textarea></div>`;
+    $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save this week</button></div>`;
+    $('#ssSave').onclick=async()=>{const review=(($('#ssrv')||{}).value||'').trim(),plan=(($('#sspl')||{}).value||'').trim();if(!review&&!plan){toast('Write a line first.');return;}seasonDoc.weekly=seasonDoc.weekly||[];seasonDoc.weekly.unshift({review,plan,created:new Date().toISOString()});await seasonSave();try{Haptics.medium();}catch(e){}toast('Week planned ✦');back();};
+  } else { // text / visualize
+    body=pbox(esc(s.q), s.key!=='constraints')+`<textarea class="ss-ta" id="sstx" placeholder="Take your time…">${esc(st.text||'')}</textarea>`;
+    $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save</button></div>`;
+    $('#ssSave').onclick=async()=>{const tx=(($('#sstx')||{}).value||'').trim();seasonDoc.stages[s.key]={done:tx.length>0,text:tx};await seasonSave();try{Haptics.medium();}catch(e){}back();};
+  }
+  const x=$('#ssX');if(x)x.onclick=back;
+}
 async function renderJournal(){
   if(!_journalPledged()){renderJournalWelcome();return;}
   // The compose flow is a dedicated full-screen page — hide the bottom tab bar so
   // it covers the whole screen; restore it on every other journal screen.
   try{const nv=document.getElementById('nav');if(nv){if(jScreen==='compose')nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
-  try{if(jScreen!=='compose'){jStopTimer();Sound.bedStop();}}catch(e){}
+  try{if(jScreen!=='compose'){jStopTimer();Sound.bedStop();document.body.classList.remove('jw-gold','jw-writing');document.documentElement.classList.remove('jw-gold-h');document.body.classList.remove('jw-typing');}}catch(e){}
   // The free tier, enforced in the one place every door funnels through.
   if(!_isPrem() && (jScreen==='compose'||jScreen==='plessons')){
     if(journalMode==='season')
@@ -6879,6 +7988,11 @@ async function renderJournal(){
       return renderPremiumGate('Deep · '+journalPillar,
         'Deep journaling walks each of your eight pillars in turn. '+FREE_PILLAR+' is open to everyone; the rest come with Premium.');
   }
+  if(jScreen==='seasonintro')return renderSeasonIntro();
+  if(jScreen==='seasonmap')return renderSeasonMap();
+  if(jScreen==='seasonjourney')return renderSeasonJourney();
+  if(jScreen==='seasonentry')return renderSeasonEntry();
+  if(jScreen==='seasonstage')return renderSeasonStage();
   if(jScreen==='compose')return renderJournalCompose();
   if(jScreen==='plessons')return renderPillarLessons();
   if(jScreen==='pillars')return renderLifeOS();
@@ -6897,10 +8011,14 @@ async function renderJournalHome(){
   const recMode=jRec&&jRec.mode;
   const DOORS=[['deep','Deep','jdeep'],['daily','Daily','jdaily'],['season','Season','season']];
   const JDOOR_COL={deep:['#a855f7','#c084fc'],daily:['#38bdf8','#0ea5e9'],season:['#f59e0b','#f97316']};
+  const JMODE_IMG={deep:'jmode-deep',daily:'jmode-daily',season:'jmode-season'};
+  const JMODE_EYE={deep:'Guided inner work',daily:"Today's letter",season:'This chapter of life'};
   const door=([k,lbl,icn])=>{const isRec=recMode===k;
-    return `<button class="jbig${isRec?' rec':''}" data-m="${k}"><span class="jbig-ico">${ic(icn)}</span>`
-      +`<span class="jbig-txt"><span class="jbig-t">${lbl}${isRec?`<span class="jbig-badge">Today</span>`:''}</span>`
-      +`<span class="jbig-b">${J_MODE_BLURB[k]||''}</span></span><span class="jbig-go">›</span></button>`;};
+    return `<button class="comm-letter jmodecard${isRec?' jmodecard-rec':''}" data-m="${k}">`
+      +`<span class="comm-let-ic" style="background-image:url('/art/${JMODE_IMG[k]}.jpg?v=111')"></span>`
+      +`<span class="comm-let-body"><span class="comm-let-eye">${JMODE_EYE[k]||''}${isRec?' \u00b7 Today':''}</span>`
+      +`<span class="comm-let-t">${lbl}</span><span class="comm-let-teaser">${J_MODE_BLURB[k]||''}</span></span>`
+      +`<span class="comm-let-go jmode-chev">›</span></button>`;};
   const pillars=(pp&&pp.pillars)||[];
   const chosenNames=(pp&&pp.focus)||[];
   const chosen=chosenNames.map(nm=>pillars.find(p=>p.name===nm)).filter(Boolean);
@@ -6909,11 +8027,11 @@ async function renderJournalHome(){
     +`<span class="pcolumn-glow"></span><span class="pcolumn-art" data-pc="#d8c6a0"></span>`
     +`<span class="pcolumn-base"></span><span class="pcolumn-nm">${esc(p.name)}</span></button>`;
   const otherCard=(p)=>`<button class="pgrid-card" data-p="${esc(p.name)}" style="--pc:${pcolor(p.name)}">`
-    +`<span class="pgrid-med">${ic(picon(p.name))}</span><span class="pgrid-nm">${esc(p.name)}</span></button>`;
+    +`<span class="pil-med" style="background-image:url('/art/${PILLAR_IMG[p.name]||'pil-purpose'}.jpg?v=64')"></span><span class="pgrid-nm">${esc(p.name)}</span>`
+    +`<span class="pil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.chapters||0}" aria-valuenow="${Math.min(p.sittings||0,p.chapters||0)}" aria-label="${esc(p.name)}: ${Math.min(p.sittings||0,p.chapters||0)} of ${p.chapters||0} chapters"><i style="width:${p.chapters?Math.min(100,Math.round(100*(p.sittings||0)/p.chapters)):0}%"></i></span></button>`;
   const jung=[['The Shadow','Meet what you suppress','jg_shadow'],['The Persona','The mask you wear','jg_persona'],['Anima &amp; Animus','Your inner opposite','jg_anima'],['The Self','Wholeness &amp; integration','jg_self']];
   const jcard=(j,i)=>`<div class="jcard"><span class="jcard-top"><span class="jcard-med">${ic(j[2])}</span><span class="jcard-n">${i+1}</span></span><span class="jcard-t">${j[0]}</span><span class="jcard-d">${j[1]}</span><span class="jcard-lk">${ic('lock')}</span></div>`;
-  $('#app').innerHTML=`<div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Journal</b>`
-    +`<button class="lo-btn" id="talkbtn" style="margin-left:auto">${ic('chat')} Talk</button></div>`
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="jnlHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="talkbtn">${ic('chat')} Talk</button></header><div class="nh-hero-txt"><h1 class="nh-greet">${(ME&&ME.name)?esc(ME.name.split(' ')[0])+'’s Journal':'The Journal'}</h1><p class="nh-sub">A letter to yourself \u2014 one honest line at a time.</p></div></div></section>`
     +`<div class="jbigs">`+DOORS.map(door).join('')+`</div>`
     +(()=>{const pd=(plan&&plan.done)||0,pt=(plan&&plan.total)||8,ppct=pt?Math.round(100*pd/pt):0;
        return `<button class="planband" id="planband"><span class="planband-glow"></span>`
@@ -6925,12 +8043,10 @@ async function renderJournalHome(){
       +`<div class="pcase-eyebrow">${ic('seal')} Your focus pillars</div>`
       +`<div class="pcols">${chosen.length?chosen.map(caseItem).join(''):'<span class="pcase-empty">Tap Edit to set your focus pillars and fill the case.</span>'}</div></div>`
     +`<div class="pcase-editrow"><button class="pcase-edit" id="loedit">${ic('compass')} Edit focus pillars</button></div>`
-    +(others.length?`<div class="pgrid-h">${ic('compass','g')} More pillars</div><div class="pgrid">${others.map(otherCard).join('')}</div>`:'')
+    +(others.length?`<div class="pgrid-h">${ic('compass')} More pillars</div><div class="pgrid">${others.map(otherCard).join('')}</div>`:'')
     +`<div class="jpath"><div class="jpath-h"><span class="jpath-eyebrow">${ic('lock')} The Jungian Journal</span><span class="jpath-soon">Coming soon</span></div>`
       +`<p class="jpath-sub">A guided descent through the archetypes — meeting the shadow, the persona, the anima, and the Self.</p>`
-      +`<div class="jgrid">${jung.map(jcard).join('')}</div></div>`
-    +`<div class="jfeed-h">${ic('globe','g')} From the community</div>`
-    +`<div id="jbody"></div>`;
+      +`<div class="jgrid">${jung.map(jcard).join('')}</div></div>`;
   // The pillar to drop straight into when Deep is tapped: the server's deep
   // recommendation, else a focus pillar with the fewest sittings, else the least-
   // worked pillar overall. So "Deep" takes you right to the next suggested sitting.
@@ -6946,14 +8062,15 @@ async function renderJournalHome(){
   $('#talkbtn').onclick=renderChat;
   {const pb=$('#planband');if(pb)pb.onclick=()=>{jScreen='plan';renderJournal();};}
   {const le=$('#loedit');if(le)le.onclick=(e)=>{e.stopPropagation();jScreen='pillars';renderJournal();};}
-  const openMode=(k)=>{journalMode=k;journalPillar=null;if(k==='season')jSeason='';
+  const openMode=(k)=>{journalMode=k;journalPillar=null;
     if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
+    else if(k==='season'){jSeason='';jScreen='seasonintro';}   // explainer first, then compose
     else{jScreen='compose';}
     renderJournal();};
-  document.querySelectorAll('.jbig').forEach(b=>b.onclick=()=>openMode(b.dataset.m));
+  document.querySelectorAll('.jmodecard').forEach(b=>b.onclick=()=>openMode(b.dataset.m));
+  {const h=$('#jnlHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/journal-hero.jpg?v=123')";};im.src="/art/journal-hero.jpg?v=123";}}
   document.querySelectorAll('.pcolumn,.pgrid-card').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;jScreen='plessons';renderJournal();});
   _mountCols();
-  journalView='feed';renderJournalBody();
 }
 
 // A single pillar's lesson plan — every chapter listed (like the Journeys view),
@@ -7180,7 +8297,8 @@ let LO=null, LO_PILLARS=[];
 const DIRS=[['N','North'],['E','East'],['S','South'],['W','West']];
 const PILLAR_ICON={Family:'p_home',Relationships:'p_rel',Career:'p_career',Finances:'p_coin',Health:'p_health',Hobbies:'p_music','Inner Growth':'p_growth',Purpose:'p_purpose'};
 const picon=(p)=>PILLAR_ICON[p]||'spark';
-// the eight life pillars of Lumen's deep journaling
+const PILLAR_IMG={Family:'pil-family',Relationships:'pil-relationships',Career:'pil-career',Finances:'pil-finances',Health:'pil-health',Hobbies:'pil-hobbies','Inner Growth':'pil-innergrowth',Purpose:'pil-purpose'};
+// the eight life pillars of Realized's deep journaling
 const PILLAR_META={
   Family:['#e0953a','Where you came from — and how you carry it.'],
   Relationships:['#f472b6','The people you choose and how you show up for them.'],
@@ -7272,7 +8390,8 @@ async function renderPillarsSection(){
     +`<span class="pcolumn-base"></span>`
     +`<span class="pcolumn-nm">${esc(p.name)}</span></button>`;
   const otherCard=(p)=>`<button class="pgrid-card" data-p="${esc(p.name)}" style="--pc:${pcolor(p.name)}">`
-    +`<span class="pgrid-med">${ic(picon(p.name))}</span><span class="pgrid-nm">${esc(p.name)}</span></button>`;
+    +`<span class="pil-med" style="background-image:url('/art/${PILLAR_IMG[p.name]||'pil-purpose'}.jpg?v=64')"></span><span class="pgrid-nm">${esc(p.name)}</span>`
+    +`<span class="pil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.chapters||0}" aria-valuenow="${Math.min(p.sittings||0,p.chapters||0)}" aria-label="${esc(p.name)}: ${Math.min(p.sittings||0,p.chapters||0)} of ${p.chapters||0} chapters"><i style="width:${p.chapters?Math.min(100,Math.round(100*(p.sittings||0)/p.chapters)):0}%"></i></span></button>`;
   const jung=[['The Shadow','Meet what you suppress'],['The Persona','The mask you wear'],['Anima &amp; Animus','Your inner opposite'],['The Self','Wholeness &amp; integration']];
   box.innerHTML=
     `<div class="pcase">`
@@ -7280,7 +8399,7 @@ async function renderPillarsSection(){
       +`<div class="pcase-eyebrow">${ic('seal')} Your focus pillars</div>`
       +`<div class="pcols">${chosen.length?chosen.map(caseItem).join(''):'<span class="pcase-empty">Assign pillars on the compass above to fill your case.</span>'}</div>`
     +`</div>`
-    +(others.length?`<div class="pgrid-h">${ic('compass','g')} More pillars</div><div class="pgrid">${others.map(otherCard).join('')}</div>`:'')
+    +(others.length?`<div class="pgrid-h">${ic('compass')} More pillars</div><div class="pgrid">${others.map(otherCard).join('')}</div>`:'')
     +`<div class="jpath">`
       +`<div class="jpath-h"><span class="jpath-eyebrow">${ic('lock')} The Jungian Journal</span><span class="jpath-soon">Coming soon</span></div>`
       +`<p class="jpath-sub">A guided descent through the archetypes — meeting the shadow, the persona, the anima, and the Self.</p>`
@@ -7410,7 +8529,7 @@ function chatVoice(){
 }
 
 /* ---- profile ---- */
-const NCATS=[['reminder','Daily reminder to sit'],['streak','Streak saves'],['progress','Milestones & celebrations'],['journal','Journal rhythm (deep · daily · season)'],['community','Community activity'],['discovery','New places to explore'],['winback','We-miss-you nudges']];
+const NCATS=[['reminder','Daily reminder to sit'],['streak','Streak saves'],['progress','Milestones & celebrations'],['journal','Journal rhythm (deep · daily · season)'],['community','Community activity'],['letters','Invitations to write a letter'],['discovery','New places to explore'],['winback','We-miss-you nudges']];
 function hoursOpts(sel){let h='';for(let i=0;i<24;i++){const lbl=(i===0?'12 AM':i<12?i+' AM':i===12?'12 PM':(i-12)+' PM');h+=`<option value="${i}" ${i===sel?'selected':''}>${lbl}</option>`;}return h;}
 /* The purchase bridge is only present inside the iOS wrapper, which sets
    __lumenNativeIAP in injectedJavaScriptBeforeContentLoaded — so it is reliably
@@ -7421,95 +8540,62 @@ function _canBuy(){try{return !!window.__lumenNativeIAP;}catch(e){return false;}
    offering; until it does, this is the App Store Connect price. Reading it at
    call time means a wrapper update needs no web deploy. */
 function _premPrice(){try{return window.__lumenPrice||'$7';}catch(e){return '$7';}}
+let _youCat=0;
+const CARD_GROUPS=[{name:'All cards',codes:null},{name:'Milestones',codes:['first_light','centurion','deep_diver','luminary']},{name:'Streaks',codes:['week_warrior','constellation']},{name:'Rhythms',codes:['moon_child','dawn_patrol']},{name:'Journal',codes:['scribe','chronicler']},{name:'Explorer',codes:['globetrotter','pilgrim','marathoner']}];
+function _renderYouCards(){const box=document.getElementById('youCards');if(!box)return;const n=CARD_GROUPS.length;const g=CARD_GROUPS[((_youCat%n)+n)%n];const all=window._ACH||[];const list=(g.codes?all.filter(a=>g.codes.includes(a.code)):all.slice()).sort((x,y)=>(y.unlocked?1:0)-(x.unlocked?1:0));box.innerHTML=list.map(cardChip).join('')||'<div class="muted" style="padding:18px 4px">No cards in this set yet.</div>';const nm=document.getElementById('catName');if(nm)nm.textContent=g.name;box.querySelectorAll('.you-card').forEach(x=>x.onclick=()=>openAchCard(x.dataset.card));}
+function cardChip(a){const r=RARITY[rarityOf(a.code)];
+  if(a.unlocked&&CARD_CODES[a.code]){return `<button class="you-card on art" data-card="${a.code}" style="--c:${r[1]};background-image:url('/art/card-${a.code}.jpg?v=68')"><span class="you-card-scrim"></span><span class="you-card-info"><span class="you-card-t">${esc(a.title)}</span><span class="you-card-r">${r[0]}</span></span></button>`;}
+  return `<button class="you-card${a.unlocked?' on':''}" data-card="${a.code}" style="--c:${r[1]}"><span class="you-card-ic">${ic(a.unlocked?(ACH_ICON[a.code]||'star'):'lock')}</span><span class="you-card-t">${a.unlocked?esc(a.title):'Locked'}</span><span class="you-card-r">${r[0]}</span></button>`;}
+function leagueSectionHTML(d){if(!d||!d.league)return '<div class="card muted">League loading…</div>';const lg=d.league;const toNext=lg.next_at?Math.max(0,lg.next_at-d.weekly_light):0;const prog=lg.next_at?Math.min(100,100*(d.weekly_light-lg.at)/(lg.next_at-lg.at)):100;
+ return `<div class="card center league-hero" style="border-color:${lg.color};--lc:${lg.color};--lc2:${lg.color2||lg.color}"><div class="league-emblem-wrap">${leagueEmblem(lg,110)}</div><div class="muted" style="font-size:12px;letter-spacing:.1em;text-transform:uppercase">Current league</div><h1 style="margin:6px 0;color:${lg.color}">${esc(lg.name)}</h1><div class="muted">${fmt(d.weekly_light)} light this week</div>${lg.next?`<div class="bar lg-bar" style="margin:14px 0 6px"><i style="width:${prog}%"></i></div><div class="muted" style="font-size:13px">${toNext} light to <b style="color:var(--text)">${leagueIcon(lg.next,'g')} ${esc(lg.next)}</b></div>`:`<div class="pill" style="margin-top:10px;border-color:var(--gold);color:var(--gold)">${ic('spark','g glow')} Top league — keep it lit</div>`}</div>`
+ +`<div class="card"><h3 style="margin:0 0 6px;display:flex;align-items:center;gap:7px">${leagueIcon(lg.name,'g')} ${esc(lg.name)} · this week</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Top 5 promote ${ic('up','g')} · resets weekly</p>${(d.members||[]).map(m=>`<div class="lb-row ${m.you?'you':''}"><div class="rk ${m.rank<=5?'g':''}">${m.rank<=5?ic('up','g'):''}${m.rank}</div><div class="nm">${esc(m.name)}${m.you?' (you)':''}</div><div class="vl">${fmt(m.weekly_light)}</div></div>`).join('')||'<div class="muted">No one here yet.</div>'}</div>`;}
 async function renderProfile(){
   const r=await api('me');ME=r.profile;const p=ME;
   const prog=Math.min(100,100*p.level_into/(p.level_into+p.level_need));
   let ach={achievements:[]};try{ach=await api('achievements');}catch(e){}
   let horo=null;try{horo=await api('horoscope?tz='+(-new Date().getTimezoneOffset()));}catch(e){}
   let np=null;try{np=await api('notif/prefs');}catch(e){}
+  let lgd=null;try{lgd=await api('league');}catch(e){}
   const starLine = (horo&&!horo.need_sign)
     ? `<p class="muted" style="font-size:13px;margin:0 0 12px;line-height:1.6"><span class="zsym">${horo.glyph}︎</span> <b style="color:var(--text)">${esc(horo.sanskrit||'')}</b> ${esc(horo.name||'')} · lord ${esc(horo.lord||'')}${horo.janma?`<br>${ic('nova','g')} Birth star <b style="color:var(--text)">${esc(horo.janma)}</b> · daśā ${esc(horo.maha)}–${esc(horo.antar)}`:`<br><span style="opacity:.8">Add your birth time below to unlock your birth star &amp; daśā.</span>`}</p>`
     : `<p class="muted" style="font-size:13px;margin:0 0 12px">Add your birthday to receive your daily Vedic reading.</p>`;
-  $('#app').innerHTML=`<div class="brand"><span class="mark">${lumenMark('mark')}</span><b>${esc(p.name)}</b></div>
-  <div class="card">
-    <div class="row" style="align-items:center"><div><div class="muted" style="font-size:12px">LEVEL</div><div style="font-size:40px;font-weight:800">${p.level}</div></div>
-    <div style="text-align:right"><div class="pill" style="border-color:${p.league.color};color:${p.league.color}">${p.league.name} league</div></div></div>
-    <div class="bar" style="margin:10px 0 6px"><i style="width:${prog}%"></i></div>
-    <div class="muted" style="font-size:12px">${p.level_into} / ${p.level_into+p.level_need} light to level ${p.level+1}</div>
-  </div>
-  <div class="card"><div class="grid3">
-    <div class="stat"><div class="n">${fmt(p.light)}</div><div class="l">Light</div></div>
-    <div class="stat"><div class="n">${p.streak}</div><div class="l">Streak</div></div>
-    <div class="stat"><div class="n">${p.total_sessions}</div><div class="l">Sessions</div></div>
-    <div class="stat"><div class="n">${p.total_minutes}</div><div class="l">Minutes</div></div>
-    <div class="stat"><div class="n">${p.best_streak}</div><div class="l">Best streak</div></div>
-    <div class="stat"><div class="n">${fmt(p.weekly_light)}</div><div class="l">This week</div></div>
-  </div></div>
-  ${(p.tier!=='premium')?`<div class="card" id="procard" style="border:1px solid #4a3a1e;background:linear-gradient(160deg,#1c1507,#14111f)">
-    <div class="row" style="align-items:center;gap:12px">
-      <span style="flex:0 0 auto">${lumenMark('pro')}</span>
-      <div style="flex:1">
-        <div class="pill" style="border-color:#f5c977;color:#f5c977;font-size:11px">LUMEN PREMIUM</div>
-        <h3 style="margin:8px 0 2px;color:#f6f1ea">Go deeper with Premium</h3>
-        <p class="muted" style="font-size:13px;margin:0;line-height:1.55">${_canBuy()
-          ?`The full library of journeys, deeper Vedic readings, and more ways to grow your mandala — <b style="color:#f5c977">${_premPrice()} a month</b>.`
-          :`The full library of journeys, deeper Vedic readings, and more ways to grow your mandala — <b style="color:#f5c977">coming soon</b>.`}</p>
-      </div>
-    </div>
+  $('#app').innerHTML=`<section class="nh-hero you-hero" id="youHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div></header><div class="nh-hero-txt"><h1 class="nh-greet">${esc(p.name)}</h1><p class="nh-sub">${esc(p.league.name)} league · Level ${p.level}</p></div></div></section>`
+  +`<div class="nh-level you-nhlevel"><span class="nh-lorb" style="background-image:url('/art/home-levelorb.jpg?v=123')"></span>`
+    +`<div class="nh-lbody"><div class="nh-ltop">Level ${p.level} · ${fmt(p.level_into)} / ${fmt(p.level_into+p.level_need)} XP</div>`
+      +`<div class="nh-lbar"><i style="width:${prog}%"></i></div>`
+      +`<div class="nh-lsub"><span class="pill" style="border-color:${p.league.color};color:${p.league.color}">${esc(p.league.name)} league</span> · ${fmt(p.level_need)} XP to Level ${p.level+1}</div></div></div>`
+  +`<div class="nh-sec-h" style="margin-top:14px"><h2>Your Mandala</h2></div>`
+  +`<div class="you-mandala"><iframe id="mandalaFrame" src="assets/mandala.html?v=7&bare=1" title="Your mandala" loading="eager" scrolling="no" style="width:100%;height:360px;min-height:340px;border:0;display:block;background:transparent"></iframe></div>`
+  +`<div class="nh-sec-h"><h2>Your Cards</h2></div>`
+  +`<div class="you-catnav"><button class="you-catbtn" id="catPrev" aria-label="Previous">‹</button><span class="you-catname" id="catName">All cards</span><button class="you-catbtn" id="catNext" aria-label="Next">›</button></div>`
+  +`<div class="you-cards" id="youCards"></div>`
+  +`<div class="nh-sec-h" style="margin-top:16px"><h2>Your Stats</h2></div>`
+  +`<div class="you-stats">${[['Light',fmt(p.light)],['Streak',p.streak],['Sessions',p.total_sessions],['Minutes',p.total_minutes],['Best streak',p.best_streak],['This week',fmt(p.weekly_light)]].map(st=>`<div class="you-stat"><div class="n">${st[1]}</div><div class="l">${st[0]}</div></div>`).join('')}</div>`
+  +`<div class="nh-sec-h" style="margin-top:18px"><h2>Your League</h2></div>`
+  +leagueSectionHTML(lgd)
+  +((p.tier!=='premium')?`<div class="card" id="procard" style="border:1px solid #4a3a1e;background:linear-gradient(160deg,#1c1507,#14111f);margin-top:14px">
+    <div class="row" style="align-items:center;gap:12px"><span style="flex:0 0 auto">${lumenMark('pro')}</span><div style="flex:1"><div class="pill" style="border-color:#f5c977;color:#f5c977;font-size:11px">LUMEN PREMIUM</div><h3 style="margin:8px 0 2px;color:#f6f1ea">Go deeper with Premium</h3><p class="muted" style="font-size:13px;margin:0;line-height:1.55">${_canBuy()?`The full library of journeys, deeper Vedic readings, and more ways to grow your mandala — <b style="color:#f5c977">${_premPrice()} a month</b>.`:`The full library of journeys, deeper Vedic readings, and more ways to grow your mandala — <b style="color:#f5c977">coming soon</b>.`}</p></div></div>
     <button class="btn" id="pro" style="margin-top:12px;background:linear-gradient(135deg,#f5c977,#e0953a);color:#2a1a05;font-weight:700;border:0">${_canBuy()?(ic('spark')+' Subscribe · '+_premPrice()+'/month'):(ic('spark')+' Get founding-member access')}</button>
-    <p class="muted" id="prostate" style="font-size:12px;text-align:center;margin:8px 0 0">${_canBuy()
-      ?`${_premPrice()} per month, billed through your Apple ID. Renews until cancelled; cancel any time in Settings.`
-      :'First access + a founding price when it opens. No charge yet.'}</p>
-    ${_canBuy()?`<button class="btn ghost" id="prorestore" style="margin-top:8px;font-size:13px">Restore purchase</button>`:''}
-  </div>`:''}
-  <div class="card">
-    <h3 style="margin:0 0 2px">Achievements</h3>
-    <p class="muted" style="font-size:12px;margin:0 0 10px">Tap a badge to open its card</p>
-    ${ach.achievements.map(a=>{const r=RARITY[rarityOf(a.code)];return `<div class="ach ${a.unlocked?'on':''}" data-ac="${a.code}"><div class="e">${ic(a.unlocked?(ACH_ICON[a.code]||'star'):'lock')}</div><div style="flex:1"><b>${a.title}</b><div class="muted" style="font-size:13px">${a.unlocked?a.desc:'Locked'}</div></div><span class="rtag" style="--c:${r[1]}">${r[0]}</span></div>`;}).join('')}
-  </div>
-  <div class="card">
-    <h3 style="margin:0 0 6px">Home location</h3>
-    <p class="muted" style="font-size:13px;margin:0 0 10px" id="locstate">${p.city?(ic('pin')+' '+esc(p.city)):'Not set — your sessions aren’t shown on the map until you set this.'}</p>
-    <button class="btn ghost" id="loc">${ic('pin')} Use my current location</button>
-    <p class="muted" id="lochelp" style="font-size:12px;margin:10px 0 0;display:none"></p>
-  </div>
-  <div class="card">
-    <h3 style="margin:0 0 6px">Your stars ${ic('nova','g')}</h3>
-    ${starLine}
-    <label>Birthday</label><input id="pbd" type="date" value="${esc(p.birth_date||'')}">
-    <label>Birth time <span class="muted" style="font-weight:400">(optional — for your birth star &amp; daśā)</span></label>
-    <div style="display:flex;gap:8px"><input id="pbt" type="time" value="${esc(p.birth_time||'')}" style="flex:0 0 42%"><input id="pbp" placeholder="City of birth" value="${esc(p.birth_place||'')}" style="flex:1"></div>
-    <button class="btn ghost" id="psave" style="margin-top:10px">Save birth details</button>
-  </div>
-  ${np?`<div class="card">
-    <div class="nrow" style="border-top:0;padding-top:0">
-      <div><b>Push notifications</b><div class="muted" style="font-size:12px">Gentle nudges to sit, streak saves &amp; celebrations.</div></div>
-      <label class="switch"><input type="checkbox" id="nen" ${np.enabled?'checked':''}><span class="sl"></span></label>
-    </div>
-    <p class="muted" id="nstat" style="font-size:12px;margin:4px 0 0">${np.registered?(ic('spark','g')+' This device is set up for push.'):'To get them on your phone: open Lumen on iOS and tap <b>Allow</b> when asked (needs the latest build).'}</p>
-    <div id="ncatwrap" style="margin-top:12px;${np.enabled?'':'opacity:.45;pointer-events:none'}">
-      <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px">What to send</div>
-      ${NCATS.map(cc=>`<div class="nrow"><span class="nl">${esc(cc[1])}</span><label class="switch"><input type="checkbox" id="nc_${cc[0]}" ${(np.cats&&np.cats[cc[0]]===0)?'':'checked'}><span class="sl"></span></label></div>`).join('')}
-      <div class="nrow"><span class="nl">Quiet hours <span class="muted" style="font-size:11px">(your local time)</span></span>
-        <span style="display:flex;align-items:center;gap:6px"><select id="nqs" class="nsel">${hoursOpts(np.quiet_start)}</select><span class="muted">to</span><select id="nqe" class="nsel">${hoursOpts(np.quiet_end)}</select></span></div>
-    </div>
-  </div>`:''}
-  <div class="card">
-    <div class="nrow" style="border-top:0;padding-top:0">
-      <div><b>Text reminders</b><div class="muted" style="font-size:12px">Opt-in SMS for streak saves &amp; gentle nudges. Standard rates apply.</div></div>
-      <label class="switch"><input type="checkbox" id="smsen" ${(p.sms_consent&&!p.sms_optout)?'checked':''}><span class="sl"></span></label>
-    </div>
-    <label style="margin-top:10px">Mobile number</label>
-    <input id="smsph" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" value="${esc(p.phone||'')}">
-    ${p.sms_optout?`<p class="muted" style="font-size:12px;margin:6px 0 0;color:#ff9aa6">You texted STOP, so we won't send texts. Toggle on above to opt back in.</p>`:''}
-    <button class="btn ghost" id="smssave" style="margin-top:10px">Save text settings</button>
-    <p class="muted" style="font-size:11px;margin:8px 0 0">Reply STOP to any text to opt out anytime.</p>
-  </div>
-  <a class="btn ghost" href="survey" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:4px;border-color:rgba(245,201,119,.4);color:var(--gold)">${ic('spark','g')} Share feedback — help shape Lumen</a>
-  <button class="btn ghost" id="out" style="margin-top:10px">Sign out</button>
-  <button class="btn ghost" id="del" style="margin-top:10px;border-color:#5a2230;color:#ff9aa6">Delete account</button>
-  <p class="muted" style="font-size:11px;text-align:center;margin:8px 20px 0">Deleting your account permanently removes your profile, sessions, journal, and progress. This can't be undone.</p>
-  <p class="muted" style="font-size:11px;text-align:center;margin:14px 20px 0;opacity:.7">Interface sounds: dev_tones by <a href="https://rcptones.com" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none">RCP Tones</a>.</p>`;
+    <p class="muted" id="prostate" style="font-size:12px;text-align:center;margin:8px 0 0">${_canBuy()?`${_premPrice()} per month, billed through your Apple ID. Renews until cancelled; cancel any time in Settings.`:'First access + a founding price when it opens. No charge yet.'}</p>
+    ${_canBuy()?`<button class="btn ghost" id="prorestore" style="margin-top:8px;font-size:13px">Restore purchase</button>`:''}</div>`:'')
+  +`<div class="nh-sec-h" style="margin-top:18px"><h2>Settings</h2></div>`
+  +`<details class="acc"><summary>${ic('book')} Notifications</summary><div class="acc-body">`
+    +(np?`<div class="nrow" style="border-top:0;padding-top:0"><div><b>Push notifications</b><div class="muted" style="font-size:12px">Gentle nudges to sit, streak saves &amp; celebrations.</div></div><label class="switch"><input type="checkbox" id="nen" ${np.enabled?'checked':''}><span class="sl"></span></label></div>
+      <p class="muted" id="nstat" style="font-size:12px;margin:4px 0 0">${np.registered?(ic('spark','g')+' This device is set up for push.'):'To get them on your phone: open Realized on iOS and tap <b>Allow</b> when asked (needs the latest build).'}</p>
+      <div id="ncatwrap" style="margin-top:12px;${np.enabled?'':'opacity:.45;pointer-events:none'}"><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px">What to send</div>${NCATS.map(cc=>`<div class="nrow"><span class="nl">${esc(cc[1])}</span><label class="switch"><input type="checkbox" id="nc_${cc[0]}" ${(np.cats&&np.cats[cc[0]]===0)?'':'checked'}><span class="sl"></span></label></div>`).join('')}<div class="nrow"><span class="nl">Quiet hours <span class="muted" style="font-size:11px">(your local time)</span></span><span style="display:flex;align-items:center;gap:6px"><select id="nqs" class="nsel">${hoursOpts(np.quiet_start)}</select><span class="muted">to</span><select id="nqe" class="nsel">${hoursOpts(np.quiet_end)}</select></span></div></div>`:'')
+    +`<div class="nrow"><div><b>Text reminders</b><div class="muted" style="font-size:12px">Opt-in SMS for streak saves &amp; gentle nudges. Standard rates apply.</div></div><label class="switch"><input type="checkbox" id="smsen" ${(p.sms_consent&&!p.sms_optout)?'checked':''}><span class="sl"></span></label></div>
+      <label style="margin-top:10px">Mobile number</label><input id="smsph" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" value="${esc(p.phone||'')}">${p.sms_optout?`<p class="muted" style="font-size:12px;margin:6px 0 0;color:#ff9aa6">You texted STOP, so we won't send texts. Toggle on above to opt back in.</p>`:''}<button class="btn ghost" id="smssave" style="margin-top:10px">Save text settings</button>`
+  +`</div></details>`
+  +`<details class="acc"><summary>${ic('nova')} Your stars</summary><div class="acc-body">`
+    +starLine
+    +`<label>Birthday</label><input id="pbd" type="date" value="${esc(p.birth_date||'')}"><label>Birth time <span class="muted" style="font-weight:400">(optional)</span></label><div style="display:flex;gap:8px"><input id="pbt" type="time" value="${esc(p.birth_time||'')}" style="flex:0 0 42%"><input id="pbp" placeholder="City of birth" value="${esc(p.birth_place||'')}" style="flex:1"></div><button class="btn ghost" id="psave" style="margin-top:10px">Save birth details</button>`
+  +`</div></details>`
+  +`<details class="acc"><summary>${ic('pin')} Home location</summary><div class="acc-body">`
+    +`<p class="muted" style="font-size:13px;margin:0 0 10px" id="locstate">${p.city?(ic('pin')+' '+esc(p.city)):'Not set — your sessions aren’t shown on the map until you set this.'}</p><button class="btn ghost" id="loc">${ic('pin')} Use my current location</button><p class="muted" id="lochelp" style="font-size:12px;margin:10px 0 0;display:none"></p>`
+  +`</div></details>`
+  +`<details class="acc"><summary>${ic('spark')} Account</summary><div class="acc-body">`
+    +`<a class="btn ghost" href="survey" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;border-color:rgba(245,201,119,.4);color:var(--gold)">${ic('spark','g')} Share feedback — help shape Realized</a><button class="btn ghost" id="out" style="margin-top:10px">Sign out</button><button class="btn ghost" id="del" style="margin-top:10px;border-color:#5a2230;color:#ff9aa6">Delete account</button><p class="muted" style="font-size:11px;text-align:center;margin:8px 10px 0">Deleting your account permanently removes your profile, sessions, journal, and progress. This can’t be undone.</p><p class="muted" style="font-size:11px;text-align:center;margin:12px 10px 0;opacity:.7">Interface sounds: dev_tones by <a href="https://rcptones.com" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none">RCP Tones</a>.</p>`
+  +`</div></details>`;
   $('#loc').onclick=async()=>{
     const btn=$('#loc'),help=$('#lochelp');help.style.display='none';
     if(!navigator.geolocation){toast('Geolocation isn’t available on this device');return;}
@@ -7580,6 +8666,10 @@ async function renderProfile(){
     ME=null;toast('Your account has been deleted');renderAuth();};
   window._ACH=ach.achievements;
   document.querySelectorAll('.ach').forEach(x=>x.onclick=()=>openAchCard(x.dataset.ac));
+  {const h=$('#youHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/you-hero.jpg?v=123')";};im.src="/art/you-hero.jpg?v=123";}}
+  try{window.removeEventListener('message',_onMandalaMsg);window.addEventListener('message',_onMandalaMsg);}catch(e){}
+  _youCat=0;_renderYouCards();
+  {const pb=$('#catPrev'),nb=$('#catNext');if(pb)pb.onclick=()=>{_youCat--;_renderYouCards();try{Haptics.select();}catch(e){}};if(nb)nb.onclick=()=>{_youCat++;_renderYouCards();try{Haptics.select();}catch(e){}};}
 }
 
 /* ---- achievement collectible card ---- */
@@ -7596,7 +8686,7 @@ function openAchCard(code){
       <div class="ach-rare" style="color:${rcol};border-color:${rcol}">${rname}</div>
       <div class="ach-badge">
         <div class="ach-ring"></div>
-        <div class="ach-ic" style="${locked?'':'color:'+rcol}">${ic(locked?'lock':(ACH_ICON[code]||'star'),'achbig '+grad)}</div>
+        <div class="ach-ic" style="${locked?'':'color:'+rcol}">${(!locked&&CARD_CODES[code])?`<span class="ach-emblem" style="background-image:url('/art/card-${code}.jpg?v=66')"></span>`:ic(locked?'lock':(ACH_ICON[code]||'star'),'achbig '+grad)}</div>
       </div>
       <div class="ach-title">${locked?'???':a.title}</div>
       <div class="ach-desc">${a.desc}</div>
@@ -7696,7 +8786,7 @@ async function renderAltar(){
   window.addEventListener('message',_onMandalaMsg);
   $('#cbody').innerHTML=`
   <div class="mandala-wrap">
-    <iframe id="mandalaFrame" src="assets/mandala.html?v=5" title="Your mandala" loading="eager" scrolling="no"
+    <iframe id="mandalaFrame" src="assets/mandala.html?v=7" title="Your mandala" loading="eager" scrolling="no"
       style="width:100%;height:600px;min-height:560px;border:0;display:block;background:transparent"></iframe>
   </div>`;
 }
@@ -7908,7 +8998,7 @@ boot();
 </html>"""
 
 class H(BaseHTTPRequestHandler):
-    server_version = "Lumen/1.0"
+    server_version = "Realized/1.0"
 
     def log_message(self, *a):
         pass
@@ -7949,7 +9039,16 @@ class H(BaseHTTPRequestHandler):
         email = session_email(tok) if tok else None
         if not email:
             return None
-        return user_by_email(c, email)
+        u = user_by_email(c, email)
+        if u is not None:
+            try:
+                cutoff = int(u["sess_cutoff"] or 0)
+            except Exception:
+                cutoff = 0
+            issued = session_issued(tok)
+            if cutoff and issued is not None and issued < cutoff:
+                return None
+        return u
 
     def _owner(self, c):
         u = self._me(c)
@@ -8005,10 +9104,10 @@ class H(BaseHTTPRequestHandler):
                     finally:
                         cc.close()
             msg = ("You're unsubscribed." if done else "This link is no longer valid.")
-            sub = ("You won't receive lifecycle emails from Lumen anymore. You can still change this in the app."
-                   if done else "If you meant to unsubscribe, open Lumen and adjust your email preferences.")
+            sub = ("You won't receive lifecycle emails from Realized anymore. You can still change this in the app."
+                   if done else "If you meant to unsubscribe, open Realized and adjust your email preferences.")
             page = (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    f"<title>Lumen</title></head><body style='margin:0;background:#0b0a12;color:#f6f1ea;"
+                    f"<title>Realized</title></head><body style='margin:0;background:#0b0a12;color:#f6f1ea;"
                     f"font-family:-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center'>"
                     f"<div style='max-width:420px;padding:28px'>"
                     f"<div style='font-family:Georgia,serif;font-size:30px;font-weight:700;color:#f5c977'>lumen</div>"
@@ -8032,17 +9131,17 @@ class H(BaseHTTPRequestHandler):
                     finally:
                         cc.close()
             msg = ("You're on the list ✦" if ok else "Hmm — that link expired.")
-            sub = ("You'll get first access to Lumen Premium and a founding-member price when it opens. Keep practicing in the meantime."
-                   if ok else "Open Lumen and tap “Go Premium” to raise your hand.")
+            sub = ("You'll get first access to Realized Premium and a founding-member price when it opens. Keep practicing in the meantime."
+                   if ok else "Open Realized and tap “Go Premium” to raise your hand.")
             page = (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    f"<title>Lumen Premium</title></head><body style='margin:0;background:#0b0a12;color:#f6f1ea;"
+                    f"<title>Realized Premium</title></head><body style='margin:0;background:#0b0a12;color:#f6f1ea;"
                     f"font-family:-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center'>"
                     f"<div style='max-width:420px;padding:28px'>"
                     f"<div style='font-family:Georgia,serif;font-size:30px;font-weight:700;color:#f5c977'>lumen</div>"
                     f"<h1 style='font-size:22px;margin:22px 0 8px'>{msg}</h1>"
                     f"<p style='color:#b4acd0;line-height:1.6'>{sub}</p>"
                     f"<a href='{APP_STORE_URL}' style='display:inline-block;margin-top:22px;background:linear-gradient(135deg,#f5c977,#e0953a);"
-                    f"color:#2a1a05;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:13px'>Open Lumen</a>"
+                    f"color:#2a1a05;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:13px'>Open Realized</a>"
                     f"</div></body></html>")
             self._send(200, page, "text/html; charset=utf-8"); return
         rel = p.lstrip("/")
@@ -8171,7 +9270,7 @@ class H(BaseHTTPRequestHandler):
                         c.execute("SELECT * FROM users WHERE is_bot=0 LIMIT 1").fetchone()
                     ctx = {"sessions": 5, "light": 640} if prev == "weekly_recap" else (
                           {"subject": "Guided journeys", "headline": "Let a tradition guide you.",
-                           "paras": ["Lumen has narrated Journeys from real traditions.", "Start the one that calls to you."],
+                           "paras": ["Realized has narrated Journeys from real traditions.", "Start the one that calls to you."],
                            "cta": "Explore Journeys"} if prev == "tip" else {})
                     t = _email_tpl(prev, c, u, ctx)
                     if not t:
@@ -8424,7 +9523,8 @@ class H(BaseHTTPRequestHandler):
                 ex = PILLAR_EXERCISES.get(name)
                 out.append({"name": name, "title": ex[0] if ex else name,
                             "invitation": ex[1] if ex else "", "steps": ex[2] if ex else [],
-                            "sittings": counts[name], "last": last.get(name)})
+                            "sittings": counts[name], "chapters": len(pillar_chapters(name)),
+                            "last": last.get(name)})
             done = sum(1 for n in PILLARS if counts[n] > 0)
             self._send(200, {"pillars": out, "focus": focus, "counts": counts,
                              "done": done, "total": len(PILLARS)}); return
@@ -8572,6 +9672,46 @@ class H(BaseHTTPRequestHandler):
             feed.sort(key=lambda f: f["created"] or "", reverse=True)
             self._send(200, {"feed": feed[:60], "me": uid}); return
 
+        if p == "/api/letter/thread":
+            me = self._me(c)
+            uid = me["id"] if me else 0
+            try:
+                lid = int(q.get("id", "0") or 0)
+            except Exception:
+                lid = 0
+            reps = c.execute(
+                """SELECT r.id id, r.text text, r.created created, u.name name, u.id author_id
+                   FROM letter_replies r JOIN users u ON u.id=r.user_id
+                   WHERE r.letter_id=?
+                     AND r.user_id NOT IN (SELECT blocked_id FROM mod_blocks WHERE blocker_id=?)
+                     AND r.id NOT IN (SELECT reply_id FROM reply_reports WHERE reporter_id=?)
+                     AND (SELECT COUNT(*) FROM reply_reports rr WHERE rr.reply_id=r.id) < 2
+                   ORDER BY r.id ASC LIMIT 200""", (lid, uid, uid)).fetchall()
+            self._send(200, {"replies": [dict(r) for r in reps], "me": uid}); return
+
+        if p == "/api/season":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            row = c.execute("SELECT data, started FROM season_doc WHERE user_id=?", (u["id"],)).fetchone()
+            doc = None
+            if row and row["data"]:
+                try:
+                    doc = json.loads(row["data"])
+                except Exception:
+                    doc = None
+            prior = c.execute("SELECT data, started, ended FROM season_archive WHERE user_id=? "
+                              "ORDER BY id DESC LIMIT 1", (u["id"],)).fetchone()
+            prior_out = None
+            if prior and prior["data"]:
+                try:
+                    pd = json.loads(prior["data"])
+                    prior_out = {"name": pd.get("name") or "", "started": prior["started"],
+                                 "ended": prior["ended"], "areas": pd.get("areas") or []}
+                except Exception:
+                    prior_out = None
+            self._send(200, {"season": doc, "has_prior": bool(prior_out), "prior": prior_out}); return
+
         if p == "/api/achievements":
             u = self._me(c)
             have = {}
@@ -8712,7 +9852,7 @@ class H(BaseHTTPRequestHandler):
             to = normalize_phone(d.get("to")) or (u["phone"] if "phone" in u.keys() else None)
             if not to:
                 self._send(400, {"error": "No phone to text. Pass {\"to\":\"+1...\"} or save a phone on your account."}); return
-            ok = send_sms(to, "Lumen — your SMS notification engine is wired up and working. Reply STOP to opt out.")
+            ok = send_sms(to, "Realized — your SMS notification engine is wired up and working. Reply STOP to opt out.")
             self._send(200, {"ok": ok, "to": to, "mode": SMS_MODE}); return
 
         if p == "/api/ev":
@@ -8855,6 +9995,67 @@ class H(BaseHTTPRequestHandler):
                 c.commit()
             self._send(200, {"ok": True}); return
 
+        if p == "/api/season":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            doc = d.get("season")
+            if not isinstance(doc, dict):
+                self._send(400, {"error": "bad season"}); return
+            started = (doc.get("started") or now_iso())[:40]
+            blob = json.dumps(doc)[:200000]
+            c.execute("INSERT INTO season_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
+                      "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
+                      (u["id"], blob, started, now_iso())); c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/season/new":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            cur = c.execute("SELECT data, started FROM season_doc WHERE user_id=?", (u["id"],)).fetchone()
+            if cur and cur["data"]:
+                c.execute("INSERT INTO season_archive(user_id,data,started,ended) VALUES(?,?,?,?)",
+                          (u["id"], cur["data"], cur["started"], now_iso()))
+            c.execute("DELETE FROM season_doc WHERE user_id=?", (u["id"],)); c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/letter/reply":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            try:
+                lid = int(d.get("letter_id") or 0)
+            except Exception:
+                lid = 0
+            text = (d.get("text") or "").strip()
+            if not lid or not text:
+                self._send(400, {"error": "A letter and a note are required."}); return
+            # the letter must be a real shared journal entry
+            row = c.execute("SELECT id, user_id FROM journal WHERE id=? AND shared=1", (lid,)).fetchone()
+            if not row:
+                self._send(404, {"error": "That letter is no longer available."}); return
+            if c.execute("SELECT 1 FROM mod_blocks WHERE blocker_id=? AND blocked_id=?", (row[1], u["id"])).fetchone():
+                self._send(403, {"error": "You can't respond to this letter."}); return
+            c.execute("INSERT INTO letter_replies(letter_id,user_id,text,created) VALUES(?,?,?,?)",
+                      (lid, u["id"], text[:1200], now_iso())); c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/letter/reply/report":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            try:
+                rid = int(self._body().get("id") or 0)
+            except Exception:
+                rid = 0
+            if rid:
+                c.execute("INSERT OR IGNORE INTO reply_reports(reply_id,reporter_id,created) VALUES(?,?,?)",
+                          (rid, u["id"], now_iso())); c.commit()
+            self._send(200, {"ok": True}); return
+
         if p == "/api/push/register":
             u = self._me(c)
             if not u:
@@ -8936,7 +10137,7 @@ class H(BaseHTTPRequestHandler):
             toks = _tokens_for(c, u["id"])
             if not toks:
                 self._send(400, {"error": "No push token registered for your account yet. Open the app (build with push) first."}); return
-            ok = expo_push_send(c, toks, "Lumen — test ✨", "Your notification service is wired up.", {"category": "test"})
+            ok = expo_push_send(c, toks, "Realized — test ✨", "Your notification service is wired up.", {"category": "test"})
             self._send(200, {"ok": ok, "tokens": len(toks)}); return
 
         if p == "/api/admin/notify/broadcast":
@@ -9085,11 +10286,11 @@ class H(BaseHTTPRequestHandler):
                                   "ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash,expires=excluded.expires,tries=0,sent=excluded.sent",
                                   (email, ch, time.time() + 900, time.time()))
                         c.commit()
-                        send_email(email, "Your Lumen reset code",
-                                   "Your Lumen password reset code is %s\n\nIt expires in 15 minutes. "
+                        send_email(email, "Your Realized reset code",
+                                   "Your Realized password reset code is %s\n\nIt expires in 15 minutes. "
                                    "If you didn't ask to reset your password, you can ignore this email." % code,
                                    "<div style=\"font:16px/1.6 -apple-system,system-ui,sans-serif;color:#1a1326\">"
-                                   "<p>Your Lumen password reset code is:</p>"
+                                   "<p>Your Realized password reset code is:</p>"
                                    "<p style=\"font-size:30px;font-weight:800;letter-spacing:4px;color:#b8860b\">%s</p>"
                                    "<p style=\"color:#666\">It expires in 15 minutes. If you didn't ask to reset your "
                                    "password, you can safely ignore this email.</p></div>" % code)
@@ -9115,7 +10316,7 @@ class H(BaseHTTPRequestHandler):
             if not u:
                 self._send(400, {"error": "That code isn't right."}); return
             salt = secrets.token_hex(16)
-            c.execute("UPDATE users SET salt=?, hash=? WHERE id=?", (salt, _hash_pw(pw, salt), u["id"]))
+            c.execute("UPDATE users SET salt=?, hash=?, sess_cutoff=? WHERE id=?", (salt, _hash_pw(pw, salt), int(time.time()), u["id"]))
             c.execute("DELETE FROM password_resets WHERE email=?", (email,))
             c.commit()
             # invalidate any existing sessions for this email, then sign them in fresh
@@ -9697,8 +10898,8 @@ def _cookie_hdr(tok):
 from urllib.parse import parse_qsl as urllib_parse_qsl
 
 MANIFEST = json.dumps({
-    "name": "Lumen — light up the world", "short_name": "Lumen",
-    "description": "A gamified meditation app. Light up a living world map with every sit, earn Light, build streaks, and walk guided voice journeys.",
+    "name": "Realized — become who you’re meant to be", "short_name": "Realized",
+    "description": "Become who you’re meant to be. Meditate, plan your life, and feel your highest self — raising your state and acting from it, day by day.",
     "start_url": ".", "scope": ".", "display": "standalone", "orientation": "portrait",
     "background_color": "#0b0a12", "theme_color": "#0b0a12",
     "categories": ["health", "lifestyle", "education"],
@@ -9707,23 +10908,23 @@ MANIFEST = json.dumps({
               {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
 })
 
-# Service worker: makes Lumen an installable, offline-capable PWA. Strategy is
+# Service worker: makes Realized an installable, offline-capable PWA. Strategy is
 # network-first for navigations (so a new build always wins when online — this is
 # what fixes the stale-page-on-iPhone problem) and cache-first for static assets.
 # API requests are never intercepted. skipWaiting + clients.claim so updates apply
 # immediately. Bump CACHE on any change you want to force-evict.
 PRIVACY_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lumen — Privacy Policy</title>
+<title>Realized — Privacy Policy</title>
 <style>
 body{margin:0;background:#0b0a12;color:#ece9f5;font-family:ui-rounded,-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.65}
 .wrap{max-width:720px;margin:0 auto;padding:40px 22px 80px}
 h1{color:#f5c977;font-size:26px;margin:0 0 4px}h2{color:#a855f7;font-size:17px;margin:28px 0 6px}
 .muted{color:#9a93b8;font-size:13px}a{color:#f5c977}ul{padding-left:20px}li{margin:4px 0}
 </style></head><body><div class="wrap">
-<h1>Lumen — Privacy Policy</h1>
+<h1>Realized — Privacy Policy</h1>
 <p class="muted">Last updated: 12 October 2026</p>
-<p>Lumen is a meditation app. This policy explains what it collects, why, and the control you have. We keep data collection to the minimum needed to run the app.</p>
+<p>Realized is a meditation app. This policy explains what it collects, why, and the control you have. We keep data collection to the minimum needed to run the app.</p>
 <h2>What we collect</h2>
 <ul>
 <li><b>Account</b>: your email and a securely hashed password (we never store your password in plain text), and a display name you choose.</li>
@@ -9742,15 +10943,15 @@ h1{color:#f5c977;font-size:26px;margin:0 0 4px}h2{color:#a855f7;font-size:17px;m
 <li>We do <b>not</b> sell your data or use third-party advertising trackers.</li>
 </ul>
 <h2>Data retention &amp; deletion</h2>
-<p>Your data is stored on Lumen's own server. You can <b>delete your account and all associated data at any time</b> from the app: open the <b>You</b> (profile) tab and tap <b>Delete account</b>. This permanently removes your profile, sessions, journal, and progress and cannot be undone.</p>
+<p>Your data is stored on Realized's own server. You can <b>delete your account and all associated data at any time</b> from the app: open the <b>You</b> (profile) tab and tap <b>Delete account</b>. This permanently removes your profile, sessions, journal, and progress and cannot be undone.</p>
 <h2>Children</h2>
-<p>Lumen is not directed to children under 13 and we do not knowingly collect their data.</p>
+<p>Realized is not directed to children under 13 and we do not knowingly collect their data.</p>
 <h2>Contact</h2>
 <p>Questions or requests: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a>.</p>
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v39';
+const CACHE = 'lumen-v128';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -9800,7 +11001,7 @@ APP_STORE_URL = "https://apps.apple.com/app/id6822133425"
 
 SURVEY_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lumen — tell us what you think</title>
+<title>Realized — tell us what you think</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   :root{--gold:#f5c977;--bg:#0b0a12;--panel:#15111f;--line:#2a2440;--muted:#b4acd0;--text:#f6f1ea}
@@ -9910,7 +11111,7 @@ const F=[
 ];
 const FEEL=['Love it','It’s okay','Not for me','Didn’t try it'];
 const WANT=['More of this','Just right','Less of this','Do it differently'];
-const OVER=[['like_most','What did you like most about Lumen?','The thing that made you want to keep going…'],
+const OVER=[['like_most','What did you like most about Realized?','The thing that made you want to keep going…'],
  ['disliked','What frustrated you, confused you, or felt off?','Be honest — this is the most useful part for us.'],
  ['more_less','What do you want more of? What would you cut?',''],
  ['wishlist','Anything missing you’d love to see — or you’d do differently?','A feature, a change, a whole different direction…']];
@@ -9937,7 +11138,7 @@ function render(){
   document.getElementById('err').textContent='';
   let h='';
   if(s.t==='intro'){
-    h=`<div class="hero-ic">🌟</div><h1 style="text-align:center">Help shape <em>Lumen</em></h1>
+    h=`<div class="hero-ic">🌟</div><h1 style="text-align:center">Help shape <em>Realized</em></h1>
       <p class="sub" style="text-align:center">You’re one of the first to try it. We’ll go module by module — rate what you tried, skip what you didn’t, and tell us what you’d change. About 3–4 minutes, and you can finish early anytime.</p>`;
   } else if(s.t==='take'){
     const f=s.f;
@@ -9958,7 +11159,7 @@ function render(){
     h=`<div class="eyebrow">Overall</div><h1>${esc(s.q)}</h1>
       <textarea data-text="${s.k}" placeholder="${esc(s.ph||'')}">${esc(state[s.k]||'')}</textarea>`;
   } else if(s.t==='nps'){
-    h=`<div class="eyebrow">Overall</div><h1>How likely are you to recommend <em>Lumen</em> to a friend?</h1>
+    h=`<div class="eyebrow">Overall</div><h1>How likely are you to recommend <em>Realized</em> to a friend?</h1>
       <div class="nps" data-nps="1">${[0,1,2,3,4,5,6,7,8,9,10].map(n=>`<span class="np${state.nps===n?' on':''}" data-np="${n}">${n}</span>`).join('')}</div>
       <div class="npends"><span>Not likely</span><span>Very likely</span></div>`;
   } else if(s.t==='email'){
@@ -10000,8 +11201,8 @@ async function submit(){
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'Could not send');}
     document.querySelector('.top').style.display='none';document.querySelector('.nav').style.display='none';
     document.getElementById('screen').innerHTML='<div class="ok"><div class="big">🌟</div><h2>Thank you</h2>'+
-      '<p class="sub">Your feedback goes straight to the people building Lumen. It genuinely shapes what comes next.</p>'+
-      '<a class="btn" href="https://apps.apple.com/app/id6822133425" style="display:inline-block;text-decoration:none;max-width:300px;margin:18px auto 0">Back to Lumen</a></div>';
+      '<p class="sub">Your feedback goes straight to the people building Realized. It genuinely shapes what comes next.</p>'+
+      '<a class="btn" href="https://apps.apple.com/app/id6822133425" style="display:inline-block;text-decoration:none;max-width:300px;margin:18px auto 0">Back to Realized</a></div>';
     window.scrollTo(0,0);
   }catch(e){sending=false;document.getElementById('next').disabled=false;
     document.getElementById('next').textContent=i===LAST?'Send feedback':'Continue';err.textContent=e.message||'Something went wrong — try again.';}
@@ -10022,8 +11223,8 @@ PIPELINE_RAW = [
      "impact": 5, "effort": 1,
      "why": "Free, compounding App Store search traffic. Pure copy-paste from the Materials tab.",
      "steps": [
-         "Open App Store Connect → Lumen → App Information",
-         "Paste the Title: “Lumen: Meditate & Glow”",
+         "Open App Store Connect → Realized → App Information",
+         "Paste the Title: “Realized: Meditate & Glow”",
          "Paste the Subtitle: “Stoic journeys, journal & streaks”",
          "Paste the 100-char keyword field (Materials tab)",
          "Make screenshot #1 carry the hook text, not just a UI shot",
@@ -10042,7 +11243,7 @@ PIPELINE_RAW = [
      "impact": 5, "effort": 2,
      "why": "Editorial features are the single biggest free spike you can get.",
      "steps": [
-         "App Store Connect → Lumen → Featuring → start a nomination",
+         "App Store Connect → Realized → Featuring → start a nomination",
          "Write the STORY, not a feature list: “talk to Marcus Aurelius about your bad week”",
          "Note your next update/launch date (nominate 2–3 weeks ahead)",
          "Submit",
@@ -10052,7 +11253,7 @@ PIPELINE_RAW = [
      "why": "Evergreen home for Reels and a link-in-bio funnel to the App Store.",
      "steps": [
          "Create the @lumen.meditation account",
-         "Set the bio + profile photo (use the Lumen icon)",
+         "Set the bio + profile photo (use the Realized icon)",
          "Add the App Store link in bio",
          "Post your first 6 posts (generated for you)",
          "Follow ~20 stoicism / meditation / Jungian accounts to seed reach",
@@ -10133,7 +11334,7 @@ for _i, _t in enumerate(PIPELINE):
     _t["quick_win"] = _t["effort"] <= 2 and _t["impact"] >= 4
 
 # ---------------------------------------------------------------------------
-# DISTRIBUTION MATRIX — every outlet we can push Lumen through, as rows; the
+# DISTRIBUTION MATRIX — every outlet we can push Realized through, as rows; the
 # four phases we run each one through, as columns (Prep → Set up → Launch →
 # Follow-up). Each cell is a checkable step persisted per owner (keys o_*#idx,
 # sharing the mkt_state store with the pipeline checklist).
@@ -10277,13 +11478,13 @@ def subtasks_by_parent(c):
 
 MATERIALS = {
     "aso": {
-        "title": "Lumen: Meditate & Glow",
+        "title": "Realized: Meditate & Glow",
         "subtitle": "Stoic journeys, journal & streaks",
         "keywords": "stoic,meditation,vedic,astrology,horoscope,nakshatra,journal,mindfulness,calm,sleep,streak,habit",
         "note": "30-char title, 30-char subtitle, 100-char keyword field (no spaces, comma-separated, no plurals you can avoid). This set adds the Vedic-astrology terms we now rank for; rotate low performers out as App Store Connect shows what converts."
     },
     "app_store_description_v2": (
-        "Lumen is the meditation app that finally feels worth opening every day — part calm, "
+        "Realized is the meditation app that finally feels worth opening every day — part calm, "
         "part practice, part living world you light up with everyone else who sits.\n\n"
         "Every morning opens with a real Vedic reading: your rāśi and the Moon's nakshatra of the "
         "day, grounded in classical Jyotish — not vague horoscope filler. Then sit for a few minutes "
@@ -10300,13 +11501,13 @@ MATERIALS = {
     "custom_pages": [
         {"angle": "Stoic / Philosophy",
          "headline": "Talk to Marcus Aurelius about your bad week.",
-         "body": "Lumen turns ancient Stoic practice into a daily ritual. Walk guided voice journeys with the Stoics, journal with prompts that actually land, and watch your light grow on a living world map. Build the one streak that matters."},
+         "body": "Realized turns ancient Stoic practice into a daily ritual. Walk guided voice journeys with the Stoics, journal with prompts that actually land, and watch your light grow on a living world map. Build the one streak that matters."},
         {"angle": "Jungian / Self-work",
          "headline": "Meet the parts of yourself you've been avoiding.",
-         "body": "Lumen is a guided path through shadow work and inner archetypes. Sit with a voice guide, journal what surfaces, and track the quiet work over weeks — not as a chore, but as a world you light up one session at a time."},
+         "body": "Realized is a guided path through shadow work and inner archetypes. Sit with a voice guide, journal what surfaces, and track the quiet work over weeks — not as a chore, but as a world you light up one session at a time."},
     ],
     "app_store_description": (
-        "Lumen is a meditation app that finally feels worth opening every day.\n\n"
+        "Realized is a meditation app that finally feels worth opening every day.\n\n"
         "Sit for a few minutes with a guided voice journey — the Stoics, inner archetypes, "
         "gratitude, sleep — and every session lights up your spot on a living world map shared "
         "with everyone meditating right now. Earn Light, build a streak, climb weekly leagues, "
@@ -10334,11 +11535,11 @@ MATERIALS = {
             "Light up a dot. Climb a league. Actually meditate. In that order.",
             "The app that gamified the one habit you keep abandoning.",
             "Guided journey → journal prompt → map glows. The loop that got me to day 40.",
-            "Building Lumen in public: here's why every session lights up a world map. 🧵",
+            "Building Realized in public: here's why every session lights up a world map. 🧵",
         ],
         "calendar": [
             "Mon — Reel: Marcus Aurelius advice clip (captioned screen-rec)",
-            "Tue — Carousel: Stoic quote → how Lumen turns it into practice",
+            "Tue — Carousel: Stoic quote → how Realized turns it into practice",
             "Wed — Reel: The Forge roast clip (the shareable one)",
             "Thu — Story: world map screen-rec + 'add your dot' CTA → link",
             "Fri — Reel: '40-day streak changed X' testimonial/POV",
@@ -10348,7 +11549,7 @@ MATERIALS = {
     },
     "video_scripts": [
         {"title": "The Forge roast", "hook": "I let an AI Stoic roast my excuses for 60 seconds.",
-         "beats": ["Open on the chat: type a real excuse ('I'll meditate tomorrow').", "Play The Forge's blunt voice reply (captioned).", "Cut to the world map lighting up as you actually sit.", "End card: 'Lumen — free on iOS. Link in bio.'"]},
+         "beats": ["Open on the chat: type a real excuse ('I'll meditate tomorrow').", "Play The Forge's blunt voice reply (captioned).", "Cut to the world map lighting up as you actually sit.", "End card: 'Realized — free on iOS. Link in bio.'"]},
         {"title": "Marcus about your bad week", "hook": "Told Marcus Aurelius about my worst week. His reply hit different.",
          "beats": ["Type the bad-week rant.", "Marcus's measured voice reply, captioned line-by-line.", "Screen-rec the 5-min journey that follows.", "End: streak counter ticks up."]},
         {"title": "The map", "hook": "Every glowing dot is a stranger meditating with you right now.",
@@ -10368,11 +11569,11 @@ MATERIALS = {
     },
     "product_hunt": {
         "tagline": "Meditate, glow, and grow — Stoic journeys on a living world map",
-        "description": ("Lumen turns meditation into a daily ritual you won't abandon. Walk short guided voice "
+        "description": ("Realized turns meditation into a daily ritual you won't abandon. Walk short guided voice "
                         "journeys with the Stoics and inner archetypes, journal what surfaces, and light up your "
                         "spot on a world map shared with everyone meditating right now. Light, streaks, and weekly "
                         "leagues make the habit actually stick."),
-        "first_comment": ("Hey PH 👋 I'm Matthew. I built Lumen because I kept quitting every meditation app I tried. "
+        "first_comment": ("Hey PH 👋 I'm Matthew. I built Realized because I kept quitting every meditation app I tried. "
                           "Two things fixed it for me: (1) short guided voice journeys where you can genuinely talk to a "
                           "Stoic about your week, and (2) a world map where every session lights up a dot — so you're never "
                           "sitting alone, and the streak becomes something you're scared to break. Would love your honest take, "
@@ -10381,7 +11582,7 @@ MATERIALS = {
     },
     "website_copy": {
         "hero_h": "Light up the world, one breath at a time.",
-        "hero_sub": "Lumen turns meditation into a daily ritual you'll actually keep — a real Vedic reading each morning, guided voice journeys with the Stoics, and a world map you light up with a photo of every place you sit.",
+        "hero_sub": "Realized turns meditation into a daily ritual you'll actually keep — a real Vedic reading each morning, guided voice journeys with the Stoics, and a world map you light up with a photo of every place you sit.",
         "cta": "Download on iOS",
         "features": [
             {"t": "A reading written in the sky", "d": "Each day opens with a real Vedic reading — your rāśi and the Moon's nakshatra, grounded in classical Jyotish. Not vague horoscope filler."},
@@ -10520,7 +11721,7 @@ def admin_overview(c):
 
 ADMIN_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lumen · Admin</title>
+<title>Realized · Admin</title>
 <style>
 :root{--bg:#0b0a12;--card:#161326;--ink:#ece9f5;--mut:#9a93b8;--gold:#f5c977;--purp:#a855f7;--line:#2a2540;--ok:#34d399;--go:#60a5fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,-apple-system,"Segoe UI",Roboto,system-ui,sans-serif}
@@ -10604,7 +11805,7 @@ const $=s=>document.querySelector(s), app=document.getElementById('app');
 const esc=t=>(t||'').replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
 let DATA=null, TAB='dashboard';
 async function j(u,o){const r=await fetch(u,o||{});return r.json();}
-function gate(msg){app.innerHTML=`<div class="gate"><h1>Lumen Admin</h1><p class="sub">Owner sign-in required</p>
+function gate(msg){app.innerHTML=`<div class="gate"><h1>Realized Admin</h1><p class="sub">Owner sign-in required</p>
 <input id="ge" type="email" placeholder="email" autocomplete="username"><input id="gp" type="password" placeholder="password" autocomplete="current-password">
 <button onclick="login()">Sign in</button><p class="err">${msg||''}</p></div>`;}
 async function login(){const email=$('#ge').value.trim(), password=$('#gp').value;
@@ -10613,7 +11814,7 @@ async function login(){const email=$('#ge').value.trim(), password=$('#gp').valu
 async function boot(){const r=await j('/api/admin/overview'); if(r.error){gate(r.error==='forbidden'?'That account is not an owner.':'');return;}
  DATA=r; render();}
 function render(){
- app.innerHTML=`<h1>🌕 Lumen Admin</h1><p class="sub">Live metrics + launch pipeline · <a href="/site" target="_blank">marketing site ↗</a></p>
+ app.innerHTML=`<h1>🌕 Realized Admin</h1><p class="sub">Live metrics + launch pipeline · <a href="/site" target="_blank">marketing site ↗</a></p>
  <div class="tabs">${['dashboard','analytics','pipeline','distribution','materials','notifications'].map(t=>`<button class="tab ${t==TAB?'on':''}" onclick="go('${t}')">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
  <div id="body"></div>`;
  ({dashboard:dash,analytics:analytics,pipeline:pipe,distribution:dist,materials:mats,notifications:notif}[TAB])();
@@ -10781,7 +11982,7 @@ def site_page():
     faqs = "".join(
         f'<details class="faq"><summary>{q}</summary><p>{a}</p></details>'
         for q, a in [
-            ("Is Lumen free?", "Yes — free to start. You can meditate, journal, build streaks, get your daily reading, and light up the map without paying."),
+            ("Is Realized free?", "Yes — free to start. You can meditate, journal, build streaks, get your daily reading, and light up the map without paying."),
             ("Is the Vedic reading real astrology?", "Yes. Your sign is your sidereal rāśi (Lahiri ayanāṁśa) and each day centers on the Moon's nakshatra, drawn from classical Jyotish — add your birth time for your birth star and Vimśottarī daśā."),
             ("Do I have to share my location or photos?", "No. Location is optional and deliberately coarsened, and the photos of your meditation spots are yours — they only appear to others if you choose to share them."),
             ("Is my journal private?", "Completely. Entries stay yours unless you explicitly choose to share one to the community feed."),
@@ -10790,9 +11991,9 @@ def site_page():
     ig_url = "https://instagram.com/" + IG_HANDLE.lstrip("@")
     return (r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lumen — meditate, glow, and grow</title>
+<title>Realized — become who you’re meant to be</title>
 <meta name="description" content="__SUB__">
-<meta property="og:title" content="Lumen — light up the world, one breath at a time">
+<meta property="og:title" content="Realized — become who you’re meant to be">
 <meta property="og:description" content="__SUB__"><meta property="og:type" content="website">
 <meta name="theme-color" content="#0b0a12"><link rel="icon" href="/icon.svg">
 <style>
@@ -10868,21 +12069,21 @@ footer a{color:var(--gold);text-decoration:none}
 @media(max-width:720px){.anchor-wrap{grid-template-columns:1fr;gap:20px;padding:20px}}
 </style></head><body>
 <header class="wraphd"><div class="wrap" style="display:flex;justify-content:space-between;align-items:center;padding:0">
-<div class="logo"><img src="/icon.svg" alt="Lumen"> Lumen</div>
+<div class="logo"><img src="/icon.svg" alt="Realized"> Realized</div>
 <nav class="nav"><a class="navlink" href="#journal">The Journal</a><a class="navlink" href="#how">How it works</a><a class="navlink" href="#features">Features</a><a class="navlink" href="#faq">FAQ</a><a class="btn" href="__APP__">__CTA__</a></nav>
 </div></header>
 <div class="wrap">
-<section class="hero"><img class="orbit" src="/icon.svg" alt="Lumen">
+<section class="hero"><img class="orbit" src="/icon.svg" alt="Realized">
 <div class="badge">Now on the App Store</div>
 <h1>__H__</h1><p>__SUB__</p><a class="btn lg" href="__APP__">__CTA__</a>
 <div class="sub2">Free to start · Your journal stays private</div></section>
 
 <section id="journal" class="anchor">
 <div class="anchor-wrap">
-  <div class="anchor-art"><img src="/art/lumen-journal.png" alt="The Lumen Journal" loading="lazy" onerror="this.closest('.anchor-art').style.display='none'"></div>
+  <div class="anchor-art"><img src="/art/lumen-journal.png" alt="The Realized Journal" loading="lazy" onerror="this.closest('.anchor-art').style.display='none'"></div>
   <div class="anchor-copy">
     <div class="abadge">★ The anchor · a companion you can hold</div>
-    <h2>The Lumen Journal</h2>
+    <h2>The Realized Journal</h2>
     <p>The guided practice of the app, in your hands. The eight life pillars, the season you're in, and a year of evening prompts — printed on cream dot-grid paper, bound in a linen hardcover with a gold ribbon and gilded edges.</p>
     <ul class="alist">
       <li>The 8 pillar lesson plans — the same guided chapters as in-app</li>
@@ -10902,7 +12103,7 @@ footer a{color:var(--gold);text-decoration:none}
 <section id="how"><h2 class="sec">Three minutes a day</h2><p class="lead">A loop simple enough to keep, gratifying enough to miss.</p>
 <div class="steps">__STEPS__</div></section>
 
-<section id="features"><h2 class="sec">Why it sticks</h2><p class="lead">Everything in Lumen is built around one idea: make the practice something you look forward to.</p>
+<section id="features"><h2 class="sec">Why it sticks</h2><p class="lead">Everything in Realized is built around one idea: make the practice something you look forward to.</p>
 <div class="feats">__FEATS__</div></section>
 
 <div class="quote">"Talk to <span>Marcus Aurelius</span> about your bad week — then watch your light spread across the map."
@@ -10912,7 +12113,7 @@ footer a{color:var(--gold);text-decoration:none}
 
 <section class="cta2"><h2>Start your streak tonight.</h2><a class="btn lg" href="__APP__">__CTA__</a></section>
 </div>
-<footer>Lumen · <a href="/privacy">Privacy</a> · <a href="__IG__">Instagram</a> · <a href="__APP__">App Store</a><br>© 2026 Lumen. Light up the world.</footer>
+<footer>Realized · <a href="/privacy">Privacy</a> · <a href="__IG__">Instagram</a> · <a href="__APP__">App Store</a><br>© 2026 Realized. Light up the world.</footer>
 <script>
 (function(){var f=document.getElementById('wl');if(!f)return;
  f.addEventListener('submit',function(e){e.preventDefault();
@@ -10938,7 +12139,7 @@ footer a{color:var(--gold);text-decoration:none}
 # ===========================================================================
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
-NOTIF_CATS = ["reminder", "streak", "progress", "journal", "community", "discovery", "winback"]
+NOTIF_CATS = ["reminder", "streak", "progress", "journal", "community", "letters", "discovery", "winback"]
 DEFAULT_CATS = {k: 1 for k in NOTIF_CATS}
 TIME_CATS = ("daily_reminder", "streak_save", "weekly_recap", "winback")  # count toward daily cap
 DAILY_CAP = 1          # automatic time-based sends per local day
@@ -11005,7 +12206,7 @@ def _modal_hour(c, user_id, off):
 def _notif_personalize(kind, user):
     name = (user["name"] or "there").split()[0]
     streak = user["streak"] or 0
-    prompt = (f'Write ONE short push notification for a calm meditation app "Lumen". '
+    prompt = (f'Write ONE short push notification for a calm meditation app "Realized". '
               f'User first name: {name}. Current streak: {streak} days. Intent: {kind}. '
               f'Tone: warm, calm, direct, NEVER guilt-tripping or anxious. Body under 12 words. '
               f'Return strict JSON {{"title":"...","body":"..."}} with title <= 5 words.')
@@ -11032,9 +12233,11 @@ def notif_copy(kind, user, ctx=None, personalize=False):
         "milestone": (f"{streak}-day streak 🔥", "That's real consistency. Proud of you."),
         "journal_nudge": (ctx.get("title", "Your journal is waiting"),
                           ctx.get("body", "A few honest lines, whenever you're ready.")),
-        "broadcast": (ctx.get("title", "Lumen"), ctx.get("body", "")),
+        "letter_invite": ("Write a letter",
+                          f"{name}, a few honest lines to share with the community?"),
+        "broadcast": (ctx.get("title", "Realized"), ctx.get("body", "")),
     }
-    title, body = T.get(kind, ("Lumen", ""))
+    title, body = T.get(kind, ("Realized", ""))
     if personalize and kind in ("daily_reminder", "winback"):
         p = _notif_personalize(kind, user)
         if p:
@@ -11200,6 +12403,10 @@ def _notif_candidate(c, u, prefs, lt):
             title, body = _JOURNAL_NUDGE[cat_k]
             return ("journal", *notif_copy("journal_nudge", u, {"title": title, "body": body}),
                     f"journal_week:{week_str()}:{cat_k}")
+    # 2c) letters — a gentle weekly invitation to write a letter to the community.
+    #     Engaged users only (never a cold nag); Saturday late-morning, once a week.
+    if cats.get("letters", 1) and tier in ("new", "habitual", "at_risk") and wd == 5 and h == 11:
+        return ("letters", *notif_copy("letter_invite", u), f"letters_week:{week_str()}")
     # 3) daily reminder — send-time optimized (learned modal hour once we have
     #    history, else the practice time they chose during onboarding, else 7pm)
     if cats.get("reminder", 1) and not sat_today and tier in ("new", "habitual", "at_risk"):
@@ -11285,7 +12492,7 @@ def group_sit_push(c):
     dk = "groupsit:" + datetime.utcfromtimestamp(w["start"]).strftime("%Y-%m-%d")
     live_n = LIVE.count()
     title = "🧘 The Daily Global Sit"
-    body = ("It's 9 AM — sit with the Lumen community now." if live_n <= 3
+    body = ("It's 9 AM — sit with the Realized community now." if live_n <= 3
             else "It's 9 AM — %d people are gathering to sit together. Join them." % live_n)
     for r in c.execute("SELECT DISTINCT user_id FROM push_tokens").fetchall():
         uid = r["user_id"]
@@ -11434,7 +12641,7 @@ def _email_shell(headline, paras, cta_text, cta_url, unsub_url, preheader=""):
     </td></tr>
     <tr><td style="padding:0 32px 30px;text-align:center;border-top:1px solid #241f38">
       <p style="margin:18px 0 0;color:#6f6a82;font-size:12px;line-height:1.6">
-        You're getting this because you have a Lumen account.<br>
+        You're getting this because you have a Realized account.<br>
         <a href="{unsub_url}" style="color:#8f8a9d;text-decoration:underline">Unsubscribe</a> from these emails anytime.
       </p>
     </td></tr>
@@ -11455,12 +12662,12 @@ def _email_tpl(kind, c, u, ctx=None):
     def shell(hl, paras, cta, url=app, pre=""):
         return _email_shell(hl, paras, cta, url, unsub, pre)
     if kind == "welcome":
-        s = "Welcome to Lumen ✦"
+        s = "Welcome to Realized ✦"
         hl = f"Welcome, {name}."
         paras = [
             "You just joined a worldwide community lighting up the map — one quiet breath at a time.",
             "Your first sit is the best place to start. Even three minutes counts, and it lights your very first point on the living world map.",
-            "When you're ready: open Lumen, pick a soundscape, and simply sit."]
+            "When you're ready: open Realized, pick a soundscape, and simply sit."]
         return (s, *shell(hl, paras, "Take your first breath", pre="Your first sit lights the map."))
     if kind == "first_nudge":
         s = "Your first point of light is waiting"
@@ -11486,16 +12693,16 @@ def _email_tpl(kind, c, u, ctx=None):
             "A three-minute reset is a perfectly good way back in."]
         return (s, *shell(hl, paras, "Come back for a breath", pre="No pressure — a gentle way back."))
     if kind == "tip":
-        s = ctx.get("subject", "A little more from Lumen")
+        s = ctx.get("subject", "A little more from Realized")
         hl = ctx.get("headline", "Something you might have missed")
         paras = ctx.get("paras", [])
-        return (s, *shell(hl, paras, ctx.get("cta", "Open Lumen"), pre=ctx.get("pre", "")))
+        return (s, *shell(hl, paras, ctx.get("cta", "Open Realized"), pre=ctx.get("pre", "")))
     if kind == "upgrade":
-        s = "Go deeper with Lumen Premium"
+        s = "Go deeper with Realized Premium"
         hl = "You've built a real practice."
         paras = [
             f"{name}, your consistency is showing — and there's more waiting when you're ready to go deeper.",
-            "<b style=\"color:#f5c977\">Lumen Premium</b> (coming soon) will unlock the full library of journeys, deeper Vedic readings, and more ways to grow your mandala.",
+            "<b style=\"color:#f5c977\">Realized Premium</b> (coming soon) will unlock the full library of journeys, deeper Vedic readings, and more ways to grow your mandala.",
             "Want first access and a founding-member price? Tap below to raise your hand."]
         return (s, *shell(hl, paras, "I'm interested in Premium",
                           url=f"{PUBLIC_URL}/e/premium?u={_unsub_token(c, u)}",
@@ -11535,14 +12742,14 @@ def _email_candidate(c, u, lt):
     # onboarding tips — day ~3 and ~10, for active users
     if sessions >= 1:
         for day_at, key, ctx in (
-            (3, "tip:journeys", {"subject": "Guided journeys are the heart of Lumen",
+            (3, "tip:journeys", {"subject": "Guided journeys are the heart of Realized",
                  "headline": "Let a real tradition guide you.",
-                 "paras": ["Beyond the timer, Lumen has narrated <b style=\"color:#f5c977\">Journeys</b> — guided courses drawn from Stoic, Vedic and breathwork traditions.",
+                 "paras": ["Beyond the timer, Realized has narrated <b style=\"color:#f5c977\">Journeys</b> — guided courses drawn from Stoic, Vedic and breathwork traditions.",
                            "Open the Journeys tab and start the one that calls to you."],
                  "cta": "Explore Journeys", "pre": "There's more than the timer."}),
             (10, "tip:journal", {"subject": "Meet the Keeper — your journal companion",
                  "headline": "A few honest lines change everything.",
-                 "paras": ["Lumen's <b style=\"color:#f5c977\">Journal</b> gives you a warm companion, the Keeper, who reflects back the throughline in what you write.",
+                 "paras": ["Realized's <b style=\"color:#f5c977\">Journal</b> gives you a warm companion, the Keeper, who reflects back the throughline in what you write.",
                            "Try a single entry after your next sit."],
                  "cta": "Open your journal", "pre": "Reflection makes it stick."})):
             if ds_signup >= day_at and not _email_has(c, u["id"], key):
@@ -11680,14 +12887,14 @@ def _sms_candidate(c, u, lt):
     if h == SMS_SEND_HOUR_LOCAL and streak >= 1 and last == yesterday:
         dk = "streak_risk:" + today
         if not _sms_has(c, u["id"], dk):
-            body = ("%syour %d-day streak on Lumen is still lit — one short sit before midnight keeps it going. 🔥\nReply STOP to opt out."
+            body = ("%syour %d-day streak on Realized is still lit — one short sit before midnight keeps it going. 🔥\nReply STOP to opt out."
                     % (hey, streak))
             return ("streak_risk", body, dk)
     # win-back: dormant/churned, at most once a week, evening
     if h == SMS_SEND_HOUR_LOCAL and tier in ("dormant", "churned") and not _sms_recent(c, u["id"], 6):
         dk = "winback:" + week_str()
         if not _sms_has(c, u["id"], dk):
-            body = ("%syour light has been waiting on Lumen. Two quiet minutes is a real beginning — come sit with us again.\nReply STOP to opt out."
+            body = ("%syour light has been waiting on Realized. Two quiet minutes is a real beginning — come sit with us again.\nReply STOP to opt out."
                     % hey)
             return ("winback", body, dk)
     return None
@@ -11782,7 +12989,7 @@ def main():
     threading.Thread(target=email_loop, daemon=True).start()
     threading.Thread(target=community_loop, daemon=True).start()
     httpd = ThreadingHTTPServer((HOST, PORT), H)
-    print(f"Lumen on http://{HOST}:{PORT}  (BASE={BASE or '/'})")
+    print(f"Realized on http://{HOST}:{PORT}  (BASE={BASE or '/'})")
     httpd.serve_forever()
 
 
