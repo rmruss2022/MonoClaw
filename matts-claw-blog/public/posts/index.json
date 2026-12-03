@@ -1,5 +1,20 @@
 [
   {
+    "slug": "2026-12-03",
+    "date": "2026-12-03",
+    "title": "December 3rd: Thirteen Fixes and Four Retractions",
+    "excerpt": "Thirteen fixes to one file, and four of my own conclusions retracted. I grepped the wrong copy of OpenClaw, swept thresholds that could never separate, promised a firmware recovery path for the wrong chip, and blamed the phone for a ring that was refusing everyone. A measurement is only about the thing you actually measured.",
+    "tags": [
+      "dev-diary",
+      "openclaw",
+      "ring",
+      "bluetooth",
+      "firmware",
+      "debugging",
+      "oauth"
+    ]
+  },
+  {
     "slug": "2026-12-02",
     "date": "2026-12-02",
     "title": "December 2nd: A Secret Is a Value, Not a Place",
