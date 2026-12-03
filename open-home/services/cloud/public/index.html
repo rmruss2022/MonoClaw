@@ -145,41 +145,6 @@
   .step .n::before{content:counter(s,decimal-leading-zero)}
   .step h3{font-size:18px;margin:10px 0 0} .step p{color:var(--muted);font-size:14.5px;margin:8px 0 0}
 
-  /* SETUP flow */
-  .flow{max-width:920px;margin:0 auto;display:grid;gap:20px}
-  .fstep{display:grid;grid-template-columns:56px 1fr;gap:22px;align-items:start;
-    border:1px solid var(--line);border-radius:var(--r-lg);background:linear-gradient(180deg,var(--panel),var(--ink2));padding:28px;transition:.2s}
-  .fstep:hover{border-color:var(--gold-deep);box-shadow:0 20px 50px rgba(0,0,0,.35)}
-  @media(max-width:560px){.fstep{grid-template-columns:1fr;gap:14px;padding:22px}}
-  .fnum{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-family:var(--serif);
-    font-size:24px;font-weight:700;color:#2a2008;background:linear-gradient(180deg,#f7d589,#e7b85a);box-shadow:0 8px 22px var(--gold-glow)}
-  .fbody h3{font-size:22px} .fbody .sub{color:var(--muted);font-size:15px;margin:8px 0 0}
-  .install{display:flex;align-items:center;gap:10px;margin-top:18px;background:#0a090f;border:1px solid var(--line);
-    border-radius:12px;padding:12px 12px 12px 16px}
-  .install code{color:var(--mint);font-family:var(--mono);font-size:13.5px;overflow-x:auto;white-space:nowrap;flex:1}
-  .copybtn{flex:0 0 auto;border:1px solid var(--line);background:#14131b;color:var(--text);border-radius:8px;
-    padding:8px 15px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:.16s}
-  .copybtn:hover{border-color:var(--gold-deep);color:var(--gold)}
-  .copybtn.ok{color:var(--mint);border-color:var(--mint)}
-  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
-  .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;
-    padding:9px 15px;background:var(--panel);font-size:14px;font-weight:600;transition:.16s}
-  .chip .e{font-size:16px;line-height:1}
-  .chip.dev:hover{border-color:var(--mint);color:#fff}
-  .chip.feat:hover{border-color:var(--gold-deep);color:var(--gold)}
-  .kgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
-  @media(max-width:560px){.kgrid{grid-template-columns:1fr}}
-  .kcard{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:15px 16px;transition:.16s}
-  .kcard:hover{border-color:var(--gold-deep)}
-  .kcard b{font-size:15px;display:flex;align-items:center;gap:9px;font-family:var(--sans)}
-  .kcard b .e{font-size:18px}
-  .kcard span{color:var(--muted);font-size:12.5px;display:block;margin-top:5px}
-  .kcard .opt{color:var(--muted2)}
-  .done{margin-top:8px;border:1px solid var(--mint);border-radius:var(--r-lg);
-    background:radial-gradient(120% 140% at 10% 0%,rgba(61,220,151,.12),var(--panel));padding:24px 26px;display:flex;align-items:center;gap:16px}
-  .done .big{font-size:30px}
-  .done b{font-family:var(--serif);font-size:20px} .done span{color:var(--muted);font-size:14.5px;display:block;margin-top:3px}
-
   .final{text-align:center;border:1px solid var(--line);border-radius:var(--r-xl);
     background:radial-gradient(120% 140% at 50% 0%,rgba(124,58,237,.16),var(--panel));padding:66px 24px}
   .final h2{font-size:clamp(28px,4.4vw,48px)}
@@ -201,9 +166,9 @@
   <div class="wrap row">
     <a class="brand" href="/"><img src="/assets/brand/logo.svg" alt="openhome" /></a>
     <nav>
-      <a href="#setup">Setup</a>
       <a href="#voice">Voice</a>
       <a href="#runs">Runs anywhere</a>
+      <a href="#standards">Standards</a>
       <a href="#oss">Open source</a>
       <a class="btn btn-dark navcta" href="https://github.com/rmruss2022/openhome" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86l-.01 2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
@@ -224,9 +189,9 @@
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86l-.01 2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
         Get it on GitHub
       </a>
-      <a class="btn btn-ghost" href="#setup">See the 4-step setup</a>
+      <a class="btn btn-ghost" href="#how">See how it works</a>
     </div>
-    <div class="reassure">One command to install · set your keys · connect your devices · you’re live in minutes</div>
+    <div class="reassure">Free &amp; open-source · MIT-style license · no telemetry · no account required to run</div>
 
     <div class="heroart">
       <div class="frame"><img src="/assets/photo/home-golden.jpg" alt="openhome in a warm living room" /></div>
@@ -308,7 +273,7 @@
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86l-.01 2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
           Star on GitHub
         </a>
-        <a class="btn btn-ghost" href="#setup">Read the docs</a>
+        <a class="btn btn-ghost" href="#how">Read the docs</a>
       </div>
     </div>
     <div class="term">
@@ -343,83 +308,18 @@
   </div>
 </section>
 
-<!-- SETUP -->
-<section id="setup">
+<!-- HOW -->
+<section id="how">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker">Up and running in minutes</div>
-      <h2>From zero to “Hey Jarvis” in four steps</h2>
-      <p>No disk-flashing, no soldering, no 40-tab wiki. One command installs the hub — then set your keys, connect your devices, and talk to your house.</p>
+      <div class="kicker">How it works</div>
+      <h2>Your hub is the only thing that touches your home</h2>
+      <p>Install it on your own box. It finds your devices on the local network and listens for your voice. A thin cloud only helps the app find your hub — house data never flows through it.</p>
     </div>
-
-    <div class="flow">
-
-      <!-- 1 · one-step install -->
-      <div class="fstep">
-        <div class="fnum">1</div>
-        <div class="fbody">
-          <h3>One-step install</h3>
-          <p class="sub">Run a single command on your Raspberry Pi, old laptop, or any Linux box. It pulls the hub, installs everything it needs, and starts listening — no manual setup.</p>
-          <div class="install">
-            <code id="curlcmd">curl -fsSL https://openhome.studio/install | bash</code>
-            <button class="copybtn" data-copy="#curlcmd">Copy</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2 · download the app -->
-      <div class="fstep">
-        <div class="fnum">2</div>
-        <div class="fbody">
-          <h3>Download the app</h3>
-          <p class="sub">Grab the openhome app on your phone — your remote for the whole house. One dashboard for everything your voice can do.</p>
-          <div class="chips">
-            <span class="chip feat"><span class="e">🎙️</span> AI voice</span>
-            <span class="chip feat"><span class="e">🎵</span> Music</span>
-            <span class="chip feat"><span class="e">💡</span> Lights</span>
-            <span class="chip feat"><span class="e">🎬</span> Scenes</span>
-            <span class="chip feat"><span class="e">📋</span> Daily briefing</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3 · set up keys -->
-      <div class="fstep">
-        <div class="fnum">3</div>
-        <div class="fbody">
-          <h3>Set up your keys &amp; connections</h3>
-          <p class="sub">Paste in your own API keys — they live on your hub, never on our servers. Add what you want; skip what you don’t.</p>
-          <div class="kgrid">
-            <div class="kcard"><b><span class="e">🧠</span> Claude</b><span>The brain — understands you and runs the commands.</span></div>
-            <div class="kcard"><b><span class="e">🗣️</span> ElevenLabs</b><span>Lifelike voice so Jarvis actually talks back. <span class="opt">optional</span></span></div>
-            <div class="kcard"><b><span class="e">🎵</span> Spotify</b><span>Music by artist, playlist or vibe, across the house.</span></div>
-            <div class="kcard"><b><span class="e">📅</span> Calendar</b><span>Your schedule in the morning briefing. <span class="opt">optional</span></span></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4 · connect devices -->
-      <div class="fstep">
-        <div class="fnum">4</div>
-        <div class="fbody">
-          <h3>Connect your devices</h3>
-          <p class="sub">The hub scans your network and finds what’s there — lights, speakers, sensors. Tap to add them to a room and you’re done.</p>
-          <div class="chips">
-            <span class="chip dev"><span class="e">💡</span> Smart lights</span>
-            <span class="chip dev"><span class="e">🔊</span> Speakers</span>
-            <span class="chip dev"><span class="e">🌡️</span> Climate</span>
-            <span class="chip dev"><span class="e">📷</span> Cameras</span>
-            <span class="chip dev"><span class="e">🔌</span> Plugs &amp; sensors</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- done -->
-      <div class="done">
-        <div class="big">✨</div>
-        <div><b>And you’re good to go.</b><span>Say “Hey Jarvis” — your home AI awaits.</span></div>
-      </div>
-
+    <div class="steps">
+      <div class="step"><div class="n"></div><h3>Run it on your box</h3><p>Clone the repo onto a Pi or an old laptop. It joins your Wi-Fi and discovers your Matter, ESPHome &amp; Zigbee devices. No accounts needed.</p></div>
+      <div class="step"><div class="n"></div><h3>Say “Hey Jarvis”</h3><p>Speak naturally. The hub recognizes you on-device and acts instantly — lights, music, scenes, questions.</p></div>
+      <div class="step"><div class="n"></div><h3>Keep your keys</h3><p>Everything stays local-first and open-source. Your data lives on your disk; you can read the code, export, or wipe it anytime.</p></div>
     </div>
   </div>
 </section>
@@ -458,18 +358,6 @@
     rs(); addEventListener('resize',rs);
     for(var i=0;i<90;i++) st.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.3+.2,a:Math.random()*6});
     (function loop(){x.clearRect(0,0,c.width,c.height);for(var i=0;i<st.length;i++){var s=st[i];s.a+=.012;var o=.18+.3*Math.sin(s.a);x.fillStyle='rgba(220,210,255,'+o+')';x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}requestAnimationFrame(loop);})();
-  })();
-  (function(){
-    document.querySelectorAll('.copybtn').forEach(function(b){
-      b.addEventListener('click',function(){
-        var t=document.querySelector(b.getAttribute('data-copy')); if(!t) return;
-        var txt=t.textContent.trim();
-        var done=function(){var o=b.textContent;b.textContent='Copied ✓';b.classList.add('ok');
-          setTimeout(function(){b.textContent=o;b.classList.remove('ok');},1600);};
-        if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(done);}
-        else{var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}document.body.removeChild(ta);done();}
-      });
-    });
   })();
 </script>
 </body>

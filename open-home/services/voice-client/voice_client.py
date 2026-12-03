@@ -56,6 +56,10 @@ WAKE_THRESHOLD_MUSIC = float(os.environ.get("WAKE_THRESHOLD_MUSIC", "0.25"))
 WAKE_CONFIRM_MUSIC = int(os.environ.get("WAKE_CONFIRM_MUSIC", "2"))   # consecutive frames in music mode
 MUSIC_POLL_S = float(os.environ.get("MUSIC_POLL_S", "3"))             # how often to recheck playback state
 WAKE_DIAG = float(os.environ.get("WAKE_DIAG", "0"))                   # if >0, log wake scores >= this (incl. sub-threshold) for tuning
+# After we speak a reply / start music, ignore wake detection for this long so our OWN
+# audio (the reply TTS tail + music starting) bleeding back into the mic can't trigger a
+# false wake (and an unwanted beep) right after a one-shot command.
+WAKE_COOLDOWN_S = float(os.environ.get("WAKE_COOLDOWN_S", "2.0"))
 # Multi-turn: after a reply, keep listening (no wake word) for a follow-up. If the
 # user stays silent this many seconds, the conversation ends and we go back to the
 # wake word. MAX_TURNS caps a runaway back-and-forth.
@@ -84,6 +88,13 @@ MIC_GAIN = float(os.environ.get("MIC_GAIN", "1.0"))   # digital boost for far-fi
 SPK_NODE = os.environ.get("SPK_NODE", "bluez_output.F4_4E_FD_49_83_98.1")
 DUCK_LEVEL = int(os.environ.get("DUCK_LEVEL", "25"))
 SPEAK_DUCK_LEVEL = int(os.environ.get("SPEAK_DUCK_LEVEL", "35"))   # (legacy) music level while WE speak a reply
+# Morning report: a few seconds after the "good morning" scene starts the jazz, read the
+# NYC daily digest (from the dash app) OVER the music with the jazz ducked, then restore.
+DASH_REPORT_URL = os.environ.get("DASH_REPORT_URL", "https://dash.bedrock.casa/api/report-latest")
+DASH_BASE = os.environ.get("DASH_BASE", "https://dash.bedrock.casa")            # to-do list API
+MARQUEE_BASE = os.environ.get("MARQUEE_BASE", "https://marquee.bedrock.casa")   # events + personal calendar
+MORNING_REPORT_DELAY_S = float(os.environ.get("MORNING_REPORT_DELAY_S", "6"))   # let the jazz settle first
+MORNING_REPORT_DUCK = int(os.environ.get("MORNING_REPORT_DUCK", "30"))          # jazz volume % while reading
 SPEAK_GAIN = float(os.environ.get("SPEAK_GAIN", "1.0"))           # PCM gain (TTS is already near full-scale)
 SPEAK_SINK_VOL = float(os.environ.get("SPEAK_SINK_VOL", "0.9"))   # raise the X10 output to this while speaking, then restore
 # The X10's Bluetooth AVRCP volume drifts DOWN on its own between interactions, which
@@ -642,6 +653,104 @@ def speak(text):
     _say(text)
 
 
+def fetch_daily_report():
+    """Fetch the latest NYC daily digest text from the dash app (dash.bedrock.casa)."""
+    try:
+        r = SESSION.get(DASH_REPORT_URL, timeout=10)
+        r.raise_for_status()
+        rep = (r.json() or {}).get("report") or {}
+        return (str(rep.get("text") or "").strip() or None)
+    except Exception as e:
+        log("daily report fetch failed:", e, level="WARN")
+        return None
+
+
+def _clean_for_tts(text):
+    """Strip emoji/bullets/section glyphs so TTS reads the words, not the symbols, and
+    turn paragraph breaks into sentence pauses."""
+    t = re.sub(r"\n\s*\n+", ". ", text)                       # blank lines -> sentence break
+    t = t.replace("\n", ". ")
+    t = re.sub(r"[^0-9A-Za-z\s.,:;!?'\"()%&/°–\-]+", " ", t)   # drop emoji/• etc, keep basic punctuation
+    t = re.sub(r"\s+([.,:;!?])", r"\1", t)                     # tidy spaces before punctuation
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def morning_report():
+    """A few seconds after the morning scene starts the jazz, read the NYC daily report
+    OVER the music with the jazz ducked down, then restore the music volume."""
+    time.sleep(MORNING_REPORT_DELAY_S)
+    text = fetch_daily_report()
+    if not text:
+        log("morning report: no report available — skipping")
+        return
+    spoken = _clean_for_tts(text)
+    log(f"morning report: reading {len(spoken)} chars over music (no duck — both at normal volume)")
+    # Per Matthew: keep both the voice and the jazz at normal volume (no ducking). The
+    # voice is already boosted (VOICE_LEVEL/SPEECH_COMPRESS) so it carries over the music.
+    speak(spoken)
+
+
+# ---- Dash to-do list + Marquee events/calendar (same bedrock.casa account) ----
+def _say_list(items, max_n=5):
+    """Join items into a natural spoken list: 'a, b, and c' (capped)."""
+    items = [str(i).strip() for i in items if str(i).strip()][:max_n]
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + f", and {items[-1]}"
+
+
+def _dash_todos():
+    try:
+        r = SESSION.get(f"{DASH_BASE}/api/todo", timeout=8)
+        r.raise_for_status()
+        return (r.json() or {}).get("todos") or []
+    except Exception as e:
+        log("todo fetch failed:", e, level="WARN")
+        return None
+
+
+def _dash_todo_act(path, body):
+    try:
+        r = SESSION.post(f"{DASH_BASE}/api/todo{path}", json=body, timeout=8)
+        r.raise_for_status()
+        return (r.json() or {}).get("todos")
+    except Exception as e:
+        log("todo act failed:", e, level="WARN")
+        return None
+
+
+def _marquee_events(limit=3):
+    try:
+        r = SESSION.get(f"{MARQUEE_BASE}/api/events", timeout=8)
+        r.raise_for_status()
+        evs = (r.json() or {}).get("events") or []
+        near = [e for e in evs if e.get("near_home")]
+        return (near or evs)[:limit]
+    except Exception as e:
+        log("events fetch failed:", e, level="WARN")
+        return None
+
+
+def _marquee_calendar(limit=4):
+    try:
+        r = SESSION.get(f"{MARQUEE_BASE}/api/personal", timeout=8)
+        r.raise_for_status()
+        return ((r.json() or {}).get("personal") or [])[:limit]
+    except Exception as e:
+        log("calendar fetch failed:", e, level="WARN")
+        return None
+
+
+def _clean_title(s):
+    """Shorten an event title for speech: drop everything after a | or — separator."""
+    s = re.split(r"\s*[|–—:]\s*", str(s or ""), 1)[0].strip()
+    return s[:70]
+
+
 def transcribe(wav_bytes):
     """Return text (including true silence as ''), or None on STT failure."""
     if not XI_KEY:
@@ -804,6 +913,74 @@ def fast_intent(text, snapshot=None):
             if results and all(results):
                 return (f"lights-{cname}", f"Okay, {room.lower()} lights {cname}.")
             return None
+    # --- To-do list (Dash) ---
+    # Add: "add milk to my todo list / my list / my todos", "put milk on my list"
+    m = re.search(r"\b(?:add|put)\s+(.+?)\s+(?:to|on|onto|in)\s+(?:my|the)\s+(?:to[\s-]?do(?:\s+list)?|todos?|list|tasks?)\b", t)
+    if m:
+        item = m.group(1).strip().strip(".")
+        res = _dash_todo_act("/add", {"text": item})
+        return ("todo-add", f"Added {item} to your to-do list." if res is not None
+                else "I couldn't reach your to-do list right now.")
+    # Complete: "mark groceries done", "check off groceries", "cross off groceries"
+    m = re.search(r"\b(?:mark|check|cross|tick)\s+(?:off\s+)?(.+?)\s+(?:as\s+)?(?:done|complete|completed|off)\b", t)
+    if not m:
+        m = re.search(r"\b(?:check|cross|tick|knock)\s+off\s+(.+)$", t)   # "check off get phones"
+    if m:
+        target = m.group(1).strip().strip(".")
+        todos = _dash_todos() or []
+        match = (next((td for td in todos if not td.get("done") and target in td.get("text", "").lower()), None)
+                 or next((td for td in todos if target in td.get("text", "").lower()), None))
+        if match:
+            _dash_todo_act("/toggle", {"id": match["id"]})
+            return ("todo-done", f"Marked {match['text']} as done.")
+        return ("todo-done", f"I couldn't find {target} on your list.")
+    # Read: "what's on my todo list", "my to-do list", "read my todos", "my tasks"
+    if ("todo" in t or "to do" in t or "to-do" in t or "to dos" in t
+            or ("my list" in t and ("what" in t or "read" in t or "on" in t))
+            or "my tasks" in t or "my task list" in t):
+        todos = _dash_todos()
+        if todos is None:
+            return ("todo", "I couldn't reach your to-do list right now.")
+        openi = [td.get("text", "") for td in todos if not td.get("done")]
+        if not openi:
+            return ("todo", "Your to-do list is clear — nothing pending.")
+        noun = "thing" if len(openi) == 1 else "things"
+        return ("todo", f"You have {len(openi)} {noun} on your list: {_say_list(openi)}.")
+    # --- Events (Marquee) ---
+    if (("happening" in t or "any events" in t or "any event" in t or "events near" in t
+         or "events this" in t or "events going" in t or "going on" in t)
+            and ("what" in t or "any" in t or "anything" in t or "near" in t or "events" in t)):
+        evs = _marquee_events(limit=3)
+        if evs is None:
+            return ("events", "I couldn't reach the events list right now.")
+        if not evs:
+            return ("events", "I don't see any events near you right now.")
+        parts = []
+        for e in evs:
+            p = _clean_title(e.get("title"))
+            if e.get("neighborhood"):
+                p += f" in {e['neighborhood']}"
+            tm = str(e.get("time") or "").strip()
+            if tm and tm.lower() != "none":
+                p += f", {tm}"
+            parts.append(p)
+        return ("events", "Here's what's happening near you: " + "; ".join(parts) + ".")
+    # --- Calendar (Marquee personal) ---
+    if ("my calendar" in t or "on my calendar" in t or "my schedule" in t
+            or ("coming up" in t and ("what" in t or "anything" in t))):
+        cal = _marquee_calendar(limit=4)
+        if cal is None:
+            return ("calendar", "I couldn't reach your calendar right now.")
+        if not cal:
+            return ("calendar", "Your calendar looks clear.")
+        parts = []
+        for c in cal:
+            p = _clean_title(c.get("title"))
+            tm = str(c.get("time") or "").strip()
+            if tm and tm.lower() != "none":
+                p += f" at {tm}"
+            parts.append(p)
+        return ("calendar", "On your calendar: " + "; ".join(parts) + ".")
     # Greetings → instant canned reply
     if t in ("hello", "hi", "hey", "yo", "sup", "hey jarvis", "hi jarvis", "hello jarvis",
              "hey there", "what's up", "whats up", "how's it going", "hows it going"):
@@ -950,8 +1127,12 @@ def main():
     mic = open_mic()
     log("listening — say the wake word")
     confirm = 0
+    cooldown_until = 0.0
     try:
         while True:
+            # Mic self-heal (folded in from main's codex reliability hardening):
+            # a read timeout/pipe error reopens the mic with backoff instead of
+            # crashing the wake loop.
             try:
                 samples = read_samples(mic, BLOCK)
             except RuntimeError as e:
@@ -959,6 +1140,11 @@ def main():
                 mic = open_mic(mic)
                 confirm = 0
                 _reset_wake()
+                continue
+            # Post-reply cooldown: don't let our own emitted audio (reply tail / music
+            # onset) self-trigger a wake right after a one-shot command.
+            if time.time() < cooldown_until:
+                confirm = 0
                 continue
             scores = wake.predict(samples)
             top = max(scores.values()) if scores else 0.0
@@ -1053,8 +1239,14 @@ def main():
                             speak("Sorry, I couldn't reach the hub.")
                             break
                         speak(out.get("reply") or "Okay.")
+                        # Don't auto-resume music after an explicit media command
+                        # (folded in from main's codex reliability hardening).
                         if re.search(r"\b(pause[ds]?|stop(?:ped)?|resume[ds]?|play(?:ing)?)\b", text, re.I) and out.get("actions"):
                             resume = False   # Do not undo an explicit hub media command.
+                        # Morning scene → after the jazz starts, read the NYC daily report
+                        # over the ducked music (then restore it), before going to sleep.
+                        if out.get("actions") and re.search(r"\bgood morning\b|\bwake up\b", text, re.I):
+                            morning_report()
                         # If the agent actually DID something (played music, lights, a
                         # scene…) it's a one-shot command → sleep. A pure conversational
                         # reply (no action) keeps the turn open for a natural back-and-forth.
@@ -1064,6 +1256,8 @@ def main():
                     if music and resume:
                         resume_music(snapshot)
                     _reset_wake()
+                    flush_mic(mic)                              # drop the reply/music audio we just emitted
+                    cooldown_until = time.time() + WAKE_COOLDOWN_S   # don't self-trigger on our own output
                     log("ready — listening again")
     finally:
         try:

@@ -2,7 +2,9 @@
 # Rave Planner startup script - launches API + Vite dev server
 
 export PATH="/opt/homebrew/bin:/opt/homebrew/opt/node/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
-export FIRECRAWL_API_KEY="fc-d05203b38ae149b68feead94856fb92d"
+# Key intentionally not in the repo. Put it in ~/.openclaw/.env
+# (gitignored) and let the gateway export it, or set it in your shell.
+: "${FIRECRAWL_API_KEY:?set FIRECRAWL_API_KEY before running}"
 
 API_DIR="/Users/matthew_1/.openclaw/workspace/monoclaw/projects/raves"
 APP_DIR="$API_DIR/app"

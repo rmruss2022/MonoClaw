@@ -44,8 +44,8 @@ export interface LocalLight {
 }
 
 // ---- persistence ----
-// Crash/power-loss safe: fsync before rename + a .bak mirror that recovers the
-// store if a hard reboot ever leaves the primary NUL-filled. (See durableStore.ts.)
+// Crash/power-loss safe: fsync + .bak recovery, so an unclean reboot can't NUL-wipe
+// the onboarded lights (which kept happening with the plain write). See durableStore.ts.
 const store = durableStore<LocalLight[]>(DATA_DIR, "local-lights.json", "lights");
 function save(list: LocalLight[]) { store.save(list); }
 let lights: LocalLight[] = store.load([]);

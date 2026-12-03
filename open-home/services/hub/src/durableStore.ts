@@ -1,6 +1,6 @@
 /**
  * Durable JSON store — crash- and power-loss-safe persistence for the hub's
- * small onboarding files (lights, climate, speakers).
+ * small onboarding/config files (lights, climate, speakers, scenes).
  *
  * Why this exists: an atomic `rename()` guards against *concurrent writers*, but
  * it is NOT durable across a power cut. On ext4 (the Pi's SD card) the file's

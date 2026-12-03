@@ -1,276 +1,252 @@
 /**
- * Ring control — a wearable trigger for the home.
+ * The ring, as far as the house is concerned.
  *
- * Design: the ring is a *trigger*, not a microphone. A cheap BLE "scrolling
- * ring" (or NFC ring, or the app) fires a button; the hub maps that button to
- * an action — run a scene, toggle lights, send a canned command to the AI, or
- * "wake" the assistant so a room device starts listening. Keeping the mic in
- * the room (not on the ring) sidesteps the hard hardware problems (tiny mic,
- * tiny battery) while still giving you "press to control the home / wake Jarvis".
+ * Two jobs: hold what the ring last told us, and turn a gesture into something
+ * happening in the room.
  *
- * Transport is pluggable and model-agnostic:
- *   - BLE: an OPTIONAL, lazily-imported @abandonware/noble central subscribes to
- *     the ring's HID notifications. Raw report bytes are learned (see learn()),
- *     so ANY ring works without knowing its key codes in advance. If noble isn't
- *     installed or there's no Bluetooth adapter (e.g. the cloud hub), BLE quietly
- *     disables and the HTTP path still works.
- *   - HTTP: POST /ring/press { button } drives the exact same logic, so an NFC
- *     tap from a phone, the app, or a test can trigger actions immediately.
+ * WAKING THE VOICE AGENT IS THE HARD PART, and it is worth explaining because
+ * it is not obvious. The wake word does not run here — it runs in
+ * thin_client.py, which owns the microphone and sits in a loop reading 80 ms
+ * frames. The hub has no way to reach into that loop over HTTP.
  *
- * Actions are executed through handlers injected by index.ts (wire()), so this
- * module stays decoupled from home/lights/voice — matching the hub's module style.
+ * The options were: have the client poll an endpoint (hundreds of needless
+ * requests, and latency bounded by the poll interval), have the hub write a
+ * file the client stats (same latency problem, plus disk), or give the client
+ * something it can check for free on every frame it already reads.
  *
- * Config persists in the crash-safe durable store (survives power loss).
+ * So: a UDP datagram to localhost. The client binds a socket and does a
+ * non-blocking read once per frame — which costs a syscall it was going to make
+ * anyway — and a tap lands within one frame, 80 ms. No polling, no disk, and
+ * the whole existing turn machinery (cue, duck, capture, agent, speak) runs
+ * exactly as if the wake word had fired, because as far as the client is
+ * concerned it did.
+ *
+ * Fire-and-forget on purpose: if the voice client is not running, the datagram
+ * goes nowhere and we say so rather than hanging on a gesture.
  */
-import { durableStore } from "./durableStore.ts";
+import { createSocket } from "node:dgram";
+import * as speech from "./speech.ts";
+import * as voiceagent from "./voiceagent.ts";
 
-const DATA_DIR = new URL("../.data/", import.meta.url);
+const WAKE_HOST = process.env.OPEN_HOME_WAKE_HOST || "127.0.0.1";
+const WAKE_PORT = Number(process.env.OPEN_HOME_WAKE_PORT ?? 4799);
 
-/** Logical buttons. Cheap rings usually expose 2–5 distinct reports; learn maps them. */
-export type RingButton = "single" | "double" | "long" | "up" | "down" | "next" | "prev" | "extra";
-export const BUTTONS: RingButton[] = ["single", "double", "long", "up", "down", "next", "prev", "extra"];
+/** What a hold gesture does. A scene id, or "" to disable it. */
+const HOLD_SCENE = process.env.OPEN_HOME_RING_HOLD_SCENE ?? "";
 
-export interface RingConfig {
-  enabled: boolean;
-  /** Match a BLE peripheral by case-insensitive name substring (e.g. "ring", "ABShutter"). */
-  deviceName: string;
-  /** Optional exact BLE address/uuid to pin a specific ring. */
-  deviceId: string;
-  /** button -> action string. Action forms:
-   *   scene:<id> | control:<action> | agent:<text> | wake | webhook:<url> | none */
-  mappings: Partial<Record<string, string>>;
-  /** Learned raw HID report hex -> logical button, so any ring works. */
-  codes: Record<string, string>;
+/**
+ * Which gestures wake the voice agent. Default: hold AND double tap.
+ *
+ * HOLD IS THE DEFAULT BECAUSE DOUBLE TAP DOES NOT WORK ON THIS HARDWARE, and
+ * that is measured rather than suspected. 25 labelled clips recorded off
+ * Matthew's hand on 30 Nov came in at 8.4-9.4 Hz — one sample every ~118 ms,
+ * against a tap transient of roughly 30 ms. Zero of fifteen double taps were
+ * detected as double taps (seven read as a single tap, eight as nothing), and
+ * a search over all 162 jolt/release combinations never produced a double_tap
+ * for any of them. The stock protocol has no faster mode: `a1 04` is ~1.2 Hz
+ * with the PPG and LEDs on, and `a1 03` — what we already poll — tops out
+ * near 12 Hz.
+ *
+ * A hold survives that sample rate comfortably: `holdTime` is 1.4 s, which is
+ * about twelve samples at 9 Hz rather than one or two. The hub logged 127
+ * holds during ordinary wear while double taps were failing.
+ *
+ * double_tap stays in the set because it is the gesture we actually want and
+ * it costs nothing to leave bound — when the ring can sample fast enough
+ * (firmware, per FIRMWARE-PLAN.md) it starts working with no change here.
+ */
+const WAKE_GESTURES = new Set(
+  (process.env.OPEN_HOME_RING_WAKE ?? "hold,double_tap")
+    .split(",").map((s) => s.trim()).filter(Boolean),
+);
+
+/**
+ * MUSIC MODE WAS REMOVED on 30 Nov, outright rather than feature-flagged.
+ *
+ * Over 23 hours of ordinary wear this hub counted 353 music_enter and 4280
+ * music_volume against 356 double taps: every wake also armed a roll-to-set-
+ * volume window, and arm movement inside that window averaged twelve volume
+ * events per wake. On 29 Nov stray rolls drove the living-room speaker from
+ * 50% to 94% and down to 0% inside a minute.
+ *
+ * A flag was tried first and was the wrong shape — it left a second gesture
+ * mode in every code path and every threshold argument while the thing it rode
+ * on, the double tap, still did not work reliably. If music control returns it
+ * gets its own trigger rather than riding on the wake gesture.
+ */
+export type GestureKind = "tap" | "double_tap" | "triple_tap" | "hold";
+
+export interface RingState {
+  seen: boolean;
+  at: number;
+  rssi?: number;
+  battery?: number;
+  charging?: boolean;
+  /** Whether it is actually on a hand. Gates the automation that cares. */
+  worn?: boolean;
+  steps?: number;
+  heartRate?: number;
+  firmware?: string;
+  lastGesture?: { kind: GestureKind; at: number; value?: number };
+  /** Monotonic counters, so a client can tell "new" from "same again". */
+  gestures: Record<string, number>;
+  /**
+   * Achieved accelerometer sample rate, as measured by whoever owns the radio.
+   * Worth surfacing: double-tap detection is ~100% at 50 Hz and ~0% at 12 Hz,
+   * so a quiet drop in rate looks exactly like "the ring stopped working".
+   */
+  hz?: number;
+  /** When a wake last actually fired, and how many were swallowed since. */
+  lastWakeAt?: number;
+  wakesSuppressed?: number;
+  /**
+   * Wakes that actually reached the voice client since the counter was last
+   * reset. Separate from wakesSuppressed, and resettable, so you can stand in
+   * the room, tap, and watch a number go up — rather than reading a journal
+   * over SSH to find out whether your own hand worked.
+   */
+  wakesFired?: number;
 }
 
-const DEFAULT: RingConfig = {
-  enabled: false,
-  deviceName: "ring",
-  deviceId: "",
-  mappings: {
-    single: "wake",             // press to wake the assistant (room device listens)
-    double: "control:lights",   // double-press = toggle all lights
-    long: "control:goodnight",  // hold = goodnight scene
-    up: "control:music",        // toggle music
-    down: "control:away",       // away scene
-  },
-  codes: {},
+const state: RingState = {
+  seen: false, at: 0, gestures: {}, wakesFired: 0,
 };
 
-const store = durableStore<RingConfig>(DATA_DIR, "ring.json", "ring");
-let cfg: RingConfig = { ...DEFAULT, ...store.load(DEFAULT) };
-cfg.mappings = { ...DEFAULT.mappings, ...(cfg.mappings || {}) };
-cfg.codes = cfg.codes || {};
-const save = () => store.save(cfg);
-
-export function config(): RingConfig { return { ...cfg, mappings: { ...cfg.mappings }, codes: { ...cfg.codes } }; }
-
-// ---- action wiring (injected by index.ts) ------------------------------
-export interface RingActions {
-  scene: (id: string) => unknown;
-  control: (action: string) => unknown;
-  agent: (text: string) => Promise<unknown> | unknown;
-  /** Fire the "wake / start listening" signal (index.ts publishes a bus event). */
-  wake: () => void;
-  publish: (type: string, payload?: unknown) => void;
-  log?: (msg: string) => void;
-}
-let actions: RingActions | null = null;
-export function wire(a: RingActions): void { actions = a; }
-const log = (m: string) => (actions?.log ? actions.log(m) : console.log(`[ring] ${m}`));
-
-// ---- state -------------------------------------------------------------
-let connected = false;
-let pendingLearn: string | null = null;     // a RingButton awaiting its next raw report
-let lastPress: { button: string; action?: string; source: string; ts: number } | null = null;
-
-export function state() {
-  return {
-    config: { enabled: cfg.enabled, deviceName: cfg.deviceName, deviceId: cfg.deviceId, mappings: cfg.mappings },
-    learnedCodes: Object.keys(cfg.codes).length,
-    connected,
-    bleAvailable: bleStatus.available,
-    bleReason: bleStatus.reason,
-    learning: pendingLearn,
-    lastPress,
-    buttons: BUTTONS,
-    actionHelp: "scene:<id> | control:<action> | agent:<text> | wake | webhook:<url> | none",
-  };
+/** Zero the wake counter. Deliberately does not touch the debounce. */
+export function resetWakeCounter(): RingState {
+  state.wakesFired = 0;
+  state.wakesSuppressed = 0;
+  return get();
 }
 
-// ---- config edits ------------------------------------------------------
-export function update(patch: Partial<RingConfig>): RingConfig {
-  if (typeof patch.enabled === "boolean") cfg.enabled = patch.enabled;
-  if (typeof patch.deviceName === "string") cfg.deviceName = patch.deviceName.slice(0, 60);
-  if (typeof patch.deviceId === "string") cfg.deviceId = patch.deviceId.slice(0, 80);
-  if (patch.mappings && typeof patch.mappings === "object") {
-    for (const [k, v] of Object.entries(patch.mappings)) {
-      if (v == null || v === "") delete cfg.mappings[k];
-      else cfg.mappings[k] = String(v).slice(0, 200);
-    }
+export function get(): RingState {
+  return { ...state, gestures: { ...state.gestures } };
+}
+
+/** Telemetry from whichever client owns the connection (Pi now, phone later). */
+export function report(patch: Partial<RingState>): RingState {
+  Object.assign(state, patch, { seen: true, at: Date.now() });
+  return get();
+}
+
+/**
+ * Wake the voice client.
+ *
+ * Returns false only if we could not even send — not whether anyone listened,
+ * which UDP cannot tell us. Honest about the distinction rather than claiming
+ * success.
+ */
+/**
+ * One wake per interaction.
+ *
+ * A tap is a physical thing on a finger: it bounces, it gets repeated when
+ * nothing seems to happen, and a burst can straddle the edge of a window and
+ * arrive as two gestures. Waking twice is worse than waking late — the second
+ * datagram cuts off the listening window the first one opened, which reads as
+ * "it woke up and then ignored me".
+ *
+ * So: swallow a wake that lands inside the debounce, and swallow one that
+ * lands while Jarvis is still talking (that is the same interaction, and
+ * triple tap is the gesture for interrupting it). Stopping speech clears the
+ * debounce, so "shut up / ok now listen" works immediately.
+ */
+const WAKE_DEBOUNCE_MS = Number(process.env.OPEN_HOME_RING_WAKE_DEBOUNCE_MS ?? 6000);
+
+let lastWakeAt = 0;
+
+export function clearWakeDebounce(): void {
+  lastWakeAt = 0;
+}
+
+export function wakeVoice(why: string): boolean {
+  const now = Date.now();
+  const since = now - lastWakeAt;
+  if (lastWakeAt && since < WAKE_DEBOUNCE_MS) {
+    state.wakesSuppressed = (state.wakesSuppressed ?? 0) + 1;
+    console.log(`[ring] wake suppressed (${since}ms since last, debounce ${WAKE_DEBOUNCE_MS}ms)`);
+    return true; // honestly handled, just not re-sent
   }
-  save();
-  return config();
-}
-
-/** Arm learn mode: the next raw BLE report (or /ring/learn-code) is bound to `button`. */
-export function learn(button: string): { ok: boolean; learning?: string; error?: string } {
-  const b = String(button).trim();
-  if (!b) return { ok: false, error: "no_button" };
-  pendingLearn = b;
-  log(`learn armed for "${b}" — press that ring button now`);
-  actions?.publish("ring.learning", { button: b });
-  return { ok: true, learning: b };
-}
-
-/** Bind a specific raw code hex to a button (used by BLE learn, or manual). */
-export function learnCode(hex: string, button: string): void {
-  cfg.codes[hex] = button;
-  save();
-  actions?.publish("ring.learned", { hex, button });
-  log(`learned ${hex} -> ${button}`);
-}
-
-export function forget(): void { cfg.codes = {}; save(); }
-
-// ---- the core: fire a button -------------------------------------------
-export async function press(button: string, source = "api"): Promise<{ ok: boolean; button: string; action?: string; result?: unknown; error?: string }> {
-  const b = String(button).trim();
-  const action = cfg.mappings[b];
-  lastPress = { button: b, action, source, ts: Date.now() };
-  if (!action || action === "none") {
-    actions?.publish("ring.press", { button: b, source, action: null });
-    return { ok: false, button: b, error: "unmapped" };
+  if (speech.speaking()) {
+    state.wakesSuppressed = (state.wakesSuppressed ?? 0) + 1;
+    console.log("[ring] wake suppressed (still speaking — same interaction)");
+    return true;
   }
-  const i = action.indexOf(":");
-  const kind = (i === -1 ? action : action.slice(0, i)).toLowerCase();
-  const arg = i === -1 ? "" : action.slice(i + 1);
-  let result: unknown;
+  lastWakeAt = now;
+  state.lastWakeAt = now;
+  state.wakesFired = (state.wakesFired ?? 0) + 1;
   try {
-    switch (kind) {
-      case "scene": result = actions?.scene(arg); break;
-      case "control": result = actions?.control(arg); break;
-      case "agent": case "say": result = await actions?.agent(arg); break;
-      case "wake": case "listen": actions?.wake(); result = { wake: true }; break;
-      case "webhook": {
-        if (process.env.OPEN_HOME_RING_ALLOW_PRIVATE_WEBHOOKS !== "1" && !isSafeWebhook(arg)) return { ok: false, button: b, action, error: "webhook_blocked" };
-        await fetch(arg, { method: "POST", signal: AbortSignal.timeout(6000) }).catch(() => {});
-        result = { webhook: arg };
-        break;
-      }
-      default: return { ok: false, button: b, action, error: "unknown_action" };
-    }
-  } catch (e) {
-    return { ok: false, button: b, action, error: String(e) };
-  }
-  actions?.publish("ring.press", { button: b, action, source });
-  log(`press ${b} (${source}) -> ${action}`);
-  return { ok: true, button: b, action, result };
-}
-
-function isSafeWebhook(raw: string): boolean { let u: URL; try { u = new URL(raw); } catch { return false; } if (u.protocol !== "http:" && u.protocol !== "https:") return false; const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, ""); if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return false; if (h === "::1" || h === "::" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")) return false; const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/); if (m) { const [a, b] = [Number(m[1]), Number(m[2])]; if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) return false; } return true; }
-
-// ---- BLE transport (optional, lazily loaded) ---------------------------
-const bleStatus: { available: boolean; reason: string } = { available: false, reason: "not_started" };
-let noble: any = null;
-let activePeripheral: any = null;
-
-/** Scan for nearby BLE peripherals so the user can pick their ring. */
-export async function scan(seconds = 6): Promise<{ ok: boolean; reason?: string; devices?: Array<{ id: string; name: string; rssi: number }> }> {
-  const n = await loadNoble();
-  if (!n) return { ok: false, reason: bleStatus.reason };
-  const found = new Map<string, { id: string; name: string; rssi: number }>();
-  const onDiscover = (p: any) => {
-    const name = p.advertisement?.localName || "";
-    found.set(p.id || p.uuid, { id: p.id || p.uuid, name, rssi: p.rssi });
-  };
-  n.on("discover", onDiscover);
-  try { await n.startScanningAsync([], true); } catch (e) { return { ok: false, reason: String(e) }; }
-  await new Promise((r) => setTimeout(r, Math.min(20, Math.max(2, seconds)) * 1000));
-  try { await n.stopScanningAsync(); } catch {}
-  n.removeListener("discover", onDiscover);
-  return { ok: true, devices: [...found.values()].sort((a, b) => b.rssi - a.rssi) };
-}
-
-async function loadNoble(): Promise<any> {
-  if (noble) return noble;
-  try {
-    const mod = await import(/* @vite-ignore */ "@abandonware/noble");
-    noble = (mod as any).default ?? mod;
-    bleStatus.available = true; bleStatus.reason = "ok";
-    return noble;
-  } catch (e) {
-    bleStatus.available = false;
-    bleStatus.reason = "noble_not_installed";
-    log(`BLE unavailable (${bleStatus.reason}); HTTP /ring/press still works. Install @abandonware/noble on the hub for live ring support.`);
-    return null;
-  }
-}
-
-/** Start the BLE listener. Safe to call anywhere — no-ops cleanly without BLE. */
-export async function startBle(): Promise<{ ok: boolean; reason?: string }> {
-  if (!cfg.enabled) { bleStatus.reason = "disabled"; return { ok: false, reason: "disabled" }; }
-  const n = await loadNoble();
-  if (!n) return { ok: false, reason: bleStatus.reason };
-
-  n.on("stateChange", async (s: string) => {
-    if (s === "poweredOn" && cfg.enabled) { try { await n.startScanningAsync([], true); } catch {} }
-    else { try { await n.stopScanningAsync(); } catch {} }
-  });
-
-  n.on("discover", async (p: any) => {
-    const name = (p.advertisement?.localName || "").toLowerCase();
-    const matchName = cfg.deviceName && name.includes(cfg.deviceName.toLowerCase());
-    const matchId = cfg.deviceId && (p.id === cfg.deviceId || p.uuid === cfg.deviceId);
-    if (!(matchId || (matchName && !cfg.deviceId))) return;
-    try { await n.stopScanningAsync(); } catch {}
-    await connectPeripheral(p, n);
-  });
-
-  if (n.state === "poweredOn") { try { await n.startScanningAsync([], true); } catch {} }
-  log(`BLE listening for ring "${cfg.deviceName || cfg.deviceId}"`);
-  return { ok: true };
-}
-
-async function connectPeripheral(p: any, n: any): Promise<void> {
-  try {
-    activePeripheral = p;
-    p.once("disconnect", () => {
-      connected = false; activePeripheral = null;
-      actions?.publish("ring.disconnected", {});
-      log("ring disconnected — rescanning");
-      if (cfg.enabled) setTimeout(() => { n.startScanningAsync([], true).catch(() => {}); }, 1500);
+    const sock = createSocket("udp4");
+    const msg = Buffer.from(JSON.stringify({ wake: why, at: Date.now() }));
+    sock.send(msg, WAKE_PORT, WAKE_HOST, (err) => {
+      if (err) console.log("[ring] wake datagram failed:", err.message);
+      sock.close();
     });
-    await p.connectAsync();
-    connected = true;
-    actions?.publish("ring.connected", { id: p.id, name: p.advertisement?.localName || "" });
-    const { characteristics } = await p.discoverAllServicesAndCharacteristicsAsync();
-    // Subscribe to every notify/indicate characteristic; ring HID reports arrive here.
-    for (const c of characteristics) {
-      if ((c.properties || []).some((x: string) => x === "notify" || x === "indicate")) {
-        c.on("data", (buf: Buffer) => onReport(buf));
-        try { await c.subscribeAsync(); } catch {}
-      }
-    }
-    log(`ring connected (${p.advertisement?.localName || p.id})`);
+    console.log(`[ring] wake -> ${WAKE_HOST}:${WAKE_PORT} (${why})`);
+    return true;
   } catch (e) {
-    connected = false; activePeripheral = null;
-    log(`ring connect failed: ${e}`);
-    if (cfg.enabled) setTimeout(() => { n.startScanningAsync([], true).catch(() => {}); }, 2000);
+    console.log("[ring] wake failed:", (e as Error)?.message);
+    return false;
   }
 }
 
-/** Decode a raw HID report: learn it if armed, else map to a button and fire. */
-function onReport(buf: Buffer): void {
-  // Ignore all-zero "key released" frames which most HID rings send between presses.
-  if (!buf || buf.length === 0 || buf.every((x) => x === 0)) return;
-  const hex = Buffer.from(buf).toString("hex");
-  if (pendingLearn) {
-    const button = pendingLearn; pendingLearn = null;
-    learnCode(hex, button);
-    return;
+/**
+ * A gesture happened. Do the thing.
+ *
+ * Deliberately a small, fixed vocabulary rather than anything configurable-by-
+ * the-model: a gesture has to do the same thing every time or it is not a
+ * control, it is a surprise.
+ */
+export async function gesture(kind: GestureKind, value?: number): Promise<string> {
+  state.gestures[kind] = (state.gestures[kind] ?? 0) + 1;
+  state.lastGesture = { kind, at: Date.now(), value };
+  state.at = Date.now();
+  state.seen = true;
+
+  // Waking is decided by WAKE_GESTURES, not by the switch below, so that the
+  // binding is one list to read rather than a behaviour buried in a case —
+  // and so hold and double tap cannot drift apart as they did when each wrote
+  // its own call.
+  if (WAKE_GESTURES.has(kind)) {
+    const why = kind === "hold" ? "ring hold" : `ring ${kind.replace("_", " ")}`;
+    return wakeVoice(why) ? "waking Jarvis" : "could not reach the voice client";
   }
-  const button = cfg.codes[hex];
-  if (button) { void press(button, "ble"); }
-  else { actions?.publish("ring.raw", { hex }); } // surface unknown codes so the UI can offer "learn this"
+
+  switch (kind) {
+    case "double_tap":
+      // Unreachable while double_tap is in WAKE_GESTURES, which is the
+      // default. Left here so removing it from the set degrades to "nothing
+      // happens" rather than falling through to "unknown gesture".
+      return "double tap is not bound to anything";
+
+    case "triple_tap": {
+      // The one I argued was more useful than the wake: shutting it up. Saying
+      // "stop" over a loud speaker fights the speaker; a tap does not.
+      const wasSpeaking = speech.speaking();
+      speech.stop();
+      // Interrupting ends the interaction, so the next double tap should wake
+      // immediately rather than being swallowed by the debounce.
+      clearWakeDebounce();
+      return wasSpeaking ? "stopped talking" : "nothing was playing";
+    }
+
+    case "hold": {
+      // Only reached when hold has been taken OUT of WAKE_GESTURES, i.e.
+      // someone has deliberately chosen a scene over the wake.
+      if (!HOLD_SCENE) return "hold is not bound to anything";
+      const r = await voiceagent.runControl(HOLD_SCENE);
+      return r ? r.label : `no scene "${HOLD_SCENE}"`;
+    }
+
+    case "tap":
+      // A single tap is deliberately inert. It is the gesture most likely to
+      // happen by accident — knocking your hand on a desk — and binding it to
+      // anything would make the ring feel haunted.
+      return "ignored (single taps are not bound)";
+  }
+  return "unknown gesture";
+}
+
+/** Has the ring said anything recently enough to trust? */
+export function fresh(withinMs = 10 * 60_000): boolean {
+  return state.seen && Date.now() - state.at < withinMs;
 }

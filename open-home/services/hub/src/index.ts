@@ -10,20 +10,20 @@
  */
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { readFile } from "node:fs/promises";
+import { readFile, appendFile, mkdir } from "node:fs/promises";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { EventBus } from "./bus.ts";
 import { Agent } from "./agent.ts";
 import { docsIndexHtml, docPageHtml } from "./docs.ts";
 import * as home from "./home.ts";
 import * as ai from "./ai.ts";
 import * as voiceagent from "./voiceagent.ts";
+import * as speech from "./speech.ts";
 import * as audio from "./audio.ts";
 import * as spotify from "./spotify.ts";
 import * as recipes from "./recipes.ts";
 import * as cooking from "./cooking.ts";
-import * as profile from "./profile.ts";
-import * as briefings from "./briefings.ts";
 import * as curator from "./curator.ts";
 import * as speakerService from "./speakerService.ts";
 import * as localAudio from "./localAudio.ts";
@@ -38,9 +38,20 @@ import * as climate from "./climate.ts";
 import * as localClimate from "./localClimate.ts";
 import * as devEmulator from "./devEmulator.ts";
 import * as auth from "./auth.ts";
+import * as proximity from "./proximity.ts";
 import * as ring from "./ring.ts";
+import * as presence from "./presence.ts";
+import * as connectivity from "./connectivity.ts";
+import { execFile as _execFile } from "node:child_process";
 
-const PORT = Number(process.env.OPEN_HOME_PORT ?? process.env.PORT ?? 4700);
+const PORT = Number(process.env.OPEN_HOME_PORT ?? 4700);
+/**
+ * Where recorded gesture clips land. Outside the repo on purpose — this is
+ * captured data, not source, and a `git clean` during a debugging session
+ * should not throw away an afternoon of someone tapping their own finger.
+ */
+const RING_DATA_DIR =
+  process.env.OPEN_HOME_RING_DATA ?? join(process.env.HOME ?? "/tmp", ".openhome", "ring-data");
 // The account/identity service. The hub proxies email+password sign-in to it so
 // home.bedrock.casa is the ONE site — the cloud stays an invisible backend.
 const CLOUD_URL = process.env.OPEN_HOME_CLOUD_URL || "https://openhome-cloud-production.up.railway.app";
@@ -59,7 +70,6 @@ const LIGHTS = new URL("../../../apps/app/lights.html", import.meta.url);
 const SETUP = new URL("../../../apps/app/setup.html", import.meta.url);
 const CLIMATE = new URL("../../../apps/app/climate.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
-const PROFILE = new URL("../../../apps/app/profile.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
 
 function numParam(v: string | null, min: number, max: number): number | undefined { if (v == null || v === "") return undefined; const n = Number(v); if (!Number.isFinite(n)) return undefined; return Math.min(max, Math.max(min, Math.round(n))); }
@@ -112,6 +122,30 @@ setInterval(() => { localAudio.maintain().catch(() => {}); }, 15_000);
 // Maintain onboarded local lights (ESPHome/Matter) — reconnect on drop.
 setInterval(() => { localLights.maintain().catch(() => {}); }, 15_000);
 
+// Who is home, over Wi-Fi. Not room detection — one hub cannot do rooms — but
+// present/away with no extra hardware.
+presence.onArrival(async (p) => {
+  // Greet an arrival out loud. Deliberately brief and not a status report:
+  // walking through the door is not the moment for a list of devices.
+  try {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+    const open = (await personalTodos()).slice(0, 2);
+    const tail = open.length ? ` You've still got ${open.join(" and ")}.` : "";
+    await speech.speak(`Welcome home, ${p.name}. Hope the ${part} went well.${tail}`);
+  } catch (e) { console.log("[presence] greeting failed:", (e as Error)?.message); }
+});
+presence.start();
+
+/** Open todo titles for the welcome-home line. Best effort. */
+async function personalTodos(): Promise<string[]> {
+  try {
+    const r = await fetch("https://dash.bedrock.casa/api/todo", { signal: AbortSignal.timeout(4000) });
+    const j: any = await r.json();
+    return (j?.todos ?? []).filter((t: any) => !t.done).map((t: any) => String(t.text)).filter(Boolean);
+  } catch { return []; }
+}
+
 // Maintain onboarded thermostats (ESPHome/Matter) — reconnect on drop.
 setInterval(() => { localClimate.maintain().catch(() => {}); }, 15_000);
 
@@ -132,12 +166,6 @@ function json(res: import("node:http").ServerResponse, body: unknown, code = 200
   res.statusCode = code;
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(body));
-}
-function parseObjectBody(body: string): Record<string, unknown> | null {
-  try {
-    const v = JSON.parse(body || "{}");
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-  } catch { return null; }
 }
 
 const handler = async (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => {
@@ -239,7 +267,16 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       res.end();
       return;
     }
-    if (url !== "/health" && !auth.cookieAuthed(req)) {
+    // Reachable without credentials, by design. A brand-new app has no login
+    // yet, so discovery has to work before auth does — the same bargain every
+    // Chromecast and Sonos makes with its LAN.
+    //
+    // What these can leak: the hub's name, its addresses, and a 6-character
+    // code that expires in 10 minutes and is single-use. What they cannot do:
+    // read or change anything in the house. Claiming a code links an app to a
+    // home; it does not grant device control, which still needs the home token.
+    const PUBLIC_PATHS = ["/health", "/hub/pair", "/hub/pair/claim", "/hub/connectivity"];
+    if (!PUBLIC_PATHS.includes(url.split("?")[0]) && !auth.cookieAuthed(req)) {
       const accept = req.headers.accept ?? "";
       if (accept.includes("text/html")) {
         res.statusCode = 302;
@@ -292,7 +329,7 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       try {
         const r = await voiceagent.runAgent(text);
         console.log(`[agent] (ccut) in=${JSON.stringify(text)} actions=${JSON.stringify(r.actions)} reply=${JSON.stringify(r.reply)}`);
-        json(res, { ok: true, heard: text, reply: r.reply, understood: r.understood, actions: r.actions, source: "agent", summary: home.summary() });
+        json(res, { ok: true, heard: text, reply: r.reply, understood: r.understood, actions: r.actions, source: "agent", summary: home.summary(), listen: !!r.listen });
         return;
       } catch (e) { console.log("[agent] ccut error:", (e as Error)?.message); }
     }
@@ -312,8 +349,42 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     return;
   }
 
+  // Say something on the room speaker. Any surface can make the house talk —
+  // useful on its own, and the only way to check speech levels without firing
+  // a whole scene.
+  if (url === "/speak" && req.method === "POST") {
+    if (!speech.enabled()) { json(res, { ok: false, error: "no_tts", provider: speech.provider() }, 503); return; }
+    const body = await readBody(req);
+    let text = "";
+    try { text = String(JSON.parse(body || "{}").text ?? ""); } catch {}
+    if (!text.trim()) { json(res, { ok: false, error: "empty_text" }, 400); return; }
+    // Not awaited: a long passage would otherwise hold the request open for
+    // the whole duration of the audio.
+    speech.speak(text).catch(() => {});
+    json(res, { ok: true, provider: speech.provider(), chars: text.length });
+    return;
+  }
+  if (url === "/speak/stop" && req.method === "POST") { speech.stop(); json(res, { ok: true }); return; }
+  // The voice client polls this between turns: reopening the mic while the
+  // reply is still playing means transcribing ourselves.
+  if (url === "/speak/status") { json(res, { speaking: speech.speaking() }); return; }
+  // The voice client calls this the instant the wake word fires, so the music
+  // drops while Matthew is talking rather than only once the reply starts.
+  if (url === "/speak/listening" && req.method === "POST") {
+    const body = await readBody(req);
+    let on = true;
+    try { on = JSON.parse(body || "{}").on !== false; } catch {}
+    await speech.duckForListening(on);
+    json(res, { ok: true, listening: on });
+    return;
+  }
+
   // Voice agent — real speech: browser sends captured audio, Gemini transcribes + acts.
   if (url === "/agent/audio" && req.method === "POST") {
+    // Two separate capabilities: something must transcribe the speech, and
+    // something must understand it. Claude does the second but cannot do the
+    // first, so say which half is missing instead of a blanket "ai_disabled".
+    if (!ai.sttEnabled()) { console.log("[agent/audio] rejected: no_speech_to_text"); json(res, { ok: false, error: "no_speech_to_text", reply: "No speech-to-text provider is configured on this hub." }, 503); return; }
     if (!ai.aiEnabled()) { console.log("[agent/audio] rejected: ai_disabled"); json(res, { ok: false, error: "ai_disabled" }, 503); return; }
     const body = await readBody(req);
     let audio = "", mime = "audio/webm";
@@ -321,12 +392,40 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     console.log(`[agent/audio] received b64bytes=${audio.length} mime=${mime}`);
     if (!audio) { json(res, { ok: false, error: "empty_audio", reply: "I didn't catch any audio — hold a moment longer." }, 200); return; }
     try {
-      const r = await ai.aiAudio(audio, mime);
+      // Transcribe, then hand the words to the SAME brain /agent uses.
+      // voiceagent drives the real onboarded lights, music and scenes; ai.execute
+      // only touches the mock house, so audio commands used to report success
+      // while nothing in the room changed.
+      const tSTT = Date.now();
+      const transcript = await ai.transcribe(audio, mime);
+      console.log(`[agent/audio] stt ${Date.now() - tSTT}ms -> ${JSON.stringify(transcript).slice(0, 80)}`);
+      if (!transcript) { json(res, { ok: true, transcript: "", reply: "I didn't catch that.", actions: [], source: "stt", summary: home.summary() }); return; }
+
+      if (voiceagent.enabled()) {
+        try {
+          const tAgent = Date.now();
+          const r = await voiceagent.runAgent(transcript);
+          console.log(`[agent/audio] agent ${Date.now() - tAgent}ms actions=${JSON.stringify(r.actions)} listen=${!!r.listen}`);
+          r.actions?.forEach?.((a: any) => bus.publish({ type: `agent.${a?.label ?? a}`, ts: Date.now(), payload: { via: "audio" } }));
+          // Answer out loud on the room's speaker. Deliberately not awaited:
+          // the morning report is a couple of minutes of audio, and the phone
+          // should get its response immediately rather than after the speech.
+          if (r.reply) speech.speak(r.reply).catch(() => {});
+          json(res, { ok: true, transcript, reply: r.reply, understood: r.understood, actions: r.actions, source: "agent-audio", summary: home.summary(), spoken: speech.enabled(), listen: !!r.listen });
+          return;
+        } catch (e) { console.log("[agent/audio] voiceagent error:", (e as Error)?.message); }
+      }
+
+      const r = await ai.aiText(transcript);
       const done = await ai.execute(r.actions);
-      console.log(`[agent/audio] transcript=${JSON.stringify(r.transcript)} model=${JSON.stringify(r.actions)} executed=${JSON.stringify(done)}`);
+      console.log(`[agent/audio] transcript=${JSON.stringify(transcript)} model=${JSON.stringify(r.actions)} executed=${JSON.stringify(done)}`);
       done.forEach((a) => bus.publish({ type: `agent.${a.label}`, ts: Date.now(), payload: { via: "audio" } }));
-      json(res, { ok: true, transcript: r.transcript ?? "", reply: r.reply, actions: done, source: "ai-audio", summary: home.summary() });
-    } catch (e) { console.log("[agent/audio] AI error:", (e as Error)?.message); json(res, { ok: false, error: "ai_error" }, 502); }
+      json(res, { ok: true, transcript, reply: r.reply, actions: done, source: "ai-audio", summary: home.summary() });
+    } catch (e) {
+      const m = (e as Error)?.message || "";
+      console.log("[agent/audio] error:", m);
+      json(res, { ok: false, error: "ai_error", reply: `Speech failed: ${m.slice(0, 120)}` }, 502);
+    }
     return;
   }
 
@@ -344,7 +443,20 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       const body = await readBody(req);
       let action = "unknown", angle: number | undefined;
       try { const p = JSON.parse(body || "{}"); action = String(p.action ?? "unknown"); angle = p.angle; } catch {}
-      const result = home.control(action);
+      // Real devices first. home.control() only moves the mock house, so the
+      // radial dial used to report success while the room stayed dark.
+      let result: any = null;
+      if (voiceagent.enabled()) {
+        try { result = await voiceagent.runControl(action); }
+        catch (e) { console.log("[control] real action failed:", (e as Error)?.message); }
+      }
+      // Keep the mock model in step either way: the UI reads its summary, and
+      // keys with no hardware (cameras, doorbell) have nowhere else to go.
+      const mock = home.control(action);
+      // Say it out loud, not awaited — the morning report is minutes of audio
+      // and the dial needs its snackbar back immediately.
+      if (result?.say) { speech.speak(result.say).catch(() => {}); delete result.say; }
+      result = result ? { ...mock, ...result } : mock;
       bus.publish({ type: `control.${action}`, ts: Date.now(), payload: { via: "radial", angle, ...result } });
       json(res, { ok: true, action, ...result, summary: home.summary() });
       return;
@@ -572,6 +684,296 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     json(res, home.snapshot());
     return;
   }
+  // ---- account dashboard ---------------------------------------------------
+  if (url === "/account/overview") {
+    // Integrations are reported by PRESENCE ONLY. Never echo a credential.
+    const keyed = (v?: string) => !!(v && v.trim());
+    const spotifyConnected = (() => {
+      try { return spotify.connected(); } catch { return false; }
+    })();
+
+    const conn = connectivity.status();
+    const cfg = hub.config();
+
+    json(res, {
+      hub: {
+        name: cfg.hubName || "openhome",
+        homeName: cfg.homeName || null,
+        hubId: conn.hubId,
+        paired: conn.paired,
+        uptimeSec: Math.round(process.uptime()),
+        node: process.version,
+      },
+      network: {
+        addresses: conn.addresses,
+        customUrl: conn.customUrl,
+        publishing: conn.publishing,
+        cloudUrl: conn.cloudUrl,
+        lastRegister: conn.lastRegister,
+      },
+      clients: proximity.presence().map(p => ({
+        client: p.client,
+        room: p.room,
+        confidence: Math.round(p.confidence * 100) / 100,
+        lastSeen: p.at,
+        since: p.since,
+      })),
+      rooms: proximity.rooms(),
+      beacons: proximity.beacons(),
+      integrations: [
+        { id: "spotify",    name: "Spotify",        connected: spotifyConnected,
+          detail: spotifyConnected ? "account linked" : "not linked" },
+        { id: "anthropic",  name: "Anthropic Claude", connected: keyed(process.env.ANTHROPIC_API_KEY),
+          detail: "agent brain" },
+        { id: "gemini",     name: "Google Gemini",  connected: keyed(process.env.GOOGLE_GENAI_TOKEN),
+          detail: "voice transcription" },
+        { id: "elevenlabs", name: "ElevenLabs",     connected: keyed(process.env.ELEVENLABS_API_KEY),
+          detail: "speech output" },
+        { id: "snapcast",   name: "Snapcast",       connected: keyed(process.env.SNAPCAST_HOST),
+          detail: "multi-room audio" },
+      ],
+      // Names only, deliberately. There is no endpoint that returns a value.
+      credentials: [
+        "ANTHROPIC_API_KEY", "GOOGLE_GENAI_TOKEN", "ELEVENLABS_API_KEY",
+        "SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "HOME_TOKEN_SECRET",
+        "OPEN_HOME_PASSWORD",
+      ].map(k => ({ name: k, configured: keyed(process.env[k]) })),
+      privacy: {
+        publishAddresses: conn.publishing,
+        note: conn.publishing
+          ? "Hub addresses are cached in the cloud so a new phone connects instantly."
+          : "Addresses are not stored in the cloud. New devices must discover on the LAN or pair with a code.",
+      },
+    });
+    return;
+  }
+
+  // ---- reachability + pairing (see CONNECTIVITY.md) -----------------------
+  if (url === "/hub/connectivity") { json(res, connectivity.status()); return; }
+
+  // Unauthenticated ON PURPOSE: this is how a brand-new app on the same LAN
+  // discovers a hub before it has any credentials. It returns addresses and a
+  // short-lived code — never device data and never a token.
+  if (url === "/hub/pair") {
+    const { code, expiresIn } = connectivity.pairingCode();
+    json(res, {
+      hubId: connectivity.hubId(),
+      hubName: hub.config().hubName || "openhome",
+      code, expiresIn,
+      addresses: connectivity.addresses(),
+    });
+    return;
+  }
+
+  if (url === "/hub/pair/claim" && req.method === "POST") {
+    const body = await readBody(req);
+    let code = "";
+    try { code = String(JSON.parse(body || "{}").code ?? ""); } catch {}
+    if (!connectivity.consumePairingCode(code)) { json(res, { error: "bad_or_expired_code" }, 401); return; }
+    json(res, {
+      ok: true,
+      hubId: connectivity.hubId(),
+      addresses: connectivity.addresses(),
+      home: hub.config(),
+    });
+    return;
+  }
+
+  // ---- room presence -------------------------------------------------------
+  if (url === "/presence/log") {
+    json(res, { events: presence.log(Number(new URL(req.url ?? "/", "http://x").searchParams.get("limit") ?? 50)) });
+    return;
+  }
+  if (url === "/presence") {
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      try {
+        const p = JSON.parse(body || "{}");
+        if (p.remove) presence.remove(String(p.remove));
+        else presence.add({ id: String(p.id || p.name || "").toLowerCase().replace(/\s+/g, "_"), name: String(p.name || p.id || ""), host: p.host, ip: p.ip, mac: p.mac, ports: p.ports });
+      } catch {}
+    }
+    json(res, { people: presence.list(), anyoneHome: presence.anyoneHome() });
+    return;
+  }
+  if (url === "/rooms") {
+    json(res, {
+      rooms: proximity.rooms(),
+      beacons: proximity.beacons(),
+      presence: proximity.presence(),
+    });
+    return;
+  }
+
+  // ---- The ring ----
+  // Telemetry in, from whichever client owns the BLE connection: the Pi today,
+  // the phone when it is away from the house. Both post the same shape.
+  if (url === "/ring" && req.method === "GET") { json(res, ring.get()); return; }
+  // Zero the wake counter, so you can stand in the room, tap, and watch a
+  // number move — instead of reading a journal over SSH to find out whether
+  // your own hand worked.
+  if (url === "/ring/wakes/reset" && req.method === "POST") {
+    json(res, ring.resetWakeCounter());
+    return;
+  }
+  if (url === "/ring/state" && req.method === "POST") {
+    const body = await readBody(req);
+    let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
+    const patch: any = {};
+    // "hz" matters as much as battery here: the client measures its achieved
+    // sample rate, and double-tap detection is ~100% at 50 Hz and ~0% at 12 Hz.
+    // A quiet drop in rate presents as "the ring stopped working". It was being
+    // sent by the phone and silently dropped by this allowlist.
+    // "connected" was dropped for exactly the same reason: the phone sends
+    // {connected, hz} on every telemetry tick, so with both absent from this
+    // list the hub logged "[ring] state {}" and ring state read connected:
+    // null while the ring was plainly working.
+    for (const k of ["rssi", "battery", "charging", "worn", "steps", "heartRate", "firmware", "hz", "connected"]) {
+      if (p[k] !== undefined) patch[k] = p[k];
+    }
+    // battery arrives either flat or nested, depending on which client sent it
+    if (p.battery && typeof p.battery === "object") {
+      patch.battery = p.battery.level; patch.charging = p.battery.charging;
+    }
+    console.log(`[ring] state ${JSON.stringify(patch)}`);
+    json(res, ring.report(patch));
+    return;
+  }
+  // A labelled clip of raw accelerometer samples, for tuning the detector.
+  //
+  // Stored as JSONL — one clip per line, appended — because the consumer is
+  // scripts/replay-gestures.ts streaming it, and because an append cannot
+  // corrupt the clips already recorded if the hub dies mid-write. A session of
+  // twenty double taps is twenty lines; nothing here needs a database.
+  //
+  // The hub does NOT parse or score the samples. Detection runs on the phone,
+  // which holds the radio and has the memory; this endpoint is a filing
+  // cabinet so the data survives the app being closed.
+  if (url === "/ring/recording" && req.method === "POST") {
+    const body = await readBody(req);
+    let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
+    const label = String(p.label || "");
+    const samples = Array.isArray(p.samples) ? p.samples : [];
+    if (!label || samples.length === 0) {
+      json(res, { ok: false, error: "need label and samples" }, 400);
+      return;
+    }
+    try {
+      await mkdir(RING_DATA_DIR, { recursive: true });
+      await appendFile(
+        join(RING_DATA_DIR, "clips.jsonl"),
+        JSON.stringify({
+          label,
+          recordedAt: p.recordedAt ?? Date.now(),
+          hz: p.hz ?? 0,
+          samples,
+        }) + "\n",
+      );
+    } catch (e) {
+      // Say the write failed. The phone keeps its clips until the hub confirms,
+      // so a reported failure means "retry", not "your session is gone".
+      console.log("[ring] clip write failed:", (e as Error).message);
+      json(res, { ok: false, error: "write_failed" }, 500);
+      return;
+    }
+    console.log(`[ring] clip ${label}: ${samples.length} samples @ ${p.hz ?? "?"} Hz`);
+    json(res, { ok: true, label, samples: samples.length });
+    return;
+  }
+  // A gesture happened. The receiver does detection; the hub decides meaning.
+  if (url === "/ring/gesture" && req.method === "POST") {
+    const body = await readBody(req);
+    let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
+    const kind = String(p.kind || "");
+    if (!kind) { json(res, { ok: false, error: "no_kind" }, 400); return; }
+    const did = await ring.gesture(kind as any, p.value);
+    console.log(`[ring] gesture ${kind}${p.value != null ? ` (${p.value})` : ""} -> ${did}`);
+    json(res, { ok: true, kind, did, state: ring.get() });
+    return;
+  }
+  // Start a voice turn without the wake word. Used by the ring, and useful on
+  // its own from the app as a push-to-talk button.
+  if (url === "/agent/wake" && req.method === "POST") {
+    const body = await readBody(req);
+    let p: any = {}; try { p = JSON.parse(body || "{}"); } catch {}
+    const sent = ring.wakeVoice(String(p.source || "api"));
+    // `sent` is whether the datagram left, NOT whether anything received it.
+    // UDP cannot tell us the latter and this must not pretend otherwise.
+    json(res, { ok: sent, sent, note: sent ? "datagram sent to the voice client" : "could not send" });
+    return;
+  }
+  if (url === "/rooms/proximity" && req.method === "POST") {
+    const body = await readBody(req);
+    let client = "", readings: any[] = [];
+    try {
+      const b = JSON.parse(body || "{}");
+      client = String(b.client ?? b.deviceId ?? "phone");
+      readings = Array.isArray(b.readings) ? b.readings : [];
+    } catch {}
+    if (!readings.length) { json(res, { error: "no_readings" }, 400); return; }
+    json(res, { ok: true, presence: proximity.report(client, readings) });
+    return;
+  }
+
+  if (url.startsWith("/rooms/here")) {
+    const q = new URL(url, "http://x").searchParams.get("client") || undefined;
+    json(res, proximity.hereRoom(q));
+    return;
+  }
+
+  if (url === "/rooms/beacons" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      const b = JSON.parse(body || "{}");
+      if (!b.id) { json(res, { error: "id_required" }, 400); return; }
+      const list = b.remove
+        ? proximity.removeBeacon(String(b.id))
+        : proximity.setBeacon({
+            id: String(b.id),
+            room: String(b.room ?? ""),
+            name: b.name ? String(b.name) : undefined,
+            speakerId: b.speakerId ? String(b.speakerId) : undefined,
+          });
+      json(res, { ok: true, beacons: list });
+    } catch { json(res, { error: "bad_json" }, 400); }
+    return;
+  }
+
+  // Read-only discovery. Finding a device and committing it to a room are
+  // separate actions on purpose — a sweep must never rearrange a home by itself.
+  if (url.startsWith("/rooms/sweep")) {
+    const sh = (cmd: string, args: string[], ms = 20000) =>
+      new Promise<string>((resolve) => {
+        const c = _execFile(cmd, args, { timeout: ms }, (_e, so) => resolve(String(so || "")));
+        c.on("error", () => resolve(""));
+      });
+    const secs = Math.min(30, Math.max(5, Number(new URL(url, "http://x").searchParams.get("seconds") || 12)));
+    await sh("bluetoothctl", ["--timeout", String(secs), "scan", "on"], (secs + 5) * 1000);
+    const devs = await sh("bluetoothctl", ["devices"], 8000);
+    const bluetooth = devs.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.match(/^Device\s+([0-9A-Fa-f:]{17})\s+(.*)$/);
+      return m ? { id: m[1], name: m[2] } : null;
+    }).filter(Boolean);
+
+    let sinks: any[] = [];
+    try {
+      const out = await sh("pactl", ["-f", "json", "list", "sinks"], 8000);
+      sinks = JSON.parse(out || "[]").map((s: any) => ({
+        id: s.index, nodeName: s.name, name: s.description,
+        kind: String(s.name).startsWith("bluez") ? "bluetooth" : "local",
+      }));
+    } catch {}
+
+    const mapped = new Set(proximity.beacons().map(b => b.id.toLowerCase()));
+    json(res, {
+      scannedSeconds: secs,
+      bluetooth: bluetooth.map((b: any) => ({ ...b, mapped: mapped.has(b.id.toLowerCase()) })),
+      sinks,
+      rooms: proximity.rooms(),
+    });
+    return;
+  }
+
   if (url === "/scenes") {
     if (req.method === "POST") {
       const body = await readBody(req);
@@ -588,12 +990,8 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   // Set an individual device: POST /device { id, patch }
   if (url === "/device" && req.method === "POST") {
     const body = await readBody(req);
-    const p = parseObjectBody(body);
-    if (!p) { json(res, { error: "invalid_body" }, 400); return; }
-    const id = String(p.id ?? "");
-    const rawPatch = p.patch ?? {};
-    if (!id || !rawPatch || typeof rawPatch !== "object" || Array.isArray(rawPatch)) { json(res, { error: "id_and_patch_object_required" }, 400); return; }
-    const patch = rawPatch as Record<string, unknown>;
+    let id = "", patch: Record<string, unknown> = {};
+    try { const p = JSON.parse(body || "{}"); id = String(p.id ?? ""); patch = p.patch ?? {}; } catch {}
     const dev = home.setDevice(id, patch);
     if (!dev) { json(res, { error: "device_not_found", id }, 404); return; }
     bus.publish({ type: `device.${id}`, ts: Date.now(), payload: patch });
@@ -602,60 +1000,6 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   }
   if (url === "/events/recent") {
     json(res, { events: bus.recent() });
-    return;
-  }
-
-  // ---- Ring control (wearable trigger) ----------------------------------
-  if (url === "/ring" || url === "/ring/state") {
-    json(res, ring.state());
-    return;
-  }
-  if (url === "/ring/press" && req.method === "POST") {
-    const body = await readBody(req);
-    let button = "";
-    try { button = String(JSON.parse(body || "{}").button ?? ""); } catch {}
-    const r = await ring.press(button, "api");
-    json(res, r, r.ok ? 200 : 400);
-    return;
-  }
-  if (url === "/ring/config" && req.method === "POST") {
-    const body = await readBody(req);
-    const patch = parseObjectBody(body);
-    if (!patch) { json(res, { error: "invalid_body" }, 400); return; }
-    const cfg = ring.update(patch);
-    // (Re)start BLE if it was just enabled.
-    if (patch.enabled) ring.startBle().catch(() => {});
-    json(res, { ok: true, config: { enabled: cfg.enabled, deviceName: cfg.deviceName, deviceId: cfg.deviceId, mappings: cfg.mappings } });
-    return;
-  }
-  if (url === "/ring/learn" && req.method === "POST") {
-    const body = await readBody(req);
-    let button = "";
-    try { button = String(JSON.parse(body || "{}").button ?? ""); } catch {}
-    json(res, ring.learn(button));
-    return;
-  }
-  if (url === "/ring/scan" && req.method === "POST") {
-    json(res, await ring.scan(6));
-    return;
-  }
-  if (url === "/ring/forget" && req.method === "POST") {
-    ring.forget();
-    json(res, { ok: true });
-    return;
-  }
-  if (url.startsWith("/ring/logs")) {
-    const q = new URL(req.url ?? "/", "http://x").searchParams;
-    const limit = numParam(q.get("limit"), 1, 400) ?? 200;
-    const entries = ring.logs(limit);
-    // `?format=text` returns a plain, human-readable tail for quick eyeballing.
-    if (q.get("format") === "text") {
-      const body = entries.map((e) => `${new Date(e.ts).toISOString()} ${e.level.toUpperCase().padEnd(5)} ${e.msg}`).join("\n") + "\n";
-      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
-      res.end(body);
-      return;
-    }
-    json(res, { ok: true, count: entries.length, entries });
     return;
   }
 
@@ -728,52 +1072,6 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     if (!r.ok) { json(res, { error: "no_session" }, 409); return; }
     bus.publish({ type: url.endsWith("complete") ? "cooking.complete" : "cooking.abandon", ts: Date.now() });
     json(res, r); return;
-  }
-
-  // ---- User profile (intake) ----
-  if (url === "/profile" || url === "/profile.html") {
-    try {
-      const html = await readFile(PROFILE, "utf8");
-      res.statusCode = 200; res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
-      res.end(html);
-    } catch { json(res, { error: "profile_not_found" }, 500); }
-    return;
-  }
-  if (url === "/profile/data") { json(res, { profile: profile.get(), complete: profile.isComplete() }); return; }
-  if (url === "/profile/save" && req.method === "POST") {
-    const body = await readBody(req);
-    const patch = parseObjectBody(body);
-    if (!patch) { json(res, { error: "invalid_body" }, 400); return; }
-    const p = profile.update(patch as any);
-    bus.publish({ type: "profile.updated", ts: Date.now() });
-    json(res, { ok: true, profile: p }); return;
-  }
-  if (url === "/profile/reset" && req.method === "POST") { profile.reset(); json(res, { ok: true }); return; }
-
-  // ---- Custom briefings / daily reports ----
-  if (url === "/briefings") { json(res, { briefings: briefings.list() }); return; }
-  if (url === "/briefings/save" && req.method === "POST") {
-    const body = await readBody(req);
-    let input: any = {};
-    try { input = JSON.parse(body || "{}"); } catch {}
-    if (!input.name) { json(res, { error: "name_required" }, 400); return; }
-    json(res, { ok: true, briefing: briefings.upsert(input) }); return;
-  }
-  if (url === "/briefings/delete" && req.method === "POST") {
-    const body = await readBody(req); let bid = "";
-    try { bid = String(JSON.parse(body || "{}").id ?? ""); } catch {}
-    if (!bid) { json(res, { error: "id_required" }, 400); return; }
-    json(res, { ok: briefings.remove(bid) }); return;
-  }
-  if (url === "/briefings/run" && req.method === "POST") {
-    const body = await readBody(req); let b: briefings.Briefing | undefined;
-    try {
-      const p = JSON.parse(body || "{}");
-      b = p.id ? briefings.getBriefing(String(p.id)) : (p.timeOfDay ? briefings.forTimeOfDay(p.timeOfDay) : undefined);
-    } catch {}
-    if (!b) { json(res, { error: "briefing_not_found" }, 404); return; }
-    const out = await briefings.compose(b);
-    json(res, { ok: true, name: b.name, ...out }); return;
   }
 
   // ---- Speaker service / music ----
@@ -915,7 +1213,10 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     let commandOk = true;
     // Any real light change ends the party first (so "set the lights green" takes over),
     // except brightness (which can ride along) and the party command itself.
-    if (party.isOn() && cmd !== "party" && cmd !== "brightness") party.stop(false);
+    if (party.isOn() && cmd !== "party" && cmd !== "brightness") party.stop(false, `light command "${cmd}"`);
+    // Log every light command. There was no record of these at all, so a
+    // running party being killed by one left nothing in the journal to find.
+    console.log(`[lights] command ${cmd}${p.id ? ` id=${p.id}` : ""}${p.on != null ? ` on=${p.on}` : ""}${p.rgb ? ` rgb=${p.rgb.r},${p.rgb.g},${p.rgb.b}` : ""}`);
     switch (cmd) {
       case "toggle": { const r = await lights.control(String(p.id), { on: !!p.on }); commandOk = r.ok; if (!r.ok) hint = r.reason; break; }
       case "brightness": { const r = await lights.control(String(p.id), { brightness: Number(p.brightness) }); commandOk = r.ok; if (!r.ok) hint = r.reason; break; }
@@ -1065,38 +1366,10 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   json(res, { error: "not_found", tryThese: ["/", "/health", "/devices", "/events/recent"] }, 404);
 };
 
-// ---- Ring control: wire actions to real home/voice functions -----------
-ring.wire({
-  scene: (id) => home.activateScene(id),
-  control: (action) => {
-    const r = home.control(action);
-    bus.publish({ type: `control.${action}`, ts: Date.now(), payload: { via: "ring", ...r } });
-    return r;
-  },
-  agent: async (text) => {
-    // Run a canned command through the best available agent, same as /agent.
-    if (voiceagent.enabled() && text.trim()) {
-      try { return await voiceagent.runAgent(text); } catch { /* fall through */ }
-    }
-    if (ai.aiEnabled()) {
-      try { const r = await ai.aiText(text); await ai.execute(r.actions); return r; } catch { /* fall through */ }
-    }
-    return home.respond(text);
-  },
-  // "Wake": publish a signal a room device / the app watches for to start listening.
-  wake: () => bus.publish({ type: "ring.wake", ts: Date.now(), payload: { via: "ring" } }),
-  publish: (type, payload) => bus.publish({ type, ts: Date.now(), payload }),
-  log: (msg) => console.log(`[ring] ${msg}`),
-});
-// Start BLE if the ring is enabled (no-ops cleanly without Bluetooth / noble).
-ring.startBle().then((r) => {
-  if (!r.ok && r.reason !== "disabled") console.log(`[ring] BLE not active: ${r.reason}`);
-}).catch(() => {});
-
 createServer(handler).listen(PORT, () => {
+  connectivity.startHeartbeat();
   console.log(`🏠 open-home hub listening on http://localhost:${PORT}`);
   console.log(`   agent     → ${ai.aiEnabled() ? ai.provider() + " (cloud opt-in)" : agent.modelLabel}`);
-  console.log(`   ring      → ${ring.config().enabled ? `enabled (${ring.config().deviceName || ring.config().deviceId || "unpinned"})` : "disabled — POST /ring/config to enable"}`);
 });
 
 // HTTPS with a self-signed cert so browsers grant microphone access for real voice.
