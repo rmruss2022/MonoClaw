@@ -1696,6 +1696,54 @@ PAGE = r'''<!DOCTYPE html>
   tick();setInterval(tick,2500);
 })();
 </script>
+<script>
+/* __DASH_401_BANNER__ — surface the locked state. Writes require the dash key;
+   without it every POST 401s and the UI used to fail silently. */
+(function(){
+  var shown = false;
+  function show(){
+    if (shown) return; shown = true;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;'
+      + 'background:#111827;color:#fff;padding:14px 18px;font:14px/1.5 Inter,sans-serif;'
+      + 'display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;'
+      + 'box-shadow:0 -8px 24px -12px rgba(0,0,0,.6)';
+    d.innerHTML = '<span><b>This dashboard is locked.</b> '
+      + 'Viewing is open; editing needs your key.</span>';
+    var b = document.createElement('button');
+    b.textContent = 'Unlock';
+    b.style.cssText = 'border:none;border-radius:10px;padding:8px 16px;font-weight:700;'
+      + 'cursor:pointer;color:#fff;background:linear-gradient(135deg,#0284c7,#06b6d4,#10b981)';
+    b.onclick = function(){
+      var k = prompt('Paste your dash key');
+      if (k) location.href = '/unlock?k=' + encodeURIComponent(k.trim());
+    };
+    var x = document.createElement('button');
+    x.textContent = 'Dismiss';
+    x.style.cssText = 'border:1px solid #374151;background:none;color:#9ca3af;'
+      + 'border-radius:10px;padding:8px 14px;cursor:pointer';
+    x.onclick = function(){ d.remove(); };
+    d.appendChild(b); d.appendChild(x);
+    document.body.appendChild(d);
+  }
+  /* Show the locked state on open rather than after a lost keystroke. */
+  try {
+    window.fetch('/api/authcheck', {cache:'no-store'}).then(function(r){
+      if (r && r.status === 401) show();
+    }).catch(function(){});
+  } catch (e) {}
+  var orig = window.fetch;
+  window.fetch = function(){
+    return orig.apply(this, arguments).then(function(r){
+      try {
+        var u = (arguments && arguments[0] && (arguments[0].url || arguments[0])) || '';
+        if (r && r.status === 401 && String(u).indexOf('/api/') !== -1) show();
+      } catch (e) { /* never let the wrapper break a real request */ }
+      return r;
+    });
+  };
+})();
+</script>
 </body>
 </html>'''
 
@@ -1964,7 +2012,55 @@ fetch('/api/shared').then(function(r){return r.json()}).then(function(d){
   document.getElementById('bucket').innerHTML=d.buckets.map(function(b){return '<option>'+b+'</option>'}).join('');
   load(d);
 });
-</script></body></html>"""
+</script><script>
+/* __DASH_401_BANNER__ — surface the locked state. Writes require the dash key;
+   without it every POST 401s and the UI used to fail silently. */
+(function(){
+  var shown = false;
+  function show(){
+    if (shown) return; shown = true;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;'
+      + 'background:#111827;color:#fff;padding:14px 18px;font:14px/1.5 Inter,sans-serif;'
+      + 'display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;'
+      + 'box-shadow:0 -8px 24px -12px rgba(0,0,0,.6)';
+    d.innerHTML = '<span><b>This dashboard is locked.</b> '
+      + 'Viewing is open; editing needs your key.</span>';
+    var b = document.createElement('button');
+    b.textContent = 'Unlock';
+    b.style.cssText = 'border:none;border-radius:10px;padding:8px 16px;font-weight:700;'
+      + 'cursor:pointer;color:#fff;background:linear-gradient(135deg,#0284c7,#06b6d4,#10b981)';
+    b.onclick = function(){
+      var k = prompt('Paste your dash key');
+      if (k) location.href = '/unlock?k=' + encodeURIComponent(k.trim());
+    };
+    var x = document.createElement('button');
+    x.textContent = 'Dismiss';
+    x.style.cssText = 'border:1px solid #374151;background:none;color:#9ca3af;'
+      + 'border-radius:10px;padding:8px 14px;cursor:pointer';
+    x.onclick = function(){ d.remove(); };
+    d.appendChild(b); d.appendChild(x);
+    document.body.appendChild(d);
+  }
+  /* Show the locked state on open rather than after a lost keystroke. */
+  try {
+    window.fetch('/api/authcheck', {cache:'no-store'}).then(function(r){
+      if (r && r.status === 401) show();
+    }).catch(function(){});
+  } catch (e) {}
+  var orig = window.fetch;
+  window.fetch = function(){
+    return orig.apply(this, arguments).then(function(r){
+      try {
+        var u = (arguments && arguments[0] && (arguments[0].url || arguments[0])) || '';
+        if (r && r.status === 401 && String(u).indexOf('/api/') !== -1) show();
+      } catch (e) { /* never let the wrapper break a real request */ }
+      return r;
+    });
+  };
+})();
+</script>
+</body></html>"""
 
 
 def today_et():
@@ -2195,6 +2291,350 @@ def _deny(handler):
     handler.wfile.write(b'{"error":"unauthorised"}')
 
 
+
+RECENT_ROOTS = ["/root"]
+RECENT_SKIP = {"node_modules", ".venv", "venv", "dist", "build"}
+
+
+def _recent_repos(max_depth=3):
+    found = []
+    for root in RECENT_ROOTS:
+        base_depth = root.rstrip("/").count("/")
+        for dirpath, dirnames, _ in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in RECENT_SKIP and not d.startswith(".git")]
+            if dirpath.count("/") - base_depth >= max_depth:
+                dirnames[:] = []
+                continue
+            if os.path.isdir(os.path.join(dirpath, ".git")):
+                found.append(dirpath)
+                dirnames[:] = []          # do not descend into nested clones twice
+    return found
+
+
+def recent_work(hours=12, limit=80):
+    """Commits across every ref in the last `hours`, grouped by sub-project."""
+    import subprocess
+    since = "%d hours ago" % max(1, min(int(hours), 720))
+    commits, projects = [], {}
+    for repo in _recent_repos():
+        name = os.path.basename(repo)
+        try:
+            out = subprocess.run(
+                ["git", "-C", repo, "log", "--all", "--exclude=refs/stash",
+                 "--no-merges", "--since", since,
+                 "--pretty=format:%x1e%H\x1f%ct\x1f%an\x1f%s", "--name-only"],
+                capture_output=True, text=True, timeout=20).stdout
+        except Exception:
+            continue
+        if not out.strip():
+            continue
+        for block in out.split("\x1e"):
+            lines = [l for l in block.strip().split("\n") if l]
+            if not lines or lines[0].count("\x1f") < 3:
+                continue
+            sha, ct, author, subject = (lines[0].split("\x1f") + ["", "", "", ""])[:4]
+            # The backup/*-dirty-* refs hold `git stash create` snapshots
+            # pushed for safety. They are backups of a working tree, not
+            # work that happened, so they do not belong in an activity feed.
+            if subject.startswith("index on ") or subject.startswith("WIP on "):
+                continue
+            paths = lines[1:]
+            # In a monorepo the first path segment IS the project.
+            buckets = set()
+            for pth in paths:
+                top = pth.split("/")[0]
+                buckets.add(name if (not top or "." in top and "/" not in pth) else top)
+            if not buckets:
+                buckets = {name}
+            try:
+                when = int(ct)
+            except ValueError:
+                when = 0
+            commits.append({"repo": name, "sha": sha[:8], "when": when,
+                            "author": author, "subject": subject,
+                            "projects": sorted(buckets), "files": len(paths)})
+            for b in buckets:
+                p = projects.setdefault(b, {"name": b, "repo": name, "commits": 0,
+                                            "files": 0, "last": 0})
+                p["commits"] += 1
+                p["files"] += len(paths)
+                p["last"] = max(p["last"], when)
+    commits.sort(key=lambda c: c["when"], reverse=True)
+    return {"hours": int(hours), "generated": int(time.time()),
+            "projects": sorted(projects.values(), key=lambda p: p["last"], reverse=True),
+            "commits": commits[:limit], "total_commits": len(commits)}
+
+
+RECENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Recent work</title><style>
+:root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
+ --g1:#0284c7;--g2:#06b6d4;--g3:#10b981;--acc:#0e7490;--chip:#d8f3f8;--soft:#f8fdfe}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;
+ font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ -webkit-font-smoothing:antialiased}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:baseline;justify-content:space-between;padding:22px 0 10px}
+a{color:inherit}
+.sub{color:var(--muted);font-size:13.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px;
+ box-shadow:0 1px 2px rgba(20,23,30,.04),0 14px 36px -18px rgba(2,132,199,.35)}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+ background:linear-gradient(90deg,var(--g1),var(--g3));-webkit-background-clip:text;
+ background-clip:text;-webkit-text-fill-color:transparent}
+h1{font-size:23px;margin:3px 0 12px}
+h2{font-size:17px;margin:0 0 10px}
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.rowbtns button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 13px;
+ font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+.rowbtns button.on{color:#fff;border-color:transparent;
+ background:linear-gradient(135deg,var(--g1),var(--g2),var(--g3))}
+.proj{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+ padding:9px 0;border-bottom:1px solid #f0eef6}
+.proj:last-child{border-bottom:none}
+.pname{font-weight:800;font-size:14.5px}
+.pmeta{font-size:12px;color:var(--muted)}
+.count{font-size:11px;font-weight:800;color:var(--acc);background:var(--chip);
+ border-radius:20px;padding:3px 9px;white-space:nowrap}
+.cmt{padding:9px 0;border-bottom:1px solid #f0eef6}
+.cmt:last-child{border-bottom:none}
+.subj{font-size:13.5px}
+.cmeta{font-size:11.5px;color:var(--muted);margin-top:2px}
+.sha{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--acc)}
+.muted{color:var(--muted);font-size:13.5px}
+</style></head><body><div class="wrap">
+<header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
+<span class="sub" id="gen"></span></header>
+
+<div class="card">
+  <div class="eyebrow">Recently worked on</div>
+  <h1>What has been moving</h1>
+  <div class="rowbtns" id="ranges"></div>
+  <div id="projects"><p class="muted">Loading&hellip;</p></div>
+</div>
+
+<div class="card">
+  <h2>Commits</h2>
+  <div id="commits"><p class="muted">Loading&hellip;</p></div>
+</div>
+</div>
+<script>
+(function(){
+  var HOURS = [3,12,24,72];
+  var cur = 12;
+
+  function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;')
+    .split('>').join('&gt;').split('"').join('&quot;');}
+  function ago(ts){
+    var s = Math.max(0, Math.floor(Date.now()/1000) - ts);
+    if (s < 60) return s + 's ago';
+    if (s < 3600) return Math.floor(s/60) + 'm ago';
+    if (s < 86400) return Math.floor(s/3600) + 'h ago';
+    return Math.floor(s/86400) + 'd ago';
+  }
+
+  function ranges(){
+    document.getElementById('ranges').innerHTML = HOURS.map(function(h){
+      return '<button data-h="' + h + '" class="' + (h===cur?'on':'') + '">'
+        + (h<24 ? h + 'h' : (h/24) + 'd') + '</button>';
+    }).join('');
+  }
+
+  function load(){
+    ranges();
+    fetch('/api/recent?hours=' + cur, {cache:'no-store'}).then(function(r){
+      if (r.status === 401) throw new Error('locked');
+      return r.json();
+    }).then(function(d){
+      document.getElementById('gen').textContent =
+        d.total_commits + ' commits in the last ' + d.hours + 'h';
+      var ps = d.projects || [];
+      document.getElementById('projects').innerHTML = ps.length ? ps.map(function(p){
+        return '<div class="proj"><span><span class="pname">' + esc(p.name) + '</span>'
+          + '<span class="pmeta"> &middot; ' + esc(p.repo) + ' &middot; last ' + ago(p.last)
+          + ' &middot; ' + p.files + ' files</span></span>'
+          + '<span class="count">' + p.commits + '</span></div>';
+      }).join('') : '<p class="muted">Nothing committed in this window.</p>';
+
+      var cs = d.commits || [];
+      document.getElementById('commits').innerHTML = cs.length ? cs.map(function(c){
+        return '<div class="cmt"><div class="subj">' + esc(c.subject || '(no message)') + '</div>'
+          + '<div class="cmeta"><span class="sha">' + esc(c.sha) + '</span> &middot; '
+          + esc(c.projects.join(', ')) + ' &middot; ' + esc(c.author) + ' &middot; '
+          + ago(c.when) + ' &middot; ' + c.files + ' files</div></div>';
+      }).join('') : '<p class="muted">No commits in this window.</p>';
+    }).catch(function(e){
+      var msg = (e && e.message === 'locked')
+        ? 'Locked. <a href="/unlock">Unlock this device</a> to see recent work.'
+        : 'Could not load recent work.';
+      document.getElementById('projects').innerHTML = '<p class="muted">' + msg + '</p>';
+      document.getElementById('commits').innerHTML = '';
+    });
+  }
+
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-h]') : null;
+    if (!b) return;
+    cur = Number(b.getAttribute('data-h'));
+    load();
+  });
+  load();
+})();
+</script>
+</body></html>"""
+
+
+BACKLOG_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Backlog</title><style>
+:root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
+ --g1:#0284c7;--g2:#06b6d4;--g3:#10b981;--acc:#0e7490;--chip:#d8f3f8;--soft:#f8fdfe}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;
+ font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ -webkit-font-smoothing:antialiased}
+.wrap{max-width:720px;margin:0 auto;padding:0 20px 60px}
+header{display:flex;align-items:baseline;justify-content:space-between;padding:22px 0 10px}
+a{color:inherit}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px;
+ box-shadow:0 1px 2px rgba(20,23,30,.04),0 14px 36px -18px rgba(2,132,199,.35)}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+ background:linear-gradient(90deg,var(--g1),var(--g3));-webkit-background-clip:text;
+ background-clip:text;-webkit-text-fill-color:transparent}
+h1{font-size:23px;margin:3px 0 6px}
+p.lede{color:var(--muted);margin:0 0 14px;font-size:14px}
+input,textarea,select{width:100%;box-sizing:border-box;border:1px solid var(--line);
+ border-radius:12px;padding:11px 13px;font-size:15px;background:var(--soft);color:var(--ink);
+ outline:none;font-family:inherit}
+textarea{min-height:110px;resize:vertical}
+input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 3px rgba(6,182,212,.18)}
+.btn{border:none;border-radius:12px;padding:10px 18px;font-size:14px;font-weight:700;color:#fff;
+ cursor:pointer;background:linear-gradient(135deg,var(--g1),var(--g2),var(--g3))}
+.btn.ghost{background:none;color:var(--acc);border:1px solid var(--line)}
+.btn.danger{background:none;color:#b91c1c;border:1px solid #f0d5d5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.idea{border:1px solid var(--line);border-radius:14px;background:var(--soft);
+ padding:12px 14px;margin-bottom:9px;cursor:pointer}
+.idea.open{background:#fff;border-color:#bfe6f0}
+.ihead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.ititle{font-weight:700;font-size:14.5px}
+.imeta{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.tag{font-size:11px;font-weight:800;color:var(--acc);background:var(--chip);
+ border-radius:20px;padding:2px 8px;margin-left:6px}
+.body{margin-top:10px;display:none}
+.idea.open .body{display:block}
+.muted{color:var(--muted);font-size:13.5px}
+.ok{color:#065f46;font-size:13px}
+</style></head><body><div class="wrap">
+<header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
+<span class="muted" id="count"></span></header>
+
+<div class="card">
+  <div class="eyebrow">Backlog</div>
+  <h1>Ideas you have not gotten to yet</h1>
+  <p class="lede">Parking something here costs nothing. Tap an idea to add detail,
+  or promote it when it becomes real work.</p>
+  <div class="row">
+    <input id="newTitle" placeholder="A thing you thought of&hellip;" maxlength="200" style="flex:1;min-width:200px">
+    <select id="newProject" style="flex:0 0 150px"></select>
+    <button class="btn" id="addBtn" type="button">Add</button>
+  </div>
+</div>
+
+<div class="card">
+  <div id="list"><p class="muted">Loading&hellip;</p></div>
+</div>
+</div>
+<script>
+(function(){
+  var ideas = [], projects = [], openId = null;
+
+  function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;')
+    .split('>').join('&gt;').split('"').join('&quot;');}
+  function ago(ts){var s=Math.max(0,Math.floor(Date.now()/1000)-ts);
+    if(s<3600)return Math.floor(s/60)+'m ago';
+    if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago';}
+
+  function post(p,b){return fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(b)}).then(function(r){
+      if(r.status===401){location.href='/unlock';throw new Error('locked');}
+      return r.json();});}
+
+  function render(){
+    document.getElementById('count').textContent = ideas.length + ' idea' + (ideas.length===1?'':'s');
+    document.getElementById('newProject').innerHTML =
+      '<option value="">(no project)</option>' +
+      projects.map(function(p){return '<option value="'+esc(p)+'">'+esc(p)+'</option>';}).join('');
+    document.getElementById('list').innerHTML = ideas.length ? ideas.map(function(i){
+      return '<div class="idea'+(openId===i.id?' open':'')+'" data-id="'+esc(i.id)+'">'
+        + '<div class="ihead"><span class="ititle">'+esc(i.title)
+        + (i.project?'<span class="tag">'+esc(i.project)+'</span>':'')
+        + (i.promoted?'<span class="tag">promoted</span>':'')
+        + '</span><span class="imeta">'+ago(i.updated)+'</span></div>'
+        + (i.description && openId!==i.id
+            ? '<div class="muted" style="margin-top:4px">'+esc(i.description).slice(0,90)+'&hellip;</div>' : '')
+        + '<div class="body" data-stop="1">'
+        + '<textarea data-desc="'+esc(i.id)+'" placeholder="What is the idea? Why does it matter? First step?">'
+        + esc(i.description)+'</textarea>'
+        + '<div class="row" style="margin-top:9px">'
+        + '<button class="btn" data-save="'+esc(i.id)+'" type="button">Save</button>'
+        + '<button class="btn ghost" data-promote="'+esc(i.id)+'" type="button">Promote to todo</button>'
+        + '<button class="btn danger" data-del="'+esc(i.id)+'" type="button">Remove</button>'
+        + '<span class="ok" data-ok="'+esc(i.id)+'"></span></div></div></div>';
+    }).join('') : '<p class="muted">Nothing parked yet. Add the first idea above.</p>';
+  }
+
+  function load(){
+    Promise.all([
+      fetch('/api/backlog',{cache:'no-store'}).then(function(r){
+        if(r.status===401){throw new Error('locked');} return r.json();}),
+      fetch('/api/shared',{cache:'no-store'}).then(function(r){return r.json();}).catch(function(){return {};})
+    ]).then(function(res){
+      ideas = (res[0] && res[0].ideas) || [];
+      projects = (res[1] && res[1].projects) || [];
+      render();
+    }).catch(function(){
+      document.getElementById('list').innerHTML =
+        '<p class="muted">Locked. <a href="/unlock">Unlock this device</a> to see your backlog.</p>';
+    });
+  }
+
+  document.getElementById('addBtn').addEventListener('click', function(){
+    var t = document.getElementById('newTitle').value.trim();
+    if(!t) return;
+    post('/api/backlog/add',{title:t, project:document.getElementById('newProject').value})
+      .then(function(){document.getElementById('newTitle').value='';load();});
+  });
+  document.getElementById('newTitle').addEventListener('keydown', function(e){
+    if(e.key==='Enter') document.getElementById('addBtn').click();
+  });
+
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    var save = t.closest&&t.closest('[data-save]'), prom = t.closest&&t.closest('[data-promote]'),
+        del = t.closest&&t.closest('[data-del]'), card = t.closest&&t.closest('.idea');
+    if(save){ var id=save.getAttribute('data-save');
+      var d=document.querySelector('[data-desc="'+id+'"]').value;
+      post('/api/backlog/update',{id:Number(id),description:d}).then(function(){
+        var ok=document.querySelector('[data-ok="'+id+'"]'); if(ok){ok.textContent='Saved';
+          setTimeout(function(){ok.textContent='';},1600);}
+        var it=ideas.filter(function(x){return x.id===id;})[0]; if(it) it.description=d;
+      }); return; }
+    if(prom){ var pid=prom.getAttribute('data-promote');
+      post('/api/backlog/promote',{id:Number(pid)}).then(load); return; }
+    if(del){ var did=del.getAttribute('data-del');
+      post('/api/backlog/delete',{id:Number(did)}).then(function(){openId=null;load();}); return; }
+    if(card && !(t.closest&&t.closest('[data-stop]'))){
+      openId = (openId===card.getAttribute('data-id')) ? null : card.getAttribute('data-id');
+      render(); }
+  });
+
+  load();
+})();
+</script>
+</body></html>"""
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -2288,11 +2728,74 @@ class H(BaseHTTPRequestHandler):
             self._send(json.dumps({"days": todo_history()}), 'application/json; charset=utf-8')
         elif p == '/api/todo/stats':
             self._send(json.dumps({"week": todo_week_stats()}), 'application/json; charset=utf-8')
+        elif p == '/api/recent':
+            # Commit subjects and paths are internal context -- same reason
+            # /api/foreman was closed in the 2026-12-04 audit.
+            if not _authorised(self):
+                return _deny(self)
+            import urllib.parse as _up2
+            hrs = _up2.parse_qs(_up2.urlparse(self.path).query).get('hours', ['12'])[0]
+            try:
+                hrs = int(hrs)
+            except ValueError:
+                hrs = 12
+            self._send(json.dumps(recent_work(hrs)),
+                       'application/json; charset=utf-8')
+        elif p == '/api/backlog':
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                self._send(json.dumps(dash_api('/api/v1/ideas')),
+                           'application/json; charset=utf-8')
+            except Exception as e:
+                self.send_response(502)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({'error': str(e)}).encode())
+        elif p == '/backlog':
+            self._send(BACKLOG_PAGE.encode(), 'text/html; charset=utf-8')
+        elif p == '/recent':
+            self._send(RECENT_PAGE.encode(), 'text/html; charset=utf-8')
+        elif p == '/api/authcheck':
+            # Leaks nothing: it reports only whether THIS request carries a
+            # valid key, so the UI can show the locked state on load.
+            if _authorised(self):
+                self._send(json.dumps({"authed": True}),
+                           'application/json; charset=utf-8')
+            else:
+                _deny(self)
         elif p == '/unlock':
             import urllib.parse as _up
             k = _up.parse_qs(_up.urlparse(self.path).query).get('k', [''])[0]
             import secrets as _s
-            if k and _dash_secret() and _s.compare_digest(k, _dash_secret()):
+            if not k:
+                page = ("<!doctype html><html><head><meta charset='utf-8'>"
+                        "<meta name='viewport' content='width=device-width,"
+                        "initial-scale=1,viewport-fit=cover'><title>Unlock Dash</title>"
+                        "<style>body{margin:0;min-height:100vh;display:flex;"
+                        "align-items:center;justify-content:center;background:#f7f6fb;"
+                        "font:16px/1.6 -apple-system,Inter,sans-serif;color:#141720;"
+                        "padding:24px}form{width:100%;max-width:380px;background:#fff;"
+                        "border:1px solid #e6e4ef;border-radius:18px;padding:24px;"
+                        "box-shadow:0 14px 36px -18px rgba(2,132,199,.35)}"
+                        "h1{font-size:20px;margin:0 0 6px}p{color:#6b7280;"
+                        "font-size:14px;margin:0 0 16px}input{width:100%;"
+                        "box-sizing:border-box;border:1px solid #e6e4ef;"
+                        "border-radius:12px;padding:12px 14px;font-size:16px;"
+                        "background:#f8fdfe}button{width:100%;margin-top:14px;"
+                        "border:none;border-radius:12px;padding:13px;font-size:15px;"
+                        "font-weight:700;color:#fff;cursor:pointer;background:"
+                        "linear-gradient(135deg,#0284c7,#06b6d4,#10b981)}</style>"
+                        "</head><body><form method='get' action='/unlock'>"
+                        "<h1>Unlock Dash</h1><p>Viewing is open. Editing needs your "
+                        "key. This app keeps its own cookie, so unlock it here even "
+                        "if Safari is already unlocked.</p>"
+                        "<input name='k' type='password' placeholder='Paste your key' "
+                        "autocapitalize='off' autocorrect='off' spellcheck='false' "
+                        "autocomplete='current-password' required>"
+                        "<button type='submit'>Unlock</button></form></body></html>")
+                self._send(page.encode(), 'text/html; charset=utf-8')
+            elif k and _dash_secret() and _s.compare_digest(k, _dash_secret()):
                 self.send_response(303)
                 self.send_header('Location', '/')
                 # 1 year, HttpOnly so page scripts cannot read it, Secure
@@ -2330,6 +2833,29 @@ class H(BaseHTTPRequestHandler):
         # token, and blank the daily-report config.
         if not _authorised(self):
             return _deny(self)
+        if p.startswith('/api/backlog/'):
+            _BMAP = {
+                '/api/backlog/add': ('/api/v1/idea/add', ('title', 'description', 'project')),
+                '/api/backlog/update': ('/api/v1/idea/update', ('id', 'title', 'description', 'project')),
+                '/api/backlog/delete': ('/api/v1/idea/delete', ('id',)),
+                '/api/backlog/promote': ('/api/v1/idea/promote', ('id', 'project')),
+            }
+            tgt = _BMAP.get(p)
+            try:
+                if not tgt:
+                    raise RuntimeError('unknown backlog endpoint ' + p)
+                b = self._body() or {}
+                path_, keys = tgt
+                dash_api(path_, {k: b.get(k) for k in keys if k in b})
+                self._send(json.dumps(dash_api('/api/v1/ideas')),
+                           'application/json; charset=utf-8')
+            except Exception as e:
+                print('[backlog] proxy failed:', p, e, flush=True)
+                self.send_response(502)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({'error': str(e)}).encode())
+            return
         if p.startswith('/api/shared/'):
             # Proxied to dash-cloud so the local JSON file is never written
             # again; the two stores cannot drift if only one is ever authoritative.
