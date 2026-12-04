@@ -511,6 +511,16 @@ if (process.env.RUN_IMPORT === "1") {
   }
 }
 
+// Same one-shot pattern for credential rotation. Turn the flag off afterwards.
+if (process.env.ROTATE_TOKEN === "1") {
+  try {
+    const { run } = await import("../scripts/rotate-token.js");
+    await run();
+  } catch (e) {
+    console.error("[rotate] failed:", e);
+  }
+}
+
 http
   .createServer((req, res) => {
     handle(req, res).catch((err) => {
