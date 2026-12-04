@@ -43,6 +43,9 @@ RING_NAME = os.environ.get("RING_NAME", "ring")
 # hci1 is the USB dongle, dedicated to the ring -- same choice measure.py makes.
 # This module previously ignored the adapter entirely and always used hci0.
 RING_ADAPTER = os.environ.get("RING_ADAPTER", "hci1")
+# How long to hold a single outstanding connection request before giving up and
+# issuing another. Long, deliberately -- see the comment in _stream().
+RECONNECT_WINDOW_S = float(os.environ.get("RING_RECONNECT_WINDOW_S", "300"))
 _BLUEZ = {"adapter": RING_ADAPTER}
 
 # Protocol, from the audit (see AUDIT.md). These are the constants that matter
@@ -54,6 +57,9 @@ ADV_SERVICE_UUID = "0000fee7-0000-1000-8000-00805f9b34fb"
 RX_CHAR = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   # we write here
 TX_CHAR = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   # we subscribe here
 CMD_RAW_SENSOR = 0xA1
+# Reply is `03 <percent> <charging 0/1>`. Used to hold the link open while the
+# ring is charging, because it refuses the raw stream in that state.
+CMD_BATTERY = 0x03
 SUB_POLL_ONCE = 0x03      # one snapshot, PPG untouched, LEDs stay OFF
 SUB_DISABLE_RAW = 0x02    # stop the raw block (and the LEDs) on the way out
 # Full stop. 0x02 halts the stream but leaves the firmware's "raw mode on" byte
@@ -192,88 +198,107 @@ def simulate(kind: str) -> int:
 
 
 # ------------------------------------------------------------------ live ----
-async def live(calibrate_only: bool = False) -> int:
-    from bleak import BleakClient, BleakScanner
+async def _stream(addr: str, engine: Engine, peak: dict,
+                  calibrate_only: bool) -> bool:
+    """One connect, then stream until the link dies.
 
-    log(f"looking for the ring (name contains {RING_NAME!r})...")
-    addr = RING_ADDRESS
-    if not addr:
-        found = await BleakScanner.discover(timeout=20.0, return_adv=True,
-                                            bluez=_BLUEZ)
-        best = None
-        for dev, adv in found.values():
-            name = (adv.local_name or dev.name or "")
-            uuids = [u.lower() for u in (adv.service_uuids or [])]
-            if SERVICE_UUID in uuids or ADV_SERVICE_UUID in uuids \
-               or (RING_NAME and RING_NAME.lower() in name.lower()):
-                if best is None or (adv.rssi or -999) > best[1]:
-                    best = (dev.address, adv.rssi)
-        if best is None:
-            log("no ring found. If it is paired to a phone, the phone has it — "
-                "a Colmi ring accepts one connection and stops advertising.")
-            return 2
-        addr, rssi = best
-        log(f"found {addr} at {rssi} dBm")
+    Returns False when the UART never resolved, so the caller can retry instead
+    of treating it as fatal. Everything else propagates to the retry loop.
+    """
+    from bleak import BleakClient
 
-    # Prime BlueZ's service cache. The FIRST connect after the ring starts
-    # advertising reliably resolves ZERO services -- measure.py sees exactly
-    # this and only succeeds on its second attempt. Without priming, the real
-    # connect below finds no UART characteristics and the process exits, so
-    # systemd restarts and pays another 20s scan for the same failure. One
-    # throwaway connect populates the cache and the next one resolves.
-    from bleak import BleakClient as _BC
-    for attempt in range(1, 6):
-        try:
-            async with _BC(addr, timeout=25.0, bluez=_BLUEZ,
-                           services=[SERVICE_UUID]) as _c:
-                nsvc = len(list(_c.services))
-                resolved = (_c.services.get_characteristic(TX_CHAR) is not None
-                            and _c.services.get_characteristic(RX_CHAR) is not None)
-                log(f"prime {attempt}: {nsvc} service(s), "
-                    f"UART {'resolved' if resolved else 'not resolved'}")
-                if resolved:
-                    break
-        except Exception as e:
-            log(f"prime {attempt}: {type(e).__name__}: {str(e)[:70]}")
-        await asyncio.sleep(1.5)
+    got: list[tuple[float, float, float]] = []
+    # None until the ring first tells us. Treated as "charging" so we never
+    # blast a1 03 at a ring that is going to refuse it.
+    charging: list[bool | None] = [None]
 
-    hub = Hub()
-    hub.login()
-    engine = Engine(lambda g: send_gesture(hub, g), Config())
-    peak = {"mag": 0.0, "dev": 0.0}
+    def on_notify(_sender, data: bytearray) -> None:
+        if data and data[0] == CMD_BATTERY and len(data) >= 3:
+            charging[0] = bool(data[2])
+            return
+        a = parse_accel(data)
+        if a:
+            got.append(a)
 
-    # Narrow service discovery to the UART service. Full discovery times out on
-    # the link supervision timeout and the connect dies inside get_services --
-    # measure.py documents this as "what finally made the link survive", and
-    # this module was reproducing the failure by not narrowing.
-    async with BleakClient(addr, timeout=25.0, bluez=_BLUEZ,
+    # A LONG timeout is the whole trick. This is not a retry delay: BlueZ keeps
+    # the connection request OUTSTANDING, so the controller completes it the
+    # instant the ring becomes available -- even for an advertisement far too
+    # brief for a scan to catch. That is exactly what iOS does for a bonded
+    # accessory, and it is why the phone always won the race: on 2026-12-03 the
+    # Pi's link dropped at 18:42:15 and the phone had the ring back by 18:42:30,
+    # while our scanner had logged ZERO advertisements in the preceding ten
+    # minutes. The ring was never silent; we were just never already asking.
+    async with BleakClient(addr, timeout=RECONNECT_WINDOW_S, bluez=_BLUEZ,
                            services=[SERVICE_UUID]) as c:
-        log("connected")
-        got: list[tuple[float, float, float]] = []
-
-        def on_notify(_sender, data: bytearray) -> None:
-            a = parse_accel(data)
-            if a:
-                got.append(a)
-
         # Touch the service table before using it, then resolve the actual
-        # characteristic OBJECTS. Calling start_notify with a UUID string right
-        # after connect races bleak's resolution and fails with
+        # characteristic OBJECTS. start_notify with a UUID string straight
+        # after connect races bleak's resolution and raises
         # BleakCharacteristicNotFoundError -- measure.py already learned this.
         svcs = list(c.services)
         tx_char = c.services.get_characteristic(TX_CHAR)
         rx_char = c.services.get_characteristic(RX_CHAR)
         if tx_char is None or rx_char is None:
-            log(f"UART characteristics not resolved ({len(svcs)} service(s)) -- "
-                "retry; the first connect after advertising often resolves none")
-            return 3
+            return False
+        log(f"connected and streaming ({len(svcs)} service(s))")
         await c.start_notify(tx_char, on_notify)
         request = build_packet(CMD_RAW_SENSOR, bytes([SUB_POLL_ONCE]))
+        battery_req = build_packet(CMD_BATTERY)
         t0 = time.monotonic()
+        last_log = t0
+        last_batt = 0.0
+        last_clear = 0.0
         n = 0
+        polls = 0
+        held_logged = False
+        streaming_logged = False
         try:
             while True:
+                now0 = time.monotonic()
+                # The ring REFUSES the raw stream while charging -- it answers
+                # a1 ff to every request. Hammering it with 45 refused writes a
+                # second for minutes on end is what preceded both link drops on
+                # 2026-12-03, and it is not what the stock app does: that one
+                # withholds the start command while charging and just asks for
+                # the battery every 2s to hold the link open. Do the same, and
+                # start streaming the moment charging goes false.
+                if charging[0] is not False:
+                    if now0 - last_batt >= 2.0:
+                        last_batt = now0
+                        await c.write_gatt_char(rx_char, battery_req,
+                                                response=False)
+                        # Keep "raw mode on" explicitly CLEARED while idle.
+                        # Lifting the ring off its charger kills the link every
+                        # time, and the teardown that would send these cannot
+                        # run once the link is already gone ("BleakError: Not
+                        # connected"). If the byte is still set at that moment
+                        # the ring then refuses to advertise or accept ANY
+                        # connection -- phone included, verified 2026-12-03 --
+                        # until it next touches a charger. Clearing it up front
+                        # costs two writes every 10s and makes the drop
+                        # survivable instead of terminal.
+                        if now0 - last_clear >= 10.0:
+                            last_clear = now0
+                            await c.write_gatt_char(
+                                rx_char,
+                                build_packet(CMD_RAW_SENSOR,
+                                             bytes([SUB_DISABLE_RAW])),
+                                response=False)
+                            await c.write_gatt_char(
+                                rx_char,
+                                build_packet(CMD_RAW_SENSOR,
+                                             bytes([SUB_FULL_STOP])),
+                                response=False)
+                        if not held_logged:
+                            held_logged = True
+                            log("holding the link (raw mode kept clear), "
+                                "waiting for the ring to leave its charger")
+                    await asyncio.sleep(0.25)
+                    continue
+                if not streaming_logged:
+                    streaming_logged = True
+                    log("off the charger -- starting the raw stream")
                 await c.write_gatt_char(rx_char, request, response=False)
+                polls += 1
                 await asyncio.sleep(0.02)
                 while got:
                     x, y, z = got.pop(0)
@@ -290,14 +315,20 @@ async def live(calibrate_only: bool = False) -> int:
                               f"rest {engine.rest or 0:8.0f}", end="", flush=True)
                     engine.feed(s)
                 engine.tick(time.monotonic())
-        except (KeyboardInterrupt, asyncio.CancelledError):
-            pass
+                # The achieved rate is the number the whole gesture feature
+                # hangs on, so report it as we go rather than only on exit.
+                now = time.monotonic()
+                if not calibrate_only and now - last_log >= 30.0:
+                    el = now - t0
+                    log(f"{n} samples in {el:.0f}s -> {n / max(0.001, el):.1f} Hz "
+                        f"({polls / max(0.001, el):.0f} polls/s)")
+                    last_log = now
         finally:
-            print()
+            el = max(0.001, time.monotonic() - t0)
             log(f"stopping the raw block so the LEDs go off ({n} samples, "
-                f"{n / max(0.001, time.monotonic() - t0):.1f} Hz)")
+                f"{n / el:.1f} Hz over {el:.0f}s)")
             if calibrate_only:
-                log(f"PEAK DEVIATION WAS {peak['dev']:.0f} — set Config.jolt "
+                log(f"PEAK DEVIATION WAS {peak['dev']:.0f} - set Config.jolt "
                     f"to about {peak['dev'] * 0.4:.0f} and release to "
                     f"{peak['dev'] * 0.2:.0f}")
             try:
@@ -310,7 +341,74 @@ async def live(calibrate_only: bool = False) -> int:
                 await c.stop_notify(tx_char)
             except Exception:
                 pass
-    return 0
+    return True
+
+
+def _bonded_device(addr: str):
+    """A BLEDevice pointing straight at BlueZ's object for a BONDED ring.
+
+    BleakClient(<address string>) looks the device up by SCANNING, and a bonded
+    ring is kept connected by BlueZ, so it never advertises and the lookup fails
+    with BleakDeviceNotFoundError forever. Handing bleak the D-Bus object path
+    instead skips discovery entirely. This only works once the ring is paired --
+    run pair_ring.sh with it on its charger first.
+    """
+    from bleak.backends.device import BLEDevice
+    path = "/org/bluez/" + RING_ADAPTER + "/dev_" + addr.replace(":", "_").upper()
+    return BLEDevice(addr, "COLMI Ring 2", {"path": path, "props": {}}, -60)
+
+
+async def live(calibrate_only: bool = False) -> int:
+    from bleak import BleakScanner
+
+    addr = RING_ADDRESS
+    if addr:
+        log(f"connecting to bonded ring {addr} on {RING_ADAPTER} (no scan)")
+        addr = _bonded_device(addr)
+    if not addr:
+        log(f"looking for the ring (name contains {RING_NAME!r})...")
+        found = await BleakScanner.discover(timeout=20.0, return_adv=True,
+                                            bluez=_BLUEZ)
+        best = None
+        for dev, adv in found.values():
+            name = (adv.local_name or dev.name or "")
+            uuids = [u.lower() for u in (adv.service_uuids or [])]
+            if SERVICE_UUID in uuids or ADV_SERVICE_UUID in uuids \
+               or (RING_NAME and RING_NAME.lower() in name.lower()):
+                if best is None or (adv.rssi or -999) > best[1]:
+                    best = (dev.address, adv.rssi)
+        if best is None:
+            log("no ring found. An unpaired ring advertises only while it is on "
+                "its charger, and a ring held by a phone does not advertise at "
+                "all -- turn the phone's Bluetooth off, iOS grabs this ring as a "
+                "HID accessory the moment it appears.")
+            return 2
+        addr, rssi = best
+        log(f"found {addr} at {rssi} dBm")
+
+    hub = Hub()
+    hub.login()
+    engine = Engine(lambda g: send_gesture(hub, g), Config())
+    peak = {"mag": 0.0, "dev": 0.0}
+
+    # Connects to this ring are flaky: roughly one in three succeeds and the
+    # rest die as "failed to discover services, device disconnected", while
+    # disconnecting routinely raises a dbus EOFError that is pure teardown
+    # noise. measure.py survives by retrying IN PROCESS, so do the same. The
+    # alternative -- letting systemd restart us -- pays another 20s scan per
+    # attempt and churns BlueZ, which measurably makes things worse.
+    for attempt in range(1, 10):
+        try:
+            if await _stream(addr, engine, peak, calibrate_only):
+                return 0
+            log(f"attempt {attempt}: UART characteristics not resolved")
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            return 0
+        except Exception as e:
+            log(f"attempt {attempt}: {type(e).__name__}: {str(e)[:80]}")
+        await asyncio.sleep(2.0)
+    log("could not hold a link after 9 attempts")
+    return 3
 
 
 def main() -> int:
