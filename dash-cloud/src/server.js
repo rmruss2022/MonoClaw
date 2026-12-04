@@ -202,6 +202,11 @@ async function handle(req, res) {
     "Content-Type": "application/json",
   });
 
+  // ---- machine API: this is what dash.bedrock.casa talks to, so that the
+  // personal dashboard and this app share ONE source of truth instead of
+  // drifting apart the way two hand-maintained stores always do.
+  if (path.startsWith("/api/v1/")) return apiRoute(req, res, path, method);
+
   // ---- public share page (no auth, capability URL)
   if (method === "GET" && path.startsWith("/s/")) {
     const token = path.slice(3);
@@ -245,9 +250,22 @@ async function handle(req, res) {
     if (mode === "signup") {
       if (password.length < 8)
         return send(res, 400, authPage({ mode, email, error: "Password must be at least 8 characters." }));
-      const exists = await q("SELECT 1 FROM users WHERE email=$1", [email]);
-      if (exists.rowCount)
+      const exists = await q("SELECT id, pw_hash FROM users WHERE email=$1", [email]);
+      if (exists.rowCount) {
+        // CLAIM: the row was pre-created so data could be imported into it, but
+        // no password was ever set. Signing up with that email takes ownership,
+        // which means no generated password ever has to be sent to anyone.
+        if (exists.rows[0].pw_hash === "") {
+          await q("UPDATE users SET pw_hash=$1, name=COALESCE(NULLIF($2,''), name) WHERE id=$3", [
+            hashPassword(password),
+            String(f.name || "").trim().slice(0, 60),
+            exists.rows[0].id,
+          ]);
+          const s = await createSession(exists.rows[0].id);
+          return redirect(res, "/app", { "Set-Cookie": sessionCookie(s.token, s.expires) });
+        }
         return send(res, 400, authPage({ mode, email, error: "That email already has an account." }));
+      }
       const { rows } = await q(
         "INSERT INTO users (email, name, pw_hash) VALUES ($1,$2,$3) RETURNING id",
         [email, String(f.name || "").trim().slice(0, 60), hashPassword(password)],
@@ -353,9 +371,146 @@ async function handle(req, res) {
     <h1>Not found</h1><a class="btn" href="/app">Back to Dash</a></div>` }));
 }
 
+/* --------------------------------------------------------------------- api */
+
+const json = (res, status, obj) =>
+  send(res, status, JSON.stringify(obj), { "Content-Type": "application/json; charset=utf-8" });
+
+async function apiRoute(req, res, path, method) {
+  const auth = String(req.headers.authorization || "");
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return json(res, 401, { error: "missing bearer token" });
+  const { rows } = await q("SELECT id, email, name FROM users WHERE api_token=$1", [token]);
+  const u = rows[0];
+  if (!u) return json(res, 401, { error: "bad token" });
+
+  // Returns the SAME shape portfolio/server.py's shared_state() already
+  // produced, so the bedrock.casa UI needed no reshaping to switch over.
+  if (path === "/api/v1/state" && method === "GET") {
+    const [todos, projects, people] = await Promise.all([
+      openTodos(u.id),
+      q("SELECT name FROM projects WHERE user_id=$1 ORDER BY name", [u.id]).then((r) =>
+        r.rows.map((x) => x.name),
+      ),
+      q("SELECT name FROM people WHERE user_id=$1 ORDER BY name", [u.id]).then((r) =>
+        r.rows.map((x) => x.name),
+      ),
+    ]);
+    const items = todos.map((t) => ({
+      id: String(t.id),
+      text: t.text,
+      project: t.project_name || "untagged",
+      people: t.people || [],
+      bucket: t.bucket,
+      done: t.done,
+    }));
+    const by = (keyFn) => {
+      const m = {};
+      for (const i of items) for (const k of keyFn(i)) (m[k] ||= []).push(i);
+      return m;
+    };
+    const by_person = by((i) => (i.people.length ? i.people : ["unassigned"]));
+    for (const p of people) by_person[p] ||= [];
+    return json(res, 200, {
+      items,
+      projects,
+      people_roster: people,
+      buckets: BUCKETS,
+      by_project: by((i) => [i.project]),
+      by_person,
+      open_count: items.length,
+    });
+  }
+
+  if (method !== "POST") return json(res, 405, { error: "method not allowed" });
+  let body = {};
+  try {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+  } catch {
+    return json(res, 400, { error: "bad json" });
+  }
+
+  if (path === "/api/v1/todo/add") {
+    const people = (body.people || []).map((s) => String(s).trim()).filter(Boolean).slice(0, 5);
+    const name = String(body.project || "").trim().toLowerCase();
+    let pid = null;
+    if (name) {
+      await q("INSERT INTO projects (user_id,name) VALUES ($1,$2) ON CONFLICT DO NOTHING", [u.id, name]);
+      const r = await q("SELECT id FROM projects WHERE user_id=$1 AND name=$2", [u.id, name]);
+      pid = r.rows[0]?.id ?? null;
+    }
+    await q(
+      "INSERT INTO todos (user_id,project_id,text,bucket,people) VALUES ($1,$2,$3,$4,$5)",
+      [u.id, pid, String(body.text || "").slice(0, 300),
+       BUCKETS.includes(body.bucket) ? body.bucket : BUCKETS[2], people],
+    );
+    for (const p of people)
+      await q("INSERT INTO people (user_id,name) VALUES ($1,$2) ON CONFLICT DO NOTHING", [u.id, p]);
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/todo/toggle") {
+    await q(
+      `UPDATE todos SET done = NOT done, done_at = CASE WHEN done THEN NULL ELSE now() END
+        WHERE id=$1 AND user_id=$2`,
+      [Number(body.id), u.id],
+    );
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/todo/delete") {
+    await q("DELETE FROM todos WHERE id=$1 AND user_id=$2", [Number(body.id), u.id]);
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/project/add") {
+    await q("INSERT INTO projects (user_id,name) VALUES ($1,$2) ON CONFLICT DO NOTHING", [
+      u.id, String(body.name || "").trim().toLowerCase().slice(0, 40)]);
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/person/add") {
+    await q("INSERT INTO people (user_id,name) VALUES ($1,$2) ON CONFLICT DO NOTHING", [
+      u.id, String(body.name || "").trim().slice(0, 40)]);
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/project/delete") {
+    // Todos keep existing with project_id NULL rather than vanishing with the
+    // project -- losing work as a side effect of tidying a label is not a
+    // trade anyone would knowingly make.
+    await q("DELETE FROM projects WHERE user_id=$1 AND name=$2", [
+      u.id, String(body.name || "").trim().toLowerCase()]);
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/person/delete") {
+    const name = String(body.name || "").trim();
+    // Refuse while they still have open work, so the roster cannot disagree
+    // with what is on screen.
+    const held = await q(
+      "SELECT count(*)::int AS n FROM todos WHERE user_id=$1 AND done=false AND $2 = ANY(people)",
+      [u.id, name],
+    );
+    if (held.rows[0].n > 0)
+      return json(res, 409, { error: "person still has open items", open: held.rows[0].n });
+    await q("DELETE FROM people WHERE user_id=$1 AND name=$2", [u.id, name]);
+    return json(res, 200, { ok: true });
+  }
+  return json(res, 404, { error: "no such endpoint" });
+}
+
 /* ------------------------------------------------------------------- boot */
 
 await migrate();
+
+// One-shot data import, run inside the Railway network where the private
+// Postgres host resolves. Idempotent; turn the flag off once it has run.
+if (process.env.RUN_IMPORT === "1") {
+  try {
+    const { run } = await import("../scripts/import-matthew.js");
+    await run();
+  } catch (e) {
+    console.error("[import] failed:", e);
+  }
+}
+
 http
   .createServer((req, res) => {
     handle(req, res).catch((err) => {

@@ -33,9 +33,15 @@ CREATE TABLE IF NOT EXISTS users (
   id          BIGSERIAL PRIMARY KEY,
   email       TEXT UNIQUE NOT NULL,
   name        TEXT NOT NULL DEFAULT '',
+  -- Empty string means UNCLAIMED: the row exists (so data can be imported into
+  -- it) but nobody has set a password yet. Signing up with that email claims
+  -- it. This is how an account gets pre-loaded without a password ever being
+  -- generated for, or sent to, the owner.
   pw_hash     TEXT NOT NULL,
+  api_token   TEXT UNIQUE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS api_token TEXT UNIQUE;
 
 CREATE TABLE IF NOT EXISTS sessions (
   token       TEXT PRIMARY KEY,
