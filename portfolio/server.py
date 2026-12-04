@@ -15,8 +15,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # ---- Foreman: live subagent activity, read from OpenClaw's state DB ----
 STATE_DB = os.environ.get("OPENCLAW_STATE_DB", "/root/.openclaw/state/openclaw.sqlite")
-
-
 def _oclaw_runs():
     """Lazy-load the shared v12 subagent_runs reader from foreman/."""
     import importlib
@@ -323,6 +321,8 @@ ICONS = {
  "marquee": '<svg class="ai" viewBox="0 0 52 52"><defs><linearGradient id="g_mq" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5c8a"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><rect width="52" height="52" rx="13" fill="url(#g_mq)"/><rect x="13" y="17" width="26" height="22" rx="3.2" fill="#fff"/><rect x="13" y="17" width="26" height="6.5" rx="3.2" fill="#ffd7e4"/><g fill="#a855f7"><circle cx="19" cy="30" r="2.1"/><circle cx="26" cy="30" r="2.1"/><circle cx="33" cy="30" r="2.1"/><circle cx="19" cy="35.5" r="2.1"/><circle cx="26" cy="35.5" r="2.1"/></g><g fill="#fff"><circle cx="18" cy="13.5" r="1.8"/><circle cx="26" cy="12.5" r="1.8"/><circle cx="34" cy="13.5" r="1.8"/></g></svg>',
  "clawmap": '<svg class="ai" viewBox="0 0 52 52"><defs><linearGradient id="g_cm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#4f46e5"/></linearGradient></defs><rect width="52" height="52" rx="13" fill="url(#g_cm)"/><g stroke="#fff" stroke-width="2.2" fill="none" opacity="0.95"><line x1="26" y1="17" x2="16" y2="28"/><line x1="26" y1="17" x2="36" y2="28"/><line x1="16" y1="28" x2="16" y2="37"/><line x1="36" y1="28" x2="36" y2="37"/></g><g fill="#fff"><rect x="21" y="12.5" width="10" height="7" rx="2"/><rect x="11" y="27" width="10" height="6.5" rx="2"/><rect x="31" y="27" width="10" height="6.5" rx="2"/><rect x="11" y="36.5" width="10" height="6" rx="2"/><rect x="31" y="36.5" width="10" height="6" rx="2"/></g></svg>',
  "adminhub": '<svg class="ai" viewBox="0 0 52 52"><defs><linearGradient id="g_ah" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5c977"/><stop offset="1" stop-color="#7fe3ff"/></linearGradient></defs><rect width="52" height="52" rx="13" fill="url(#g_ah)"/><g fill="#1a2238"><rect x="15" y="18" width="22" height="2.8" rx="1.4"/><rect x="15" y="24.6" width="22" height="2.8" rx="1.4"/><rect x="15" y="31.2" width="22" height="2.8" rx="1.4"/></g><g fill="#fff" stroke="#1a2238" stroke-width="1.6"><circle cx="22" cy="19.4" r="3.1"/><circle cx="31" cy="26" r="3.1"/><circle cx="25" cy="32.6" r="3.1"/></g></svg>',
+    "atelier": '<svg class="ai" viewBox="0 0 52 52"><defs><linearGradient id="g_at" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8bd2a"/><stop offset="1" stop-color="#2f2a1f"/></linearGradient></defs><rect width="52" height="52" rx="13" fill="url(#g_at)"/><rect x="7" y="22.2" width="38" height="7.6" rx="2.2" fill="#fff" opacity="0.93"/><rect x="18.4" y="18.2" width="15.2" height="15.6" rx="3.6" fill="none" stroke="#fff" stroke-width="2.7"/><line x1="26" y1="18.2" x2="26" y2="33.8" stroke="#fff" stroke-width="2.2"/><g fill="#2f2a1f"><circle cx="37.5" cy="26" r="1.55"/><circle cx="42" cy="26" r="1.55"/></g></svg>',
+    "verse": '<svg class="ai" viewBox="0 0 52 52"><defs><linearGradient id="g_vs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8dc93"/><stop offset=".5" stop-color="#eaa652"/><stop offset="1" stop-color="#9a6bf0"/></linearGradient></defs><rect width="52" height="52" rx="13" fill="url(#g_vs)"/><path d="M14 32c0-7 3.6-11.6 9.4-13.4l1.5 3.4c-3.3 1.3-5.2 3.6-5.4 6.3h4.6V34H14Z" fill="#fff"/><path d="M28.5 32c0-7 3.6-11.6 9.4-13.4l1.5 3.4c-3.3 1.3-5.2 3.6-5.4 6.3H38.6V34h-10Z" fill="#fff"/></svg>',
 }
 
 # (icon_key, name, url_or_None, description, status)  status: public | private | wip
@@ -353,6 +353,10 @@ APPS = [
      "AI video editor that cuts your footage to the beat — a music video, or an ad with an AI-written script, voiceover &amp; on-screen text. Every cut lands on the downbeat. (Token required.)", "private"),
     ("vantage", "Vantage", "https://vantage.bedrock.casa/",
      "Content intelligence engine — watch any competitor&rsquo;s social posts (Twitter/IG/Reddit via Xpoz), get an AI breakdown of their hooks, beats &amp; formats, then turn the winning angle into a Creator Cut video. Research &rarr; forge &rarr; distribute.", "public"),
+    ("atelier", "Atelier &mdash; BELT-01", "https://claude.ai/artifact/JtP6Z2bRmF1ci6FzkeB1X2",
+     "Leather-goods studio &mdash; a 35&nbsp;mm belt spec&rsquo;d parametrically: sizing convention, a nine-size run, materials, construction and render plates, plus the Vipera python direction. Every dimension is generated from one spec file, never typed by hand.", "private"),
+    ("verse", "Verse", None,
+     "Daily quotes &amp; affirmations, tuned by what you swipe &mdash; pick your tradition (Stoic, scripture, Buddhist, secular, affirmations) and what you need, then swipe to teach it. Python &middot; SQLite, running on 18827; awaiting a tunnel hostname.", "wip"),
     ("dropstick", "Dropstick", None,
      "Peer-to-peer music sharing for DJs — swap tracks &amp; crates device-to-device over local Wi-Fi, no internet. Go · SQLite.", "wip"),
 ]
@@ -521,10 +525,10 @@ PAGE = r'''<!DOCTYPE html>
   footer a{color:var(--accent);font-weight:500}
   @media (max-width:560px){header{padding:36px 0 28px}.legend{flex-direction:column;gap:8px}}
   /* Today — daily to-do mini app */
-  .todo{position:relative;border-radius:20px;padding:22px;box-shadow:0 1px 2px rgba(20,23,30,.04),0 18px 44px -14px rgba(124,58,237,.22);max-width:720px;
+  .todo{position:relative;border-radius:20px;padding:22px;margin-inline:auto;box-shadow:0 1px 2px rgba(20,23,30,.04),0 18px 44px -14px rgba(124,58,237,.22);max-width:720px;
     background:linear-gradient(#fff,#fff) padding-box, linear-gradient(135deg,#6366f1,#a855f7,#ec4899) border-box;border:1.5px solid transparent}
   /* Marquee — What's on in NYC widget */
-  .mqw{display:block;text-decoration:none;color:inherit;position:relative;border-radius:20px;padding:20px 22px;max-width:720px;
+  .mqw{display:block;text-decoration:none;color:inherit;position:relative;border-radius:20px;margin-inline:auto;padding:20px 22px;max-width:720px;
     background:linear-gradient(135deg,#17121c,#1d1320);border:1.5px solid transparent;
     background:linear-gradient(#141019,#141019) padding-box,linear-gradient(135deg,#ff5c8a,#a855f7) border-box;
     box-shadow:0 18px 44px -16px rgba(168,85,247,.4);transition:transform .15s,box-shadow .15s}
@@ -592,6 +596,87 @@ PAGE = r'''<!DOCTYPE html>
   .todo-wk-n{font-size:10px;font-weight:800;color:#6d28d9}
   .todo-wk-d{font-size:9px;color:#9a97a8;text-transform:uppercase;letter-spacing:.04em}
   .todo-wk.today .todo-wk-d{color:#6d28d9;font-weight:800}
+  /* Shared · coordination — horizontal rail + draggable stick scroller.
+     Every colour below comes from the --sh* variables, so retheming the
+     card is a one-block change rather than thirty scattered hex edits. */
+  :root{
+    --sh1:#0284c7; --sh2:#06b6d4; --sh3:#10b981;
+    --sh-acc:#0e7490; --sh-chip:#d8f3f8; --sh-ring:rgba(6,182,212,.30);
+    --sh-glow:rgba(2,132,199,.55); --sh-soft:#f8fdfe; --sh-line:#e4f1f5;
+    --sh-track:#e2eff3; --sh-seg:#eef6f9;
+  }
+  .sh-grad{background:linear-gradient(135deg,var(--sh1),var(--sh2),var(--sh3))}
+  #sharedCard{background:linear-gradient(#fff,#fff) padding-box,
+    linear-gradient(135deg,var(--sh1),var(--sh2),var(--sh3)) border-box;
+    box-shadow:0 1px 2px rgba(20,23,30,.04),0 18px 44px -14px var(--sh-glow)}
+  #sharedCard .todo-eyebrow{background:linear-gradient(90deg,var(--sh1),var(--sh3));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+
+  .sh-ctl{display:flex;align-items:center;gap:10px;margin:4px 0 14px}
+  .sh-seg{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--sh-seg);border:1px solid var(--sh-line)}
+  .sh-opt{position:relative;display:inline-flex}
+  .sh-opt input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+  .sh-opt span{display:block;padding:7px 13px;border-radius:9px;font-size:12.5px;font-weight:700;
+    color:#64748b;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
+  .sh-opt input:checked+span{background:#fff;color:var(--sh-acc);box-shadow:0 2px 8px -4px var(--sh-glow)}
+  .sh-opt input:focus-visible+span{box-shadow:0 0 0 3px var(--sh-ring)}
+  .sh-plus{margin-left:auto;width:40px;height:40px;flex:0 0 auto;border:none;border-radius:13px;cursor:pointer;
+    background:linear-gradient(135deg,var(--sh1),var(--sh2),var(--sh3));color:#fff;font-size:24px;line-height:1;
+    box-shadow:0 8px 18px -8px var(--sh-glow);transition:transform .1s,filter .15s}
+  .sh-plus:hover{filter:brightness(1.07)} .sh-plus:active{transform:scale(.93)}
+
+  .sh-rail{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;padding:2px 0 4px}
+  .sh-rail::-webkit-scrollbar{display:none}
+  .sh-rail:focus-visible{outline:2px solid var(--sh2);outline-offset:3px;border-radius:14px}
+  .sh-col{flex:0 0 clamp(226px,72%,286px);scroll-snap-align:start;border:1px solid var(--sh-line);
+    border-radius:16px;background:var(--sh-soft);padding:13px 13px 12px;display:flex;flex-direction:column;min-height:128px}
+  .sh-col-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    margin-bottom:9px;padding-bottom:8px;border-bottom:1px solid var(--sh-line)}
+  .sh-col-n{font-size:14.5px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sh-col-c{font-size:11px;font-weight:800;color:var(--sh-acc);background:var(--sh-chip);
+    border-radius:20px;padding:3px 8px;flex:0 0 auto}
+  .sh-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+  .sh-it{display:flex;gap:9px;align-items:flex-start}
+  .sh-box{width:19px;height:19px;flex:0 0 auto;margin-top:1px;padding:0;border:2px solid #cbd5e1;
+    border-radius:7px;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:11px;transition:border-color .12s,background .12s}
+  .sh-box:hover{border-color:var(--sh2)}
+  .sh-tx{font-size:13.5px;line-height:1.35;color:var(--ink)}
+  .sh-meta{display:block;margin-top:3px;font-size:11px;color:#7c8694;font-weight:600}
+  .sh-empty{color:#7c8694;font-size:13.5px;margin:6px 2px 2px}
+
+  .sh-stick{position:relative;height:6px;border-radius:4px;background:var(--sh-track);
+    margin:6px 2px 2px;cursor:pointer;touch-action:none}
+  .sh-stick[hidden]{display:none}
+  .sh-stick i{position:absolute;top:0;bottom:0;left:0;min-width:28px;border-radius:4px;
+    background:linear-gradient(90deg,var(--sh1),var(--sh2),var(--sh3));
+    box-shadow:0 0 8px -2px var(--sh-glow);transition:left .06s linear}
+  .sh-stick.drag i{transition:none}
+
+  .sh-back{position:fixed;inset:0;z-index:70;background:rgba(12,22,28,.52);
+    backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:18px}
+  .sh-back[hidden]{display:none}
+  .sh-sheet{width:100%;max-width:420px;background:#fff;border-radius:20px;padding:20px;
+    box-shadow:0 30px 70px -20px rgba(12,22,28,.5);display:flex;flex-direction:column;gap:12px}
+  .sh-sheet-h{display:flex;justify-content:space-between;align-items:flex-start}
+  .sh-sheet-h .todo-eyebrow{background:linear-gradient(90deg,var(--sh1),var(--sh3));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .sh-sheet-t{margin:3px 0 0;font-size:20px}
+  .sh-in{width:100%;box-sizing:border-box;border:1px solid var(--sh-line);border-radius:12px;
+    padding:11px 13px;font-size:15px;background:var(--sh-soft);color:var(--ink);outline:none;font-family:inherit}
+  .sh-in:focus{border-color:var(--sh2);box-shadow:0 0 0 3px var(--sh-ring)}
+  .sh-row{display:flex;gap:10px}
+  .sh-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .sh-f>span{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7c8694}
+  .sh-sheet-f{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+  .sh-err{font-size:12.5px;color:#dc2626;font-weight:600}
+  .sh-save{border:none;border-radius:12px;padding:11px 20px;font-size:14.5px;font-weight:700;color:#fff;
+    cursor:pointer;background:linear-gradient(135deg,var(--sh1),var(--sh2),var(--sh3));
+    box-shadow:0 8px 18px -8px var(--sh-glow);transition:transform .1s,filter .15s}
+  .sh-save:hover{filter:brightness(1.07)} .sh-save:active{transform:scale(.97)}
+  .sh-save:disabled{filter:grayscale(.5);cursor:default}
+  @media (max-width:520px){.sh-row{flex-direction:column}.sh-col{flex:0 0 84%}}
   .hist-body{display:flex;flex-direction:column;gap:18px;max-height:62vh;overflow:auto}
   .hist-day-h{font-size:13px;font-weight:800;color:#241f33;margin-bottom:8px;display:flex;align-items:baseline;gap:8px}
   .hist-day-n{font-size:11px;font-weight:600;color:#9a97a8}
@@ -861,6 +946,248 @@ PAGE = r'''<!DOCTYPE html>
     <div class="todo-foot"><button id="todoHistBtn" class="todo-clear">📅 Past days</button></div>
   </div>
 </section>
+
+<section class="wrap" style="margin-bottom:8px">
+  <div class="todo" id="sharedCard">
+    <div class="todo-head">
+      <div>
+        <div class="todo-eyebrow">Shared &middot; coordination</div>
+        <h2 class="todo-date">Shared todos</h2>
+      </div>
+      <span class="todo-count" id="sharedCount"></span>
+    </div>
+
+    <div class="sh-ctl">
+      <div class="sh-seg" role="radiogroup" aria-label="Group shared items by">
+        <label class="sh-opt"><input type="radio" name="shmode" value="person" checked><span>By person</span></label>
+        <label class="sh-opt"><input type="radio" name="shmode" value="project"><span>By project</span></label>
+      </div>
+      <button type="button" class="sh-plus" id="shPlus" aria-label="Add a shared item" title="Add a shared item">+</button>
+    </div>
+
+    <div class="sh-rail" id="shRail" tabindex="0" aria-label="Swipe between groups"></div>
+    <div class="sh-stick" id="shStick" hidden><i id="shThumb"></i></div>
+
+    <div class="todo-foot">
+      <a class="todo-clear" href="/todos">Manage shared todos &rarr;</a>
+    </div>
+  </div>
+</section>
+
+<div class="sh-back" id="shSheet" hidden>
+  <form class="sh-sheet" id="shForm">
+    <div class="sh-sheet-h">
+      <div><div class="todo-eyebrow">New</div><h2 class="sh-sheet-t">Shared item</h2></div>
+      <button type="button" class="rs-x" id="shClose" aria-label="Close">&#10005;</button>
+    </div>
+    <input id="shText" class="sh-in" placeholder="What needs to happen?" maxlength="300" autocomplete="off">
+    <div class="sh-row">
+      <label class="sh-f"><span>Project</span><select id="shProj" class="sh-in"></select></label>
+      <label class="sh-f"><span>Person</span><input id="shPeople" class="sh-in" list="shPeopleList" placeholder="dana, sam" autocomplete="off"><datalist id="shPeopleList"></datalist></label>
+    </div>
+    <label class="sh-f"><span>Bucket</span><select id="shBucket" class="sh-in"></select></label>
+    <div class="sh-sheet-f">
+      <span class="sh-err" id="shErr"></span>
+      <button type="submit" class="sh-save" id="shSave">Add item</button>
+    </div>
+  </form>
+</div>
+<script>
+(function(){
+  var D=null,
+      rail=document.getElementById('shRail'),
+      stick=document.getElementById('shStick'),
+      thumb=document.getElementById('shThumb'),
+      countEl=document.getElementById('sharedCount'),
+      sheet=document.getElementById('shSheet');
+
+  function esc(s){
+    return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;')
+      .split('>').join('&gt;').split('"').join('&quot;');
+  }
+  function mode(){
+    var r=document.querySelector('input[name=shmode]:checked');
+    return r?r.value:'person';
+  }
+
+  // Only groups that actually have open work. A home-screen card listing
+  // empty roster entries reads as clutter, not as coordination.
+  function groups(){
+    if(!D) return [];
+    var src = mode()==='project' ? (D.by_project||{}) : (D.by_person||{});
+    var out=[];
+    Object.keys(src).forEach(function(k){
+      var items=(src[k]||[]).filter(function(i){return !i.done});
+      if(items.length) out.push({key:k, items:items});
+    });
+    out.sort(function(a,b){
+      return (b.items.length-a.items.length) || String(a.key).localeCompare(String(b.key));
+    });
+    return out;
+  }
+
+  function render(keepLeft){
+    if(!D) return;
+    var left = keepLeft ? rail.scrollLeft : 0;
+    countEl.textContent = D.open_count ? D.open_count+' open' : '';
+    var gs=groups();
+    if(!gs.length){
+      rail.innerHTML='<p class="sh-empty">Nothing open '
+        +(mode()==='project'?'on any project':'for anyone')
+        +' yet. Tap + to add the first item.</p>';
+      stick.hidden=true;
+      return;
+    }
+    var byPerson = mode()!=='project';
+    rail.innerHTML = gs.map(function(g){
+      var body = g.items.map(function(i){
+        var meta=[];
+        if(byPerson){
+          if(i.project) meta.push(esc(i.project));
+        } else {
+          var pp=i.people||[];
+          if(pp.length) meta.push('@'+pp.map(esc).join(' @'));
+        }
+        if(i.bucket) meta.push(esc(i.bucket));
+        return '<li class="sh-it">'
+          +'<button class="sh-box" type="button" data-id="'+esc(i.id)+'" aria-label="Mark done"></button>'
+          +'<span class="sh-tx">'+esc(i.text)
+          +(meta.length?'<span class="sh-meta">'+meta.join(' &middot; ')+'</span>':'')
+          +'</span></li>';
+      }).join('');
+      return '<div class="sh-col"><div class="sh-col-h">'
+        +'<span class="sh-col-n">'+(byPerson?'@':'')+esc(g.key)+'</span>'
+        +'<span class="sh-col-c">'+g.items.length+'</span></div>'
+        +'<ul class="sh-items">'+body+'</ul></div>';
+    }).join('');
+    rail.scrollLeft=left;
+    syncStick();
+  }
+
+  // The stick mirrors how much of the rail is visible and where you are in it.
+  function syncStick(){
+    var w=rail.clientWidth, sw=rail.scrollWidth;
+    if(sw<=w+2){ stick.hidden=true; return; }
+    stick.hidden=false;
+    var track=stick.clientWidth;
+    var tw=Math.max(28, track*(w/sw));
+    thumb.style.width=tw+'px';
+    var max=sw-w;
+    var frac=max>0?(rail.scrollLeft/max):0;
+    thumb.style.left=((track-tw)*frac)+'px';
+  }
+
+  rail.addEventListener('scroll', syncStick);
+  window.addEventListener('resize', syncStick);
+
+  var dragging=false;
+  function seek(clientX){
+    var r=stick.getBoundingClientRect(), tw=thumb.offsetWidth, span=r.width-tw;
+    if(span<=0) return;
+    var x=clientX-r.left-tw/2;
+    if(x<0) x=0;
+    if(x>span) x=span;
+    rail.scrollLeft=(x/span)*(rail.scrollWidth-rail.clientWidth);
+    syncStick();
+  }
+  stick.addEventListener('pointerdown', function(e){
+    dragging=true; stick.classList.add('drag');
+    if(stick.setPointerCapture){ try{ stick.setPointerCapture(e.pointerId); }catch(err){} }
+    seek(e.clientX); e.preventDefault();
+  });
+  stick.addEventListener('pointermove', function(e){ if(dragging) seek(e.clientX); });
+  function endDrag(){ dragging=false; stick.classList.remove('drag'); }
+  stick.addEventListener('pointerup', endDrag);
+  stick.addEventListener('pointercancel', endDrag);
+
+  rail.addEventListener('keydown', function(e){
+    var step=rail.clientWidth*0.8;
+    if(e.key==='ArrowRight'){ rail.scrollLeft+=step; e.preventDefault(); }
+    if(e.key==='ArrowLeft'){ rail.scrollLeft-=step; e.preventDefault(); }
+  });
+
+  function post(url, body){
+    return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body)}).then(function(r){return r.json();});
+  }
+
+  rail.addEventListener('click', function(e){
+    var b=e.target && e.target.closest ? e.target.closest('.sh-box') : null;
+    if(!b) return;
+    b.innerHTML='&#10003;';
+    b.style.borderColor='transparent';
+    b.style.background='linear-gradient(135deg,#6366f1,#ec4899)';
+    post('/api/shared/toggle',{id:b.getAttribute('data-id')})
+      .then(function(d){ D=d; render(true); })
+      .catch(function(){
+        b.innerHTML=''; b.style.background='none'; b.style.borderColor='#cfd2dc';
+      });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=shmode]'), function(r){
+    r.addEventListener('change', function(){ render(false); });
+  });
+
+  function fillSheet(){
+    document.getElementById('shProj').innerHTML=(D.projects||[]).map(function(p){
+      return '<option value="'+esc(p)+'">'+esc(p)+'</option>';
+    }).join('');
+    document.getElementById('shBucket').innerHTML=(D.buckets||[]).map(function(b){
+      return '<option value="'+esc(b)+'">'+esc(b)+'</option>';
+    }).join('');
+    document.getElementById('shPeopleList').innerHTML=(D.people_roster||[]).map(function(p){
+      return '<option value="'+esc(p)+'"></option>';
+    }).join('');
+  }
+  function openSheet(){
+    if(!D) return;
+    fillSheet();
+    document.getElementById('shErr').textContent='';
+    sheet.hidden=false;
+    setTimeout(function(){ document.getElementById('shText').focus(); },40);
+  }
+  function closeSheet(){ sheet.hidden=true; }
+
+  document.getElementById('shPlus').addEventListener('click', openSheet);
+  document.getElementById('shClose').addEventListener('click', closeSheet);
+  sheet.addEventListener('click', function(e){ if(e.target===sheet) closeSheet(); });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && !sheet.hidden) closeSheet();
+  });
+
+  document.getElementById('shForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var txt=document.getElementById('shText').value.trim();
+    var err=document.getElementById('shErr');
+    if(!txt){ err.textContent='Give it a title.'; return; }
+    var people=document.getElementById('shPeople').value.split(',').map(function(s){
+      return s.trim();
+    }).filter(function(s){ return s.length>0; });
+    var btn=document.getElementById('shSave');
+    btn.disabled=true; btn.textContent='Adding...';
+    post('/api/shared/add',{
+      text:txt,
+      project:document.getElementById('shProj').value,
+      people:people,
+      bucket:document.getElementById('shBucket').value
+    }).then(function(d){
+      if(!d || d.error){ err.textContent='Could not save. Try again.'; return; }
+      D=d;
+      document.getElementById('shText').value='';
+      document.getElementById('shPeople').value='';
+      closeSheet();
+      render(false);
+    }).catch(function(){
+      err.textContent='Could not save. Try again.';
+    }).then(function(){
+      btn.disabled=false; btn.textContent='Add item';
+    });
+  });
+
+  fetch('/api/shared').then(function(r){return r.json();})
+    .then(function(d){ D=d; render(false); }).catch(function(){});
+})();
+</script>
 
 <div id="histModal" class="rs-backdrop" hidden>
   <div class="rs-modal">
@@ -1438,6 +1765,208 @@ def _now_et():
     return datetime.datetime.now(_ET) if _ET else datetime.datetime.now()
 
 
+# ---------------------------------------------------------------- shared todos
+# The personal "Today" list above is one person's day. This is the coordination
+# layer: work that belongs to a project and is owed to or from a named person.
+# Projects are a closed vocabulary so one project cannot become three spellings;
+# an unknown tag is still rendered rather than silently dropped.
+SHARED_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           ".data", "shared-todos.json")
+SHARED_PROJECTS = ["realized", "openhome", "blog", "atelier", "capital-one",
+                   "ripping", "recilia", "coupe", "favorly", "verse", "personal"]
+SHARED_BUCKETS = ["Waiting on them", "Owe them", "Next time we talk"]
+
+
+def _shared_load():
+    try:
+        with open(SHARED_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        return d.get("items", [])
+    except Exception:
+        return []
+
+
+def _shared_save(items):
+    """Persist items while preserving the sibling keys. Writing only
+    {"items": ...} silently destroyed the editable project list and the
+    people roster every time an item was added or toggled."""
+    d = _shared_all()
+    d["items"] = items
+    _shared_write(d)
+
+
+def _shared_all():
+    try:
+        with open(SHARED_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _shared_write(d):
+    os.makedirs(os.path.dirname(SHARED_FILE), exist_ok=True)
+    with open(SHARED_FILE, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+
+
+def shared_projects():
+    """Editable, seeded once from the starting vocabulary."""
+    d = _shared_all()
+    return d.get("projects") or SHARED_PROJECTS
+
+
+def shared_people():
+    """An explicit roster, so someone can exist before work is assigned to
+    them. Anyone named on an item is folded in so the two cannot drift."""
+    d = _shared_all()
+    roster = list(d.get("people") or [])
+    for i in d.get("items", []):
+        for p in i.get("people") or []:
+            if p not in roster:
+                roster.append(p)
+    return sorted(roster)
+
+
+DASH_API = os.environ.get("DASH_API", "https://dash-web-production-e783882b.up.railway.app")
+
+
+def _dash_token():
+    """Read once per call: the file is 600 and may be rotated under us."""
+    try:
+        with open("/root/.openclaw/dash-cloud.token") as f:
+            return f.read().strip()
+    except Exception:
+        return os.environ.get("DASH_API_TOKEN", "")
+
+
+def dash_api(path, body=None, timeout=8):
+    tok = _dash_token()
+    if not tok:
+        raise RuntimeError("no dash-cloud token")
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(
+        DASH_API + path, data=data,
+        headers={"Authorization": "Bearer " + tok,
+                 "Content-Type": "application/json"},
+        method="POST" if data is not None else "GET")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read().decode("utf-8")
+    return json.loads(raw) if raw else {}
+
+
+def shared_state():
+    # dash-cloud is the source of truth. The local file is now only a cache of
+    # last resort so the dashboard still renders if Railway is unreachable.
+    try:
+        return dash_api("/api/v1/state")
+    except Exception as e:
+        print("[dash] API unavailable, serving local cache:", e, flush=True)
+    items = [i for i in _shared_load() if not i.get("done")]
+    by_project, by_person = {}, {}
+    for i in items:
+        by_project.setdefault(i.get("project") or "untagged", []).append(i)
+        for p in (i.get("people") or ["unassigned"]):
+            by_person.setdefault(p, []).append(i)
+    for p in shared_people():
+        by_person.setdefault(p, [])
+    return {"items": items, "projects": shared_projects(),
+            "people_roster": shared_people(),
+            "buckets": SHARED_BUCKETS,
+            "by_project": by_project, "by_person": by_person,
+            "open_count": len(items)}
+
+
+TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared todos &middot; Dash</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f9;color:#1a1a24;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:26px 18px 80px}
+h1{font-size:26px;margin:0 0 2px}
+.sub{color:#7a7a8c;font-size:14px;margin-bottom:20px}
+a{color:#6d28d9}
+.views{display:flex;gap:8px;margin:0 0 18px}
+.views label{flex:1;text-align:center;padding:10px;border-radius:10px;border:1px solid #e3e3ec;
+ background:#fff;cursor:pointer;font-size:14.5px;font-weight:600;color:#55556a}
+.views input{display:none}
+.views input:checked+span{color:#6d28d9}
+.views label:has(input:checked){border-color:#6d28d9;background:#f4f0ff}
+.grp{background:#fff;border:1px solid #e9e9f0;border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.grp h3{margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:#6d28d9}
+.it{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f0f0f5}
+.it:last-child{border-bottom:0}
+.it input[type=checkbox]{margin-top:5px;width:17px;height:17px;accent-color:#6d28d9}
+.it .tx{flex:1}
+.it .meta{color:#7a7a8c;font-size:12.5px;margin-top:2px}
+.it .del{border:0;background:none;color:#c0c0cc;cursor:pointer;font-size:16px}
+.it .del:hover{color:#dc2626}
+form.add{background:#fff;border:1px solid #e9e9f0;border-radius:14px;padding:14px 16px;margin:0 0 18px;
+ display:grid;gap:9px}
+form.add input,form.add select{padding:10px;border:1px solid #e3e3ec;border-radius:9px;font:inherit}
+form.add button{padding:11px;border:0;border-radius:9px;background:#6d28d9;color:#fff;font-weight:700;cursor:pointer}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.empty{color:#7a7a8c}
+</style></head><body><div class="wrap">
+<h1>Shared todos</h1>
+<div class="sub"><a href="/">&larr; Dash</a> &middot; work owed to or from a person, tagged by project</div>
+
+<form class="add" id="addForm">
+  <input id="t" placeholder="What needs to happen?" required>
+  <div class="row2">
+    <select id="proj"></select>
+    <select id="bucket"></select>
+  </div>
+  <input id="people" placeholder="People, comma separated (e.g. dana, sam)">
+  <button type="submit">Add</button>
+</form>
+
+<div class="views">
+  <label><input type="radio" name="v" value="project" checked><span>By project</span></label>
+  <label><input type="radio" name="v" value="person"><span>By person</span></label>
+</div>
+<div id="out"></div>
+</div><script>
+var D={};
+function esc(x){return (x||'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function view(){return document.querySelector('input[name=v]:checked').value}
+function draw(){
+  var g = view()==='project' ? D.by_project : D.by_person;
+  var keys=Object.keys(g||{});
+  var out=document.getElementById('out');
+  if(!keys.length){out.innerHTML='<p class="empty">Nothing yet. Add the first item above.</p>';return}
+  keys.sort();
+  out.innerHTML=keys.map(function(k){
+    return '<div class="grp"><h3>'+esc(k)+' &middot; '+g[k].length+'</h3>'+g[k].map(function(i){
+      var m=[]; if(view()==='project'&&(i.people||[]).length) m.push('@'+i.people.join(' @'));
+      if(view()==='person') m.push(esc(i.project));
+      if(i.bucket) m.push(esc(i.bucket));
+      return '<div class="it"><input type="checkbox" onchange="tog(\''+i.id+'\')">'
+        +'<div class="tx">'+esc(i.text)+'<div class="meta">'+m.join(' &middot; ')+'</div></div>'
+        +'<button class="del" onclick="del(\''+i.id+'\')" title="Delete">&times;</button></div>';
+    }).join('')+'</div>';
+  }).join('');
+}
+function load(d){D=d;draw()}
+function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(b)}).then(function(r){return r.json()}).then(load)}
+function tog(id){post('/api/shared/toggle',{id:id})}
+function del(id){post('/api/shared/delete',{id:id})}
+document.getElementById('addForm').onsubmit=function(e){e.preventDefault();
+  post('/api/shared/add',{text:document.getElementById('t').value,
+    project:document.getElementById('proj').value,
+    bucket:document.getElementById('bucket').value,
+    people:document.getElementById('people').value.split(',')})
+  .then(function(){document.getElementById('t').value='';document.getElementById('people').value=''});
+};
+document.querySelectorAll('input[name=v]').forEach(function(r){r.onchange=draw});
+fetch('/api/shared').then(function(r){return r.json()}).then(function(d){
+  document.getElementById('proj').innerHTML=d.projects.map(function(p){return '<option>'+p+'</option>'}).join('');
+  document.getElementById('bucket').innerHTML=d.buckets.map(function(b){return '<option>'+b+'</option>'}).join('');
+  load(d);
+});
+</script></body></html>"""
+
+
 def today_et():
     return _now_et().strftime("%Y-%m-%d")
 
@@ -1626,6 +2155,46 @@ MANIFEST = ('{"name":"Dash","short_name":"Dash","start_url":"./",'
             '{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}')
 
 
+DASH_SECRET_FILE = "/root/.openclaw/dash-secret"
+LOCK_READS = False
+
+
+def _dash_secret():
+    try:
+        with open(DASH_SECRET_FILE) as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def _authorised(handler):
+    """Shared secret via the X-Dash-Key header or the dash_key cookie.
+
+    Compared with secrets.compare_digest so a wrong key cannot be recovered by
+    timing the response.
+    """
+    import secrets as _s
+    want = _dash_secret()
+    if not want:
+        return False
+    got = handler.headers.get("X-Dash-Key", "") or ""
+    if not got:
+        raw = handler.headers.get("Cookie", "") or ""
+        for part in raw.split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "dash_key":
+                got = v
+                break
+    return bool(got) and _s.compare_digest(got, want)
+
+
+def _deny(handler):
+    handler.send_response(401)
+    handler.send_header("Content-Type", "application/json")
+    handler.end_headers()
+    handler.wfile.write(b'{"error":"unauthorised"}')
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -1680,6 +2249,10 @@ class H(BaseHTTPRequestHandler):
             except Exception:
                 self._send('{"events":[]}', 'application/json; charset=utf-8')
         elif p == '/api/foreman':
+            # Leaked 82 internal /root paths, 11 session keys and the full
+            # task/result text of every agent job. Not public.
+            if not _authorised(self):
+                return _deny(self)
             self._send(json.dumps(foreman_data()), 'application/json; charset=utf-8')
         elif p == '/api/report-latest':
             self._send(json.dumps({"report": latest_report("daily")}), 'application/json; charset=utf-8')
@@ -1699,10 +2272,37 @@ class H(BaseHTTPRequestHandler):
             self._send(json.dumps(read_report_config()), 'application/json; charset=utf-8')
         elif p == '/api/todo':
             self._send(json.dumps({"todos": active_todos()}), 'application/json; charset=utf-8')
+        elif p == '/todos':
+            # Served from a file on purpose: the previous inline version had its
+            # JS quote-escapes eaten by Python, which produced tog(''+i.id+'')
+            # and a SyntaxError that killed the whole script.
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'todos.html'), encoding='utf-8') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except Exception as e:
+                self._send('todos.html missing: %s' % e, 'text/plain; charset=utf-8')
+        elif p == '/api/shared':
+            self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
         elif p == '/api/todo/history':
             self._send(json.dumps({"days": todo_history()}), 'application/json; charset=utf-8')
         elif p == '/api/todo/stats':
             self._send(json.dumps({"week": todo_week_stats()}), 'application/json; charset=utf-8')
+        elif p == '/unlock':
+            import urllib.parse as _up
+            k = _up.parse_qs(_up.urlparse(self.path).query).get('k', [''])[0]
+            import secrets as _s
+            if k and _dash_secret() and _s.compare_digest(k, _dash_secret()):
+                self.send_response(303)
+                self.send_header('Location', '/')
+                # 1 year, HttpOnly so page scripts cannot read it, Secure
+                # because the site is HTTPS-only behind the tunnel.
+                self.send_header('Set-Cookie',
+                                 'dash_key=' + k + '; Path=/; Max-Age=31536000; '
+                                 'HttpOnly; Secure; SameSite=Lax')
+                self.end_headers()
+            else:
+                _deny(self)
         elif p in ('/health', '/healthz'):
             self._send('ok', 'text/plain')
         else:
@@ -1725,6 +2325,38 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = self._route()
+        # Every state change needs the key. Before this, an anonymous POST
+        # could rewrite todos, write into dash-cloud with Matthew's own API
+        # token, and blank the daily-report config.
+        if not _authorised(self):
+            return _deny(self)
+        if p.startswith('/api/shared/'):
+            # Proxied to dash-cloud so the local JSON file is never written
+            # again; the two stores cannot drift if only one is ever authoritative.
+            _MAP = {
+                '/api/shared/add': ('/api/v1/todo/add', ('text', 'project', 'people', 'bucket')),
+                '/api/shared/toggle': ('/api/v1/todo/toggle', ('id',)),
+                '/api/shared/delete': ('/api/v1/todo/delete', ('id',)),
+                '/api/shared/project/add': ('/api/v1/project/add', ('name',)),
+                '/api/shared/project/delete': ('/api/v1/project/delete', ('name',)),
+                '/api/shared/person/add': ('/api/v1/person/add', ('name',)),
+                '/api/shared/person/delete': ('/api/v1/person/delete', ('name',)),
+            }
+            target = _MAP.get(p)
+            try:
+                if not target:
+                    raise RuntimeError("unknown shared endpoint " + p)
+                b = self._body() or {}
+                path_, keys = target
+                dash_api(path_, {k: b.get(k) for k in keys if k in b})
+                self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+            except Exception as e:
+                print("[dash] proxy failed:", p, e, flush=True)
+                self.send_response(502)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode())
+            return
         if p == '/api/report-config':
             try:
                 write_report_config(self._body())
@@ -1732,9 +2364,54 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
                 self.wfile.write(json.dumps({"error": str(e)}).encode())
-        elif p in ('/api/todo', '/api/todo/add', '/api/todo/toggle', '/api/todo/delete', '/api/todo/reorder'):
+        elif p in ('/api/todo', '/api/todo/add', '/api/todo/toggle', '/api/todo/delete', '/api/todo/reorder',
+                   '/api/shared/add', '/api/shared/toggle', '/api/shared/delete',
+                   '/api/shared/project/add', '/api/shared/project/delete',
+                   '/api/shared/person/add', '/api/shared/person/delete'):
             try:
                 b = self._body() or {}
+                if p in ('/api/shared/project/add', '/api/shared/project/delete',
+                         '/api/shared/person/add', '/api/shared/person/delete'):
+                    d = _shared_all()
+                    key = 'projects' if '/project/' in p else 'people'
+                    cur = d.get(key) or (SHARED_PROJECTS if key == 'projects' else [])
+                    name = (b.get('name') or '').strip().lower()[:40]
+                    if name and p.endswith('/add') and name not in cur:
+                        cur.append(name)
+                    if name and p.endswith('/delete') and name in cur:
+                        cur.remove(name)
+                    d[key] = cur
+                    d.setdefault('items', _shared_load())
+                    _shared_write(d)
+                    self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+                    return
+                if p == '/api/shared/add':
+                    items = _shared_load()
+                    items.append({
+                        "id": "s%d" % int(time.time() * 1000),
+                        "text": (b.get("text") or "").strip()[:300],
+                        "project": (b.get("project") or "personal").strip().lower(),
+                        "people": [x.strip() for x in (b.get("people") or []) if x.strip()][:5],
+                        "bucket": b.get("bucket") or SHARED_BUCKETS[0],
+                        "created": today_et(), "done": False,
+                    })
+                    _shared_save(items)
+                    self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+                    return
+                elif p == '/api/shared/toggle':
+                    items = _shared_load()
+                    for i in items:
+                        if i.get("id") == b.get("id"):
+                            i["done"] = not i.get("done")
+                            i["done_at"] = today_et() if i["done"] else None
+                    _shared_save(items)
+                    self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+                    return
+                elif p == '/api/shared/delete':
+                    items = [i for i in _shared_load() if i.get("id") != b.get("id")]
+                    _shared_save(items)
+                    self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+                    return
                 if p == '/api/todo/add':
                     todos = todo_add(b.get("text"))
                 elif p == '/api/todo/toggle':

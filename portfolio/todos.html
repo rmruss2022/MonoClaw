@@ -1,0 +1,177 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shared todos · Dash</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f9;color:#1a1a24;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:26px 18px 90px}
+h1{font-size:26px;margin:0 0 2px}
+.sub{color:#7a7a8c;font-size:14px;margin-bottom:20px}
+a{color:#6d28d9}
+.card{background:#fff;border:1px solid #e9e9f0;border-radius:14px;padding:14px 16px;margin:0 0 14px}
+.card h3{margin:0 0 10px;font-size:12.5px;text-transform:uppercase;letter-spacing:.09em;color:#6d28d9}
+input,select{padding:11px;border:1px solid #e3e3ec;border-radius:9px;font:inherit;width:100%;background:#fff}
+button{font:inherit;cursor:pointer}
+.primary{padding:12px;border:0;border-radius:9px;background:#6d28d9;color:#fff;font-weight:700;width:100%}
+.grid{display:grid;gap:9px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.inline{display:flex;gap:8px}
+.inline input{flex:1}
+.inline button{padding:0 16px;border:1px solid #e3e3ec;border-radius:9px;background:#f4f0ff;color:#6d28d9;font-weight:700;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;
+ background:#f4f0ff;color:#4c1d95;font-size:13px;font-weight:600}
+.chip button{border:0;background:none;color:#a99fc4;font-size:15px;line-height:1;padding:0}
+.chip button:hover{color:#dc2626}
+.views{display:flex;gap:8px;margin:18px 0}
+.views label{flex:1;text-align:center;padding:11px;border-radius:10px;border:1px solid #e3e3ec;
+ background:#fff;font-size:14.5px;font-weight:600;color:#55556a;cursor:pointer}
+.views input{display:none}
+.views label.on{border-color:#6d28d9;background:#f4f0ff;color:#6d28d9}
+.grp{background:#fff;border:1px solid #e9e9f0;border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.grp h3{margin:0 0 6px;font-size:14px;letter-spacing:0;text-transform:none}
+.grp h3 .n{float:right;color:#6d28d9}
+.it{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #f0f0f5}
+.it:last-child{border-bottom:0}
+.it input[type=checkbox]{width:18px;height:18px;margin-top:4px;accent-color:#6d28d9;flex:0 0 auto}
+.it .tx{flex:1}
+.it .meta{color:#7a7a8c;font-size:12.5px;margin-top:1px}
+.it .del{border:0;background:none;color:#c6c6d2;font-size:17px}
+.it .del:hover{color:#dc2626}
+.empty{color:#7a7a8c;margin:4px 0}
+details summary{cursor:pointer;color:#6d28d9;font-size:13.5px;font-weight:600;margin-bottom:10px}
+</style></head><body><div class="wrap">
+
+<h1>Shared todos</h1>
+<div class="sub"><a href="/">&larr; Dash</a> &middot; work owed to or from a person, tagged by project</div>
+
+<form class="card grid" id="addForm">
+  <h3>New item</h3>
+  <input id="t" placeholder="What needs to happen?" required>
+  <div class="row2">
+    <select id="proj"></select>
+    <select id="bucket"></select>
+  </div>
+  <input id="people" placeholder="People, comma separated (e.g. dana, sam)" list="peopleList">
+  <datalist id="peopleList"></datalist>
+  <button type="submit" class="primary">Add</button>
+</form>
+
+<details class="card">
+  <summary>Manage projects &amp; people</summary>
+  <h3>Projects</h3>
+  <form class="inline" data-add="project">
+    <input name="name" placeholder="New project" required>
+    <button type="submit">Add</button>
+  </form>
+  <div class="chips" id="projChips"></div>
+  <h3 style="margin-top:16px">People</h3>
+  <form class="inline" data-add="person">
+    <input name="name" placeholder="New person" required>
+    <button type="submit">Add</button>
+  </form>
+  <div class="chips" id="peopleChips"></div>
+</details>
+
+<div class="views" id="views">
+  <label class="on"><input type="radio" name="v" value="project" checked>By project</label>
+  <label><input type="radio" name="v" value="person">By person</label>
+</div>
+<div id="out"></div>
+
+</div><script>
+var D = {};
+function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+function view(){ var r = document.querySelector("input[name=v]:checked"); return r ? r.value : "project"; }
+
+function draw(){
+  var g = view() === "project" ? D.by_project : D.by_person;
+  var out = document.getElementById("out");
+  var keys = Object.keys(g || {});
+  if (!keys.length){ out.innerHTML = '<p class="empty">Nothing yet. Add the first item above.</p>'; return; }
+  keys.sort();
+  out.innerHTML = keys.map(function(k){
+    var items = g[k] || [];
+    var body = items.length ? items.map(function(i){
+      var m = [];
+      if (view() === "project" && (i.people || []).length) m.push("@" + i.people.join(" @"));
+      if (view() === "person") m.push(esc(i.project));
+      if (i.bucket) m.push(esc(i.bucket));
+      // data-id + delegation, so no quotes get embedded in an attribute
+      return '<div class="it"><input type="checkbox" data-act="toggle" data-id="' + esc(i.id) + '">' +
+             '<div class="tx">' + esc(i.text) + '<div class="meta">' + m.join(" &middot; ") + '</div></div>' +
+             '<button class="del" data-act="delete" data-id="' + esc(i.id) + '" title="Delete">&times;</button></div>';
+    }).join("") : '<p class="empty" style="font-size:14px">Nothing open.</p>';
+    return '<div class="grp"><h3>' + esc(k) + '<span class="n">' + items.length + '</span></h3>' + body + '</div>';
+  }).join("");
+}
+
+function chips(){
+  document.getElementById("projChips").innerHTML = (D.projects || []).map(function(p){
+    return '<span class="chip">' + esc(p) +
+      '<button data-act="rmproject" data-name="' + esc(p) + '" title="Remove">&times;</button></span>'; }).join("");
+  // Someone holding open work cannot be removed -- they are re-derived from the
+  // items, so the roster and the work can never disagree. Show the count instead
+  // of an x that would silently do nothing.
+  document.getElementById("peopleChips").innerHTML = (D.people_roster || []).length
+    ? D.people_roster.map(function(p){
+        var n = ((D.by_person || {})[p] || []).length;
+        var tail = n
+          ? '<span title="Has open items, so cannot be removed" style="color:#6d28d9">' + n + '</span>'
+          : '<button data-act="rmperson" data-name="' + esc(p) + '" title="Remove">&times;</button>';
+        return '<span class="chip">' + esc(p) + tail + '</span>'; }).join("")
+    : '<span class="empty" style="font-size:13.5px">No one yet.</span>';
+  document.getElementById("proj").innerHTML = (D.projects || []).map(function(p){
+    return '<option>' + esc(p) + '</option>'; }).join("");
+  document.getElementById("bucket").innerHTML = (D.buckets || []).map(function(b){
+    return '<option>' + esc(b) + '</option>'; }).join("");
+  document.getElementById("peopleList").innerHTML = (D.people_roster || []).map(function(p){
+    return '<option value="' + esc(p) + '">'; }).join("");
+}
+
+function load(d){ D = d; chips(); draw(); }
+function post(u, b){
+  return fetch(u, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(b || {}) })
+    .then(function(r){ return r.json(); }).then(load);
+}
+
+document.addEventListener("click", function(e){
+  var el = e.target.closest("[data-act]");
+  if (!el) return;
+  var a = el.dataset.act;
+  if (a === "delete")    { post("/api/shared/delete", { id: el.dataset.id }); }
+  if (a === "rmproject") { post("/api/shared/project/delete", { name: el.dataset.name }); }
+  if (a === "rmperson")  { post("/api/shared/person/delete",  { name: el.dataset.name }); }
+});
+document.addEventListener("change", function(e){
+  var el = e.target.closest('[data-act="toggle"]');
+  if (el) post("/api/shared/toggle", { id: el.dataset.id });
+});
+document.getElementById("views").addEventListener("change", function(){
+  [].forEach.call(document.querySelectorAll("#views label"), function(l){
+    l.classList.toggle("on", l.querySelector("input").checked); });
+  draw();
+});
+document.addEventListener("submit", function(e){
+  var f = e.target;
+  if (f.dataset.add){
+    e.preventDefault();
+    var inp = f.querySelector("[name=name]");
+    post("/api/shared/" + f.dataset.add + "/add", { name: inp.value }).then(function(){ inp.value = ""; });
+  }
+});
+document.getElementById("addForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  post("/api/shared/add", {
+    text: document.getElementById("t").value,
+    project: document.getElementById("proj").value,
+    bucket: document.getElementById("bucket").value,
+    people: document.getElementById("people").value.split(",")
+  }).then(function(){
+    document.getElementById("t").value = "";
+    document.getElementById("people").value = "";
+  });
+});
+
+fetch("/api/shared").then(function(r){ return r.json(); }).then(load);
+</script></body></html>
