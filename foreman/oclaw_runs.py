@@ -61,7 +61,7 @@ def _normalize(run_id, created_at, payload_json):
     }
 
 
-def read_runs(limit=200, newest_first=True):
+def read_runs(limit=200, newest_first=True, strict=False):
     """Return normalized run dicts (newest first by default). Read-only, safe."""
     order = "DESC" if newest_first else "ASC"
     try:
@@ -71,6 +71,8 @@ def read_runs(limit=200, newest_first=True):
             f"ORDER BY created_at {order} LIMIT ?", (int(limit),)).fetchall()
         con.close()
     except Exception:
+        if strict:
+            raise
         return []
     return [_normalize(*r) for r in rows]
 
@@ -92,6 +94,7 @@ def done_jobs(window_h, limit=100):
     cutoff = (time.time() - window_h * 3600) * 1000
     out = [r for r in read_runs(limit=400)
            if r["ended_at"] is not None and r["ended_at"] >= cutoff]
+    out.sort(key=lambda r: r["ended_at"], reverse=True)
     return [_as_doctor_tuple(r) for r in out[:limit]]
 
 

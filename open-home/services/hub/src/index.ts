@@ -168,6 +168,8 @@ function json(res: import("node:http").ServerResponse, body: unknown, code = 200
   res.end(JSON.stringify(body));
 }
 
+function parseObjectBody(body: string): Record<string, unknown> | null { try { const v = JSON.parse(body || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null; } catch { return null; } }
+
 const handler = async (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => {
   const url = (req.url ?? "/").split("?")[0];
 
@@ -990,8 +992,7 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   // Set an individual device: POST /device { id, patch }
   if (url === "/device" && req.method === "POST") {
     const body = await readBody(req);
-    let id = "", patch: Record<string, unknown> = {};
-    try { const p = JSON.parse(body || "{}"); id = String(p.id ?? ""); patch = p.patch ?? {}; } catch {}
+    const p = parseObjectBody(body); if (!p) { json(res, { error: "invalid_body" }, 400); return; } const id = String(p.id ?? ""); const rawPatch = p.patch ?? {}; if (!id || !rawPatch || typeof rawPatch !== "object" || Array.isArray(rawPatch)) { json(res, { error: "id_and_patch_object_required" }, 400); return; } const patch = rawPatch as Record<string, unknown>;
     const dev = home.setDevice(id, patch);
     if (!dev) { json(res, { error: "device_not_found", id }, 404); return; }
     bus.publish({ type: `device.${id}`, ts: Date.now(), payload: patch });

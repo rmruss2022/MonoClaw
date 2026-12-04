@@ -99,9 +99,9 @@ def done_jobs():
     """Finished runs within the window, newest first.
 
     OpenClaw v12 collapsed subagent_runs into run_id/created_at/payload_json;
-    oclaw_runs.read_runs() unpacks the blob back to flat dicts. Rows are dicts
-    now (were sqlite3.Row before), carrying run_id/label/workspace_dir/
-    started_at/ended_at plus task/result/status.
+    oclaw_runs.read_runs() unpacks the blob back to flat dicts. Rows are
+    (run_id, label, workspace_dir, started_at, ended_at) tuples in the legacy
+    SELECT order, so the positional unpacking below keeps working.
     """
     return oclaw_runs.done_jobs(WINDOW_H, limit=100)
 

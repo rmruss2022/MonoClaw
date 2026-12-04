@@ -197,7 +197,7 @@ def foreman_data():
     # payload_json; oclaw_runs.read_runs() unpacks the blob back to the flat
     # snake_case dict shape this loop expects (task/label/model/started_at/...).
     try:
-        rows = _oclaw_runs().read_runs(limit=50)
+        rows = _oclaw_runs().read_runs(limit=50, strict=True)
     except Exception as e:
         out["error"] = str(e)
         return out
