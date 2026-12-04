@@ -24,7 +24,7 @@
 - NVIDIA API key exposed: `nvapi-dyzVlyiLuuP8UGaI7KBZN5NsrXKNoDcCKEhtDak29Uk...`
 - Telegram bot token: `8450341551:AAGgm2Dz86fTqmW9FbI7X1kMmbwuhsuazQI`
 - Discord token: `MTQ2OTUyNzU2NzY5NzcxMTEzNA.GlG1Ge.ogQZunXy2...`
-- Brave Search API key: `[REDACTED — rotated 2026-12-02]`
+- Brave Search API key: `[REDACTED — removed from repo 2026-12-02; ROTATION PENDING]`
 - Hook tokens and gateway auth tokens exposed
 
 **Impact:** If config file is exfiltrated, all integrations are compromised.
