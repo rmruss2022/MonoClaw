@@ -422,6 +422,28 @@ async function apiRoute(req, res, path, method) {
     });
   }
 
+  if (path === "/api/v1/ideas" && method === "GET") {
+    const { rows } = await q(
+      `SELECT id, title, description, project, promoted_at,
+              extract(epoch from created_at)::bigint  AS created,
+              extract(epoch from updated_at)::bigint  AS updated
+         FROM ideas WHERE user_id=$1 AND archived=false
+        ORDER BY updated_at DESC`,
+      [u.id],
+    );
+    return json(res, 200, {
+      ideas: rows.map((r) => ({
+        id: String(r.id),
+        title: r.title,
+        description: r.description,
+        project: r.project,
+        promoted: !!r.promoted_at,
+        created: Number(r.created),
+        updated: Number(r.updated),
+      })),
+    });
+  }
+
   if (method !== "POST") return json(res, 405, { error: "method not allowed" });
   let body = {};
   try {
@@ -478,6 +500,58 @@ async function apiRoute(req, res, path, method) {
     // trade anyone would knowingly make.
     await q("DELETE FROM projects WHERE user_id=$1 AND name=$2", [
       u.id, String(body.name || "").trim().toLowerCase()]);
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/idea/add") {
+    const title = String(body.title || "").trim().slice(0, 200);
+    if (!title) return json(res, 400, { error: "title required" });
+    const { rows } = await q(
+      "INSERT INTO ideas (user_id,title,description,project) VALUES ($1,$2,$3,$4) RETURNING id",
+      [u.id, title, String(body.description || "").slice(0, 4000),
+       String(body.project || "").trim().toLowerCase().slice(0, 40)],
+    );
+    return json(res, 200, { ok: true, id: String(rows[0].id) });
+  }
+  if (path === "/api/v1/idea/update") {
+    // COALESCE so a caller editing only the description cannot blank the title
+    // by omitting it -- a partial update should never destroy a field.
+    await q(
+      `UPDATE ideas SET title=COALESCE($3,title),
+                        description=COALESCE($4,description),
+                        project=COALESCE($5,project),
+                        updated_at=now()
+        WHERE id=$1 AND user_id=$2`,
+      [Number(body.id), u.id,
+       body.title === undefined ? null : String(body.title).slice(0, 200),
+       body.description === undefined ? null : String(body.description).slice(0, 4000),
+       body.project === undefined ? null : String(body.project).trim().toLowerCase().slice(0, 40)],
+    );
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/idea/delete") {
+    // Archive rather than DELETE: a backlog is a record of what you considered,
+    // and losing that silently is worse than carrying a hidden row.
+    await q("UPDATE ideas SET archived=true, updated_at=now() WHERE id=$1 AND user_id=$2",
+      [Number(body.id), u.id]);
+    return json(res, 200, { ok: true });
+  }
+  if (path === "/api/v1/idea/promote") {
+    const { rows } = await q("SELECT * FROM ideas WHERE id=$1 AND user_id=$2",
+      [Number(body.id), u.id]);
+    const idea = rows[0];
+    if (!idea) return json(res, 404, { error: "no such idea" });
+    let pid = null;
+    const name = String(body.project || idea.project || "").trim().toLowerCase();
+    if (name) {
+      await q("INSERT INTO projects (user_id,name) VALUES ($1,$2) ON CONFLICT DO NOTHING", [u.id, name]);
+      const r = await q("SELECT id FROM projects WHERE user_id=$1 AND name=$2", [u.id, name]);
+      pid = r.rows[0]?.id ?? null;
+    }
+    await q(
+      "INSERT INTO todos (user_id,project_id,text,bucket,people) VALUES ($1,$2,$3,$4,$5)",
+      [u.id, pid, idea.title.slice(0, 300), BUCKETS[2], []],
+    );
+    await q("UPDATE ideas SET promoted_at=now(), updated_at=now() WHERE id=$1", [idea.id]);
     return json(res, 200, { ok: true });
   }
   if (path === "/api/v1/person/delete") {

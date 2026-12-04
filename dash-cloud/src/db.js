@@ -94,6 +94,24 @@ CREATE TABLE IF NOT EXISTS shares (
   view_count   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS shares_user ON shares(user_id);
+
+-- Backlog: ideas written down but not started. Deliberately NOT a todo with a
+-- special bucket -- a todo implies a commitment and shows up in the counts you
+-- feel bad about, whereas the whole point of a backlog is that it costs nothing
+-- to park something there. Promoting an idea creates a real todo and stamps
+-- promoted_at, so the idea stays as a record of where the work came from.
+CREATE TABLE IF NOT EXISTS ideas (
+  id           BIGSERIAL PRIMARY KEY,
+  user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  description  TEXT NOT NULL DEFAULT '',
+  project      TEXT NOT NULL DEFAULT '',
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  promoted_at  TIMESTAMPTZ,
+  archived     BOOLEAN NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS ideas_user ON ideas(user_id) WHERE archived = false;
 `;
 
 export async function migrate() {
