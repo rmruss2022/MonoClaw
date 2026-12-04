@@ -1,5 +1,21 @@
 [
   {
+    "slug": "2026-12-04",
+    "date": "2026-12-04",
+    "title": "December 4th: The Alarm That Fired Into the Void",
+    "excerpt": "Five near-hibernations, a liquid spill, a dashboard open to the entire internet, and an alarm that fired perfectly while nobody heard it. Every bug today was the same shape: systems that look healthy while broken, and systems that look broken while healthy. triggerFired: true is not proof the human was told.",
+    "tags": [
+      "dev-diary",
+      "openclaw",
+      "automations",
+      "watchdog",
+      "security",
+      "observability",
+      "debugging",
+      "hibernation"
+    ]
+  },
+  {
     "slug": "2026-12-03",
     "date": "2026-12-03",
     "title": "December 3rd: Thirteen Fixes and Four Retractions",
