@@ -3272,7 +3272,7 @@ a{color:var(--purple)}
    z-index:-1 ::before (painting order), hiding the lotus hero. html is the gold floor. */
 body.jw-gold{background:transparent !important;overflow:hidden !important;overscroll-behavior:none !important}
 body.jw-gold::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(175deg,rgba(231,231,231,.30) 0%,rgba(210,210,210,.22) 26%,rgba(190,190,190,.18) 50%,rgba(171,171,171,.34) 78%,rgba(233,233,233,.52) 100%),url('/art/journal-hero-gold.jpg?v=123') center center / cover no-repeat,linear-gradient(175deg,#e7e7e7,#9a9a9a);background-color:#9a9a9a}
+  background:linear-gradient(175deg,rgba(231,231,231,.30) 0%,rgba(210,210,210,.22) 26%,rgba(190,190,190,.18) 50%,rgba(171,171,171,.34) 78%,rgba(233,233,233,.52) 100%),url('/art/journal-hero.jpg?v=123') center center / cover no-repeat,linear-gradient(175deg,#e7e7e7,#9a9a9a);background-color:#9a9a9a}
 /* gold the root too, so no dark base can ever show (keyboard, overscroll, etc.) */
 html.jw-gold-h{overflow:hidden !important;background:#9a9a9a !important;overscroll-behavior:none !important}
 body.jw-writing .jx-close{display:none}
@@ -12673,23 +12673,23 @@ def _email_shell(headline, paras, cta_text, cta_url, unsub_url, preheader=""):
     """A dark, on-brand responsive HTML email + a plain-text fallback."""
     body = "".join(
         f'<p style="margin:0 0 16px;color:#d8d2e8;font-size:16px;line-height:1.6">{p}</p>' for p in paras)
-    html = f"""<!doctype html><html><body style="margin:0;background:#0b0a12;">
+    html = f"""<!doctype html><html><body style="margin:0;background:#08080a;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">{preheader}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0a12;padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#08080a;padding:28px 12px">
 <tr><td align="center">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#14111f;border:1px solid #2a2440;border-radius:20px;overflow:hidden">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#111113;border:1px solid #2a2a2e;border-radius:20px;overflow:hidden">
     <tr><td style="padding:34px 32px 8px;text-align:center">
-      <div style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:700;color:#f5c977;letter-spacing:.5px">lumen</div>
-      <div style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8f8a9d;margin-top:6px">light, one breath at a time</div>
+      <div style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:700;color:#f2f2f2;letter-spacing:.5px">Realized</div>
+      <div style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8f8f93;margin-top:6px">become who you're meant to be</div>
     </td></tr>
     <tr><td style="padding:18px 32px 4px">
       <h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:25px;line-height:1.25;color:#f6f1ea;font-weight:700">{headline}</h1>
       {body}
     </td></tr>
     <tr><td style="padding:10px 32px 30px" align="center">
-      <a href="{cta_url}" style="display:inline-block;background:linear-gradient(135deg,#f5c977,#e0953a);color:#2a1a05;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:14px">{cta_text}</a>
+      <a href="{cta_url}" style="display:inline-block;background:#f2f2f2;color:#0a0a0a;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:14px">{cta_text}</a>
     </td></tr>
-    <tr><td style="padding:0 32px 30px;text-align:center;border-top:1px solid #241f38">
+    <tr><td style="padding:0 32px 30px;text-align:center;border-top:1px solid #242428">
       <p style="margin:18px 0 0;color:#6f6a82;font-size:12px;line-height:1.6">
         You're getting this because you have a Realized account.<br>
         <a href="{unsub_url}" style="color:#8f8a9d;text-decoration:underline">Unsubscribe</a> from these emails anytime.
@@ -12697,7 +12697,7 @@ def _email_shell(headline, paras, cta_text, cta_url, unsub_url, preheader=""):
     </td></tr>
   </table>
 </td></tr></table></body></html>"""
-    text = "lumen — light, one breath at a time\n\n" + headline + "\n\n" + \
+    text = "Realized — become who you're meant to be\n\n" + headline + "\n\n" + \
         "\n\n".join(re.sub("<[^>]+>", "", p) for p in paras) + \
         f"\n\n{cta_text}: {cta_url}\n\nUnsubscribe: {unsub_url}"
     return html, text
@@ -12731,7 +12731,7 @@ def _email_tpl(kind, c, u, ctx=None):
         s = "Your week in light"
         hl = f"{sits} {'sit' if sits==1 else 'sits'} this week."
         paras = [
-            f"This week you sat {sits} {'time' if sits==1 else 'times'} and earned <b style=\"color:#f5c977\">+{light} Light</b>" +
+            f"This week you sat {sits} {'time' if sits==1 else 'times'} and earned <b style=\"color:#f2f2f2\">+{light} Light</b>" +
             (f", keeping a {u['streak']}-day streak alive." if (u['streak'] or 0) > 1 else "."),
             "Quietly proud of you. A few minutes tomorrow keeps the thread going."]
         return (s, *shell(hl, paras, "Continue your practice", pre=f"{sits} sits · +{light} Light"))
@@ -12752,7 +12752,7 @@ def _email_tpl(kind, c, u, ctx=None):
         hl = "You've built a real practice."
         paras = [
             f"{name}, your consistency is showing — and there's more waiting when you're ready to go deeper.",
-            "<b style=\"color:#f5c977\">Realized Premium</b> (coming soon) will unlock the full library of journeys, deeper Vedic readings, and more ways to grow your mandala.",
+            "<b style=\"color:#f2f2f2\">Realized Premium</b> (coming soon) will unlock the full library of journeys, deeper Vedic readings, and more ways to grow your mandala.",
             "Want first access and a founding-member price? Tap below to raise your hand."]
         return (s, *shell(hl, paras, "I'm interested in Premium",
                           url=f"{PUBLIC_URL}/e/premium?u={_unsub_token(c, u)}",
@@ -12794,12 +12794,12 @@ def _email_candidate(c, u, lt):
         for day_at, key, ctx in (
             (3, "tip:journeys", {"subject": "Guided journeys are the heart of Realized",
                  "headline": "Let a real tradition guide you.",
-                 "paras": ["Beyond the timer, Realized has narrated <b style=\"color:#f5c977\">Journeys</b> — guided courses drawn from Stoic, Vedic and breathwork traditions.",
+                 "paras": ["Beyond the timer, Realized has narrated <b style=\"color:#f2f2f2\">Journeys</b> — guided courses drawn from Stoic, Vedic and breathwork traditions.",
                            "Open the Journeys tab and start the one that calls to you."],
                  "cta": "Explore Journeys", "pre": "There's more than the timer."}),
             (10, "tip:journal", {"subject": "Meet the Keeper — your journal companion",
                  "headline": "A few honest lines change everything.",
-                 "paras": ["Realized's <b style=\"color:#f5c977\">Journal</b> gives you a warm companion, the Keeper, who reflects back the throughline in what you write.",
+                 "paras": ["Realized's <b style=\"color:#f2f2f2\">Journal</b> gives you a warm companion, the Keeper, who reflects back the throughline in what you write.",
                            "Try a single entry after your next sit."],
                  "cta": "Open your journal", "pre": "Reflection makes it stick."})):
             if ds_signup >= day_at and not _email_has(c, u["id"], key):
