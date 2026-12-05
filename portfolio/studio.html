@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Studio · dash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#070a10;--ink:#e8eefc;--dim:#78849f;--faint:#4a5570;--line:rgba(255,255,255,.09);
+  --card:#0d121c;--card2:#111726;--acc:#ff5c8a;--acc2:#2fd4e8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{display:grid;grid-template-columns:238px 1fr;min-height:100vh}
+a{color:inherit}
+/* rail */
+#rail{border-right:1px solid var(--line);padding:22px 16px 30px;position:sticky;top:0;height:100vh;overflow-y:auto}
+#kicker{font-size:10px;letter-spacing:2.4px;color:var(--acc);font-weight:700;text-transform:uppercase}
+#brand{font-size:21px;font-weight:800;margin:3px 0 1px;letter-spacing:-.3px}
+#meta{font-size:11px;color:var(--faint);margin-bottom:14px}
+#nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+#nav a{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:var(--faint);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
+#nav a:hover,#nav a.cur{color:var(--acc);border-color:var(--acc)}
+.rh{font-size:10px;letter-spacing:1.6px;color:var(--faint);text-transform:uppercase;font-weight:700;margin:18px 0 8px}
+.pill{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:600;border:1px solid transparent}
+.pill:hover{background:rgba(255,255,255,.05)}
+.pill.on{background:rgba(255,255,255,.07);border-color:var(--line)}
+.pill .sw{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
+.pill .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill .ct{font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+/* main */
+#main{padding:26px 28px 70px;min-width:0}
+#head{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px}
+h1{margin:0;font-size:27px;font-weight:800;letter-spacing:-.5px}
+#hsub{font-size:12px;color:var(--dim);margin-top:3px}
+#q{margin-left:auto;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:inherit;font-size:12.5px;padding:9px 12px;width:240px}
+#q:focus{outline:none;border-color:var(--acc)}
+#tabs{display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap}
+.tab{font-size:11px;letter-spacing:.6px;text-transform:uppercase;font-weight:700;color:var(--dim);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.tab.on{color:#07121a;background:var(--acc2);border-color:var(--acc2)}
+section{display:none}section.on{display:block}
+/* pipeline flow */
+.flow{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:16px 16px 14px;margin-bottom:14px}
+.flow h3{margin:0 0 3px;font-size:15px;font-weight:800}
+.flow .d{font-size:11.5px;color:var(--dim);margin-bottom:12px;line-height:1.5}
+.stages{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding-bottom:4px}
+.stage{flex:0 0 auto;min-width:118px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;position:relative}
+.stage+.stage{margin-left:22px}
+.stage+.stage:before{content:"→";position:absolute;left:-19px;top:50%;transform:translateY(-50%);color:var(--acc2);font-size:15px;font-weight:700}
+.stage .sn{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:var(--acc);font-weight:800}
+.stage .st{font-size:12.5px;font-weight:700;margin:3px 0 2px}
+.stage .stool{font-size:10px;color:var(--faint);font-family:"JetBrains Mono",monospace;line-height:1.5}
+/* cards grid */
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(276px,1fr));gap:12px}
+.doc{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:14px 15px;cursor:pointer;display:flex;flex-direction:column;gap:7px;transition:.15s}
+.doc:hover{background:var(--card2);border-color:rgba(255,255,255,.2)}
+.doc .top{display:flex;align-items:center;gap:7px}
+.doc .cat{font-size:9px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;padding:3px 7px;border-radius:5px}
+.doc .proj{font-size:10.5px;color:var(--dim);font-weight:600}
+.doc .w{margin-left:auto;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+.doc h3{margin:0;font-size:14px;font-weight:700;line-height:1.3}
+.doc p{margin:0;font-size:11.5px;line-height:1.55;color:var(--dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.doc .cm{font-size:10.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:7px;margin-top:auto;display:flex;gap:6px;align-items:baseline}
+.doc .cm .sha{font-family:"JetBrains Mono",monospace;font-size:9.5px;color:var(--acc2)}
+/* pattern/template tiles */
+.tile{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:14px 15px;margin-bottom:10px}
+.tile h4{margin:0 0 4px;font-size:13.5px;font-weight:700}
+.tile p{margin:0;font-size:11.5px;color:var(--dim);line-height:1.55}
+.tile .tag{display:inline-block;font-size:9px;letter-spacing:.8px;text-transform:uppercase;font-weight:800;color:var(--acc);margin-bottom:6px}
+.vis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.vis .ph{aspect-ratio:1;background:var(--card2);border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:11px;text-align:center;padding:8px}
+#empty{color:var(--faint);font-size:13px;padding:40px 0;text-align:center}
+.note{font-size:11px;color:var(--faint);margin:14px 0 0;line-height:1.5}
+/* reader */
+#veil{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90;opacity:0;pointer-events:none;transition:.25s}
+#veil.on{opacity:1;pointer-events:auto}
+#reader{position:fixed;inset:0 0 0 auto;width:min(760px,96vw);background:#0a0e17;border-left:1px solid var(--line);z-index:100;transform:translateX(102%);transition:transform .28s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+#reader.on{transform:none}
+#rx{position:absolute;top:16px;right:18px;background:none;border:0;color:var(--dim);font-size:24px;cursor:pointer;z-index:2}
+#rtop{padding:20px 26px 14px;border-bottom:1px solid var(--line)}
+#rtop h2{margin:6px 0 4px;font-size:19px;font-weight:800;line-height:1.25}
+#rpath{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--faint);word-break:break-all}
+#rbody{flex:1;overflow-y:auto;padding:22px 26px 60px;font-size:13.5px;line-height:1.72;color:#c9d4e8}
+#rbody h1,#rbody h2,#rbody h3{color:#fff;line-height:1.3;margin:20px 0 8px}
+#rbody code{font-family:"JetBrains Mono",monospace;font-size:11.5px;background:rgba(255,255,255,.07);padding:1.5px 5px;border-radius:4px}
+#rbody pre{background:#070a11;border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-family:"JetBrains Mono",monospace;font-size:11.5px}
+@media(max-width:720px){body{grid-template-columns:1fr}#rail{height:auto;position:static;border-right:0;border-bottom:1px solid var(--line)}}
+</style></head>
+<body>
+<div id="rail">
+  <div id="kicker">dash · studio</div>
+  <div id="brand">Content Engine</div>
+  <div id="meta">pipelines · patterns · assets</div>
+  <div id="nav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/studio" class="cur">studio</a><a href="/voice">voice</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
+  <div class="rh">Stage</div><div id="stages"></div>
+  <div class="rh">Project</div><div id="projs"></div>
+</div>
+<div id="main">
+  <div id="head"><div><h1>Studio</h1><div id="hsub">loading…</div></div>
+    <input id="q" placeholder="Search pipelines, docs, patterns…" autocomplete="off"/></div>
+  <div id="tabs">
+    <div class="tab on" data-s="pipe">Pipelines</div>
+    <div class="tab" data-s="pat">Patterns</div>
+    <div class="tab" data-s="tpl">Templates</div>
+    <div class="tab" data-s="docs">Docs</div>
+    <div class="tab" data-s="vis">Visuals</div>
+  </div>
+  <section id="s-pipe" class="on"></section>
+  <section id="s-pat"></section>
+  <section id="s-tpl"></section>
+  <section id="s-docs"><div id="grid"></div><div id="empty" style="display:none">No content docs match.</div></section>
+  <section id="s-vis"></section>
+</div>
+<div id="veil"></div>
+<div id="reader"><button id="rx">×</button><div id="rtop"><h2 id="rtitle"></h2><div id="rpath"></div></div><div id="rbody"></div></div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const COLORS={strategy:"#8ab4ff",marketing:"#ff5c8a",architecture:"#b89cff",'research-market':"#7ee0c0",'research-tech':"#2fd4e8",'ideas-future':"#f0b36b",'ideas-past':"#9cd0ff",implementation:"#8ee08a",notes:"#9aa3b8"};
+const CONTENT_PROJECTS=new Set(["lumen","contentforge","lumen-ios","blog","matts-claw-blog","media","nyc-events"]);
+const CONTENT_CATS=new Set(["marketing","strategy"]);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={items:[],labels:{},q:"",stage:null,proj:null};
+
+// --- hand-authored production knowledge (the patterns you actually run) ---
+const PIPELINES=[
+ {h:"Short-form video pipeline",d:"Idea → shipped Reel/Short. The repeatable loop behind daily posting.",
+  stages:[["Ideate","Hook + angle","xpoz trends · swipe file"],["Script","Beat sheet","hook·value·CTA"],["Shoot/Source","Capture or B-roll","phone · screen-rec · stock"],["Edit","Cut + caption","CapCut · ffmpeg · auto-subs"],["Publish","Post + schedule","IG/TikTok/YT · cross-post"],["Analyze","Pull signal","saves · watch% · xpoz"]]},
+ {h:"Content Engine (Vantage) automated pipeline",d:"The contentforge system: competitor intel → editor spec → creator cut → distribution.",
+  stages:[["Prong 1","Competitor search","xpoz · Gemini breakdown"],["Spec","EditSpec","editor → Creator Cut"],["Render","Creator Cut","/api/render-from-spec"],["Distribute","Multi-platform","scaffolded"]]},
+ {h:"Brand asset pipeline",d:"How a visual goes from prompt to shipped asset (the Realized monochrome run was this).",
+  stages:[["Reference","Pull visual language","existing art · mood"],["Generate","Prompt the model","image_generate · VLM"],["Treat","Recolor/compose","PIL · monochrome pass"],["Place","Into app/store","render · screenshots"],["Verify","Review live","chromium · view_image"]]},
+];
+const PATTERNS=[
+ {tag:"Hook",h:"First-3-seconds rule",p:"Open on the payoff or the tension. No intros. The first frame is the thumbnail and the first line is the retention gate."},
+ {tag:"Structure",h:"Hook · Value · CTA",p:"Every short follows the same spine — a hook to stop the scroll, one clear piece of value, one ask. Everything else is cuttable."},
+ {tag:"Positioning",h:"Become who you're meant to be",p:"The Realized throughline: aspirational-but-earned. Transformation framed as a practice, not a purchase."},
+ {tag:"Cadence",h:"Show up daily > go viral once",p:"Volume + consistency beats one big swing. The pipeline exists so posting isn't a decision."},
+ {tag:"Repurpose",h:"One idea → many cuts",p:"A single idea becomes a Reel, a thread, a carousel, a blog section. Author once, distribute many."},
+];
+const TEMPLATES=[
+ {tag:"Script","h":"Reel beat sheet","p":"Hook line · setup · 3 value beats · turn · CTA. Timed to ~30s. Caption drafted alongside."},
+ {tag:"Caption","h":"IG caption frame","p":"Hook sentence → short payoff → soft CTA → 3–5 tags. No wall of hashtags."},
+ {tag:"Thumbnail","h":"Monochrome card","p":"Silver-on-black emblem, bone #ece9e2 highlights, no accent color. The Realized visual rule."},
+ {tag:"Shotlist","h":"Minimal shoot kit","p":"Phone + screen-rec + 3 B-roll angles. Light, repeatable, no crew."},
+];
+
+function render(){
+  // pipelines
+  $("#s-pipe").innerHTML=PIPELINES.map(f=>`<div class="flow"><h3>${esc(f.h)}</h3><div class="d">${esc(f.d)}</div><div class="stages">${f.stages.map(s=>`<div class="stage"><div class="sn">${esc(s[0])}</div><div class="st">${esc(s[1])}</div><div class="stool">${esc(s[2])}</div></div>`).join("")}</div></div>`).join("")
+    +`<p class="note">Pipelines are the repeatable loops. Edit them in <code>studio.html</code> or wire them to live docs next.</p>`;
+  // patterns
+  $("#s-pat").innerHTML=PATTERNS.map(t=>`<div class="tile"><span class="tag">${esc(t.tag)}</span><h4>${esc(t.h)}</h4><p>${esc(t.p)}</p></div>`).join("");
+  // templates
+  $("#s-tpl").innerHTML=TEMPLATES.map(t=>`<div class="tile"><span class="tag">${esc(t.tag)}</span><h4>${esc(t.h)}</h4><p>${esc(t.p)}</p></div>`).join("");
+  // docs (content-relevant library docs)
+  const q=S.q.toLowerCase();
+  let docs=S.items.filter(d=>CONTENT_PROJECTS.has(d.project)||CONTENT_CATS.has(d.cat)||/content|video|reel|script|market|brand|hook|pipeline|creator/i.test((d.title||"")+(d.summary||"")+(d.path||"")));
+  if(S.stage) docs=docs; // stage is a conceptual filter for pipelines; docs stay broad
+  if(S.proj) docs=docs.filter(d=>d.project===S.proj);
+  if(q) docs=docs.filter(d=>((d.title||"")+(d.summary||"")+(d.path||"")).toLowerCase().includes(q));
+  const g=$("#grid");
+  g.innerHTML=docs.slice(0,60).map(d=>{const c=COLORS[d.cat]||"#7d8aa8";
+    const cm=d.commit?`<div class="cm"><span class="sha">${esc(d.commit.sha||"")}</span><b>${esc(d.commit.msg||"")}</b></div>`:`<div class="cm"><span style="opacity:.6">uncommitted</span></div>`;
+    return `<article class="doc" data-id="${esc(d.id)}"><div class="top"><span class="cat" style="color:${c};background:${c}1f">${esc(S.labels[d.cat]||d.cat)}</span><span class="proj">${esc(d.project)}</span><span class="w">${d.words>999?(d.words/1000).toFixed(1)+"k":d.words}w</span></div><h3>${esc(d.title||"Untitled")}</h3><p>${esc(d.summary||"")}</p>${cm}</article>`;}).join("");
+  $("#empty").style.display=docs.length?"none":"block";
+  for(const el of g.querySelectorAll(".doc")) el.onclick=()=>openDoc(el.dataset.id);
+  // visuals (atlas images, gated — show placeholders + link)
+  $("#s-vis").innerHTML=`<div class="vis">${Array.from({length:8}).map((_,i)=>`<div class="ph">visual asset ${i+1}<br><span style="font-size:9px">unlock device to view</span></div>`).join("")}</div><p class="note">Drawings, screenshots & renders live in the gated <a href="/atlas" style="color:var(--acc2)">atlas</a> store (<code>/root/atlas</code>). Wire the image gallery here once device is unlocked.</p>`;
+  $("#hsub").textContent=`${PIPELINES.length} pipelines · ${docs.length} content docs · ${PATTERNS.length} patterns`;
+}
+async function openDoc(id){
+  const d=S.items.find(x=>x.id===id); if(!d)return;
+  $("#rtitle").textContent=d.title||"Untitled"; $("#rpath").textContent=d.path||"";
+  $("#rbody").innerHTML="<p style='color:#78849f'>loading…</p>"; $("#veil").classList.add("on"); $("#reader").classList.add("on");
+  try{const t=await (await fetch("/api/library/doc?id="+encodeURIComponent(id))).text(); $("#rbody").innerHTML=mdToHtml(t);}
+  catch(e){$("#rbody").innerHTML="<p style='color:#ff6b6b'>Locked — unlock this device to read ("+e+")</p>";}
+}
+function mdToHtml(src){return esc(src).split("\n").map(l=>{
+  if(/^### /.test(l))return"<h3>"+l.slice(4)+"</h3>";if(/^## /.test(l))return"<h2>"+l.slice(3)+"</h2>";
+  if(/^# /.test(l))return"<h1>"+l.slice(2)+"</h1>";if(/^\s*$/.test(l))return"";
+  return"<p>"+l.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>")+"</p>";}).join("");}
+function buildRail(){
+  const stages=["Ideate","Script","Shoot","Edit","Publish","Analyze"];
+  $("#stages").innerHTML=stages.map(s=>`<div class="pill" data-stage="${s}"><span class="sw" style="background:var(--acc2)"></span><span class="nm">${s}</span></div>`).join("");
+  const projs={}; for(const d of S.items){if(CONTENT_PROJECTS.has(d.project)||CONTENT_CATS.has(d.cat))projs[d.project]=(projs[d.project]||0)+1;}
+  $("#projs").innerHTML=Object.entries(projs).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="pill" data-proj="${esc(k)}"><span class="sw" style="background:#ff5c8a"></span><span class="nm">${esc(k)}</span><span class="ct">${n}</span></div>`).join("");
+  $$("#projs .pill").forEach(el=>el.onclick=()=>{const k=el.dataset.proj;S.proj=S.proj===k?null:k;$$("#projs .pill").forEach(x=>x.classList.toggle("on",x.dataset.proj===S.proj));setTab("docs");render();});
+  $$("#stages .pill").forEach(el=>el.onclick=()=>{const k=el.dataset.stage;S.stage=S.stage===k?null:k;$$("#stages .pill").forEach(x=>x.classList.toggle("on",x.dataset.stage===S.stage));setTab("pipe");});
+}
+function setTab(s){$$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.s===s));$$("section").forEach(x=>x.classList.remove("on"));$("#s-"+s).classList.add("on");}
+$$(".tab").forEach(t=>t.onclick=()=>setTab(t.dataset.s));
+$("#q").oninput=e=>{S.q=e.target.value;render();};
+$("#rx").onclick=$("#veil").onclick=()=>{$("#veil").classList.remove("on");$("#reader").classList.remove("on");};
+async function load(){
+  try{const d=await (await fetch("/api/library")).json();S.items=d.items||[];S.labels=d.labels||{};}
+  catch(e){S.items=[];}
+  buildRail();render();
+}
+load();
+</script></body></html>
