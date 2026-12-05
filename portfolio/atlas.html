@@ -192,7 +192,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   user-select:none;-webkit-user-select:none;
   background:radial-gradient(900px 700px at 50% 45%,rgba(8,13,22,.82),rgba(3,5,9,.97))}
 #cloud.on{display:block}
-body.cloudOpen .hud,body.cloudOpen #modebar{opacity:0;pointer-events:none}
+body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointer-events:none}
+#bot{transition:opacity .35s ease}
 .hud,#modebar{transition:opacity .35s ease}
 #cloud.grab{cursor:grab}
 #cloud.grabbing{cursor:grabbing}
@@ -360,8 +361,9 @@ body.cloudOpen .hud,body.cloudOpen #modebar{opacity:0;pointer-events:none}
       <button id="cloudX">close · esc</button>
     </div>
   </div>
-  <div id="cloudFoot"><kbd>drag</kbd> spin · <kbd>scroll</kbd> depth ·
-    <kbd>←</kbd><kbd>→</kbd> step · <kbd>space</kbd> focus · <kbd>esc</kbd> back</div>
+  <div id="cloudFoot"><kbd>drag</kbd> spin · <kbd>scroll</kbd> zoom ·
+    <kbd>⇧drag</kbd>/<kbd>↑↓</kbd> pan · <kbd>←</kbd><kbd>→</kbd> step ·
+    <kbd>space</kbd> pull forward · <kbd>R</kbd> recentre · <kbd>esc</kbd> back</div>
 </div>
 
 <div id="wc"><div id="wcTitle"><h3>Word cloud</h3><p id="wcSub"></p></div>
@@ -630,11 +632,12 @@ function setSel(ids, add) {
    about Y, then projected. Depth drives scale, blur, opacity and z-index, so
    the far side genuinely sits behind the near side. */
 const CL = { on: false, items: [], spin: 0, spinning: true, vel: 0.0022, depth: 1,
-             focus: -1, raf: 0, t0: 0, drag: null, R: 300 };
+             focus: -1, raf: 0, t0: 0, drag: null, pan: null, R: 300,
+             px: 0, py: 0, inertia: 0, total: 0, last: 0 };
 
 function cloudTargets(n) {
   // Fibonacci sphere: the only placement that stays even at any count, which
-  // matters because a selection can be 3 images or 60.
+  // matters because a selection can be 3 images or 54.
   const pts = [];
   const off = 2 / n, ga = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < n; i++) {
@@ -653,6 +656,7 @@ function openCloud(ids) {
   if (!list.length || CL.on) return;
   CL.total = all.length;
   CL.on = true; CL.spin = 0; CL.spinning = true; CL.depth = 1; CL.focus = -1;
+  CL.px = 0; CL.py = 0; CL.inertia = 0; CL.last = performance.now();
   CL.R = Math.min(innerWidth, innerHeight) * (list.length > 24 ? 0.46 : 0.33);
 
   const pts = cloudTargets(list.length);
@@ -688,13 +692,16 @@ function openCloud(ids) {
       esc(it.title || it.project) + " · " + esc(it.project) + "</cap>";
     node.onclick = (e) => { e.stopPropagation(); focusItem(i); };
     host.appendChild(node);
-    // FLIP: start from exactly where the tile sits on the map so the lift
-    // reads as the same object moving, not a new panel appearing.
     const r = it.el ? it.el.getBoundingClientRect() : { left: cx, top: cy, width: 90, height: 90 };
     const ar = it.w / it.h;
-    const base = ar >= 1 ? 1 : ar;
-    return { it, node, p: pts[i], from: r, base: base, ar: ar,
-             delay: i * 16, t: 0 };
+    // cur is the live state the spring integrates; tgt is recomputed per frame.
+    return {
+      it: it, node: node, p: pts[i], ar: ar, base: ar >= 1 ? 1 : ar,
+      delay: i * 0.018, born: 0, curZ: 0,
+      cur: { x: r.left + r.width / 2, y: r.top + r.height / 2,
+             w: r.width, h: r.height, blur: 0, op: 0, tilt: 0 },
+      vel: { x: 0, y: 0, w: 0, h: 0 }
+    };
   });
 
   $("#cloudT").textContent = list.length === 1
@@ -707,60 +714,100 @@ function openCloud(ids) {
   CL.raf = requestAnimationFrame(cloudFrame);
 }
 
+/* Critically-ish damped spring. Position is damped hard so cards never wobble
+   around the sphere, but SIZE is left springier: that small overshoot is the
+   whole feeling of a card being pulled toward you. */
+function spring(cur, tgt, vel, dt, stiff, damp) {
+  const a = (tgt - cur) * stiff;
+  vel.v = (vel.v || 0) + a * dt;
+  vel.v *= Math.pow(damp, dt * 60);
+  return cur + vel.v * dt;
+}
+
 function cloudFrame(now) {
   if (!CL.on) return;
-  const cx = innerWidth / 2, cy = innerHeight / 2;
-  const el = performance.now ? now : Date.now();
-  if (CL.spinning && CL.focus < 0) CL.spin += CL.vel;
-  CL.spin += CL.drag ? 0 : CL.inertia || 0;
+  const dt = Math.min(0.05, (now - CL.last) / 1000) || 0.016;
+  CL.last = now;
+  const cx = innerWidth / 2 + CL.px, cy = innerHeight / 2 + CL.py;
+
+  if (CL.spinning && CL.focus < 0 && !CL.drag) CL.spin += CL.vel * dt * 60;
   if (!CL.drag && CL.inertia) {
-    CL.inertia *= 0.94;
+    CL.spin += CL.inertia * dt * 60;
+    CL.inertia *= Math.pow(0.94, dt * 60);
     if (Math.abs(CL.inertia) < 0.00012) CL.inertia = 0;
   }
+
   const cos = Math.cos(CL.spin), sin = Math.sin(CL.spin);
-  const R = CL.R * CL.depth, FOV = 980;
+  // Focusing pushes the rest of the cloud outward and back, so the chosen card
+  // arrives into cleared space instead of through a crowd.
+  const spreadBoost = CL.focus >= 0 ? 1.28 : 1;
+  const R = CL.R * CL.depth * spreadBoost, FOV = 980;
+  const elapsed = (now - CL.t0) / 1000;
 
   for (let i = 0; i < CL.items.length; i++) {
     const c = CL.items[i];
-    const k = Math.max(0, Math.min(1, (el - CL.t0 - c.delay) / 760));
-    // Overshoot easing: the cloud settles rather than stopping dead.
-    const e = k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * (1 - 0.14 * Math.sin(k * Math.PI * 2));
-    c.t = e;
+    const isF = i === CL.focus;
+    c.born = Math.max(0, Math.min(1, (elapsed - c.delay) / 0.6));
 
     const X = c.p.x * cos - c.p.z * sin, Z = c.p.x * sin + c.p.z * cos;
-    c.curZ = Z;                      // smaller Z is nearer the camera
+    c.curZ = Z;
     const persp = FOV / (FOV + Z * R + R * 0.55);
-    const near = (1 - (Z + 1) / 2);
+    const near = 1 - (Z + 1) / 2;
     const spread = Math.max(0.085, Math.min(0.235, 0.30 - CL.items.length * 0.0034));
+
     let tw = Math.min(innerWidth, innerHeight) * spread * persp * (0.75 + c.base * 0.45);
     let tx = cx + X * R * persp, ty = cy + c.p.y * R * persp * 0.92;
     let blur = (1 - near) * 2.6, op = 0.34 + near * 0.66, zi = Math.round(400 - Z * 180);
+    let tilt = -X * 16;                      // degrees; cards angle with the turn
 
-    if (i === CL.focus) {
-      const fw = Math.min(innerWidth * 0.62, innerHeight * 0.74 * c.ar);
-      tw = fw; tx = cx; ty = cy; blur = 0; op = 1; zi = 999;
+    if (isF) {
+      const fw = Math.min(innerWidth * 0.6, innerHeight * 0.72 * c.ar);
+      tw = fw; tx = innerWidth / 2; ty = innerHeight / 2;
+      blur = 0; op = 1; zi = 999; tilt = 0;
+    } else if (CL.focus >= 0) {
+      blur = Math.min(5, blur + 2.2);        // everything else recedes
+      op *= 0.34;
     }
     const th = tw / (c.ar || 1);
 
-    // Interpolate from the tile's map rect (FLIP) during the entrance.
-    const fw = c.from.width || 90, fh = c.from.height || 90;
-    const fx = c.from.left + fw / 2, fy = c.from.top + fh / 2;
-    const w = fw + (tw - fw) * e, h = fh + (th - fh) * e;
-    const x = fx + (tx - fx) * e, y = fy + (ty - fy) * e;
+    // Entrance eases from the tile's real rect; after that the spring owns it.
+    const k = c.born;
+    const stiffPos = isF ? 150 : 95, dampPos = isF ? 0.72 : 0.78;
+    const stiffSize = isF ? 190 : 110, dampSize = isF ? 0.66 : 0.76;
+    if (!c._vx) { c._vx = {}; c._vy = {}; c._vw = {}; c._vh = {}; }
+    if (k < 1) {
+      const e = 1 - Math.pow(1 - k, 3);
+      const r0 = c.cur;
+      c.cur.x = r0.x + (tx - r0.x) * Math.min(1, dt * 9 * (0.3 + e));
+      c.cur.y = r0.y + (ty - r0.y) * Math.min(1, dt * 9 * (0.3 + e));
+      c.cur.w = r0.w + (tw - r0.w) * Math.min(1, dt * 9 * (0.3 + e));
+      c.cur.h = r0.h + (th - r0.h) * Math.min(1, dt * 9 * (0.3 + e));
+    } else {
+      c.cur.x = spring(c.cur.x, tx, c._vx, dt, stiffPos, dampPos);
+      c.cur.y = spring(c.cur.y, ty, c._vy, dt, stiffPos, dampPos);
+      c.cur.w = spring(c.cur.w, tw, c._vw, dt, stiffSize, dampSize);
+      c.cur.h = spring(c.cur.h, th, c._vh, dt, stiffSize, dampSize);
+    }
+    c.cur.blur += (blur - c.cur.blur) * Math.min(1, dt * 7);
+    c.cur.op += (op * (k < 1 ? k : 1) - c.cur.op) * Math.min(1, dt * 8);
+    c.cur.tilt += (tilt - c.cur.tilt) * Math.min(1, dt * 7);
 
     const n = c.node;
-    n.style.width = w + "px"; n.style.height = h + "px";
-    n.style.transform = "translate3d(" + (x - w / 2) + "px," + (y - h / 2) + "px,0)";
-    n.style.filter = blur > 0.08 ? "blur(" + (blur * e).toFixed(2) + "px)" : "none";
-    n.style.opacity = 0.2 + (op - 0.2) * e;
+    const w = Math.max(4, c.cur.w), h = Math.max(4, c.cur.h);
+    n.style.width = w + "px";
+    n.style.height = h + "px";
+    n.style.transform = "translate3d(" + (c.cur.x - w / 2) + "px," +
+      (c.cur.y - h / 2) + "px,0) perspective(900px) rotateY(" +
+      c.cur.tilt.toFixed(2) + "deg)";
+    n.style.filter = c.cur.blur > 0.08 ? "blur(" + c.cur.blur.toFixed(2) + "px)" : "none";
+    n.style.opacity = c.cur.op.toFixed(3);
     n.style.zIndex = zi;
-    n.classList.toggle("focus", i === CL.focus);
+    n.classList.toggle("focus", isF);
   }
   CL.raf = requestAnimationFrame(cloudFrame);
 }
 
-/* The foremost card is the one with the smallest projected Z. Space used to
-   jump to index 0, which is wherever the newest image happened to spin to. */
+/* The foremost card is the one with the smallest projected Z. */
 function foremostIndex() {
   let best = -1, bz = Infinity;
   for (let i = 0; i < CL.items.length; i++) {
@@ -771,15 +818,28 @@ function foremostIndex() {
 }
 
 function focusItem(i) {
-  CL.focus = (CL.focus === i) ? -1 : i;
-  CL.t0 = performance.now() - 800;      // skip the entrance, animate in place
-  for (const c of CL.items) c.delay = 0;
+  const was = CL.focus;
+  CL.focus = (was === i) ? -1 : i;
+  // Kick the spring so the card leaps rather than drifting: a little velocity
+  // toward the viewer is what makes it feel pulled.
+  const c = CL.items[CL.focus >= 0 ? CL.focus : (was >= 0 ? was : 0)];
+  if (c) {
+    if (!c._vw) c._vw = {};
+    c._vw.v = (CL.focus >= 0 ? 1 : -1) * 900;
+    if (!c._vh) c._vh = {};
+    c._vh.v = (CL.focus >= 0 ? 1 : -1) * 600;
+  }
+  if (CL.focus >= 0) { CL.px = 0; CL.py = 0; }
 }
+
 function stepFocus(d) {
   if (!CL.items.length) return;
-  CL.focus = CL.focus < 0 ? 0 : (CL.focus + d + CL.items.length) % CL.items.length;
-  CL.t0 = performance.now() - 800;
-  for (const c of CL.items) c.delay = 0;
+  // Step around the sphere in screen order, so left/right matches what you see.
+  const order = CL.items.map((c, i) => ({ i: i, z: c.curZ })).sort((a, b) => a.z - b.z);
+  const pos = Math.max(0, order.findIndex((o) => o.i === CL.focus));
+  const nxt = order[(pos + d + order.length) % order.length];
+  focusItem(nxt.i);
+  CL.focus = nxt.i;            // focusItem toggles; force the new one
 }
 
 function closeCloud() {
@@ -797,7 +857,7 @@ function closeCloud() {
     el.style.transitionDelay = "";
     el.style.visibility = "";
   }
-  CL.items = [];
+  CL.items = []; CL.px = 0; CL.py = 0; CL.focus = -1;
 }
 
 /* Kept as the public entry point so every old call site still works. */
@@ -1034,12 +1094,33 @@ stage.addEventListener("dblclick", (e) => {
 
 /* ---- cloud gestures ---- */
 const cloudEl = $("#cloud");
+/* Pan matters once you zoom: at depth > 1 the top and bottom of the sphere sit
+   off-screen, and spinning cannot bring them back because the sphere turns
+   about Y. Shift-drag, middle-drag and shift-scroll all pan. */
+function clampPan() {
+  const lim = Math.max(0, (CL.depth - 0.9)) * CL.R * 1.5 + 120;
+  CL.px = Math.max(-lim, Math.min(lim, CL.px));
+  CL.py = Math.max(-lim, Math.min(lim, CL.py));
+}
 cloudEl.addEventListener("mousedown", (e) => {
-  if (e.target.closest(".ci") || e.target.closest("#cloudHud")) return;
+  if (e.target.closest("#cloudHud")) return;
+  if (e.shiftKey || e.button === 1) {
+    e.preventDefault();
+    CL.pan = { x: e.clientX, y: e.clientY, px: CL.px, py: CL.py };
+    cloudEl.classList.add("grabbing");
+    return;
+  }
+  if (e.target.closest(".ci")) return;
   CL.drag = { x: e.clientX, spin: CL.spin, moved: 0 };
   cloudEl.classList.add("grabbing");
 });
 addEventListener("mousemove", (e) => {
+  if (CL.pan) {
+    CL.px = CL.pan.px + (e.clientX - CL.pan.x);
+    CL.py = CL.pan.py + (e.clientY - CL.pan.y);
+    clampPan();
+    return;
+  }
   if (!CL.drag) return;
   const dx = e.clientX - CL.drag.x;
   CL.drag.moved += Math.abs(e.movementX);
@@ -1047,14 +1128,20 @@ addEventListener("mousemove", (e) => {
   CL.spin = CL.drag.spin + dx * 0.006;
 });
 addEventListener("mouseup", () => {
+  if (CL.pan) { CL.pan = null; cloudEl.classList.remove("grabbing"); return; }
   if (!CL.drag) return;
-  if (CL.drag.moved < 4) CL.focus = -1;
+  if (CL.drag.moved < 4) { CL.focus = -1; }
   CL.drag = null;
   cloudEl.classList.remove("grabbing");
 });
 cloudEl.addEventListener("wheel", (e) => {
   e.preventDefault();
-  CL.depth = Math.max(0.45, Math.min(2.4, CL.depth * Math.pow(0.999, e.deltaY)));
+  if (e.shiftKey) {                       // shift-scroll pans vertically
+    CL.py -= e.deltaY * 0.7; clampPan(); return;
+  }
+  const before = CL.depth;
+  CL.depth = Math.max(0.45, Math.min(2.8, CL.depth * Math.pow(0.999, e.deltaY)));
+  if (CL.depth < before) clampPan();       // zooming out pulls the pan back in
 }, { passive: false });
 $("#cloudX").onclick = closeCloud;
 $("#cloudSpin").onclick = () => {
@@ -1106,11 +1193,18 @@ addEventListener("keydown", (e) => {
     $("#keys").classList.remove("on"); e.preventDefault(); return;
   }
   if (CL.on) {
-    if (k === "Escape") { closeCloud(); e.preventDefault(); }
+    const PAN = 90;
+    if (k === "Escape") { if (CL.focus >= 0) CL.focus = -1; else closeCloud(); e.preventDefault(); }
+    else if (k === "ArrowUp" && e.shiftKey) { CL.py += PAN; clampPan(); e.preventDefault(); }
+    else if (k === "ArrowDown" && e.shiftKey) { CL.py -= PAN; clampPan(); e.preventDefault(); }
+    else if (k === "ArrowUp") { CL.py += PAN; clampPan(); e.preventDefault(); }
+    else if (k === "ArrowDown") { CL.py -= PAN; clampPan(); e.preventDefault(); }
     else if (k === "ArrowRight") { stepFocus(1); e.preventDefault(); }
     else if (k === "ArrowLeft") { stepFocus(-1); e.preventDefault(); }
-    else if (k === " ") { focusItem(CL.focus < 0 ? foremostIndex() : CL.focus); e.preventDefault(); }
-    else if (lower === "e") { focusItem(CL.focus < 0 ? foremostIndex() : CL.focus); e.preventDefault(); }
+    else if (k === " " || lower === "e") {
+      focusItem(CL.focus < 0 ? foremostIndex() : CL.focus); e.preventDefault();
+    }
+    else if (lower === "r") { CL.px = 0; CL.py = 0; CL.depth = 1; e.preventDefault(); }
     else if (lower === "w") { wordCloud(CL.items.map((c) => c.it)); e.preventDefault(); }
     return;
   }
@@ -1226,11 +1320,13 @@ function ago(ts) {
 
 
 /* ---------- assistant ----------------------------------------------------- */
-/* Deterministic first. Every verb below maps to something the page can already
-   do, so it answers instantly and works with no network at all. Anything that
-   is not a command goes to the agent -- if this browser can reach the bridge. */
+/* Local first, and local widely. The atlas holds every timestamp, project and
+   path in memory, so questions about counts, projects and recency are answered
+   exactly and instantly; sending them to a model would be slower, vaguer and
+   occasionally wrong. The agent is for genuine language, and it returns
+   ACTIONS, not prose to be parsed. */
 const BRIDGE = "http://127.0.0.1:18811";
-let bridgeUp = false, proxyUp = false;
+let bridgeUp = false, proxyUp = false, inFlight = false;
 
 function botSay(text, cls) {
   const d = document.createElement("div");
@@ -1239,73 +1335,6 @@ function botSay(text, cls) {
   $("#botLog").appendChild(d);
   $("#botLog").scrollTop = $("#botLog").scrollHeight;
   return d;
-}
-
-/* Query parser. Everything here is deterministic and offline: the atlas
-   already knows every project, every timestamp and every path, so asking an
-   LLM to answer "the 5 most recent realized images" would be slower and less
-   reliable than reading the data. */
-const QSTOP = new Set(("select pick get grab show find focus zoom the a an of in on to " +
-  "me my from and then also with for most recent newest latest last oldest earliest " +
-  "first image images pic pics picture pictures piece pieces photo photos shot shots " +
-  "file files thing things them it those these all some few").split(" "));
-const NUMWORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
-                  eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15,
-                  twenty: 20, thirty: 30, fifty: 50 };
-
-function projectsIn(t) {
-  const hits = [];
-  for (const p of S.projects) {
-    const n = p.name.toLowerCase();
-    const rx = new RegExp("(^|[^a-z0-9])" + n.replace(/[-_]/g, "[-_ ]") + "([^a-z0-9]|$)");
-    if (rx.test(t)) hits.push(p);
-  }
-  return hits;
-}
-
-function parseSelect(t) {
-  const projs = projectsIn(t);
-  let rest = t;
-  for (const p of projs) rest = rest.split(p.name.toLowerCase()).join(" ");
-
-  let n = null;
-  const dm = rest.match(/(^|[^0-9])(\d{1,3})([^0-9]|$)/);
-  if (dm) n = +dm[2];
-  if (n === null) {
-    for (const k in NUMWORD) {
-      if (new RegExp("(^|[^a-z])" + k + "([^a-z]|$)").test(rest)) { n = NUMWORD[k]; break; }
-    }
-  }
-  const oldest = /(oldest|earliest)/.test(rest);
-  const terms = rest.replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
-    .filter((w) => w.length > 2 && !QSTOP.has(w) && !/^\d+$/.test(w));
-
-  // Asking for a hidden project should reveal it, not return nothing.
-  if (projs.length) {
-    for (const p of projs) S.hidden.delete(p.name);
-    renderChips();
-  }
-  let pool = visibleItems();
-  if (projs.length) {
-    const names = projs.map((p) => p.name);
-    pool = pool.filter((x) => names.indexOf(x.project) >= 0);
-  }
-  for (const w of terms) pool = pool.filter((x) => x.hay.indexOf(w) >= 0);
-  pool.sort((a, b) => oldest ? a.mtime - b.mtime : b.mtime - a.mtime);
-  const total = pool.length;
-  if (n) pool = pool.slice(0, n);
-  return { ids: pool.map((x) => x.id), total: total,
-           projs: projs.map((p) => p.name), n: n, oldest: oldest, terms: terms };
-}
-
-function focusSelection() {
-  const sel = S.items.filter((x) => S.sel.has(x.id));
-  if (!sel.length) return false;
-  const x0 = Math.min(...sel.map((v) => v.x)), y0 = Math.min(...sel.map((v) => v.y));
-  const x1 = Math.max(...sel.map((v) => v.x + v.tw)), y1 = Math.max(...sel.map((v) => v.y + v.th));
-  const pad = Math.max(60, (x1 - x0) * 0.25);
-  flyTo({ x: x0 - pad, y: y0 - pad, w: (x1 - x0) + pad * 2, h: (y1 - y0) + pad * 2 }, 20, 700);
-  return true;
 }
 
 function matchProject(q) {
@@ -1320,8 +1349,111 @@ function matchProject(q) {
   return best;
 }
 
-/* "select X and focus on them" is two instructions. Splitting on and/then is
-   what makes the natural phrasing work without an LLM in the loop. */
+const QSTOP = new Set(("select pick get grab show find focus zoom the a an of in on to into " +
+  "me my from and then also with for most recent newest latest last oldest earliest " +
+  "first image images pic pics picture pictures piece pieces photo photos shot shots " +
+  "file files thing things them it those these all some few everything stuff " +
+  "open view see look at bring up display " +
+  "how many much are there is was do does did you your have has what which who " +
+  "today yesterday week month day days hour hours ago past this that about " +
+  "please can could would like want need give tell").split(" "));
+const NUMWORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+                  eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15,
+                  twenty: 20, thirty: 30, fifty: 50 };
+
+function projectsIn(t) {
+  const hits = [];
+  for (const p of S.projects) {
+    const n = p.name.toLowerCase();
+    const rx = new RegExp("(^|[^a-z0-9])" + n.replace(/[-_]/g, "[-_ ]") + "([^a-z0-9]|$)");
+    if (rx.test(t)) hits.push(p);
+  }
+  return hits;
+}
+
+/* Relative dates, because "today" and "yesterday" are how people actually ask. */
+function windowFrom(t) {
+  if (/\btoday\b/.test(t)) return { days: 1, label: "today" };
+  if (/\byesterday\b/.test(t)) return { days: 2, label: "the last two days" };
+  if (/\b(this|past|last)\s+week\b/.test(t)) return { days: 7, label: "this week" };
+  if (/\b(this|past|last)\s+month\b/.test(t)) return { days: 30, label: "this month" };
+  let m = t.match(/\b(?:last|past)\s+(\d+)\s*(?:d|days?)\b/) || t.match(/\b(\d+)\s*d\b/);
+  if (m) return { days: +m[1], label: "the last " + m[1] + " days" };
+  m = t.match(/\b(?:last|past)\s+(\d+)\s*(?:h|hours?)\b/);
+  if (m) return { days: Math.max(1, Math.round(+m[1] / 24)), label: "the last " + m[1] + "h" };
+  return null;
+}
+
+function parseSelect(t) {
+  const projs = projectsIn(t);
+  let rest = t;
+  for (const p of projs) rest = rest.split(p.name.toLowerCase()).join(" ");
+  // Strip the phrases windowFrom() already consumed, or "today" becomes a
+  // literal search term AND a date filter, which can never both match.
+  rest = rest.replace(/\b(?:last|past|this)\s+\d+\s*(?:d|days?|h|hours?)\b/g, " ")
+             .replace(/\b(?:last|past|this)\s+(?:week|month)\b/g, " ")
+             .replace(/\b(?:today|yesterday)\b/g, " ")
+             .replace(/\b\d+\s*d\b/g, " ");
+
+  let n = null;
+  const dm = rest.match(/(^|[^0-9])(\d{1,3})([^0-9]|$)/);
+  if (dm) n = +dm[2];
+  if (n === null) {
+    for (const k in NUMWORD) {
+      if (new RegExp("(^|[^a-z])" + k + "([^a-z]|$)").test(rest)) { n = NUMWORD[k]; break; }
+    }
+  }
+  if (/\bthe (newest|latest|most recent)\b/.test(t) && n === null) n = 1;
+  if (/\bthe oldest\b/.test(t) && n === null) n = 1;
+  const oldest = /(oldest|earliest)/.test(rest);
+  const win = windowFrom(t);
+  const terms = rest.replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
+    .filter((w) => w.length > 2 && !QSTOP.has(w) && !/^\d+$/.test(w));
+
+  if (projs.length) {
+    for (const p of projs) S.hidden.delete(p.name);
+    renderChips();
+  }
+  let pool = visibleItems();
+  if (win) {
+    const cut = Date.now() / 1000 - win.days * 86400;
+    pool = pool.filter((x) => x.mtime >= cut);
+  }
+  if (projs.length) {
+    const names = projs.map((p) => p.name);
+    pool = pool.filter((x) => names.indexOf(x.project) >= 0);
+  }
+  for (const w of terms) pool = pool.filter((x) => x.hay.indexOf(w) >= 0);
+  pool.sort((a, b) => oldest ? a.mtime - b.mtime : b.mtime - a.mtime);
+  const total = pool.length;
+  if (n) pool = pool.slice(0, n);
+  return { ids: pool.map((x) => x.id), total: total, projs: projs.map((p) => p.name),
+           n: n, oldest: oldest, terms: terms, win: win };
+}
+
+function focusSelection() {
+  const sel = S.items.filter((x) => S.sel.has(x.id));
+  if (!sel.length) return false;
+  const x0 = Math.min(...sel.map((v) => v.x)), y0 = Math.min(...sel.map((v) => v.y));
+  const x1 = Math.max(...sel.map((v) => v.x + v.tw)), y1 = Math.max(...sel.map((v) => v.y + v.th));
+  const pad = Math.max(60, (x1 - x0) * 0.25);
+  flyTo({ x: x0 - pad, y: y0 - pad, w: (x1 - x0) + pad * 2, h: (y1 - y0) + pad * 2 }, 20, 700);
+  return true;
+}
+
+function soloProject(p) {
+  S.projects.forEach((q) => S.hidden.add(q.name));
+  S.hidden.delete(p.name);
+  renderChips(); scheduleVis(); focusProject(p);
+}
+
+function fmtWhen(ts) {
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) +
+         " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+/* ---- the command grammar ------------------------------------------------- */
 function runCommand(raw) {
   const whole = raw.trim().toLowerCase();
   if (/\b(and|then)\b/.test(whole) && !/^find\b/.test(whole)) {
@@ -1339,43 +1471,93 @@ function runOne(raw) {
   const t = raw.trim().toLowerCase();
   if (!t) return true;
   let m;
-  if (/^(focus|zoom)\b.*\b(them|it|selection|these|those)\b/.test(t) ||
-      /^(focus|zoom)( in)?( on)?$/.test(t)) {
-    if (focusSelection()) { botSay("Focused on the selection."); }
-    else botSay("Nothing is selected to focus on.", "sys");
-    return true;
-  }
 
-  if (/^(help|\?|what can you do)/.test(t)) {
-    botSay("Try: show open-home · hide realized · all · select lumen · select all · " +
-           "enlarge · word cloud · last 7 days · find icon · fit · clear. " +
+  if (/^(help|\?|what can you do|commands)/.test(t)) {
+    botSay("I can: show/hide/solo a project · select by count, recency, project or " +
+           "text · focus · enlarge · word cloud · set the time window · search · " +
+           "count things · tell you what is here. Try “5 newest lumen and enlarge”, " +
+           "“everything from today”, “how many open-home”, “what is here”. " +
            "Press ? for the keyboard sheet.");
     return true;
   }
-  if (/^(select|pick|grab|get|show me|find me)\b/.test(t)) {
+
+  // ---- questions the page can answer exactly ----
+  if (/^(what('s| is)? (this|here|am i looking at)|describe|overview|summar)/.test(t)) {
+    const top = S.projects.slice(0, 5).map((p) => p.name + " (" + p.n + ")").join(", ");
+    const newest = S.items[0];
+    botSay(S.items.length + " pieces across " + S.projects.length + " projects, " +
+           "placed by recency — newest nearest the centre. Busiest: " + top + ". " +
+           "Most recent is “" + (newest.title || newest.project) + "” from " +
+           newest.project + ", " + ago(newest.mtime) + ".");
+    return true;
+  }
+  if (/^(what|which) projects/.test(t) || /^list projects/.test(t)) {
+    botSay(S.projects.map((p) => p.name + " " + p.n).join(" · "));
+    return true;
+  }
+  if ((m = t.match(/^how many\b(.*)$/))) {
+    const r = parseSelect("select " + m[1]);
+    const where = r.projs.length ? " in " + r.projs.join(" + ") : "";
+    const when = r.win ? " " + r.win.label : "";
+    const what = r.terms.length ? " matching “" + r.terms.join(" ") + "”" : "";
+    if (!r.projs.length && !r.terms.length && !r.win) {
+      botSay(S.items.length + " pieces across " + S.projects.length + " projects (" +
+             visibleItems().length + " visible with the current filters).");
+      return true;
+    }
+    botSay(r.total + " pieces" + what + where + when + ".");
+    return true;
+  }
+  if (/^(what('s| is)? the )?(biggest|largest|busiest)( project)?/.test(t)) {
+    const b = S.projects.slice().sort((a, c2) => c2.n - a.n)[0];
+    botSay(b.name + " is the largest at " + b.n + " pieces, last touched " + ago(b.last) + ".");
+    return true;
+  }
+  if (/^(what('s| is)? the )?(newest|latest|most recent)\b/.test(t) && !/select|open|show/.test(t)) {
+    const i = S.items[0];
+    botSay("“" + (i.title || i.project) + "” — " + i.project + ", " + fmtWhen(i.mtime) +
+           " (" + ago(i.mtime) + ").");
+    return true;
+  }
+
+  // ---- selection ----
+  if (/^(select|pick|grab|get|show me|find me|open the|view the)\b/.test(t) ||
+      /^(show|open|bring up)\b.*\b(newest|latest|oldest|recent|\d+)\b/.test(t)) {
     const r = parseSelect(t);
     if (!r.ids.length) {
       botSay("Nothing matched" +
         (r.projs.length ? " in " + r.projs.join(" or ") : "") +
+        (r.win ? " " + r.win.label : "") +
         (r.terms.length ? " for “" + r.terms.join(" ") + "”" : "") + ".", "sys");
       return true;
     }
     setSel(r.ids, false);
     const bits = [];
-    bits.push(r.n ? "the " + r.ids.length + (r.oldest ? " oldest" : " most recent") : r.ids.length + "");
+    bits.push(r.n ? "the " + r.ids.length + (r.oldest ? " oldest" : " most recent")
+                  : String(r.ids.length));
     if (r.projs.length) bits.push("from " + r.projs.join(" + "));
+    if (r.win) bits.push(r.win.label);
     if (r.terms.length) bits.push("matching “" + r.terms.join(" ") + "”");
     botSay("Selected " + bits.join(" ") +
       (r.n && r.total > r.ids.length ? " (of " + r.total + ")" : "") + ".");
+    if (/\b(open|view|enlarge)\b/.test(t)) openCloud(S.sel);
     return true;
   }
-  if ((m = t.match(/^(?:show|only|focus|go to|open)\s+(.+)$/))) {
+
+  // ---- visibility ----
+  if ((m = t.match(/^(?:hide|show) (?:everything|all)(?: )?(?:but|except)\s+(.+)$/)) ||
+      (m = t.match(/^(?:only|just|solo)\s+(.+)$/))) {
     const p = matchProject(m[1]);
     if (!p) { botSay("No project matches “" + m[1] + "”.", "sys"); return true; }
-    S.projects.forEach((q) => S.hidden.add(q.name));
-    S.hidden.delete(p.name);
-    renderChips(); scheduleVis(); focusProject(p);
+    soloProject(p);
     botSay("Showing " + p.name + " only — " + p.n + " pieces.");
+    return true;
+  }
+  if ((m = t.match(/^(?:show|focus(?: on)?|go to|open|zoom(?: in(?:to)?| to| on)?)\s+(.+)$/))) {
+    const p = matchProject(m[1].replace(/\b(the|project|cluster)\b/g, "").trim());
+    if (!p) { botSay("No project matches “" + m[1] + "”.", "sys"); return true; }
+    soloProject(p);
+    botSay("Showing " + p.name + " only — " + p.n + " pieces, " + ago(p.last) + ".");
     return true;
   }
   if ((m = t.match(/^hide\s+(.+)$/))) {
@@ -1385,23 +1567,26 @@ function runOne(raw) {
     botSay("Hid " + p.name + ".");
     return true;
   }
-  if (/^(all|show all|everything|reset)$/.test(t)) {
-    S.hidden.clear(); S.q = ""; $("#find").value = "";
+  if (/^(all|show all|everything|reset|show everything)$/.test(t)) {
+    S.hidden.clear(); S.q = ""; $("#find").value = ""; S.days = 75;
     renderChips(); scheduleVis(); flyTo(S.bounds, 60);
     botSay("Everything is back — " + S.items.length + " pieces.");
     return true;
   }
-  if (/^select all$/.test(t)) {
-    const ids = visibleItems().map((x) => x.id);
-    setSel(ids, false); botSay("Selected " + ids.length + " visible pieces.");
+
+  // ---- actions ----
+  if (/^(focus|zoom)\b.*\b(them|it|selection|these|those)\b/.test(t) ||
+      /^(focus|zoom)( in)?( on)?$/.test(t)) {
+    if (focusSelection()) botSay("Focused on the selection.");
+    else botSay("Nothing is selected to focus on.", "sys");
     return true;
   }
-  if (/^(enlarge|open|cloud|blow up)/.test(t)) {
+  if (/^(enlarge|open|cloud|blow up|expand)\b/.test(t)) {
     if (!S.sel.size) { botSay("Nothing is selected yet — try “select lumen”.", "sys"); return true; }
     openCloud(S.sel); botSay("Opened " + S.sel.size + " in the cloud.");
     return true;
   }
-  if ((m = t.match(/^word ?cloud(?:\s+(?:of|for)\s+(.+))?$/))) {
+  if ((m = t.match(/^word ?cloud(?:\s+(?:of|for|from)\s+(.+))?$/))) {
     if (m[1]) {
       const p = matchProject(m[1]);
       if (p) { wordCloud(S.items.filter((x) => x.project === p.name));
@@ -1410,12 +1595,12 @@ function runOne(raw) {
     wordCloud(); botSay("Word cloud from what is on screen.");
     return true;
   }
-  if ((m = t.match(/^(?:last|past)\s+(\d+)\s*(?:d|days?)$/)) ||
-      (m = t.match(/^(\d+)\s*d$/))) {
-    S.days = Math.max(1, +m[1]);
+  const win = windowFrom(t);
+  if (win && /^(last|past|this|everything|show)/.test(t)) {
+    S.days = win.days;
     document.querySelectorAll("#bottom .tbtn[data-d]").forEach((x) => x.classList.remove("on"));
     scheduleVis();
-    botSay("Showing the last " + S.days + " days — " + visibleItems().length + " pieces.");
+    botSay("Showing " + win.label + " — " + visibleItems().length + " pieces.");
     return true;
   }
   if ((m = t.match(/^(?:find|search|filter)\s+(.+)$/))) {
@@ -1423,36 +1608,89 @@ function runOne(raw) {
     botSay(visibleItems().length + " match “" + m[1] + "”.");
     return true;
   }
-  if (/^(fit|zoom out|overview)$/.test(t)) { flyTo(S.bounds, 60); botSay("Fitted everything."); return true; }
-  if (/^clear$/.test(t)) { setSel([], false); botSay("Selection cleared."); return true; }
-  if ((m = t.match(/^(pan|box|lasso|zoom)(?:\s+mode)?$/))) {
-    setMode(m[1] === "box" ? "marquee" : m[1]);
-    botSay("Tool: " + m[1] + ".");
+  if (/^(fit|zoom out|overview|show the whole|back)$/.test(t)) {
+    flyTo(S.bounds, 60); botSay("Fitted everything."); return true;
+  }
+  if (/^clear( everything| selection| all)?$/.test(t) || /^deselect/.test(t)) {
+    setSel([], false); botSay("Selection cleared."); return true;
+  }
+  if ((m = t.match(/^(pan|box|lasso|zoom)(?:\s+(?:mode|tool))?$/))) {
+    setMode(m[1] === "box" ? "marquee" : m[1]); botSay("Tool: " + m[1] + ".");
+    return true;
+  }
+  if (/\b(generate|make|create|draw)\b.*\b(image|picture|art|render)\b/.test(t)) {
+    botSay("I cannot generate images from here yet — the atlas indexes what already " +
+           "exists on disk. Ask Claw on /voice to generate one and it will appear " +
+           "here after the next index refresh.", "sys");
     return true;
   }
   return false;
 }
 
+/* ---- actions the agent may request --------------------------------------- */
+function applyActions(actions) {
+  let did = 0;
+  for (const a of (actions || [])) {
+    const op = (a.op || "").toLowerCase();
+    try {
+      if (op === "solo" || op === "show") {
+        const p = matchProject(a.project || "");
+        if (p) { soloProject(p); did++; }
+      } else if (op === "hide") {
+        const p = matchProject(a.project || "");
+        if (p) { S.hidden.add(p.name); renderChips(); scheduleVis(); did++; }
+      } else if (op === "all") {
+        S.hidden.clear(); S.q = ""; $("#find").value = ""; renderChips(); scheduleVis(); did++;
+      } else if (op === "select") {
+        let q = "select ";
+        if (a.n) q += a.n + " ";
+        if (a.order === "oldest") q += "oldest ";
+        if (a.project) q += a.project + " ";
+        if (a.text) q += a.text;
+        const r = parseSelect(q);
+        setSel(r.ids, false); did++;
+      } else if (op === "enlarge") { openCloud(S.sel); did++; }
+      else if (op === "focus") { focusSelection(); did++; }
+      else if (op === "wordcloud") { wordCloud(); did++; }
+      else if (op === "days") { S.days = +a.n || 75; scheduleVis(); did++; }
+      else if (op === "find") { S.q = (a.text || "").toLowerCase(); $("#find").value = a.text || ""; scheduleVis(); did++; }
+      else if (op === "fit") { flyTo(S.bounds, 60); did++; }
+      else if (op === "clear") { setSel([], false); did++; }
+    } catch (_) { /* one bad action must not kill the rest */ }
+  }
+  return did;
+}
+
+const TOOL_SPEC =
+  'Reply with ONLY a JSON object: {"say":"<one or two sentences>","actions":[...]}.\n' +
+  'Valid actions: {"op":"solo","project":"<name>"} {"op":"hide","project":"<name>"} ' +
+  '{"op":"all"} {"op":"select","project":"<name>","n":<int>,"order":"newest|oldest","text":"<term>"} ' +
+  '{"op":"enlarge"} {"op":"focus"} {"op":"wordcloud"} {"op":"days","n":<int>} ' +
+  '{"op":"find","text":"<term>"} {"op":"fit"} {"op":"clear"}.\n' +
+  'Use an empty actions array for pure questions. Never invent project names.';
+
+/* One agent turn at a time. Without this, slow replies interleaved and landed
+   under whichever question was typed last -- the single worst thing the old
+   dock did, because it looked like it answered the wrong question. */
 async function botAsk(raw) {
   if (runCommand(raw)) return;
   if (!bridgeUp && !proxyUp) {
-    botSay("The agent is not reachable right now. The Mac needs to be awake with " +
-           "the droplet tunnel and voice bridge running. Atlas commands still work — " +
-           "type “help”.", "sys");
+    botSay("The agent is not reachable right now, so I am on atlas commands only. " +
+           "Type “help” to see them.", "sys");
     return;
   }
-  const pending = botSay("thinking…", "sys");
-  // Same-origin proxy first: dash reaches the Mac over the reverse SSH
-  // forward, so this path works from any device. The direct loopback call is
-  // only a faster route when the page is already open on the Mac.
+  if (inFlight) {
+    botSay("Still working on the previous question — one at a time so answers do " +
+           "not cross.", "sys");
+    return;
+  }
+  inFlight = true;
   const url = bridgeUp ? BRIDGE + "/ask" : "/api/agent/ask";
+  const pending = botSay("thinking…", "sys");
   try {
-    const sys = "You are the assistant inside a visual atlas of Matthew's work. " +
-      "Projects on screen: " + S.projects.map((p) => p.name).join(", ") + ". " +
-      "If the user's request maps to one of these atlas commands, reply with ONLY " +
-      "that command on a single line: show <project> | hide <project> | all | " +
-      "select <project> | select all | enlarge | word cloud | last <n> days | " +
-      "find <text> | fit | clear. Otherwise answer normally in two sentences.";
+    const sys = "You are the assistant inside Matthew's visual atlas of his own work. " +
+      "It shows " + S.items.length + " images across these projects: " +
+      S.projects.map((p) => p.name + "(" + p.n + ")").join(", ") + ". " + TOOL_SPEC;
     const r = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
@@ -1462,23 +1700,30 @@ async function botAsk(raw) {
     pending.remove();
     if (!d.ok) { botSay(d.error || "the agent turn failed", "sys"); return; }
     const reply = (d.reply || "").trim();
-    // If it handed back a command, execute it and say so; otherwise show text.
-    if (reply.split("\n").length === 1 && runCommand(reply)) {
-      botSay("↳ " + reply, "sys");
+    let obj = null;
+    const jm = reply.match(/\{[\s\S]*\}/);
+    if (jm) { try { obj = JSON.parse(jm[0]); } catch (_) { obj = null; } }
+    if (obj) {
+      if (obj.say) botSay(obj.say);
+      const n = applyActions(obj.actions);
+      if (n) botSay("↳ ran " + n + " action" + (n === 1 ? "" : "s"), "sys");
     } else {
+      // Not JSON: it is still an answer, so show it rather than discarding it.
       botSay(reply);
     }
   } catch (e) {
     pending.remove();
     botSay("Could not reach the agent: " + e.message, "sys");
+  } finally {
+    inFlight = false;
   }
 }
 
-const BOT_CHIPS = ["word cloud", "select all", "enlarge", "last 7 days", "fit", "help"];
-$("#botChips").innerHTML = BOT_CHIPS.map((c) =>
-  "<button>" + esc(c) + "</button>").join("");
+const BOT_CHIPS = ["what is here", "5 newest", "everything from today", "word cloud",
+                   "how many lumen", "fit", "help"];
+$("#botChips").innerHTML = BOT_CHIPS.map((c) => "<button>" + esc(c) + "</button>").join("");
 for (const b of $("#botChips").querySelectorAll("button")) {
-  b.onclick = () => { botSay(b.textContent, "u"); botAsk(b.textContent); };
+  b.onclick = () => { botSay(b.textContent, "u"); $("#botIn").blur(); botAsk(b.textContent); };
 }
 $("#botBtn").onclick = () => {
   const p = $("#botPanel");
@@ -1492,9 +1737,6 @@ $("#botForm").onsubmit = (e) => {
   if (!v) return;
   $("#botIn").value = "";
   botSay(v, "u");
-  // Hand the keyboard back. Leaving focus in the box meant E, W and the rest
-  // typed into it instead of running, right after the moment you most want
-  // them: just after the assistant selected something.
   $("#botIn").blur();
   botAsk(v);
 };
@@ -1519,9 +1761,8 @@ $("#botForm").onsubmit = (e) => {
                      : "atlas commands only — the Mac is not reachable";
 })();
 
-botSay("Ask me to bring things up: “show open-home”, “select lumen”, “word cloud”, " +
-       "“last 7 days”. Press ? for every shortcut.", "sys");
-
+botSay("Ask me anything about what is here: “what is here”, “5 newest lumen”, " +
+       "“everything from today”, “how many open-home”, “word cloud”. Press ? for shortcuts.", "sys");
 
 /* ---------- boot ----------------------------------------------------------- */
 fetch("/api/atlas", { credentials: "same-origin" })
