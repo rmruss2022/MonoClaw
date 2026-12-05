@@ -65,7 +65,7 @@
 <div class="hud" id="rank"></div>
 <div class="hud" id="legend">
   <div><b>Distance from centre</b> — how long ago you last touched it</div>
-  <div><b>Stacked blocks</b> — one per commit, thickness = files changed</div>
+  <div><b>Floors</b> — one per commit, thickness = files changed; they light on impact</div>
   <div><b>Arcs</b> — projects changed together in one commit</div>
   <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries</div>
 </div>
@@ -118,6 +118,58 @@ const ringsFor = (h) => [1, 6, 24, 72].filter(r => r <= h);
 function radiusFor(ageH, windowH) {
   const t = Math.log1p(Math.max(0, ageH)) / Math.log1p(Math.max(1, windowH));
   return R_MIN + Math.min(1, t) * (R_MAX - R_MIN);
+}
+
+
+/* ---- facade texture ------------------------------------------------- */
+/* A canvas window grid used as emissiveMap. Lit cells glow and bloom; dark
+   cells read as unoccupied floors, which is what makes it a building rather
+   than a glowing slab. */
+const _texCache = new Map();
+function windowTexture(seed, cols, rows) {
+  const k = seed + ":" + cols + "x" + rows;
+  if (_texCache.has(k)) return _texCache.get(k);
+  const S = 4;                                  // px per window cell
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(8, cols * S * 2);
+  cv.height = Math.max(8, rows * S * 2);
+  const g = cv.getContext("2d");
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, cv.width, cv.height);
+  let r = (seed >>> 0) || 1;
+  const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (rnd() < 0.42) continue;               // unlit floor
+      const v = 130 + Math.floor(rnd() * 125);
+      g.fillStyle = "rgb(" + v + "," + v + "," + v + ")";
+      g.fillRect(x * S * 2 + S * 0.5, y * S * 2 + S * 0.5, S, S * 1.2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.NearestFilter;
+  _texCache.set(k, tex);
+  return tex;
+}
+
+function hashName(nm) {
+  let h = 2166136261;
+  for (let i = 0; i < nm.length; i++) { h ^= nm.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/* Four silhouettes. Which one a project gets is fixed by its name, so the
+   skyline is stable between loads. */
+function profileFor(h, floors) {
+  const kind = h % 4;
+  return (k) => {
+    const t = floors <= 1 ? 0 : k / (floors - 1);
+    if (kind === 0) return 1;                                  // slab
+    if (kind === 1) return 1 - t * 0.42;                       // tapered
+    if (kind === 2) return k < floors * 0.45 ? 1.16 : 0.8;     // podium + shaft
+    return 1 - Math.floor(t * 3) * 0.16;                       // stepped setbacks
+  };
 }
 
 const PALETTE = [0x22d3ee, 0x34d399, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
@@ -207,26 +259,65 @@ function buildCity(data) {
     const segs = [];
     let y = 0;
     const list = commits.length ? commits : [{ files: 1, when: p.last }];
+    const hsh = hashName(p.name);
+    const prof = profileFor(hsh, list.length);
+    const depth = w * (0.70 + ((hsh >> 5) % 5) * 0.12);   // not square: reads as architecture
+
     list.forEach((c, k) => {
       const h = 1.0 + Math.min(4.6, (c.files || 1) * 0.42);
+      const sc = prof(k);
+      const rows = Math.max(2, Math.round(h * 2.4));
+      const cols = Math.max(2, Math.round(w * sc * 2.6));
+      const tex = windowTexture((hsh + k * 7919) >>> 0, cols, rows);
       const mat = new THREE.MeshStandardMaterial({
-        color: color.clone().multiplyScalar(0.34),
-        emissive: color, emissiveIntensity: 0.5 + (k / list.length) * 0.5,
-        metalness: 0.25, roughness: 0.55
+        color: 0x080c14,                       // dark facade, lit only by its windows
+        emissive: color,
+        emissiveMap: tex,
+        emissiveIntensity: 0.0,                // raised by the lighting wave below
+        metalness: 0.4, roughness: 0.6
       });
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w * sc, h, depth * sc), mat);
       m.position.y = y + h / 2;
       m.scale.set(0.001, 0.001, 0.001);
       group.add(m);
-      segs.push({ mesh: m, mat, targetY: y + h / 2, h, delay: 0.25 + k * 0.1 + i * 0.05 });
+      // idx drives the lighting wave travelling up the building after a commit
+      segs.push({ mesh: m, mat, targetY: y + h / 2, h, idx: k,
+                  delay: 0.25 + k * 0.1 + i * 0.05,
+                  lit: 0, target: 0.45 + ((hsh >> (k % 7)) & 3) * 0.14 });
       y += h + 0.16;
     });
 
+    // A crown on roughly half the buildings so the skyline has a silhouette.
+    let spire = null, spireH = 0;
+    if (hsh % 2 === 0 && list.length > 1) {
+      spireH = 2.2 + (hsh % 3);
+      spire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, w * 0.1, spireH, 6),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 })
+      );
+      spire.visible = false;
+      group.add(spire);
+    }
+
+    // Glow pooled on the ground instead of a cylinder around the tower: a
+    // full-height cylinder reads as glass casing and flattens the facade.
     const halo = new THREE.Mesh(
-      new THREE.CylinderGeometry(w * 0.75, w * 0.75, 1, 14),
+      new THREE.CircleGeometry(w * 1.5, 28),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, depthWrite: false })
     );
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.02;
     group.add(halo);
+
+    // Cornice: a thin overhanging slab so the roofline is a deliberate edge.
+    const topSc = prof(list.length - 1);
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(w * topSc * 1.07, 0.13, depth * topSc * 1.07),
+      new THREE.MeshStandardMaterial({ color: 0x0c1119, emissive: color,
+        emissiveIntensity: 0.22, metalness: 0.55, roughness: 0.4 })
+    );
+    cap.visible = false;
+    group.add(cap);
 
     const el = document.createElement("div");
     el.className = "label";
@@ -234,10 +325,13 @@ function buildCity(data) {
     document.body.appendChild(el);
     labels.push(el);
 
-    towers.push({ group, segs, halo, data: p, color, w, top: y, pulse: 0, ageH });
+    towers.push({ group, segs, halo, cap, spire, spireH, data: p, color, w, top: y, pulse: 0, wave: 0, ageH });
   });
 
   addArcs(data);
+  // Debug handle: lets a headless check drive the lighting wave without
+  // waiting for a real commit to land.
+  window.__city = { towers };
 }
 
 /* Commits that touched more than one project are the genuinely non-obvious
@@ -358,13 +452,30 @@ function tick(dt) {
       const e = 1 - Math.pow(1 - k, 3);
       s.mesh.scale.set(e || 0.001, e || 0.001, e || 0.001);
       s.mesh.position.y = s.targetY * e;
-      s.mat.emissiveIntensity = 0.55 + t.pulse * 1.6;
+
+      /* Lighting from the inside. A commit strike sets t.wave = 1, which falls
+         as it climbs, so floors light bottom-to-top like someone walking up
+         turning lights on, then settle back to the building's baseline. */
+      const waveFront = (1 - t.wave) * (t.segs.length + 2);
+      const hit = t.wave > 0 && s.idx <= waveFront && s.idx > waveFront - 2.5;
+      const want = hit ? 1.5 : s.target;
+      s.lit += (want - s.lit) * Math.min(1, dt * (hit ? 9 : 1.6));
+      // Slow per-floor flicker so no building ever looks frozen.
+      const flick = 1 + Math.sin(clock * (0.5 + (s.idx % 5) * 0.21) + s.idx * 2.1) * 0.1;
+      s.mat.emissiveIntensity = s.lit * flick * e;
+
       if (e > 0.5) top = Math.max(top, s.targetY + s.h / 2);
     }
-    t.curTop = top;
-    t.halo.scale.y = Math.max(0.001, top);
-    t.halo.position.y = top / 2;
-    t.halo.material.opacity = 0.08 + t.pulse * 0.3;
+    t.wave = Math.max(0, t.wave - dt * 0.7);
+    if (t.spire) {
+      t.spire.visible = top > 0.5;
+      t.spire.material.opacity = 0.45 + t.pulse * 0.45;
+    }
+    t.curTop = top + (t.spire && t.spire.visible ? t.spireH : 0);
+    t.halo.scale.setScalar(0.6 + t.pulse * 0.5);
+    t.halo.material.opacity = 0.07 + t.pulse * 0.35;
+    if (top > 0.5) { t.cap.visible = true; t.cap.position.y = top + 0.065; }
+    if (t.spire) t.spire.position.y = top + 0.19 + t.spireH * 0.5;
   }
 
   for (const s of strikes) {
@@ -373,7 +484,7 @@ function tick(dt) {
     tmp.set(s.tower.group.position.x, s.tower.curTop || 1, s.tower.group.position.z);
     s.mesh.position.lerpVectors(s.from, tmp, s.t * s.t);
     s.mat.opacity = s.t < 0.1 ? s.t * 10 : 1 - Math.pow(s.t, 6);
-    if (s.t >= 1) { s.done = true; s.tower.pulse = 1; root.remove(s.mesh); }
+    if (s.t >= 1) { s.done = true; s.tower.pulse = 1; s.tower.wave = 1; root.remove(s.mesh); }
   }
 
   for (const m of arcs) m.material.opacity = 0.16 + Math.sin(clock * 1.1) * 0.07;
