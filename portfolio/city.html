@@ -131,6 +131,7 @@
   <div><b>Height</b> — how much landed (commits × files); floors light on impact</div>
   <div><b>Arcs</b> — projects changed together in one commit</div>
   <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries, lit as the grid pulses</div>
+  <div><b>Sky</b> — <span id="tod">—</span>, following your clock</div>
   <div><b>Shape</b> — Empire State · Chrysler · One World Trade · Brooklyn Tower · 40 Wall Street · 111 West 57th</div>
 </div>
 <div class="hud" id="feed">
@@ -173,7 +174,8 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.8, 0.24);
 composer.addPass(bloom);
 
-scene.add(new THREE.AmbientLight(0x244a4a, 1.6));
+const amb = new THREE.AmbientLight(0x244a4a, 1.6);
+scene.add(amb);
 const key = new THREE.DirectionalLight(0xbcd8ff, 0.7);
 key.position.set(-26, 34, -22);        // from the moon, so highlights agree
 scene.add(key);
@@ -185,6 +187,11 @@ let envMotes = null;
 const root = new THREE.Group();
 scene.add(root);
 buildEnvironment();
+applySky();
+window.__applySky = applySky;
+window.__skyPal = skyPalette;
+window.__skyDiag = () => ({ mat: !!skyMat, stars: !!starPts, moon: !!moonGrp, now: SKY && SKY.name });
+setInterval(applySky, 120000);   // the sky follows the clock
 
 /* Distance from the centre IS elapsed time. Log scale, because the gap between
    "10 minutes ago" and "an hour ago" matters far more than the gap between
@@ -425,7 +432,7 @@ function buildEnvironment() {
   // Sky. A dome rather than a flat clear colour, so the horizon can carry the
   // sodium-orange glow a real city throws onto the underside of the night.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(300, 32, 20),
+    new THREE.SphereGeometry(900, 32, 20),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
       uniforms: {
@@ -446,6 +453,7 @@ function buildEnvironment() {
     })
   );
   env.add(sky);
+  skyMat = sky.material;
 
   // Stars. Thin out near the horizon, where a real city's light dome eats them.
   const N = 900, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
@@ -463,28 +471,35 @@ function buildEnvironment() {
   const sg = new THREE.BufferGeometry();
   sg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   sg.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  env.add(new THREE.Points(sg, new THREE.PointsMaterial({
+  starPts = new THREE.Points(sg, new THREE.PointsMaterial({
     size: 1.25, sizeAttenuation: false, vertexColors: true,
     transparent: true, opacity: 0.9, fog: false
-  })));
+  }));
+  env.add(starPts);
 
   // Moon, with a soft halo. One warm-cool anchor keeps the palette from going
   // uniformly cyan.
+  moonGrp = new THREE.Group();
   const moon = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false }));
+    new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false, transparent: true }));
   moon.position.set(-150, 112, -186);
-  env.add(moon);
+  moonGrp.add(moon);
+  env.add(moonGrp);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
     map: radialTexture(0xaecbff), transparent: true, opacity: 0.3,
     depthWrite: false, fog: false, blending: THREE.AdditiveBlending
   }));
   halo.scale.set(54, 54, 1); halo.position.copy(moon.position);
-  env.add(halo);
+  moonGrp.add(halo);
 
   // Ground: an asphalt plane with a street grid baked in. The grid is what
   // gives the towers a sense of scale -- without it they float.
+  /* 420 units put the vignette's fade-out at ~206, close enough for the
+     exact-fit camera to see over: the meadow visibly ended. At 1400 the fade
+     finishes at ~690, far past anything the fog lets through, so there is no
+     edge to find from any angle. */
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2),
     (function () {
       const mt = meadowTexture();
       return new THREE.MeshStandardMaterial({
@@ -885,6 +900,98 @@ function updateCamera(dt) {
     CAM.auto = false; CAM.idle = 0;
   }, { passive: false });
 })();
+
+
+/* ---- time of day ------------------------------------------------------- */
+/* Keyed to the local clock. Horizon, zenith, fog and both lights move
+   together: a warm horizon under a cool key reads as a mistake, not a sunset. */
+function skyPalette(now) {
+  const h = now.getHours() + now.getMinutes() / 60;
+  const stops = [
+    { at: 0,    name: "night",    top: 0x03050b, mid: 0x0a1424, hor: 0x16283f, glow: 0x24354a,
+      fog: 0x08161c, key: 0xbcd8ff, keyI: 0.70, bounce: 0x6effb4, bounceI: 0.26,
+      amb: 0x244a4a, ambI: 1.60, star: 1.0 },
+    { at: 5.5,  name: "dawn",     top: 0x0b1430, mid: 0x26355c, hor: 0xc07a5e, glow: 0x6a4040,
+      fogD: 0.0050,
+      fog: 0x22293a, key: 0xffd0a8, keyI: 0.86, bounce: 0x8fd0ff, bounceI: 0.28,
+      amb: 0x2f3c52, ambI: 1.66, star: 0.35 },
+    { at: 8,    name: "morning",  top: 0x22497c, mid: 0x3d6ba4, hor: 0x8fb8d8, glow: 0x44627e,
+      fogD: 0.0040,
+      fog: 0x24384a, key: 0xeef2ff, keyI: 0.92, bounce: 0x8fd8b4, bounceI: 0.28,
+      amb: 0x3c5569, ambI: 1.75, star: 0.0 },
+    { at: 13,   name: "midday",   top: 0x1a4e8c, mid: 0x3f79b8, hor: 0xa8cce6, glow: 0x4e7390,
+      fogD: 0.0034,
+      fog: 0x2a4257, key: 0xf4f8ff, keyI: 1.00, bounce: 0x94e0ba, bounceI: 0.30,
+      amb: 0x44607a, ambI: 1.85, star: 0.0 },
+    { at: 17.5, name: "golden",   top: 0x18315c, mid: 0x6b4f7e, hor: 0xe08043, glow: 0x8f4a30,
+      fogD: 0.0044,
+      fog: 0x3a2c38, key: 0xffc98a, keyI: 0.98, bounce: 0xffab6e, bounceI: 0.32,
+      amb: 0x42394c, ambI: 1.70, star: 0.0 },
+    { at: 19.3, name: "sunset",   top: 0x0f0b26, mid: 0x44214a, hor: 0xe8603f, glow: 0xa83838,
+      fogD: 0.0050,
+      fog: 0x2e1f31, key: 0xffa070, keyI: 0.88, bounce: 0xff8a60, bounceI: 0.30,
+      amb: 0x35293f, ambI: 1.62, star: 0.3 },
+    { at: 20.8, name: "dusk",     top: 0x06091a, mid: 0x161a38, hor: 0x3d2a4a, glow: 0x3a2a3e,
+      fog: 0x161a2c, key: 0xaec4ff, keyI: 0.72, bounce: 0x7fe0b4, bounceI: 0.26,
+      amb: 0x2a3650, ambI: 1.60, star: 0.75 },
+    { at: 22.5, name: "night",    top: 0x03050b, mid: 0x0a1424, hor: 0x16283f, glow: 0x24354a,
+      fog: 0x08161c, key: 0xbcd8ff, keyI: 0.70, bounce: 0x6effb4, bounceI: 0.26,
+      amb: 0x244a4a, ambI: 1.60, star: 1.0 },
+    { at: 24,   name: "night",    top: 0x03050b, mid: 0x0a1424, hor: 0x16283f, glow: 0x24354a,
+      fog: 0x08161c, key: 0xbcd8ff, keyI: 0.70, bounce: 0x6effb4, bounceI: 0.26,
+      amb: 0x244a4a, ambI: 1.60, star: 1.0 }
+  ];
+  let a = stops[0], b = stops[stops.length - 1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (h >= stops[i].at && h <= stops[i + 1].at) { a = stops[i]; b = stops[i + 1]; break; }
+  }
+  const t = b.at === a.at ? 0 : (h - a.at) / (b.at - a.at);
+  const mixC = (x, y) => new THREE.Color(x).lerp(new THREE.Color(y), t);
+  const mixN = (x, y) => x + (y - x) * t;
+  return {
+    name: t < 0.5 ? a.name : b.name,
+    top: mixC(a.top, b.top), mid: mixC(a.mid, b.mid),
+    hor: mixC(a.hor, b.hor), glow: mixC(a.glow, b.glow),
+    fog: mixC(a.fog, b.fog),
+    fogD: mixN(a.fogD || 0.0062, b.fogD || 0.0062),
+    key: mixC(a.key, b.key), keyI: mixN(a.keyI, b.keyI),
+    bounce: mixC(a.bounce, b.bounce), bounceI: mixN(a.bounceI, b.bounceI),
+    amb: mixC(a.amb, b.amb), ambI: mixN(a.ambI, b.ambI),
+    star: mixN(a.star, b.star), hour: h
+  };
+}
+
+var SKY, skyMat, starPts, moonGrp;   // no initialisers: see note above
+
+function applySky(whenHour) {
+  const now = new Date();
+  if (typeof whenHour === "number") {        // test hook
+    now.setHours(Math.floor(whenHour), Math.round((whenHour % 1) * 60), 0, 0);
+  }
+  const p = skyPalette(now);
+  SKY = p;
+  const el = document.getElementById("tod");
+  if (el) el.textContent = p.name;
+  if (!skyMat) return;
+  skyMat.uniforms.cTop.value.copy(p.top);
+  skyMat.uniforms.cMid.value.copy(p.mid);
+  skyMat.uniforms.cHor.value.copy(p.hor);
+  skyMat.uniforms.cGlow.value.copy(p.glow);
+  scene.fog.color.copy(p.fog);
+  scene.fog.density = p.fogD;
+  key.color.copy(p.key); key.intensity = p.keyI;
+  bounce.color.copy(p.bounce); bounce.intensity = p.bounceI;
+  amb.color.copy(p.amb); amb.intensity = p.ambI;
+  if (starPts) starPts.material.opacity = 0.9 * p.star;
+  if (moonGrp) {
+    // The moon fades out with the stars; by day the same anchor carries a sun.
+    moonGrp.visible = p.star > 0.05;
+    moonGrp.children.forEach((o) => {
+      if (o.material) o.material.opacity = (o.isSprite ? 0.3 : 1) * Math.min(1, p.star + 0.15);
+      if (o.material) o.material.transparent = true;
+    });
+  }
+}
 
 const PALETTE = [0x22d3ee, 0x34d399, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
 let towers = [], strikes = [], labels = [], ringLabels = [], arcs = [];

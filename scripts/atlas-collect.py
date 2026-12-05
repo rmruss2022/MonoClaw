@@ -160,6 +160,7 @@ def main():
     ap.add_argument("--per-project", type=int, default=90)
     ap.add_argument("--large-newest", type=int, default=260)
     ap.add_argument("--thumb", type=int, default=420)
+    ap.add_argument("--micro", type=int, default=168)
     ap.add_argument("--large", type=int, default=1500)
     a = ap.parse_args()
 
@@ -200,6 +201,7 @@ def main():
 
     os.makedirs(os.path.join(a.out, "t"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "l"), exist_ok=True)
+    os.makedirs(os.path.join(a.out, "s"), exist_ok=True)
 
     per = {}
     items, kept = [], 0
@@ -218,6 +220,7 @@ def main():
         seen.add(digest)
 
         iid = a.side[0] + "_" + digest
+        sp = os.path.join(a.out, "s", iid + ".webp")
         tp = os.path.join(a.out, "t", iid + ".webp")
         lp = os.path.join(a.out, "l", iid + ".webp")
         want_large = kept < a.large_newest
@@ -236,11 +239,19 @@ def main():
                         lg.convert("RGB").save(lp, "WEBP", quality=80, method=4)
                     im.thumbnail((a.thumb, a.thumb), Image.Resampling.LANCZOS)
                     im.convert("RGB").save(tp, "WEBP", quality=74, method=4)
+                    mi = im.copy()
+                    mi.thumbnail((a.micro, a.micro), Image.Resampling.LANCZOS)
+                    mi.convert("RGB").save(sp, "WEBP", quality=70, method=4)
             else:
                 with Image.open(fp) as im:
                     w, h = im.size
                     tone = avg_tone(im)
                     cf, sat, lum = colour_stats(im)
+                if not os.path.exists(sp):
+                    with Image.open(tp) as ti:
+                        mi = ti.copy()
+                        mi.thumbnail((a.micro, a.micro), Image.Resampling.LANCZOS)
+                        mi.convert("RGB").save(sp, "WEBP", quality=70, method=4)
                 if want_large and not os.path.exists(lp):
                     with Image.open(fp) as im:
                         im = ImageOps.exif_transpose(im)

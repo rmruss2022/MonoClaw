@@ -1976,7 +1976,7 @@ form.add button{padding:11px;border:0;border-radius:9px;background:#6d28d9;color
 <form class="add" id="addForm">
   <input id="t" placeholder="What needs to happen?" required>
   <div class="row2">
-    <select id="proj"></select>
+    <div style="display:flex;gap:6px"><select id="proj" style="flex:1"></select><button type="button" id="newProjBtn" title="New project" style="flex:0 0 auto;padding:0 12px;background:#f4f0ff;color:#6d28d9;border:1px solid #e3e3ec">+ New</button></div>
     <select id="bucket"></select>
   </div>
   <input id="people" placeholder="People, comma separated (e.g. dana, sam)">
@@ -2022,8 +2022,24 @@ document.getElementById('addForm').onsubmit=function(e){e.preventDefault();
   .then(function(){document.getElementById('t').value='';document.getElementById('people').value=''});
 };
 document.querySelectorAll('input[name=v]').forEach(function(r){r.onchange=draw});
+function fillProjects(projects, selected){
+  var el=document.getElementById('proj');
+  el.innerHTML=projects.map(function(p){return '<option>'+esc(p)+'</option>'}).join('');
+  if(selected){el.value=selected;}
+}
+document.getElementById('newProjBtn').onclick=function(){
+  var name=prompt('New project name');
+  if(!name) return;
+  name=name.trim().toLowerCase().replace(/\\s+/g,'-');
+  if(!name) return;
+  fetch('/api/shared/project/add',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:name})})
+  .then(function(r){ if(r.status===401){alert('This dashboard is locked. Unlock with your key to add a project.');throw new Error('locked');} return r.json(); })
+  .then(function(d){ fillProjects(d.projects||[], name); load(d); })
+  .catch(function(e){ if(e.message!=='locked') alert('Could not add project.'); });
+};
 fetch('/api/shared').then(function(r){return r.json()}).then(function(d){
-  document.getElementById('proj').innerHTML=d.projects.map(function(p){return '<option>'+p+'</option>'}).join('');
+  fillProjects(d.projects||[]);
   document.getElementById('bucket').innerHTML=d.buckets.map(function(b){return '<option>'+b+'</option>'}).join('');
   load(d);
 });
@@ -3003,6 +3019,14 @@ class H(BaseHTTPRequestHandler):
             except OSError:
                 self.send_response(404); self.end_headers()
                 self.wfile.write(b'not found')
+        elif p == '/studio':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'studio.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
         elif p == '/atlas':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -3014,7 +3038,7 @@ class H(BaseHTTPRequestHandler):
         elif p.startswith('/atlas/img/'):
             # /atlas/img/<t|l>/<id>.webp
             parts = p.split('/')
-            ok = (len(parts) == 5 and parts[3] in ('t', 'l')
+            ok = (len(parts) == 5 and parts[3] in ('t', 'l', 's')
                   and parts[4].endswith('.webp'))
             m = _ATLAS_ID.match(parts[4][:-5]) if ok else None
             # Unlike todos, these are private work images and screenshots, so
@@ -3033,7 +3057,7 @@ class H(BaseHTTPRequestHandler):
                 # Large renders are only built for the newest few hundred;
                 # falling back to the thumbnail beats a broken image.
                 try:
-                    with open(fp.replace('/l/', '/t/'), 'rb') as f:
+                    with open(fp.replace('/l/', '/t/').replace('/s/', '/t/'), 'rb') as f:
                         body = f.read()
                 except OSError:
                     self.send_response(404); self.end_headers()
