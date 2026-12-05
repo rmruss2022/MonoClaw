@@ -81,8 +81,28 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   color:#55617a;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
 #nav a:hover{color:#2fd4e8;border-color:#2fd4e8}
 
-#rail{left:22px;top:104px;bottom:132px;width:252px;display:flex;flex-direction:column;
-  gap:7px}
+/* An actual panel. Sitting fully transparent over a field of images made the
+   project names compete with whatever happened to be behind them. */
+#rail{left:22px;top:104px;bottom:132px;width:262px;display:flex;flex-direction:column;
+  gap:7px;background:rgba(7,11,18,.93);border:1px solid var(--line);border-radius:14px;
+  padding:12px 10px 10px;backdrop-filter:blur(20px);
+  box-shadow:0 20px 50px -24px rgba(0,0,0,.9);transition:width .22s ease,padding .22s ease}
+#rail.in{width:54px;padding:12px 7px 10px}
+#rail.in #find,#rail.in #railhead,#rail.in #railNote,
+#rail.in .chip .nm,#rail.in .chip .ct,#rail.in .chip .go,#rail.in .chip .ag{display:none}
+#rail.in{padding-top:34px}          /* clear the toggle */
+#rail.in .chip .dot{width:11px;height:11px}
+#rail.in .chip{justify-content:center;padding:7px 4px}
+#rail.in #chips{gap:6px}
+#railToggle{position:absolute;right:-11px;top:14px;width:22px;height:22px;border-radius:50%;
+  background:#111826;border:1px solid var(--line);color:var(--dim);cursor:pointer;
+  font-size:11px;line-height:1;padding:0;display:flex;align-items:center;
+  justify-content:center;z-index:2}
+#railToggle:hover{color:#2fd4e8;border-color:#2fd4e8}
+.chip .ag{font-size:9.5px;color:#4a5570;font-variant-numeric:tabular-nums;flex:0 0 auto;
+  min-width:30px;text-align:right}
+#railNote{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#3d4659;
+  font-weight:700;margin:-2px 0 2px}
 #railhead{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:1.6px;
   color:var(--dim);text-transform:uppercase;font-weight:700}
 #railhead button{margin-left:auto;background:none;border:1px solid var(--line);
@@ -439,7 +459,9 @@ body.cloudHalf #cloudFoot{right:0;left:auto;width:54vw}
 </div>
 
 <div class="hud" id="rail">
+  <button id="railToggle" title="Collapse the sidebar">«</button>
   <input id="find" placeholder="Search images and ideas…" autocomplete="off" spellcheck="false"/>
+  <div id="railNote">most recently added to</div>
   <div id="railhead"><span>Projects</span><button id="brec3" title="3 most recently worked on">3</button><button id="brec5" title="5 most recently worked on">5</button><button id="brec10" title="10 most recently worked on">10</button><button id="ball">all</button><button id="bnone">none</button></div>
   <div id="chips"></div>
 </div>
@@ -595,7 +617,8 @@ function zoomAt(px, py, factor) {
 function flyTo(b, pad, dur) {
   pad = pad || 120; dur = dur === undefined ? 620 : dur;
   const W = innerWidth, H = innerHeight;
-  const railL = innerWidth > 1000 ? 290 : 20;
+  const railCollapsed = $("#rail") && $("#rail").classList.contains("in");
+  const railL = innerWidth > 1000 ? (railCollapsed ? 96 : 300) : 20;
   const availW = W - railL - 60, availH = H - 150;
   const k2 = Math.max(0.035, Math.min(2.6,
     Math.min(availW / (b.w + pad * 2), availH / (b.h + pad * 2))));
@@ -1582,13 +1605,19 @@ for (const b of document.querySelectorAll("#bottom .tbtn[data-d]")) {
 
 function renderChips() {
   const c = $("#chips"); c.innerHTML = "";
-  for (const p of S.projects) {
+  // Ranked by most recently added to. S.projects is already built that way,
+  // but stating it here means the sidebar cannot silently drift if that
+  // changes.
+  const ordered = S.projects.slice().sort((a, b) => b.last - a.last);
+  for (const p of ordered) {
     const d = document.createElement("div");
     const off = S.hidden.has(p.name);
     d.className = "chip" + (off ? " out" : "");
     d.style.setProperty("--c", p.color);
+    d.title = p.name + " · " + p.n + " pieces · last added " + ago(p.last);
     d.innerHTML = '<span class="dot" style="background:' + p.color + '"></span>' +
       '<span class="nm">' + esc(p.name) + '</span>' +
+      '<span class="ag">' + ago(p.last) + '</span>' +
       '<span class="ct">' + p.n + '</span><span class="go">→</span>';
     d.onclick = (e) => {
       if (e.target.classList.contains("go")) {
@@ -2952,6 +2981,22 @@ $("#cloudHalf").onclick = () => {
   }
   CL.px = 0; CL.py = 0;
 };
+
+
+/* ---------- sidebar collapse --------------------------------------------- */
+const RAIL_KEY = "atlasRailIn";
+function setRail(inState) {
+  const r = $("#rail");
+  r.classList.toggle("in", inState);
+  $("#railToggle").textContent = inState ? "»" : "«";
+  $("#railToggle").title = inState ? "Expand the sidebar" : "Collapse the sidebar";
+  try { localStorage.setItem(RAIL_KEY, inState ? "1" : "0"); } catch (_) {}
+  // The camera frames against the rail width, so a collapse should widen the
+  // usable canvas rather than just hiding text.
+  setTimeout(scheduleVis, 240);
+}
+$("#railToggle").onclick = () => setRail(!$("#rail").classList.contains("in"));
+try { if (localStorage.getItem(RAIL_KEY) === "1") setRail(true); } catch (_) {}
 
 /* ---------- boot ----------------------------------------------------------- */
 fetch("/api/atlas", { credentials: "same-origin" })
