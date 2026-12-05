@@ -159,7 +159,7 @@ const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 50
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.8, 0.22);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.8, 0.24);
 composer.addPass(bloom);
 
 scene.add(new THREE.AmbientLight(0x244a4a, 1.6));
@@ -464,10 +464,10 @@ function buildEnvironment() {
   moon.position.set(-150, 112, -186);
   env.add(moon);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: radialTexture(0xaecbff), transparent: true, opacity: 0.4,
+    map: radialTexture(0xaecbff), transparent: true, opacity: 0.3,
     depthWrite: false, fog: false, blending: THREE.AdditiveBlending
   }));
-  halo.scale.set(70, 70, 1); halo.position.copy(moon.position);
+  halo.scale.set(54, 54, 1); halo.position.copy(moon.position);
   env.add(halo);
 
   // Ground: an asphalt plane with a street grid baked in. The grid is what
@@ -487,8 +487,8 @@ function buildEnvironment() {
     })()
   );
   ground.position.y = -0.02;
-  ground.material.map.wrapS = ground.material.map.wrapT = THREE.RepeatWrapping;
-  ground.material.map.repeat.set(1.6, 1.6);
+  ground.material.map.wrapS = ground.material.map.wrapT = THREE.ClampToEdgeWrapping;
+  ground.material.map.repeat.set(1, 1);
   env.add(ground);
 
   const motes = buildMeadowGeometry(env, rnd);
@@ -500,12 +500,14 @@ function buildEnvironment() {
   const bm = new THREE.MeshStandardMaterial({ color: 0x04070d, roughness: 1,
     metalness: 0, emissiveIntensity: 0 });
   bm.emissive = new THREE.Color(0x0a1526);
-  bm.emissiveIntensity = 0.1;
+  bm.emissiveIntensity = 0.07;  // a hint of depth, not a light source
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const inst = new THREE.InstancedMesh(unit, bm, 340);
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion();
   for (let i = 0; i < 340; i++) {
-    const a = rnd() * Math.PI * 2;
+    // Stratified azimuth: pure random clumps, and a clump of glowing boxes on
+    // one bearing is exactly the "foggy on that side" artefact.
+    const a = ((i + rnd()) / 340) * Math.PI * 2;
     const rad = 115 + rnd() * 165;
     const hh = 1.4 + Math.pow(rnd(), 2.6) * 12;
     const ww = 2.4 + rnd() * 6;
@@ -520,7 +522,7 @@ function buildEnvironment() {
   // Window specks on the far skyline, as points rather than textures.
   const M = 1400, fp = new Float32Array(M * 3);
   for (let i = 0; i < M; i++) {
-    const a = rnd() * Math.PI * 2, rad = 115 + rnd() * 165;
+    const a = ((i + rnd()) / M) * Math.PI * 2, rad = 115 + rnd() * 165;
     fp[i * 3] = Math.cos(a) * rad + (rnd() - 0.5) * 3;
     fp[i * 3 + 1] = 0.4 + Math.pow(rnd(), 2.6) * 10;
     fp[i * 3 + 2] = Math.sin(a) * rad + (rnd() - 0.5) * 3;
@@ -1179,7 +1181,11 @@ function buildCity(data) {
   feedSet(data.commits);
   // Debug handle: lets a headless check drive the lighting wave without
   // waiting for a real commit to land.
+  // Debug handles: the camera is module-scoped, and being able to pin the
+  // azimuth is what made the one-sided haze measurable instead of a
+  // matter of opinion.
   window.__city = { towers };
+  window.__cityCam = CAM;
 }
 
 /* Commits that touched more than one project are the genuinely non-obvious
