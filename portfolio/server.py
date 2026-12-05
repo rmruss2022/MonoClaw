@@ -2966,6 +2966,38 @@ class H(BaseHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({'error': str(e)}).encode())
+        elif p == '/api/agent/genstatus':
+            if not _authorised(self):
+                return _deny(self)
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            jid = (qs.get('id') or [''])[0]
+            try:
+                req = urllib.request.Request(
+                    AGENT_BRIDGE + '/genstatus?id=' + urllib.parse.quote(jid))
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    self._send(r.read(), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'state': 'error', 'error': type(e).__name__}),
+                           'application/json; charset=utf-8')
+        elif p == '/api/agent/genfile':
+            if not _authorised(self):
+                return _deny(self)
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            name = os.path.basename((qs.get('name') or [''])[0])
+            try:
+                req = urllib.request.Request(
+                    AGENT_BRIDGE + '/genfile?name=' + urllib.parse.quote(name))
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    body = r.read()
+                    ctype = r.headers.get('Content-Type', 'image/png')
+                self.send_response(200)
+                self.send_header('Content-Type', ctype)
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('Cache-Control', 'private, max-age=86400')
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception:
+                self.send_response(404); self.end_headers(); self.wfile.write(b'not found')
         elif p == '/api/agent/health':
             if not _authorised(self):
                 return _deny(self)
@@ -3166,6 +3198,25 @@ class H(BaseHTTPRequestHandler):
         # token, and blank the daily-report config.
         if not _authorised(self):
             return _deny(self)
+        if p == '/api/agent/gen':
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                body = json.loads(self.rfile.read(n).decode('utf-8', 'replace')) if n else {}
+            except Exception:
+                body = {}
+            try:
+                # Image generation is asynchronous on the far side, so this only
+                # starts the job; the page polls /api/agent/genstatus.
+                d = _agent_call('/gen', {'text': (body.get('text') or '')[:2000],
+                                         'kind': body.get('kind') or 'image',
+                                         'image': body.get('image') or ''}, 60)
+                self._send(json.dumps(d), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'ok': False, 'error': 'agent bridge unreachable (%s)'
+                                       % type(e).__name__}), 'application/json; charset=utf-8')
+            return
         if p == '/api/agent/speak':
             if not _authorised(self):
                 return _deny(self)

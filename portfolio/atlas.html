@@ -394,6 +394,36 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 #handCur.pinch{width:20px;height:20px;margin:-10px 0 0 -10px;background:rgba(47,212,232,.3)}
 #handCur .ring{position:absolute;inset:-7px;border-radius:50%;
   border:2px solid rgba(47,212,232,.9);clip-path:inset(0 100% 0 0)}
+
+#bStage.region{cursor:crosshair}
+#bSel{position:absolute;border:1.5px dashed #2fd4e8;background:rgba(47,212,232,.09);
+  border-radius:4px;display:none;pointer-events:none}
+#bSelBar{position:absolute;display:none;gap:6px;z-index:5;transform:translateY(-110%)}
+#bSelBar.on{display:flex}
+#bSelBar button{background:#2fd4e8;border:none;color:#04212a;font:inherit;font-size:11px;
+  font-weight:800;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap}
+#bSelBar button.ghost{background:rgba(10,15,24,.9);color:var(--dim);
+  border:1px solid var(--line);font-weight:600}
+.bobj.gen{outline:1px solid rgba(47,212,232,.5)}
+.genbadge{position:absolute;left:6px;top:6px;font-size:8px;letter-spacing:1px;
+  text-transform:uppercase;font-weight:800;color:#04212a;background:#2fd4e8;
+  padding:2px 5px;border-radius:4px}
+#bProg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;
+  background:rgba(8,13,22,.95);border:1px solid rgba(47,212,232,.35);border-radius:12px;
+  padding:16px 20px;display:none;text-align:center;min-width:250px}
+#bProg.on{display:block}
+#bProg b{display:block;font-size:13px;margin-bottom:6px}
+#bProg small{font-size:11px;color:var(--dim);line-height:1.5}
+#bProg .bar{height:3px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:11px;
+  overflow:hidden}
+#bProg .bar i{display:block;height:100%;width:34%;background:#2fd4e8;border-radius:2px;
+  animation:slide 1.2s ease-in-out infinite}
+
+/* half-screen cloud: keep the map usable alongside it */
+body.cloudHalf #cloud{left:auto;right:0;width:54vw;border-left:1px solid var(--line);
+  background:radial-gradient(700px 600px at 50% 45%,rgba(8,13,22,.93),rgba(3,5,9,.985))}
+body.cloudHalf .hud,body.cloudHalf #modebar,body.cloudHalf #bot{opacity:1;pointer-events:auto}
+body.cloudHalf #cloudFoot{right:0;left:auto;width:54vw}
 </style>
 </head>
 <body>
@@ -451,6 +481,7 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
   <div id="cloudHud">
     <div><h3 id="cloudT">—</h3><p id="cloudP"></p></div>
     <div class="sp">
+      <button id="cloudHalf">half screen</button>
       <button id="cloudSpin">pause spin</button>
       <button id="cloudWC">word cloud</button>
       <button id="cloudX">close · esc</button>
@@ -497,7 +528,10 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
       <input id="bSize" type="range" min="1" max="26" value="4"/>
       <button class="btool" id="bAddText">+ Note</button>
       <button class="btool" id="bAddPhotos">+ Selected photos</button>
-      <button class="btool" id="bAI">✦ Ask AI</button>
+      <button class="btool" data-tool="region">Select ✦ <span class="btool key">S</span></button>
+      <button class="btool" id="bAI">✦ Write</button>
+      <button class="btool" id="bGen">✦ Make image</button>
+      <button class="btool" id="bWC">✦ Word cloud</button>
       <button class="btool" id="bClear">Clear</button>
     </div>
     <div id="bRight">
@@ -511,6 +545,14 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
     <div id="bHint">Draw here. Drop in your selected photos, add notes,<br/>
       or ask the AI to write something onto the board.<br/>
       When you pin it, it lands back in the map beside the work it came from.</div>
+    <div id="bSel"></div>
+    <div id="bSelBar">
+      <button id="bMakeReal">✦ Make this real</button>
+      <button id="bSelClear" class="ghost">cancel</button>
+    </div>
+    <div id="bProg"><b id="bProgT">Generating…</b>
+      <small id="bProgS">The model is drawing. This usually takes a minute.</small>
+      <div class="bar"><i></i></div></div>
     <div id="bBusy"><i></i></div>
   </div>
 </div>
@@ -770,12 +812,57 @@ function updateVis() {
 }
 
 /* ---------- selection --------------------------------------------------- */
+function syncCloud() {
+  if (!CL.on) return;
+  const want = S.items.filter((it) => S.sel.has(it.id))
+    .sort((a, b) => b.mtime - a.mtime).slice(0, CLOUD_MAX);
+  const have = new Set(CL.items.map((c) => c.it.id));
+  const wantIds = new Set(want.map((w) => w.id));
+  if (want.length === CL.items.length && want.every((w) => have.has(w.id))) return;
+
+  for (const c of CL.items.slice()) {
+    if (!wantIds.has(c.it.id)) { c.node.remove(); CL.items.splice(CL.items.indexOf(c), 1); }
+  }
+  const host = $("#cloud");
+  const box = host.getBoundingClientRect();
+  for (const it of want) {
+    if (have.has(it.id)) continue;
+    const node = document.createElement("div");
+    node.className = "ci";
+    const src = (it.large ? "/atlas/img/l/" : "/atlas/img/t/") + it.id + ".webp";
+    node.innerHTML = '<img src="' + src + '" alt=""/><cap>' +
+      esc(it.title || it.project) + " · " + esc(it.project) + "</cap>";
+    const idx = CL.items.length;
+    node.onclick = (e) => { e.stopPropagation(); focusItem(CL.items.findIndex((c) => c.node === node)); };
+    host.appendChild(node);
+    const ar = it.w / it.h;
+    // New arrivals fly in from the tile they came from, like the first open.
+    const r = it.el ? it.el.getBoundingClientRect()
+                    : { left: box.left + box.width / 2, top: box.top + box.height / 2,
+                        width: 80, height: 80 };
+    CL.items.push({ it: it, node: node, p: { x: 0, y: 0, z: 0 }, ar: ar,
+      base: ar >= 1 ? 1 : ar, delay: 0, born: 0, curZ: 0,
+      cur: { x: r.left + r.width / 2, y: r.top + r.height / 2,
+             w: r.width, h: r.height, blur: 0, op: 0, tilt: 0 },
+      vel: {} });
+  }
+  // Re-spread every card over the sphere for the new count.
+  const pts = cloudTargets(Math.max(1, CL.items.length));
+  CL.items.forEach((c, i) => { c.p = pts[i]; });
+  CL.R = Math.min(box.width, box.height) * (CL.items.length > 24 ? 0.46 : 0.33);
+  CL.focus = -1;
+  $("#cloudT").textContent = CL.items.length + " pieces";
+  $("#cloudP").textContent = [...new Set(CL.items.map((c) => c.it.project))]
+    .slice(0, 6).join(" · ");
+}
+
 function setSel(ids, add) {
   if (!add) S.sel.clear();
   for (const id of ids) S.sel.add(id);
   const n = S.sel.size;
   $("#selbar").classList.toggle("on", n > 0);
   $("#selc").textContent = n + " selected";
+  if (CL.on && document.body.classList.contains("cloudHalf")) syncCloud();
   scheduleVis();
 }
 
@@ -811,7 +898,9 @@ function openCloud(ids) {
   CL.total = all.length;
   CL.on = true; CL.spin = 0; CL.spinning = true; CL.depth = 1; CL.focus = -1;
   CL.px = 0; CL.py = 0; CL.inertia = 0; CL.last = performance.now();
-  CL.R = Math.min(innerWidth, innerHeight) * (list.length > 24 ? 0.46 : 0.33);
+  const cb = $("#cloud").getBoundingClientRect();
+  CL.R = Math.min(cb.width || innerWidth, cb.height || innerHeight) *
+         (list.length > 24 ? 0.46 : 0.33);
 
   const pts = cloudTargets(list.length);
   const cx = innerWidth / 2, cy = innerHeight / 2;
@@ -826,6 +915,7 @@ function openCloud(ids) {
     const el = it.el;
     if (!el || el.className.indexOf("off") >= 0) continue;
     if (ids.has(it.id)) { el.style.visibility = "hidden"; continue; }
+    if (document.body.classList.contains("cloudHalf")) continue;   // map stays usable
     const r = el.getBoundingClientRect();
     const dx = (r.left + r.width / 2) - cx, dy = (r.top + r.height / 2) - cy;
     const d = Math.max(1, Math.hypot(dx, dy));
@@ -882,7 +972,8 @@ function cloudFrame(now) {
   if (!CL.on) return;
   const dt = Math.min(0.05, (now - CL.last) / 1000) || 0.016;
   CL.last = now;
-  const cx = innerWidth / 2 + CL.px, cy = innerHeight / 2 + CL.py;
+  const box = cloudEl.getBoundingClientRect();
+  const cx = box.left + box.width / 2 + CL.px, cy = box.top + box.height / 2 + CL.py;
 
   if (CL.spinning && CL.focus < 0 && !CL.drag) CL.spin += CL.vel * dt * 60;
   if (!CL.drag && CL.inertia) {
@@ -909,14 +1000,14 @@ function cloudFrame(now) {
     const near = 1 - (Z + 1) / 2;
     const spread = Math.max(0.085, Math.min(0.235, 0.30 - CL.items.length * 0.0034));
 
-    let tw = Math.min(innerWidth, innerHeight) * spread * persp * (0.75 + c.base * 0.45);
+    let tw = Math.min(box.width, box.height) * spread * persp * (0.75 + c.base * 0.45);
     let tx = cx + X * R * persp, ty = cy + c.p.y * R * persp * 0.92;
     let blur = (1 - near) * 2.6, op = 0.34 + near * 0.66, zi = Math.round(400 - Z * 180);
     let tilt = -X * 16;                      // degrees; cards angle with the turn
 
     if (isF) {
-      const fw = Math.min(innerWidth * 0.6, innerHeight * 0.72 * c.ar);
-      tw = fw; tx = innerWidth / 2; ty = innerHeight / 2;
+      const fw = Math.min(box.width * 0.72, box.height * 0.72 * c.ar);
+      tw = fw; tx = box.left + box.width / 2; ty = box.top + box.height / 2;
       blur = 0; op = 1; zi = 999; tilt = 0;
     } else if (CL.focus >= 0) {
       blur = Math.min(5, blur + 2.2);        // everything else recedes
@@ -1002,7 +1093,8 @@ function closeCloud() {
   cancelAnimationFrame(CL.raf);
   const host = $("#cloud");
   host.classList.remove("on", "grab", "grabbing");
-  document.body.classList.remove("cloudOpen");
+  document.body.classList.remove("cloudOpen", "cloudHalf");
+  const hb = $("#cloudHalf"); if (hb) hb.textContent = "half screen";
   host.querySelectorAll(".ci").forEach((n) => n.remove());
   for (const it of S.items) {
     const el = it.el;
@@ -1146,8 +1238,9 @@ function inPoly(px, py, poly) {
   return inside;
 }
 
+const mapLive = () => !CL.on || document.body.classList.contains("cloudHalf");
 stage.addEventListener("mousedown", (e) => {
-  if (e.button === 2 || CL.on) return;
+  if (e.button === 2 || !mapLive()) return;
   const tileEl = e.target.closest(".tile");
   const wantLasso = MODE === "lasso" || (e.altKey && e.shiftKey);
   const wantMarq = !wantLasso && (MODE === "marquee" || e.shiftKey);
@@ -1169,12 +1262,15 @@ stage.addEventListener("mousedown", (e) => {
     const additive = e.metaKey || e.ctrlKey || e.shiftKey;
     // In pan mode, the first click on a cluster you are not inside yet dives
     // into it; modifier-clicks always select, so nothing is lost.
-    if (MODE === "pan" && !additive && S.zoomed !== it.project) {
+    if (MODE === "pan" && !additive && !CL.on && S.zoomed !== it.project) {
       drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0,
                onTile: true, dive: it.project };
       return;
     }
-    setSel([it.id], additive);
+    if (CL.on && document.body.classList.contains("cloudHalf") && !additive) {
+      if (S.sel.has(it.id)) { S.sel.delete(it.id); setSel([...S.sel], false); }
+      else setSel([it.id], true);
+    } else setSel([it.id], additive);
     drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0, onTile: true };
     return;
   }
@@ -1261,7 +1357,7 @@ addEventListener("mouseup", (e) => {
 });
 
 stage.addEventListener("wheel", (e) => {
-  if (CL.on) return;
+  if (!mapLive()) return;
   e.preventDefault();
   zoomAt(e.clientX, e.clientY, Math.pow(0.9988, e.deltaY * (e.ctrlKey ? 4 : 1.6)));
 }, { passive: false });
@@ -2256,7 +2352,8 @@ function setTool(t) {
   BOARD.tool = t;
   for (const b of document.querySelectorAll("#bTools .btool[data-tool]"))
     b.classList.toggle("on", b.dataset.tool === t);
-  $("#bStage").className = t === "pen" || t === "erase" ? "pen" : "";
+  $("#bStage").className = (t === "pen" || t === "erase") ? "pen"
+                        : (t === "region" ? "region" : "");
 }
 for (const b of document.querySelectorAll("#bTools .btool[data-tool]"))
   b.onclick = () => setTool(b.dataset.tool);
@@ -2619,6 +2716,7 @@ addEventListener("keydown", (e) => {
     else if (e.key.toLowerCase() === "p") setTool("pen");
     else if (e.key.toLowerCase() === "e") setTool("erase");
     else if (e.key.toLowerCase() === "v") setTool("move");
+    else if (e.key.toLowerCase() === "s") setTool("region");
     return;
   }
   if (e.key.toLowerCase() === "n" && !CL.on && !$("#wc").classList.contains("on")) {
@@ -2650,6 +2748,209 @@ window.__atlasCtl = {
   cloudPan(dx, dy) { CL.px += dx; CL.py += dy; },
   close() { if (CL.on) closeCloud(); },
   selCount() { return S.sel.size; }
+};
+
+
+/* ---------- board: generation ------------------------------------------- */
+/* The far side is asynchronous: the agent turn returns in seconds while
+   image_generate finishes minutes later, so every path here is a job with a
+   visible state rather than a request that blocks. */
+let bRegion = null;
+
+function showProg(t, sub) {
+  $("#bProgT").textContent = t;
+  $("#bProgS").textContent = sub || "";
+  $("#bProg").classList.add("on");
+}
+function hideProg() { $("#bProg").classList.remove("on"); }
+
+async function generateImage(prompt, kind, refPng, place) {
+  if (!(bridgeUp || proxyUp)) {
+    botSay("Image generation needs the agent, and the Mac is not reachable.", "sys");
+    return;
+  }
+  showProg("Generating…", "Calling image_generate. This usually takes about a minute.");
+  try {
+    const base = bridgeUp ? BRIDGE : "/api/agent";
+    const r = await fetch(base + (bridgeUp ? "/gen" : "/gen"), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ text: prompt, kind: kind || "image", image: refPng || "" })
+    });
+    const j = await r.json();
+    if (!j.ok || !j.id) throw new Error(j.error || "could not start");
+    const t0 = Date.now();
+    for (;;) {
+      await new Promise((res) => setTimeout(res, 2500));
+      const q = await fetch(base + "/genstatus?id=" + encodeURIComponent(j.id),
+        { credentials: "same-origin", cache: "no-store" });
+      const st = await q.json();
+      if (st.state === "done" && st.file) {
+        const url = (bridgeUp ? BRIDGE + "/genfile?name=" : "/api/agent/genfile?name=") +
+          encodeURIComponent(st.file);
+        hideProg();
+        const o = addObj("photo", Object.assign({ src: url }, place || {}));
+        o.el.classList.add("gen");
+        o.el.insertAdjacentHTML("beforeend", '<span class="genbadge">ai</span>');
+        selectObj(o);
+        return o;
+      }
+      if (st.state === "error") throw new Error(st.error || "generation failed");
+      const secs = Math.round((Date.now() - t0) / 1000);
+      $("#bProgS").textContent = "Still working — " + secs + "s. Generation is queued " +
+        "on the Mac, so this keeps running even if it takes a while.";
+      if (secs > 420) throw new Error("gave up after 7 minutes");
+    }
+  } catch (e) {
+    hideProg();
+    addObj("note", { text: "Generation failed: " + (e.message || e), label: "error" });
+  }
+}
+
+/* Composite just the selected rectangle, so the model is given the sketch you
+   pointed at rather than the whole board. */
+async function compositeRegion(r) {
+  const full = await compositeBoard();
+  return await new Promise((res) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = Math.max(32, Math.round(r.w));
+      c.height = Math.max(32, Math.round(r.h));
+      const g = c.getContext("2d");
+      g.fillStyle = "#0a0e16"; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+      res(c.toDataURL("image/png"));
+    };
+    im.onerror = () => res(null);
+    im.src = full.png;
+  });
+}
+
+/* region selection on the board */
+(function regionTool() {
+  const stage = $("#bStage"), box = $("#bSel"), bar = $("#bSelBar");
+  let start = null;
+  stage.addEventListener("pointerdown", (e) => {
+    if (BOARD.tool !== "region") return;
+    if (e.target.closest(".bobj")) return;
+    const r = stage.getBoundingClientRect();
+    start = { x: e.clientX - r.left, y: e.clientY - r.top };
+    bar.classList.remove("on");
+    box.style.display = "block";
+    e.preventDefault();
+  });
+  addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const r = stage.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    bRegion = { x: Math.min(start.x, x), y: Math.min(start.y, y),
+                w: Math.abs(x - start.x), h: Math.abs(y - start.y) };
+    box.style.left = bRegion.x + "px"; box.style.top = bRegion.y + "px";
+    box.style.width = bRegion.w + "px"; box.style.height = bRegion.h + "px";
+  });
+  addEventListener("pointerup", () => {
+    if (!start) return;
+    start = null;
+    if (!bRegion || bRegion.w < 24 || bRegion.h < 24) {
+      box.style.display = "none"; bRegion = null; return;
+    }
+    bar.style.left = bRegion.x + "px";
+    bar.style.top = bRegion.y + "px";
+    bar.classList.add("on");
+  });
+  $("#bSelClear").onclick = () => {
+    box.style.display = "none"; bar.classList.remove("on"); bRegion = null;
+  };
+  $("#bMakeReal").onclick = async () => {
+    if (!bRegion) return;
+    const what = prompt("What should this sketch become?\n" +
+      "e.g. “a polished product icon”, “a watercolour of this scene”, " +
+      "“a clean vector logo”");
+    if (!what) return;
+    $("#bSel").style.display = "none"; $("#bSelBar").classList.remove("on");
+    const png = await compositeRegion(bRegion);
+    const place = { x: bRegion.x + bRegion.w + 24, y: bRegion.y,
+                    w: Math.max(190, bRegion.w), h: Math.max(150, bRegion.h) };
+    const r = bRegion; bRegion = null;
+    await generateImage(what + " — based on the attached sketch, keeping its " +
+      "composition and intent", "image", png, place);
+  };
+})();
+
+$("#bGen").onclick = async () => {
+  const what = prompt("Describe the image or icon to generate:");
+  if (!what) return;
+  const icon = /\b(icon|logo|glyph|mark|badge)\b/i.test(what);
+  await generateImage(what, icon ? "icon" : "image",
+    null, { x: 70, y: 70, w: icon ? 220 : 320, h: icon ? 220 : 240 });
+};
+
+/* A word cloud of the board's source material, rendered straight onto the
+   board as an image object rather than as a separate overlay. */
+$("#bWC").onclick = () => {
+  const ids = BOARD.srcIds && BOARD.srcIds.length ? BOARD.srcIds : [...S.sel];
+  const items = ids.map((i) => S.byId.get(i)).filter(Boolean);
+  if (!items.length) { botSay("Select some images in the atlas first.", "sys"); return; }
+  const freq = new Map();
+  for (const it of items) {
+    const toks = ((it.title || "") + " " + it.project + " " + (it.path || ""))
+      .toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/[\s\-_/]+/);
+    for (const t of toks) {
+      if (t.length < 3 || STOP.has(t) || /^\d+$/.test(t)) continue;
+      freq.set(t, (freq.get(t) || 0) + 1);
+    }
+  }
+  const words = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40);
+  if (!words.length) { botSay("Nothing to build a word cloud from.", "sys"); return; }
+  const W = 520, H = 340;
+  const c = document.createElement("canvas");
+  c.width = W * 2; c.height = H * 2;
+  const g = c.getContext("2d");
+  g.scale(2, 2);
+  g.fillStyle = "#0a0e16"; g.fillRect(0, 0, W, H);
+  const max = words[0][1], min = words[words.length - 1][1];
+  const placed = [];
+  words.forEach(([w, n], i) => {
+    const t = (n - min) / Math.max(1, max - min);
+    const size = 11 + t * 34;
+    g.font = "800 " + size + "px Inter, sans-serif";
+    const tw = g.measureText(w).width, th = size;
+    let a = Math.random() * 6.28, rad = 0, x = W / 2, y = H / 2, guard = 0;
+    for (;;) {
+      x = W / 2 + Math.cos(a) * rad * 1.7 - tw / 2;
+      y = H / 2 + Math.sin(a) * rad - th / 2;
+      const hit = placed.some((p) => !(x + tw < p.x - 4 || x > p.x + p.w + 4 ||
+                                       y + th < p.y - 2 || y > p.y + p.h + 2));
+      if ((!hit && x > 6 && y > 6 && x + tw < W - 6 && y + th < H - 6) || guard++ > 1400) break;
+      a += 0.35; rad += 0.8;
+    }
+    placed.push({ x: x, y: y, w: tw, h: th });
+    g.fillStyle = PALETTE[i % PALETTE.length];
+    g.globalAlpha = 0.55 + t * 0.45;
+    g.fillText(w, x, y + th * 0.8);
+  });
+  g.globalAlpha = 1;
+  const o = addObj("photo", { src: c.toDataURL("image/png"), x: 60, y: 60, w: W, h: H });
+  o.el.classList.add("gen");
+  o.el.insertAdjacentHTML("beforeend", '<span class="genbadge">words</span>');
+  selectObj(o);
+};
+
+/* ---------- half-screen cloud -------------------------------------------- */
+$("#cloudHalf").onclick = () => {
+  const half = document.body.classList.toggle("cloudHalf");
+  $("#cloudHalf").textContent = half ? "full screen" : "half screen";
+  if (half) {
+    // Put the map back: in half mode the point is to keep selecting over there.
+    for (const it of S.items) {
+      if (!it.el) continue;
+      it.el.classList.remove("shove");
+      it.el.style.transitionDelay = "";
+      it.el.style.visibility = "";
+    }
+  }
+  CL.px = 0; CL.py = 0;
 };
 
 /* ---------- boot ----------------------------------------------------------- */
