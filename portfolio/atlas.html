@@ -371,6 +371,28 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 .btile .pin{position:absolute;left:7px;top:7px;font-size:8.5px;letter-spacing:1.2px;
   text-transform:uppercase;font-weight:800;color:#04212a;background:#2fd4e8;
   padding:2px 6px;border-radius:4px}
+
+/* ---- hand control ------------------------------------------------------- */
+#handsUI{position:fixed;right:22px;bottom:92px;z-index:120;display:none;
+  flex-direction:column;align-items:flex-end;gap:8px}
+#handsUI.on{display:flex}
+#handCam{width:188px;height:141px;border-radius:12px;border:1px solid var(--line);
+  object-fit:cover;transform:scaleX(-1);background:#05070c;opacity:.82;
+  box-shadow:0 14px 36px -14px rgba(0,0,0,.9)}
+#handState{display:flex;align-items:center;gap:7px;background:var(--panel);
+  border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:10.5px;
+  font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);
+  backdrop-filter:blur(14px)}
+#handState i{width:7px;height:7px;border-radius:50%;background:#394459}
+#handState.live i{background:#48e39b;box-shadow:0 0 8px #48e39b}
+#handState.act i{background:#2fd4e8;box-shadow:0 0 10px #2fd4e8}
+#handCur{position:fixed;z-index:130;width:34px;height:34px;margin:-17px 0 0 -17px;
+  border-radius:50%;border:2px solid #2fd4e8;pointer-events:none;display:none;
+  box-shadow:0 0 22px -2px rgba(47,212,232,.8);transition:width .12s,height .12s,margin .12s}
+#handCur.on{display:block}
+#handCur.pinch{width:20px;height:20px;margin:-10px 0 0 -10px;background:rgba(47,212,232,.3)}
+#handCur .ring{position:absolute;inset:-7px;border-radius:50%;
+  border:2px solid rgba(47,212,232,.9);clip-path:inset(0 100% 0 0)}
 </style>
 </head>
 <body>
@@ -421,7 +443,7 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
   <button data-mode="pan" class="on">Pan <kbd>V</kbd></button>
   <button data-mode="marquee">Box <kbd>B</kbd></button>
   <button data-mode="lasso">Lasso <kbd>L</kbd></button>
-  <button data-mode="zoom">Zoom <kbd>Z</kbd></button><button id="newBoard" style="color:#2fd4e8">+ Board <kbd>N</kbd></button>
+  <button data-mode="zoom">Zoom <kbd>Z</kbd></button><button id="newBoard" style="color:#2fd4e8">+ Board <kbd>N</kbd></button><button id="handsBtn" title="Control the atlas with your hands">✋ Hands</button>
 </div>
 
 <div id="cloud">
@@ -491,6 +513,13 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
     <div id="bBusy"><i></i></div>
   </div>
 </div>
+
+
+<div id="handsUI">
+  <video id="handCam" autoplay playsinline muted></video>
+  <div id="handState"><i></i><span id="handMsg">off</span></div>
+</div>
+<div id="handCur"><div class="ring"></div></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -1308,6 +1337,9 @@ const KEYS = [
   ["drag", "spin"], ["scroll", "depth"], ["W", "word cloud"],
   ["sec", "Projects"],
   ["rail 3/5/10", "most recently worked on"],
+  ["sec", "Hands"],
+  ["pinch + move", "pan · spin in the cloud"],
+  ["two pinches", "zoom"], ["point + hold", "select"], ["fist", "clear · close"],
   ["sec", "Boards"],
   ["N", "new board"], ["P / E / V", "draw · erase · move"],
   ["sec", "Other"],
@@ -1494,6 +1526,7 @@ function ago(ts) {
 const BRIDGE = "http://127.0.0.1:18811";
 let bridgeUp = false, proxyUp = false, inFlight = false;
 
+window.__atlasSay = (t, c) => botSay(t, c);
 function botSay(text, cls) {
   const d = document.createElement("div");
   d.className = "bm " + (cls || "a");
@@ -2571,6 +2604,31 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("resize", () => { if (BOARD.on) sizeInk(); });
 
+
+/* Exposed for the hand-gesture module (a separate ES module, so it cannot
+   share this script's scope). Deliberately small. */
+window.__atlasCtl = {
+  panBy(dx, dy) { S.tx += dx; S.ty += dy; apply(); },
+  zoomAt(x, y, f) { zoomAt(x, y, f); },
+  pickAt(x, y, add) {
+    const el = document.elementFromPoint(x, y);
+    const tile = el && el.closest ? el.closest(".tile") : null;
+    if (!tile) return null;
+    const it = S.byId.get(tile.dataset.id);
+    if (!it) return null;
+    setSel([it.id], !!add);
+    return it.title || it.project;
+  },
+  clear() { setSel([], false); },
+  enlarge() { if (S.sel.size) openCloud(S.sel); },
+  inCloud() { return CL.on; },
+  cloudSpin(d) { CL.spin += d; },
+  cloudDepth(f) { CL.depth = Math.max(0.45, Math.min(2.8, CL.depth * f)); },
+  cloudPan(dx, dy) { CL.px += dx; CL.py += dy; },
+  close() { if (CL.on) closeCloud(); },
+  selCount() { return S.sel.size; }
+};
+
 /* ---------- boot ----------------------------------------------------------- */
 fetch("/api/atlas", { credentials: "same-origin" })
   .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
@@ -2597,5 +2655,191 @@ fetch("/api/atlas", { credentials: "same-origin" })
   });
 </script>
 
+
+<script type="module">
+/* Hand control. Everything here is lazy: the model and the camera are only
+   touched when the button is pressed. */
+const btn = document.getElementById("handsBtn");
+const ui = document.getElementById("handsUI");
+const cam = document.getElementById("handCam");
+const cur = document.getElementById("handCur");
+const msgEl = document.getElementById("handMsg");
+const stateEl = document.getElementById("handState");
+
+let landmarker = null, running = false, raf = 0, stream = null;
+const G = { pinching: false, last: null, twoLast: null, dwell: 0, dwellAt: null,
+            smooth: null, lastT: 0, cooldown: 0 };
+
+function say(t, cls) {
+  msgEl.textContent = t;
+  stateEl.className = cls || "";
+}
+
+async function start() {
+  try {
+    say("loading model…", "live");
+    const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
+    const files = await vision.FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    landmarker = await vision.HandLandmarker.createFromOptions(files, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO", numHands: 2
+    });
+    say("camera…", "live");
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: "user" } });
+    cam.srcObject = stream;
+    await cam.play();
+    running = true;
+    ui.classList.add("on");
+    cur.classList.add("on");
+    btn.classList.add("on");
+    say("hands on", "live");
+    loop();
+  } catch (e) {
+    say("unavailable", "");
+    // Say why: a silent failure here is indistinguishable from "it is broken".
+    const why = /NotAllowed/i.test(String(e)) ? "camera permission was denied"
+              : /NotFound/i.test(String(e)) ? "no camera found"
+              : String(e.message || e).slice(0, 90);
+    if (window.__atlasSay) window.__atlasSay("Hand control could not start: " + why, "sys");
+    stop();
+  }
+}
+
+function stop() {
+  running = false;
+  cancelAnimationFrame(raf);
+  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+  ui.classList.remove("on");
+  cur.classList.remove("on");
+  btn.classList.remove("on");
+  say("off", "");
+}
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/* Normalising the pinch by hand span is what makes it work at any distance
+   from the camera; a raw pixel threshold only works at one depth. */
+function readHand(lm) {
+  const span = Math.max(1e-4, dist(lm[0], lm[9]));
+  const pinch = dist(lm[4], lm[8]) / span;
+  const curled = (tip, pip) => lm[tip].y > lm[pip].y;
+  const idxOut = !curled(8, 6), midOut = !curled(12, 10),
+        ringOut = !curled(16, 14), pinkOut = !curled(20, 18);
+  const open = idxOut && midOut && ringOut && pinkOut;
+  const fist = !idxOut && !midOut && !ringOut && !pinkOut;
+  const point = idxOut && !midOut && !ringOut;
+  return {
+    pinch: pinch < 0.55, pinchAmt: pinch, open, fist, point,
+    // mirror X: the preview is mirrored, so the map must follow the hand you see
+    x: (1 - (lm[4].x + lm[8].x) / 2) * innerWidth,
+    y: ((lm[4].y + lm[8].y) / 2) * innerHeight,
+    px: (1 - lm[8].x) * innerWidth, py: lm[8].y * innerHeight
+  };
+}
+
+function loop() {
+  if (!running) return;
+  raf = requestAnimationFrame(loop);
+  const now = performance.now();
+  if (now - G.lastT < 33) return;            // ~30Hz is plenty and halves CPU
+  G.lastT = now;
+  let res;
+  try { res = landmarker.detectForVideo(cam, now); } catch (_) { return; }
+  const hands = (res && res.landmarks) || [];
+  const C = window.__atlasCtl;
+
+  if (!hands.length) {
+    G.pinching = false; G.last = null; G.twoLast = null; G.dwell = 0;
+    cur.classList.remove("pinch");
+    say("hands on", "live");
+    return;
+  }
+
+  const H = hands.map(readHand);
+  const a = H[0];
+
+  // cursor follows the index tip, smoothed so it does not jitter
+  const tx = a.point ? a.px : a.x, ty = a.point ? a.py : a.y;
+  G.smooth = G.smooth ? { x: G.smooth.x + (tx - G.smooth.x) * 0.35,
+                          y: G.smooth.y + (ty - G.smooth.y) * 0.35 }
+                      : { x: tx, y: ty };
+  cur.style.left = G.smooth.x + "px";
+  cur.style.top = G.smooth.y + "px";
+
+  // --- two hands pinching: zoom by the distance between them ---
+  if (H.length === 2 && H[0].pinch && H[1].pinch) {
+    const d = Math.hypot(H[0].x - H[1].x, H[0].y - H[1].y);
+    const mid = { x: (H[0].x + H[1].x) / 2, y: (H[0].y + H[1].y) / 2 };
+    if (G.twoLast) {
+      const f = d / Math.max(1, G.twoLast);
+      if (C.inCloud()) C.cloudDepth(Math.pow(f, 0.7));
+      else C.zoomAt(mid.x, mid.y, Math.pow(f, 0.9));
+    }
+    G.twoLast = d;
+    G.pinching = false; G.last = null; G.dwell = 0;
+    cur.classList.add("pinch");
+    say("zoom", "act");
+    return;
+  }
+  G.twoLast = null;
+
+  // --- one hand pinching: drag ---
+  if (a.pinch) {
+    cur.classList.add("pinch");
+    if (G.last) {
+      const dx = a.x - G.last.x, dy = a.y - G.last.y;
+      if (C.inCloud()) { C.cloudSpin(-dx * 0.004); C.cloudPan(0, dy * 0.6); }
+      else C.panBy(dx, dy);
+    }
+    G.last = { x: a.x, y: a.y };
+    G.dwell = 0;
+    say(C.inCloud() ? "spin" : "pan", "act");
+    return;
+  }
+  cur.classList.remove("pinch");
+  G.last = null;
+
+  // --- fist: clear / close ---
+  if (a.fist) {
+    if (now > G.cooldown) {
+      G.cooldown = now + 900;
+      if (C.inCloud()) C.close(); else C.clear();
+    }
+    G.dwell = 0;
+    say("clear", "act");
+    return;
+  }
+
+  // --- point and dwell: select ---
+  if (a.point) {
+    const at = { x: G.smooth.x, y: G.smooth.y };
+    if (G.dwellAt && Math.hypot(at.x - G.dwellAt.x, at.y - G.dwellAt.y) < 42) {
+      G.dwell += 33;
+    } else { G.dwell = 0; G.dwellAt = at; }
+    const k = Math.min(1, G.dwell / 620);
+    cur.firstElementChild.style.clipPath = "inset(0 " + ((1 - k) * 100) + "% 0 0)";
+    if (k >= 1 && now > G.cooldown) {
+      G.cooldown = now + 500;
+      G.dwell = 0;
+      const got = C.pickAt(at.x, at.y, true);
+      say(got ? "picked " + got.slice(0, 18) : "nothing there", "act");
+      return;
+    }
+    say("aiming", "act");
+    return;
+  }
+
+  cur.firstElementChild.style.clipPath = "inset(0 100% 0 0)";
+  G.dwell = 0;
+  say("hands on", "live");
+}
+
+btn.onclick = () => { running ? stop() : start(); };
+</script>
 </body>
 </html>
