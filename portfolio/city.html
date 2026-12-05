@@ -692,6 +692,76 @@ function assignArchetypes(names) {
   return out;
 }
 
+/* ---- camera: auto-fit orbit -------------------------------------------- */
+/* Framing is derived from the scene's own bounding sphere. The 7d window
+   builds towers to ~37 units while 24h barely reaches 15, so a fixed distance
+   either crops the tall view or strands the short one in the middle of the
+   frame. */
+const CAM = { az: 0.6, el: 0.46, dist: 60, fit: 60, target: new THREE.Vector3(0, 6, 0),
+              auto: true, idle: 0, drag: null, zoom: 1 };
+
+function fitCamera() {
+  let maxR = 6, maxTop = 10;
+  for (const t of towers) {
+    maxR = Math.max(maxR, Math.hypot(t.group.position.x, t.group.position.z) + t.w * 1.5);
+    maxTop = Math.max(maxTop, (t.top || 0) + (t.crown ? (t.crown.userData.h || 0) : 0));
+  }
+  maxTop = Math.max(maxTop, 16);
+  CAM.target.set(0, maxTop * 0.42, 0);
+  const sphereR = Math.hypot(maxR, maxTop * 0.58) * 1.06;
+  const vFov = (camera.fov * Math.PI) / 180;
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+  // Fit on whichever axis is tighter, then leave headroom for the HUD.
+  const half = Math.min(vFov, hFov) / 2;
+  CAM.fit = (sphereR / Math.sin(half)) * 1.1;
+  CAM.dist = CAM.fit * CAM.zoom;
+}
+
+function updateCamera(dt) {
+  if (CAM.auto && !CAM.drag) CAM.az += dt * 0.075;
+  if (CAM.drag) CAM.idle = 0;
+  else if (!CAM.auto) {
+    // Resume the slow turn once the room has been still for a while; a scene
+    // that is permanently frozen after one drag looks broken.
+    CAM.idle += dt;
+    if (CAM.idle > 6) CAM.auto = true;
+  }
+  const breathe = Math.sin(clock * 0.19) * 0.012;
+  const d = CAM.dist * (1 + breathe);
+  const ce = Math.cos(CAM.el), se = Math.sin(CAM.el);
+  camera.position.set(Math.cos(CAM.az) * ce * d,
+                      CAM.target.y + se * d,
+                      Math.sin(CAM.az) * ce * d);
+  camera.lookAt(CAM.target);
+}
+
+/* Drag to spin, wheel to pull back. */
+(function orbitControls() {
+  const el = renderer.domElement;
+  el.style.touchAction = "none";
+  el.addEventListener("pointerdown", (e) => {
+    CAM.drag = { x: e.clientX, y: e.clientY, az: CAM.az, el: CAM.el };
+    CAM.auto = false; CAM.idle = 0;
+    el.setPointerCapture(e.pointerId);
+    el.style.cursor = "grabbing";
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!CAM.drag) return;
+    CAM.az = CAM.drag.az - (e.clientX - CAM.drag.x) * 0.006;
+    CAM.el = Math.max(0.1, Math.min(1.35, CAM.drag.el + (e.clientY - CAM.drag.y) * 0.004));
+  });
+  const end = () => { CAM.drag = null; CAM.idle = 0; el.style.cursor = "grab"; };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.style.cursor = "grab";
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    CAM.zoom = Math.max(0.42, Math.min(2.2, CAM.zoom * Math.pow(1.0013, e.deltaY)));
+    CAM.dist = CAM.fit * CAM.zoom;
+    CAM.auto = false; CAM.idle = 0;
+  }, { passive: false });
+})();
+
 const PALETTE = [0x22d3ee, 0x34d399, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
 let towers = [], strikes = [], labels = [], ringLabels = [], arcs = [];
 let hours = 24, paused = false, clock = 0;
@@ -723,21 +793,139 @@ function addNow() {
   root.add(disc);
 }
 
+/* ---- rune rings + electric grid --------------------------------------- */
+/* The time boundaries used to be hairline circles. They carry real meaning --
+   1h, 6h, 24h, 3d -- so they are now inscribed rings: runic glyphs around the
+   circumference, tick marks on the minute, and a pulse that travels outward
+   through the grid underneath. */
+const RUNES = "\u16A0\u16A2\u16A6\u16A8\u16B1\u16B2\u16B7\u16B9\u16BA\u16BE\u16C1\u16C3\u16C7\u16C8\u16C9\u16CA\u16CB\u16CF\u16D2\u16D6\u16D7\u16DA\u16DC\u16DF";
+
+function runeRingTexture(seed, label) {
+  const S = 1024, c = S / 2;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d");
+  let r = (seed >>> 0) || 7;
+  const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+
+  const R = S * 0.40;
+  g.strokeStyle = "rgba(120,230,255,0.85)";
+  g.lineWidth = 2.2;
+  g.beginPath(); g.arc(c, c, R, 0, 6.283); g.stroke();
+  g.lineWidth = 1.1;
+  g.strokeStyle = "rgba(120,230,255,0.45)";
+  g.beginPath(); g.arc(c, c, R * 0.955, 0, 6.283); g.stroke();
+  g.beginPath(); g.arc(c, c, R * 1.052, 0, 6.283); g.stroke();
+
+  // Ticks: long every 6th, short otherwise.
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * 6.283;
+    const long = i % 6 === 0;
+    const r0 = R * (long ? 0.90 : 0.925), r1 = R * 0.952;
+    g.strokeStyle = long ? "rgba(150,240,255,0.8)" : "rgba(120,230,255,0.35)";
+    g.lineWidth = long ? 2.4 : 1.2;
+    g.beginPath();
+    g.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0);
+    g.lineTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1);
+    g.stroke();
+  }
+
+  // Runes sit outside the ring, each rotated to face outward.
+  g.font = "600 29px ui-monospace, Menlo, monospace";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * 6.283 + 0.04;
+    const gl = RUNES[(rnd() * RUNES.length) | 0];
+    g.save();
+    g.translate(c + Math.cos(a) * R * 1.105, c + Math.sin(a) * R * 1.105);
+    g.rotate(a + Math.PI / 2);
+    g.fillStyle = "rgba(170,245,255," + (0.35 + rnd() * 0.5).toFixed(2) + ")";
+    g.fillText(gl, 0, 0);
+    g.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/* One texture for the whole floor: radial spokes plus fine arcs. Drawn once
+   rather than as geometry because 64 spokes and 40 arcs is 100+ draw calls
+   otherwise, for something that never changes shape. */
+function gridTexture() {
+  const S = 2048, c = S / 2;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d");
+  const R = S * 0.47;
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * 6.283;
+    g.strokeStyle = "rgba(90,210,255," + (i % 8 === 0 ? 0.3 : 0.12) + ")";
+    g.lineWidth = i % 8 === 0 ? 2.4 : 1.2;
+    g.beginPath();
+    g.moveTo(c + Math.cos(a) * R * 0.05, c + Math.sin(a) * R * 0.05);
+    g.lineTo(c + Math.cos(a) * R, c + Math.sin(a) * R);
+    g.stroke();
+  }
+  for (let i = 1; i <= 34; i++) {
+    const rr = R * (i / 34);
+    g.strokeStyle = "rgba(90,210,255," + (i % 5 === 0 ? 0.22 : 0.08) + ")";
+    g.lineWidth = i % 5 === 0 ? 2 : 1;
+    g.beginPath(); g.arc(c, c, rr, 0, 6.283); g.stroke();
+  }
+  const v = g.createRadialGradient(c, c, R * 0.1, c, c, R);
+  v.addColorStop(0, "rgba(0,0,0,0)");
+  v.addColorStop(0.72, "rgba(0,0,0,0)");
+  v.addColorStop(1, "rgba(0,0,0,1)");
+  g.globalCompositeOperation = "destination-out";
+  g.fillStyle = v; g.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+let gridMesh = null, pulseRings = [];
+
 function addRings(windowH) {
-  for (const h of ringsFor(windowH)) {
-    const r = radiusFor(h, windowH);
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(r - 0.06, r + 0.06, 128).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x0e7490, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+  pulseRings = [];
+  const outer = radiusFor(windowH, windowH) * 1.25;
+
+  if (!gridMesh) {
+    gridMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: gridTexture(), transparent: true,
+        opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })
     );
-    ring.position.y = 0.01;
+    gridMesh.position.y = 0.012;
+    gridMesh.renderOrder = 2;
+    scene.add(gridMesh);          // on scene: clearCity() empties root
+  }
+  gridMesh.scale.set(outer * 2.1, 1, outer * 2.1);
+
+  ringsFor(windowH).forEach((h, i) => {
+    const r = radiusFor(h, windowH);
+    const mat = new THREE.MeshBasicMaterial({
+      map: runeRingTexture(0x9e3779b9 ^ (h * 2654435761), h),
+      transparent: true, opacity: 0.5, depthWrite: false,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      color: 0x7fe9ff
+    });
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat);
+    // The texture draws its circle at 0.40 of the canvas, so the plane has to
+    // be r / 0.40 across for the inked ring to land on radius r.
+    const span = (r / 0.40) * 2 * 0.5;
+    ring.scale.set(span, 1, span);
+    ring.position.y = 0.02 + i * 0.004;
+    ring.renderOrder = 3;
     root.add(ring);
+    pulseRings.push({ mesh: ring, mat: mat, r: r, phase: i * 0.85 });
+
     const el = document.createElement("div");
     el.className = "ring-label";
     el.textContent = h < 24 ? h + "h ago" : (h / 24) + "d ago";
     document.body.appendChild(el);
     ringLabels.push(Object.assign(el, { _r: r }));
-  }
+  });
 }
 
 function buildCity(data) {
@@ -865,6 +1053,7 @@ function buildCity(data) {
   });
 
   addArcs(data);
+  fitCamera();
   // Debug handle: lets a headless check drive the lighting wave without
   // waiting for a real commit to land.
   window.__city = { towers };
@@ -975,10 +1164,7 @@ drawRanges();
 const tmp = new THREE.Vector3();
 function tick(dt) {
   clock += dt;
-  const a = clock * 0.075;
-  const R = 55 + Math.sin(clock * 0.19) * 4;
-  camera.position.set(Math.cos(a) * R, 27 + Math.sin(clock * 0.13) * 3, Math.sin(a) * R);
-  camera.lookAt(0, 6.5, 0);
+  updateCamera(dt);
 
   if (envMotes) {
     // Slow vertical bob plus a lazy orbit. Motes that only rise read as smoke;
@@ -1046,15 +1232,61 @@ function tick(dt) {
 
   for (const m of arcs) m.material.opacity = 0.16 + Math.sin(clock * 1.1) * 0.07;
 
-  towers.forEach((t, i) => {
-    tmp.set(t.group.position.x, (t.curTop || 1) + 1.3, t.group.position.z).project(camera);
-    const el = labels[i]; if (!el) return;
-    el.style.opacity = tmp.z < 1 ? "1" : "0";
-    el.style.left = ((tmp.x * 0.5 + 0.5) * innerWidth) + "px";
-    el.style.top = ((-tmp.y * 0.5 + 0.5) * innerHeight) + "px";
-  });
+  /* Electric pulse: a band of charge sweeps outward through the grid and lights
+     each rune ring as it passes, so the rings read as powered rather than
+     drawn. */
+  if (gridMesh) {
+    gridMesh.material.opacity = 0.34 + Math.sin(clock * 0.8) * 0.1;
+    gridMesh.rotation.y = clock * 0.012;
+  }
+  const front = (clock * 0.34) % 1.6;
+  for (const pr of pulseRings) {
+    const norm = pr.r / Math.max(1, R_MAX);
+    const d = Math.abs(norm - front);
+    const hit = Math.max(0, 1 - d * 5.5);
+    pr.mat.opacity = 0.34 + hit * 0.75 + Math.sin(clock * 1.7 + pr.phase) * 0.06;
+    const sc = 1 + hit * 0.012;
+    pr.mesh.scale.x = pr.mesh.scale.z = (pr.r / 0.40) * sc;
+  }
+
+  /* Labels scale with distance AND declutter. At 20 projects a fixed 11px
+     turns the top of the frame into mush; nearest-first greedy placement means
+     the buildings closest to you keep their names and the ones behind give
+     theirs up, which is the same priority your eye already uses. */
+  const placedLabels = [];
+  const order = towers.map((t, i) => {
+    tmp.set(t.group.position.x, (t.curTop || 1) + 1.4, t.group.position.z);
+    return { i: i, t: t, dist: camera.position.distanceTo(tmp) };
+  }).sort((a, b) => a.dist - b.dist);
+
+  for (const o of order) {
+    const el = labels[o.i]; if (!el) continue;
+    const t = o.t;
+    tmp.set(t.group.position.x, (t.curTop || 1) + 1.4, t.group.position.z).project(camera);
+    const onScreen = tmp.z < 1 && Math.abs(tmp.x) < 1.14 && Math.abs(tmp.y) < 1.14;
+    if (!onScreen) { el.style.opacity = "0"; continue; }
+    const scale = Math.max(0.66, Math.min(1.3, 58 / o.dist));
+    const fs = 11 * scale;
+    const x = (tmp.x * 0.5 + 0.5) * innerWidth;
+    const y = (-tmp.y * 0.5 + 0.5) * innerHeight;
+    // Estimated box: label is centred horizontally and sits above the point.
+    const w = Math.max(70, (t.data.name.length + 16) * fs * 0.46);
+    const h = fs * 2.5;
+    const box = { x: x - w / 2, y: y - h, w: w, h: h };
+    const clash = placedLabels.some((p) => !(box.x + box.w < p.x || box.x > p.x + p.w ||
+                                             box.y + box.h < p.y || box.y > p.y + p.h));
+    if (clash) { el.style.opacity = "0"; continue; }
+    placedLabels.push(box);
+    el.style.opacity = String(Math.max(0.42, Math.min(1, 120 / o.dist)));
+    el.style.fontSize = fs.toFixed(1) + "px";
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+  }
   ringLabels.forEach(el => {
-    tmp.set(el._r, 0.1, 0).project(camera);
+    // Ring labels ride the near side of the ring so they stay legible as the
+    // camera orbits, instead of sitting at a fixed world angle.
+    const ang = CAM.az + Math.PI * 0.5;
+    tmp.set(Math.cos(ang) * el._r, 0.1, Math.sin(ang) * el._r).project(camera);
     el.style.opacity = tmp.z < 1 ? "1" : "0";
     el.style.left = ((tmp.x * 0.5 + 0.5) * innerWidth) + "px";
     el.style.top = ((-tmp.y * 0.5 + 0.5) * innerHeight) + "px";
@@ -1075,6 +1307,7 @@ document.addEventListener("visibilitychange", () => { paused = document.hidden; 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  fitCamera();
 });
 
 load();
