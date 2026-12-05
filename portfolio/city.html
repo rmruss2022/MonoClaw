@@ -502,19 +502,38 @@ function buildEnvironment() {
     new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2),
     (function () {
       const mt = meadowTexture();
-      return new THREE.MeshStandardMaterial({
+      const m = new THREE.MeshStandardMaterial({
         color: 0xffffff,          // map carries the darkness; a tint here
         roughness: 0.95, metalness: 0,   // would multiply the field to black
         map: mt,
         emissiveMap: mt,          // the field glows faintly and blooms
-        emissive: 0x3c7a5c, emissiveIntensity: 0.2,
-        transparent: true, opacity: 1
+        emissive: 0x3c7a5c, emissiveIntensity: 0.22,
+        transparent: true, depthWrite: true
       });
+      /* The fade to fog is injected here rather than painted into the texture.
+         Baking it in is what made the old texture un-tileable, and tiling a
+         baked vignette is what produced the grey patch earlier tonight. */
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = "varying vec2 vGroundUv;\n" + sh.vertexShader.replace(
+          "#include <uv_vertex>", "#include <uv_vertex>\n  vGroundUv = uv;");
+        sh.fragmentShader = "varying vec2 vGroundUv;\n" + sh.fragmentShader.replace(
+          "#include <dithering_fragment>",
+          "#include <dithering_fragment>\n" +
+          "  float _gr = length(vGroundUv - vec2(0.5)) * 2.0;\n" +
+          "  gl_FragColor.a *= 1.0 - smoothstep(0.26, 0.92, _gr);");
+      };
+      return m;
     })()
   );
   ground.position.y = -0.02;
-  ground.material.map.wrapS = ground.material.map.wrapT = THREE.ClampToEdgeWrapping;
-  ground.material.map.repeat.set(1, 1);
+  /* 1400 units across, tiled so one repeat spans ~25 units: a blade drawn at
+     ~6px of a 1024 tile lands at roughly 0.15 world units, against buildings
+     about 2 units wide. The previous single stretched copy made every blade
+     2-6 units long, which is what looked wrong. */
+  const TILE_WORLD = 25;
+  const reps = 1400 / TILE_WORLD;
+  ground.material.map.wrapS = ground.material.map.wrapT = THREE.RepeatWrapping;
+  ground.material.map.repeat.set(reps, reps);
   env.add(ground);
 
   const motes = buildMeadowGeometry(env, rnd);
@@ -596,70 +615,91 @@ function radialTexture(hex) {
   return new THREE.CanvasTexture(cv);
 }
 
-/* Meadow plate. Grass is drawn as thousands of short strokes rather than a
-   tiled pattern, because a repeating texture at this scale reads instantly as
-   wallpaper. Flowers are placed in clusters, not uniformly -- scattered evenly
-   they look like confetti; in clumps they look grown. */
+/* Seamless meadow tile. Every stroke that crosses an edge is drawn again on
+   the opposite side, so the texture repeats without a seam — which is what
+   lets it tile densely enough for a blade to be ~0.15 world units instead of
+   several. No vignette lives in here: the fade is a shader concern now. */
 function meadowTexture() {
-  const S = 2048;
+  const S = 1024;
   const cv = document.createElement("canvas");
   cv.width = cv.height = S;
   const g = cv.getContext("2d");
   let r = 7771;
   const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
 
-  g.fillStyle = "#0a1f17";
+  g.fillStyle = "#07160f";
   g.fillRect(0, 0, S, S);
 
-  // Soft patches of differing greens so the field is not one flat colour.
-  for (let i = 0; i < 90; i++) {
-    const x = rnd() * S, y = rnd() * S, rad = 70 + rnd() * 260;
-    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
-    const hue = 120 + rnd() * 56;
-    grd.addColorStop(0, "hsla(" + hue + ",55%," + (16 + rnd() * 18) + "%,0.6)");
-    grd.addColorStop(1, "hsla(" + hue + ",55%,11%,0)");
-    g.fillStyle = grd;
-    g.beginPath(); g.arc(x, y, rad, 0, 6.3); g.fill();
+  // Wrapped draw: anything near an edge is repeated across, so tiles butt
+  // together invisibly.
+  const wrap = (fn) => {
+    for (const dx of [-S, 0, S]) {
+      for (const dy of [-S, 0, S]) {
+        g.save(); g.translate(dx, dy); fn(); g.restore();
+      }
+    }
+  };
+
+  // Soft patches of differing green, so the field is not one flat colour.
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * S, y = rnd() * S, rad = 60 + rnd() * 150;
+    const hue = 118 + rnd() * 62;
+    const light = 11 + rnd() * 12;
+    wrap(() => {
+      const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+      grd.addColorStop(0, "hsla(" + hue + ",58%," + light + "%,0.55)");
+      grd.addColorStop(1, "hsla(" + hue + ",58%,9%,0)");
+      g.fillStyle = grd;
+      g.beginPath(); g.arc(x, y, rad, 0, 6.3); g.fill();
+    });
   }
 
-  // Grass strokes.
+  // Blades: short, fine, slightly curved, and dense. 34k of them at this tile
+  // size is what reads as grass rather than as scratches.
   g.lineCap = "round";
-  for (let i = 0; i < 26000; i++) {
+  for (let i = 0; i < 34000; i++) {
     const x = rnd() * S, y = rnd() * S;
-    const len = 3 + rnd() * 9, lean = (rnd() - 0.5) * 5;
-    const hue = 112 + rnd() * 54, l = 26 + rnd() * 30;
-    g.strokeStyle = "hsla(" + hue + ",58%," + l + "%," + (0.3 + rnd() * 0.55) + ")";
-    g.lineWidth = 0.7 + rnd() * 1.1;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - len); g.stroke();
+    const len = 2.2 + rnd() * 5.5;
+    const lean = (rnd() - 0.5) * 3.2;
+    const hue = 112 + rnd() * 66;
+    const l = 24 + rnd() * 30;
+    const a = 0.22 + rnd() * 0.5;
+    const w = 0.5 + rnd() * 0.7;
+    wrap(() => {
+      g.strokeStyle = "hsla(" + hue + ",60%," + l + "%," + a + ")";
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + lean * 0.4, y - len * 0.6, x + lean, y - len);
+      g.stroke();
+    });
   }
 
-  // Flower clumps.
-  const PETAL = ["#ffd9f0", "#c4b5ff", "#ffe9a8", "#a8f0e0", "#ffc0d4", "#d9ffb0"];
-  for (let c = 0; c < 240; c++) {
+  // Fantasy notes: tiny luminous motes and pale blooms, clustered so they look
+  // grown rather than sprinkled.
+  const PETAL = ["#9bf7d8", "#c7b3ff", "#ffe9a8", "#9fe0ff", "#ffc0e4", "#d6ffb0"];
+  for (let c = 0; c < 70; c++) {
     const cx = rnd() * S, cy = rnd() * S;
     const col = PETAL[(rnd() * PETAL.length) | 0];
-    const n = 4 + ((rnd() * 11) | 0);
+    const n = 3 + ((rnd() * 7) | 0);
     for (let i = 0; i < n; i++) {
-      const x = cx + (rnd() - 0.5) * 70, y = cy + (rnd() - 0.5) * 70;
-      const rr = 1.4 + rnd() * 2.6;
-      const halo = g.createRadialGradient(x, y, 0, x, y, rr * 4);
-      halo.addColorStop(0, col + "70");
-      halo.addColorStop(1, col + "00");
-      g.fillStyle = halo;
-      g.beginPath(); g.arc(x, y, rr * 4, 0, 6.3); g.fill();
-      g.fillStyle = col;
-      g.beginPath(); g.arc(x, y, rr, 0, 6.3); g.fill();
+      const x = cx + (rnd() - 0.5) * 34, y = cy + (rnd() - 0.5) * 34;
+      const rr = 0.7 + rnd() * 1.3;
+      wrap(() => {
+        const halo = g.createRadialGradient(x, y, 0, x, y, rr * 5);
+        halo.addColorStop(0, col + "66");
+        halo.addColorStop(1, col + "00");
+        g.fillStyle = halo;
+        g.beginPath(); g.arc(x, y, rr * 5, 0, 6.3); g.fill();
+        g.fillStyle = col;
+        g.beginPath(); g.arc(x, y, rr, 0, 6.3); g.fill();
+      });
     }
   }
 
-  // Fade the plate at its edges so it meets the fog instead of ending.
-  const v = g.createRadialGradient(S / 2, S / 2, S * 0.22, S / 2, S / 2, S * 0.49);
-  v.addColorStop(0, "rgba(5,14,11,0)");
-  v.addColorStop(1, "rgba(5,14,11,1)");
-  g.fillStyle = v; g.fillRect(0, 0, S, S);
-
   const tex = new THREE.CanvasTexture(cv);
-  tex.anisotropy = 8;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 16;
   return tex;
 }
 
