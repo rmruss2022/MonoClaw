@@ -908,6 +908,14 @@ PAGE = r'''<!DOCTYPE html>
     .fm-metric b{font-size:17px}
     .fm-m-meta{grid-template-columns:1fr}
   }
+
+.v2nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.v2nav a{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  text-decoration:none;color:#94a3b8;border:1px solid rgba(148,163,184,.3);
+  border-radius:8px;padding:7px 12px}
+.v2nav a:hover{color:#fff;border-color:#38bdf8}
+.v2nav a.v2cta{color:#021018;border-color:transparent;
+  background:linear-gradient(135deg,#0284c7,#06b6d4,#10b981)}
 </style>
 </head>
 <body>
@@ -924,6 +932,13 @@ PAGE = r'''<!DOCTYPE html>
     <div class="eyebrow">Personal app hub</div>
     <h1>Dash</h1>
     <p class="sub">All my apps, <em>one tap away.</em></p>
+    <!-- v2 is the combined hub: city, atlas, library, voice and the feeds in
+         one place. Linked rather than redirected so v1 stays the app launcher. -->
+    <div class="v2nav">
+      <a class="v2cta" href="/v2">Open Dash v2 &rarr;</a>
+      <a href="/city">City</a><a href="/atlas">Atlas</a><a href="/library">Library</a>
+      <a href="/voice">Voice</a><a href="/recent">Recent</a><a href="/backlog">Backlog</a>
+    </div>
   </div>
 </header>
 
@@ -2328,6 +2343,76 @@ def _library_payload():
     return body
 
 
+
+_v2_cache = {'at': 0, 'body': b''}
+
+
+def _v2_payload():
+    now = time.time()
+    if _v2_cache['body'] and now - _v2_cache['at'] < 45:
+        return _v2_cache['body']
+
+    def load(side):
+        try:
+            with open(os.path.join(ATLAS_DIR, side, 'index.json')) as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    imgs = []
+    for side in ('mac', 'drop'):
+        imgs.extend(load(side).get('items', []))
+    imgs.sort(key=lambda d: -d.get('mtime', 0))
+
+    docs = []
+    for side in ('docs-mac', 'docs-drop'):
+        docs.extend(load(side).get('items', []))
+    docs.sort(key=lambda d: -((d.get('commit') or {}).get('ts') or d.get('mtime', 0)))
+
+    recent = {}
+    try:
+        recent = recent_work(24)
+    except Exception:
+        recent = {}
+
+    ideas = []
+    try:
+        ideas = (dash_api('/api/v1/ideas') or {}).get('ideas', [])
+    except Exception:
+        pass
+
+    # Working notes dominate the library by count; the hub should surface the
+    # writing that is actually about a project, not today's journal entry.
+    GENERIC = {'changes', 'notes', 'summary', 'overview', 'readme', 'index',
+               'todo', 'log', 'untitled'}
+    interesting = [d for d in docs
+                   if d.get('cat') != 'notes'
+                   and (d.get('title') or '').strip().lower() not in GENERIC][:10]
+
+    body = json.dumps({
+        'generated': int(now),
+        'stats': {
+            'commits': len(recent.get('commits') or []),
+            'projects': len(recent.get('projects') or []),
+            'images': len(imgs),
+            'docs': len(docs),
+            'ideas': len(ideas),
+        },
+        'projects': (recent.get('projects') or [])[:8],
+        'commits': (recent.get('commits') or [])[:12],
+        'images': [{'id': i['id'], 'project': i.get('project'),
+                    'title': i.get('title'), 'mtime': i.get('mtime'),
+                    'tone': i.get('tone')} for i in imgs[:30]],
+        'docs': [{'id': d['id'], 'title': d.get('title'), 'project': d.get('project'),
+                  'cat': d.get('cat'), 'summary': (d.get('summary') or '')[:150],
+                  'commit': d.get('commit'), 'mtime': d.get('mtime')}
+                 for d in interesting],
+        'ideas': ideas[:6],
+    }, separators=(',', ':')).encode()
+    _v2_cache.update(at=now, body=body)
+    return body
+
+
 def _safe_next(raw):
     """Same-origin path only, or '/' -- never an open redirect."""
     v = (raw or "").strip()
@@ -2804,6 +2889,20 @@ class H(BaseHTTPRequestHandler):
                     self._send(f.read(), 'text/html; charset=utf-8')
             except Exception as e:
                 self._send('todos.html missing: %s' % e, 'text/plain; charset=utf-8')
+        elif p == '/brain':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'brain.html'), encoding='utf-8') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except Exception as e:
+                self._send('brain.html missing: %s' % e, 'text/plain; charset=utf-8')
+        elif p == '/api/brain-graph':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'data', 'brain-graph.json'), encoding='utf-8') as f:
+                    self._send(f.read(), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send('{"nodes":[],"edges":[],"error":"%s"}' % e, 'application/json; charset=utf-8')
         elif p == '/api/shared':
             self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
         elif p == '/api/todo/history':
@@ -2834,6 +2933,19 @@ class H(BaseHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({'error': str(e)}).encode())
+        elif p == '/api/v2':
+            if not _authorised(self):
+                return _deny(self)
+            self._send(_v2_payload(), 'application/json; charset=utf-8')
+        elif p in ('/voice', '/v2'):
+            try:
+                fn = 'voice.html' if p == '/voice' else 'v2.html'
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       fn), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
         elif p == '/library':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),

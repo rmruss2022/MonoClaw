@@ -78,7 +78,7 @@
   <div><b>Height</b> — how much landed (commits × files); floors light on impact</div>
   <div><b>Arcs</b> — projects changed together in one commit</div>
   <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries</div>
-  <div><b>Shape</b> — Empire State · Chrysler · One World Trade · Brooklyn Tower · 111 West 57th</div>
+  <div><b>Shape</b> — Empire State · Chrysler · One World Trade · Brooklyn Tower · 40 Wall Street · 111 West 57th</div>
 </div>
 <div class="hud" id="ranges"></div>
 <div id="err"></div>
@@ -280,7 +280,34 @@ const ARCH = [
       g.userData.h = 3.5; return g;
     }
   },
-  { // 5. 111 West 57th (Steinway): the slenderest tower in the world. One face
+  { // 5. 40 Wall Street: neo-gothic shaft, corner pinnacles, and the steep
+    //    green pyramid roof that is the whole silhouette downtown.
+    name: "40 Wall Street",
+    profile: (t) => t < 0.1 ? 1.26 : t < 0.46 ? 1.02 : t < 0.72 ? 0.84 : 0.66,
+    crown(w, d, c) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.26, d * 0.78),
+        matMetal(c, 0.3));
+      base.position.y = 0.13; g.add(base);
+      // Four gothic pinnacles at the corners of the roof terrace.
+      const pr = Math.min(w, d) * 0.33;
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + Math.PI / 4;
+        const pin = new THREE.Mesh(new THREE.ConeGeometry(w * 0.055, 0.85, 4), matMetal(c, 0.5));
+        pin.position.set(Math.cos(a) * pr, 0.68, Math.sin(a) * pr);
+        g.add(pin);
+      }
+      // The copper pyramid: verdigris, not the project colour, because this
+      // roof is green on every postcard of lower Manhattan.
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.4, 2.3, 4),
+        new THREE.MeshStandardMaterial({ color: 0x0e2b24, emissive: 0x3fbf8e,
+          emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.42 }));
+      roof.position.y = 1.4; roof.rotation.y = Math.PI / 4; g.add(roof);
+      const ms = mast(c, 1.9, w * 0.035); ms.position.y = 2.5; g.add(ms);
+      g.userData.h = 4.4; return g;
+    }
+  },
+  { // 6. 111 West 57th (Steinway): the slenderest tower in the world. One face
     //    runs flush, the other feathers back in terraces all the way up.
     name: "111 West 57th", square: true,
     profile: (t) => 0.56 - t * 0.17,

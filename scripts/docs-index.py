@@ -95,8 +95,8 @@ def project_for(rel):
 # under Marketing -- the body is ABOUT other projects, so body keywords are
 # actively misleading for this class of document.
 JOURNAL_PATH = re.compile(
-    r"(^|/)(memory|reports?|logs?|daily|journal|standup|transcripts?|sessions?)(/|$)", re.I)
-JOURNAL_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}")
+    r"(^|/)(memory|reports?|logs?|daily|journal|standup|transcripts?|sessions?|nightsweep|night-sweep|digests?)(/|$)", re.I)
+JOURNAL_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}|night.?sweep)", re.I)
 
 
 def classify(rel, title, head):

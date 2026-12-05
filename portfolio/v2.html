@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Dash v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#06080e;--ink:#e9eefc;--dim:#78849f;--faint:#4a5570;--line:rgba(255,255,255,.09);
+  --hot:#2fd4e8;--card:#0b1018}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1500px;margin:0 auto;padding:22px 26px 60px}
+
+header{display:flex;align-items:flex-start;gap:20px;margin-bottom:18px}
+#kicker{font-size:10px;letter-spacing:2.4px;color:var(--hot);font-weight:700;text-transform:uppercase}
+h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
+#sub{font-size:12px;color:var(--dim)}
+#nav{margin-left:auto;display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+#nav a{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:700;
+  color:var(--faint);border:1px solid var(--line);border-radius:7px;padding:6px 11px}
+#nav a:hover{color:var(--hot);border-color:var(--hot)}
+
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;
+  margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+.stat b{display:block;font-size:26px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.stat span{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint);
+  font-weight:700}
+
+/* ---- hero ---- */
+#hero{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  height:330px;margin-bottom:16px;background:#04060b}
+#hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;
+  opacity:0;transition:opacity .9s ease}
+#hero iframe.on{opacity:1}
+#heroOv{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+  padding:20px 22px;background:linear-gradient(90deg,rgba(4,6,11,.92) 0%,rgba(4,6,11,.3) 48%,
+    transparent 72%);pointer-events:none}
+#heroOv h2{margin:0 0 4px;font-size:20px;font-weight:800;letter-spacing:-.3px}
+#heroOv p{margin:0;font-size:12px;color:var(--dim);max-width:430px;line-height:1.6}
+#heroGo{position:absolute;right:18px;top:16px;pointer-events:auto;font-size:11px;
+  font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#04212a;background:var(--hot);
+  padding:8px 14px;border-radius:8px}
+#heroSkel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:var(--faint);font-size:12px}
+
+/* ---- grid ---- */
+#grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 17px;
+  display:flex;flex-direction:column;min-width:0}
+.card.sp4{grid-column:span 4}.card.sp5{grid-column:span 5}.card.sp3{grid-column:span 3}
+.card.sp7{grid-column:span 7}.card.sp8{grid-column:span 8}.card.sp12{grid-column:span 12}
+@media(max-width:1150px){.card.sp4,.card.sp5,.card.sp3,.card.sp7,.card.sp8{grid-column:span 6}}
+@media(max-width:760px){.card{grid-column:span 12!important}}
+.ch{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.ch b{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);font-weight:700}
+.ch a{margin-left:auto;font-size:10.5px;color:var(--faint);font-weight:600}
+.ch a:hover{color:var(--hot)}
+
+.row{display:flex;align-items:baseline;gap:9px;padding:6px 0;border-bottom:1px solid
+  rgba(255,255,255,.05);font-size:12.5px;min-width:0}
+.row:last-child{border-bottom:none}
+.row .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;align-self:center}
+.row .nm{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .mu{color:var(--faint);font-size:10.5px;flex:0 0 auto}
+.row .bldg{color:var(--faint);font-size:10px;flex:0 0 auto}
+
+.cm{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.cm:last-child{border-bottom:none}
+.cm .s{font-size:12px;font-weight:600;line-height:1.4}
+.cm .m{font-size:10px;color:var(--faint);margin-top:3px;display:flex;gap:7px}
+.cm .sha{font-family:"JetBrains Mono",monospace;color:var(--hot)}
+
+#strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+#strip a{aspect-ratio:1;border-radius:7px;overflow:hidden;background:#131a26;display:block;
+  border:1px solid rgba(255,255,255,.06)}
+#strip img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .4s}
+#strip img.on{opacity:1}
+
+.doc{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.doc:last-child{border-bottom:none}
+.doc .t{font-size:12.5px;font-weight:600;line-height:1.35}
+.doc .meta{display:flex;gap:7px;align-items:center;margin-top:4px;font-size:10px;color:var(--faint)}
+.doc .cat{font-size:8.5px;letter-spacing:.8px;text-transform:uppercase;font-weight:800;
+  padding:2px 6px;border-radius:4px}
+
+/* ---- voice ---- */
+#voiceCard{background:linear-gradient(150deg,#0d1b2a,#0b1018 62%)}
+#vstat{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap}
+.vp{font-size:9.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;
+  padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--faint);
+  display:flex;align-items:center;gap:5px}
+.vp i{width:6px;height:6px;border-radius:50%;background:#394459}
+.vp.ok{color:#8ef0c0;border-color:rgba(72,227,155,.35)}
+.vp.ok i{background:#48e39b;box-shadow:0 0 7px #48e39b}
+.vp.bad{color:#ff9fb8;border-color:rgba(255,107,157,.3)}
+.vp.bad i{background:#ff6b9d}
+#vtalk{display:flex;align-items:center;justify-content:center;gap:10px;
+  background:var(--hot);color:#04212a;font-weight:800;font-size:13px;padding:13px;
+  border-radius:11px;margin-top:auto}
+#vtalk svg{width:17px;height:17px;fill:none;stroke:#04212a;stroke-width:1.8}
+#vnote{font-size:11px;color:var(--dim);line-height:1.6}
+
+.idea{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.idea:last-child{border-bottom:none}
+.idea .t{font-size:12.5px;font-weight:600}
+.idea .d{font-size:11px;color:var(--faint);margin-top:3px;line-height:1.5;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.empty{color:var(--faint);font-size:11.5px;padding:14px 0}
+#err{padding:50px 0;color:var(--dim);font-size:13px}
+#err a{color:var(--hot)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <div id="kicker">dash · v2</div>
+    <h1 id="h1">Everything, at a glance</h1>
+    <div id="sub">loading…</div>
+  </div>
+  <nav id="nav">
+    <a href="/">dash v1</a><a href="/city">city</a><a href="/atlas">atlas</a>
+    <a href="/library">library</a><a href="/voice">voice</a>
+    <a href="/recent">recent</a><a href="/backlog">backlog</a>
+  </nav>
+</header>
+
+<div id="stats"></div>
+
+<div id="hero">
+  <div id="heroSkel">building the skyline…</div>
+  <iframe id="heroFrame" title="Activity city" loading="lazy"></iframe>
+  <div id="heroOv">
+    <h2>Activity City</h2>
+    <p id="heroP">Every project is a Manhattan tower. Distance from the centre is how long
+      ago you touched it; floors light when a commit lands.</p>
+  </div>
+  <a id="heroGo" href="/city">Open city</a>
+</div>
+
+<div id="grid">
+  <section class="card sp4" id="voiceCard">
+    <div class="ch"><b>Voice</b><a href="/voice">open →</a></div>
+    <div id="vstat">
+      <div class="vp" id="vBridge"><i></i>bridge</div>
+      <div class="vp" id="vSpk"><i></i>speaker</div>
+    </div>
+    <div id="vnote">Hold space, talk, and Claw answers out loud through the Edge&nbsp;TTS
+      server. Runs as a real agent turn in its own session.</div>
+    <a id="vtalk" href="/voice">
+      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>
+      </svg>Talk to Claw</a>
+  </section>
+
+  <section class="card sp4">
+    <div class="ch"><b>Moving now</b><a href="/recent">recent →</a></div>
+    <div id="projs"></div>
+  </section>
+
+  <section class="card sp4">
+    <div class="ch"><b>Backlog</b><a href="/backlog">all →</a></div>
+    <div id="ideas"></div>
+  </section>
+
+  <section class="card sp5">
+    <div class="ch"><b>Latest imagery</b><a href="/atlas">atlas →</a></div>
+    <div id="strip"></div>
+  </section>
+
+  <section class="card sp7">
+    <div class="ch"><b>Recent commits</b><a href="/recent">all →</a></div>
+    <div id="cmts"></div>
+  </section>
+
+  <section class="card sp12">
+    <div class="ch"><b>From the library</b>
+      <span style="font-size:10px;color:#39425a">working notes excluded</span>
+      <a href="/library">browse →</a></div>
+    <div id="docs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
+      gap:0 22px"></div>
+  </section>
+</div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const CAT = {strategy:"#ffd166",marketing:"#ff6b9d",architecture:"#7c8cff",
+  "research-market":"#48e39b","research-tech":"#64d8cb","ideas-future":"#b388ff",
+  "ideas-past":"#ff9e6b",implementation:"#2fd4e8",notes:"#7d8aa8"};
+const PAL = ["#2fd4e8","#48e39b","#7c8cff","#b388ff","#ff6b9d","#ffd166","#64d8cb"];
+const esc=(s)=>String(s==null?"":s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function ago(ts){if(!ts)return"";const s=Math.max(0,Date.now()/1000-ts);
+  if(s<3600)return Math.round(s/60)+"m";if(s<86400)return Math.round(s/3600)+"h";
+  if(s<86400*30)return Math.round(s/86400)+"d";return Math.round(s/2629800)+"mo";}
+
+/* The hero is the real /city in an iframe rather than a screenshot, so it is
+   never stale. It is loaded late and left non-interactive: this is a doorway,
+   and a WebGL scene that steals scroll on a dashboard is a nuisance. */
+function hero(){
+  const f=$("#heroFrame");
+  f.src="/city";
+  f.onload=()=>{f.classList.add("on");setTimeout(()=>$("#heroSkel").remove(),900);};
+  setTimeout(()=>{if(!f.classList.contains("on")){
+    $("#heroSkel").textContent="city preview unavailable — open it directly";}},14000);
+}
+
+async function voice(){
+  // Probed from the browser because the bridge is Mac-local; the droplet that
+  // serves this page cannot see it. A red pill here means "not on that Mac",
+  // not "broken".
+  try{
+    const r=await fetch("http://127.0.0.1:18811/health",{cache:"no-store"});
+    const d=await r.json();
+    $("#vBridge").className="vp ok";$("#vBridge").innerHTML="<i></i>bridge up";
+    $("#vSpk").className="vp "+(d.voiceServer?"ok":"bad");
+    $("#vSpk").innerHTML="<i></i>"+(d.voiceServer?"speaker ready":"no speaker");
+  }catch(_){
+    $("#vBridge").className="vp bad";$("#vBridge").innerHTML="<i></i>bridge offline";
+    $("#vSpk").className="vp";$("#vSpk").innerHTML="<i></i>speaker";
+    $("#vnote").innerHTML="The voice bridge only answers on the Mac that runs it "+
+      "(<code style='font-family:JetBrains Mono,monospace;font-size:10.5px'>127.0.0.1:18811</code>). "+
+      "Open this page there to talk.";
+  }
+}
+
+fetch("/api/v2",{credentials:"same-origin"})
+ .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+ .then(d=>{
+  const s=d.stats||{};
+  $("#sub").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})
+    +" · "+(s.commits||0)+" commits in the last day";
+  $("#stats").innerHTML=[
+    [s.commits||0,"commits today"],[s.projects||0,"projects moving"],
+    [s.images||0,"pieces of imagery"],[s.docs||0,"documents"],[s.ideas||0,"backlog ideas"]
+  ].map(x=>'<div class="stat"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join("");
+
+  $("#projs").innerHTML=(d.projects||[]).map((p,i)=>
+    '<div class="row"><span class="dot" style="background:'+PAL[i%PAL.length]+'"></span>'+
+    '<span class="nm">'+esc(p.name)+'</span><span class="mu">'+(p.commits||0)+'c</span>'+
+    '<span class="mu">'+ago(p.last)+'</span></div>').join("")
+    ||'<div class="empty">Nothing in the last 24h.</div>';
+
+  $("#cmts").innerHTML=(d.commits||[]).map(c=>
+    '<div class="cm"><div class="s">'+esc(c.subject)+'</div><div class="m">'+
+    '<span class="sha">'+esc((c.sha||"").slice(0,8))+'</span><span>'+ago(c.when)+' ago</span>'+
+    '<span>'+esc((c.projects||[]).join(", "))+'</span></div></div>').join("")
+    ||'<div class="empty">No commits yet today.</div>';
+
+  $("#strip").innerHTML=(d.images||[]).map(i=>
+    '<a href="/atlas" title="'+esc(i.title||i.project)+'" style="background:'+(i.tone||"#131a26")+'">'+
+    '<img loading="lazy" src="/atlas/img/t/'+encodeURIComponent(i.id)+'.webp" alt=""/></a>').join("")
+    ||'<div class="empty">No imagery indexed.</div>';
+  for(const im of document.querySelectorAll("#strip img")) im.onload=()=>im.classList.add("on");
+
+  $("#docs").innerHTML=(d.docs||[]).map(x=>{
+    const c=CAT[x.cat]||"#7d8aa8";
+    return '<a class="doc" href="/library"><div class="t">'+esc(x.title)+'</div>'+
+      '<div class="meta"><span class="cat" style="color:'+c+';background:'+c+'1f">'+
+      esc(x.cat||"")+'</span><span>'+esc(x.project)+'</span>'+
+      (x.commit?'<span style="margin-left:auto;overflow:hidden;text-overflow:ellipsis;'+
+       'white-space:nowrap;max-width:48%">'+esc(x.commit.subject)+'</span>':'')+
+      '</div></a>';}).join("")||'<div class="empty">No documents indexed.</div>';
+
+  $("#ideas").innerHTML=(d.ideas||[]).map(i=>
+    '<a class="idea" href="/backlog"><div class="t">'+esc(i.title)+'</div>'+
+    (i.description?'<div class="d">'+esc(i.description)+'</div>':'')+'</a>').join("")
+    ||'<div class="empty">Backlog is empty.</div>';
+
+  hero();
+ })
+ .catch(e=>{
+   $("#stats").innerHTML="";
+   $("#grid").innerHTML='<div id="err" class="card sp12">Could not load the summary — '+
+     esc(e.message)+". If that says 401, <a href='/unlock?next=/v2'>unlock this device</a>.</div>";
+ });
+
+voice();
+setInterval(voice,25000);
+</script>
+</body>
+</html>

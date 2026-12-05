@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Voice · dash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#06080e;--ink:#e9eefc;--dim:#78849f;--faint:#4a5570;--line:rgba(255,255,255,.09);
+  --hot:#2fd4e8;--warm:#ff6b9d}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;min-height:100vh;
+  background:radial-gradient(1100px 700px at 50% 0%,#0b1524 0%,#06080e 68%)}
+
+header{padding:22px 28px 0;display:flex;align-items:flex-start;gap:18px}
+#kicker{font-size:10px;letter-spacing:2.4px;color:var(--hot);font-weight:700;text-transform:uppercase}
+h1{margin:3px 0 1px;font-size:24px;font-weight:800;letter-spacing:-.4px}
+#sub{font-size:11.5px;color:var(--dim)}
+#nav{margin-top:9px;display:flex;gap:12px;flex-wrap:wrap}
+#nav a{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;
+  color:var(--faint);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
+#nav a:hover{color:var(--hot);border-color:var(--hot)}
+#pills{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.pill{font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;
+  padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--faint);
+  display:flex;align-items:center;gap:6px}
+.pill i{width:7px;height:7px;border-radius:50%;background:#394459;display:block}
+.pill.ok{color:#8ef0c0;border-color:rgba(72,227,155,.35)}
+.pill.ok i{background:#48e39b;box-shadow:0 0 8px #48e39b}
+.pill.bad{color:#ff9fb8;border-color:rgba(255,107,157,.35)}
+.pill.bad i{background:var(--warm);box-shadow:0 0 8px var(--warm)}
+
+main{flex:1;display:grid;grid-template-columns:1fr 420px;gap:26px;padding:22px 28px 30px;
+  min-height:0}
+@media(max-width:1050px){main{grid-template-columns:1fr}}
+
+/* ---- mic ---- */
+#stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  border:1px solid var(--line);border-radius:18px;background:rgba(10,15,25,.5);padding:34px 26px}
+#orb{position:relative;width:188px;height:188px;border-radius:50%;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;user-select:none;
+  background:radial-gradient(circle at 50% 42%,#13304a,#0a1522 70%);
+  border:1px solid rgba(47,212,232,.3);transition:transform .15s,box-shadow .25s}
+#orb:hover{transform:scale(1.03)}
+#orb.live{box-shadow:0 0 0 1px var(--hot),0 0 60px -6px var(--hot);
+  background:radial-gradient(circle at 50% 42%,#14485c,#0a2130 70%)}
+#orb.busy{border-color:rgba(255,209,102,.5);box-shadow:0 0 44px -10px #ffd166}
+#orb svg{width:62px;height:62px;fill:none;stroke:var(--hot);stroke-width:1.6}
+#orb.busy svg{stroke:#ffd166}
+#ring{position:absolute;inset:-14px;border-radius:50%;border:1px solid rgba(47,212,232,.22);
+  opacity:0}
+#orb.live #ring{opacity:1;animation:pulse 1.5s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.92);opacity:.8}100%{transform:scale(1.25);opacity:0}}
+#bars{display:flex;gap:3px;height:26px;align-items:flex-end}
+#bars span{width:3px;background:var(--hot);border-radius:2px;height:3px;opacity:.55;
+  transition:height .09s linear}
+#hint{font-size:12px;color:var(--dim);text-align:center;line-height:1.6;max-width:430px}
+#hint b{color:var(--ink)}
+kbd{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:4px;
+  padding:1px 6px;font:inherit;font-size:10.5px;color:#9aa8c4}
+#live{min-height:30px;font-size:16px;font-weight:600;text-align:center;line-height:1.45;
+  max-width:560px}
+#live .int{color:var(--faint);font-weight:500}
+#typed{display:flex;gap:8px;width:100%;max-width:560px}
+#typed input{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  border-radius:9px;color:var(--ink);font:inherit;font-size:13px;padding:10px 12px}
+#typed input:focus{outline:none;border-color:var(--hot)}
+#typed button{background:var(--hot);border:none;color:#04212a;font:inherit;font-weight:700;
+  font-size:12.5px;padding:0 16px;border-radius:9px;cursor:pointer}
+#typed button:disabled{opacity:.4;cursor:default}
+
+/* ---- transcript ---- */
+#side{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;
+  background:rgba(10,15,25,.5);min-height:0;overflow:hidden}
+#sh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px}
+#sh b{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);font-weight:700}
+#sh button{margin-left:auto;background:none;border:1px solid var(--line);color:var(--faint);
+  font:inherit;font-size:9.5px;letter-spacing:.8px;padding:3px 9px;border-radius:6px;cursor:pointer}
+#log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+#log::-webkit-scrollbar{width:5px}
+#log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}
+.turn{display:flex;flex-direction:column;gap:5px}
+.turn .who{font-size:9.5px;letter-spacing:1.3px;text-transform:uppercase;font-weight:800}
+.turn.you .who{color:var(--faint)}
+.turn.claw .who{color:var(--hot)}
+.turn .msg{font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.turn.you .msg{color:#b8c4dc}
+.turn.claw .msg{background:rgba(47,212,232,.07);border:1px solid rgba(47,212,232,.18);
+  border-radius:10px;padding:10px 12px}
+.turn.err .msg{background:rgba(255,107,157,.08);border:1px solid rgba(255,107,157,.3);
+  border-radius:10px;padding:10px 12px;color:#ffc2d2;font-size:12px}
+.turn .t{font-size:9.5px;color:#39425a;font-family:"JetBrains Mono",monospace}
+.turn .msg button{margin-top:7px;background:none;border:1px solid var(--line);color:var(--faint);
+  font:inherit;font-size:10px;padding:3px 9px;border-radius:6px;cursor:pointer}
+#empty{color:var(--faint);font-size:12.5px;text-align:center;padding:30px 10px;line-height:1.7}
+
+#blocked{margin:0 28px 26px;border:1px solid rgba(255,107,157,.3);
+  background:rgba(255,107,157,.07);border-radius:12px;padding:14px 16px;font-size:12.5px;
+  line-height:1.65;color:#ffc2d2;display:none}
+#blocked.on{display:block}
+#blocked b{color:#fff}
+#blocked code{font-family:"JetBrains Mono",monospace;font-size:11.5px;
+  background:rgba(0,0,0,.35);padding:1.5px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div id="kicker">dash · voice</div>
+    <h1>Talk to Claw</h1>
+    <div id="sub">push to talk · answers spoken on this Mac</div>
+    <div id="nav"><a href="/v2">v2</a><a href="/">dash</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
+  </div>
+  <div id="pills">
+    <div class="pill" id="pMic"><i></i>mic</div>
+    <div class="pill" id="pBridge"><i></i>bridge</div>
+    <div class="pill" id="pVoice"><i></i>speaker</div>
+  </div>
+</header>
+
+<div id="blocked"></div>
+
+<main>
+  <section id="stage">
+    <div id="orb" title="Hold to talk">
+      <div id="ring"></div>
+      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>
+      </svg>
+    </div>
+    <div id="bars"></div>
+    <div id="live"></div>
+    <div id="hint">Hold <kbd>Space</kbd> or press the orb and speak. Release to send.<br/>
+      Replies are spoken aloud through the Edge&nbsp;TTS voice server.</div>
+    <form id="typed" autocomplete="off">
+      <input id="tin" placeholder="…or just type it"/>
+      <button id="tgo" type="submit">Send</button>
+    </form>
+  </section>
+
+  <aside id="side">
+    <div id="sh"><b>Transcript</b><span style="font-size:10.5px;color:#39425a"
+      id="skey">agent:main:voice-console</span><button id="clr">clear</button></div>
+    <div id="log"><div id="empty">Nothing yet.<br/>Everything here runs as a real agent turn
+      in its own session, so it will not disturb your Telegram thread.</div></div>
+  </aside>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+// Same-origin when the bridge serves this file; absolute when dash does.
+const BRIDGE = (location.port === "18811") ? "" : "http://127.0.0.1:18811";
+let listening = false, busy = false, rec = null, finalText = "", audioCtx = null, analyser = null, micStream = null;
+
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hhmm = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function pill(id, ok, label) {
+  const el = $(id);
+  el.className = "pill " + (ok === null ? "" : ok ? "ok" : "bad");
+  el.innerHTML = "<i></i>" + label;
+}
+
+/* ---- bridge health ------------------------------------------------- */
+/* The bridge is Mac-local by necessity: dash is served from the droplet, but
+   the Claude CLI gateway and the TTS server both live here and the droplet
+   cannot reach either. The browser can, so the browser is the bridge's client.
+   If that fetch fails we say exactly that rather than showing a dead button. */
+async function checkBridge() {
+  try {
+    const r = await fetch(BRIDGE + "/health", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    pill("#pBridge", true, "bridge");
+    pill("#pVoice", !!d.voiceServer, d.voiceServer ? "speaker" : "no speaker");
+    $("#skey").textContent = d.session || "";
+    $("#blocked").classList.remove("on");
+    return true;
+  } catch (e) {
+    pill("#pBridge", false, "no bridge");
+    pill("#pVoice", false, "speaker");
+    $("#blocked").classList.add("on");
+    const remote = location.origin.indexOf("127.0.0.1") < 0 &&
+                   location.origin.indexOf("localhost") < 0;
+    $("#blocked").innerHTML = remote
+      ? "<b>Open this page locally to talk.</b><br/>" +
+        "Chrome blocks a public origin from reaching <code>127.0.0.1</code> — the " +
+        "Local Network Access policy, not a bug here. The bridge serves this exact " +
+        "page itself, where it is same-origin and everything works:<br/><br/>" +
+        "<a href='http://127.0.0.1:18811/' style='color:#2fd4e8;font-weight:700'>" +
+        "http://127.0.0.1:18811/</a><br/><br/>" +
+        "The gateway and the TTS server are both Mac-local and the droplet cannot " +
+        "reach either, so the bridge has to live there."
+      : "<b>The voice bridge is not responding.</b><br/>" +
+        "On the Mac: <code>launchctl kickstart -k gui/$(id -u)/ai.openclaw.voice-bridge</code>" +
+        " · log: <code>/tmp/voice-bridge.err.log</code>" +
+        " <span style='opacity:.75'>(" + esc(e.message) + ")</span>";
+    return false;
+  }
+}
+
+/* ---- speech in ------------------------------------------------------ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) {
+  pill("#pMic", false, "no mic api");
+  $("#hint").innerHTML = "This browser has no Web Speech API. Use the text box below — " +
+    "replies are still spoken aloud.";
+} else {
+  pill("#pMic", null, "mic");
+}
+
+function newRec() {
+  const r = new SR();
+  r.lang = "en-US";
+  r.interimResults = true;
+  r.continuous = true;
+  r.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t + " ";
+      else interim += t;
+    }
+    $("#live").innerHTML = esc(finalText) + '<span class="int">' + esc(interim) + "</span>";
+  };
+  r.onerror = (e) => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      pill("#pMic", false, "mic denied");
+      $("#hint").innerHTML = "Microphone permission was denied. Allow it in the padlock " +
+        "menu, or use the text box.";
+    }
+    stopListening(e.error === "no-speech");
+  };
+  r.onend = () => { if (listening) { try { r.start(); } catch (_) {} } };
+  return r;
+}
+
+async function startListening() {
+  if (listening || busy || !SR) return;
+  listening = true; finalText = "";
+  $("#live").textContent = "";
+  $("#orb").classList.add("live");
+  pill("#pMic", true, "listening");
+  try {
+    rec = newRec();
+    rec.start();
+  } catch (_) {}
+  startMeter();
+}
+
+function stopListening(silent) {
+  if (!listening) return;
+  listening = false;
+  $("#orb").classList.remove("live");
+  pill("#pMic", null, "mic");
+  try { if (rec) { rec.onend = null; rec.stop(); } } catch (_) {}
+  stopMeter();
+  const text = finalText.trim();
+  finalText = "";
+  if (text && !silent) ask(text);
+  else $("#live").textContent = "";
+}
+
+/* A level meter from the real input stream. Without it there is no way to tell
+   "not speaking" apart from "mic is not actually working". */
+async function startMeter() {
+  try {
+    if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    const src = audioCtx.createMediaStreamSource(micStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 64;
+    src.connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const bars = [...$("#bars").children];
+    (function loop() {
+      if (!listening || !analyser) return;
+      analyser.getByteFrequencyData(data);
+      bars.forEach((b, i) => {
+        const v = data[i + 1] || 0;
+        b.style.height = Math.max(3, (v / 255) * 26) + "px";
+        b.style.opacity = 0.4 + (v / 255) * 0.6;
+      });
+      requestAnimationFrame(loop);
+    })();
+  } catch (_) { /* meter is a nicety; never block talking on it */ }
+}
+function stopMeter() {
+  analyser = null;
+  for (const b of $("#bars").children) { b.style.height = "3px"; b.style.opacity = .35; }
+}
+
+/* ---- the turn ------------------------------------------------------- */
+function addTurn(who, msg, cls, speakable) {
+  $("#empty") && $("#empty").remove();
+  const d = document.createElement("div");
+  d.className = "turn " + (cls || who);
+  d.innerHTML = '<div class="who">' + (who === "you" ? "you" : "claw") +
+    ' <span class="t">' + hhmm() + "</span></div>" +
+    '<div class="msg">' + esc(msg) +
+    (speakable ? '<br/><button data-say="1">speak again</button>' : "") + "</div>";
+  const b = d.querySelector("button[data-say]");
+  if (b) b.onclick = () => fetch(BRIDGE + "/speak", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: msg })
+  }).catch(() => {});
+  $("#log").appendChild(d);
+  $("#log").scrollTop = $("#log").scrollHeight;
+  return d;
+}
+
+async function ask(text) {
+  if (busy) return;
+  busy = true;
+  $("#orb").classList.add("busy");
+  $("#live").textContent = "";
+  addTurn("you", text);
+  const pending = addTurn("claw", "thinking…");
+  try {
+    const r = await fetch(BRIDGE + "/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text, speak: true })
+    });
+    const d = await r.json();
+    pending.remove();
+    if (d.ok) {
+      addTurn("claw", d.reply, "claw", true);
+      if (!d.spoke) addTurn("claw", "(reply not spoken — voice server unreachable)", "err");
+    } else {
+      addTurn("claw", d.error || "the agent turn failed", "err");
+    }
+  } catch (e) {
+    pending.remove();
+    addTurn("claw", "could not reach the bridge: " + e.message, "err");
+    checkBridge();
+  } finally {
+    busy = false;
+    $("#orb").classList.remove("busy");
+  }
+}
+
+/* ---- controls -------------------------------------------------------- */
+$("#orb").addEventListener("mousedown", startListening);
+addEventListener("mouseup", () => stopListening(false));
+$("#orb").addEventListener("touchstart", (e) => { e.preventDefault(); startListening(); });
+addEventListener("touchend", () => stopListening(false));
+addEventListener("keydown", (e) => {
+  if (e.code === "Space" && e.target.tagName !== "INPUT" && !e.repeat) {
+    e.preventDefault(); startListening();
+  }
+});
+addEventListener("keyup", (e) => {
+  if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); stopListening(false); }
+});
+$("#typed").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("#tin").value.trim();
+  if (!v) return;
+  $("#tin").value = "";
+  ask(v);
+};
+$("#clr").onclick = () => {
+  $("#log").innerHTML = '<div id="empty">Cleared. The agent still remembers the session.</div>';
+};
+
+for (let i = 0; i < 11; i++) $("#bars").appendChild(document.createElement("span"));
+stopMeter();
+checkBridge();
+setInterval(checkBridge, 20000);
+</script>
+</body>
+</html>
