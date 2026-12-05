@@ -94,6 +94,47 @@ def title_for(rel):
     return re.sub(r"[-_]+", " ", base)[:48]
 
 
+def colour_stats(im):
+    """Real colour statistics, not just an average.
+
+    An average tone is a bad monochrome test: a vivid image with balanced
+    colours averages to grey, and a dark UI screenshot averages to grey too.
+    Hasler-Suesstrunk colourfulness separates them properly, so "black and
+    white" becomes a measurable property instead of a guess.
+
+    Computed on a 48x48 resample: 2304 pixels is plenty for a global statistic
+    and keeps this to a few ms per image.
+    """
+    try:
+        q = im.convert("RGB").resize((48, 48), Image.Resampling.BILINEAR)
+    except Exception:
+        return 0.0, 0.0, 0.0
+    px = q.load()
+    n = 48 * 48
+    s_rg = s_yb = 0.0
+    q_rg = q_yb = 0.0
+    sat = lum = 0.0
+    for y in range(48):
+        for x in range(48):
+            r, g, b = px[x, y]
+            rg = r - g
+            yb = 0.5 * (r + g) - b
+            s_rg += rg; s_yb += yb
+            q_rg += rg * rg; q_yb += yb * yb
+            mx = r if r > g else g
+            if b > mx: mx = b
+            mn = r if r < g else g
+            if b < mn: mn = b
+            sat += 0.0 if mx == 0 else (mx - mn) / mx
+            lum += 0.299 * r + 0.587 * g + 0.114 * b
+    m_rg, m_yb = s_rg / n, s_yb / n
+    v_rg = max(0.0, q_rg / n - m_rg * m_rg)
+    v_yb = max(0.0, q_yb / n - m_yb * m_yb)
+    cf = (v_rg + v_yb) ** 0.5 + 0.3 * ((m_rg * m_rg + m_yb * m_yb) ** 0.5)
+    # ~110 is the practical top of the scale for photographic content.
+    return round(min(1.0, cf / 110.0), 3), round(sat / n, 3), round(lum / n / 255.0, 3)
+
+
 def avg_tone(im):
     """Average colour, computed on a 1px downsample. Used for the far-zoom
     tiles, so a dark screenshot stays dark and a brand render stays gold."""
@@ -188,6 +229,7 @@ def main():
                     if min(w, h) < 120:
                         continue
                     tone = avg_tone(im)
+                    cf, sat, lum = colour_stats(im)
                     if want_large:
                         lg = im.copy()
                         lg.thumbnail((a.large, a.large), Image.Resampling.LANCZOS)
@@ -198,6 +240,7 @@ def main():
                 with Image.open(fp) as im:
                     w, h = im.size
                     tone = avg_tone(im)
+                    cf, sat, lum = colour_stats(im)
                 if want_large and not os.path.exists(lp):
                     with Image.open(fp) as im:
                         im = ImageOps.exif_transpose(im)
@@ -211,7 +254,8 @@ def main():
         kept += 1
         items.append({"id": iid, "project": proj, "title": title_for(rel),
                       "path": disp, "w": w, "h": h, "mtime": int(mtime),
-                      "tone": tone, "side": a.side,
+                      "tone": tone, "cf": cf, "sat": sat, "lum": lum,
+                      "side": a.side,
                       "large": bool(want_large)})
 
     idx = {"side": a.side, "built": int(time.time()), "count": len(items),

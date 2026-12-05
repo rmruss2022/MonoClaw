@@ -1384,6 +1384,223 @@ function windowFrom(t) {
   return null;
 }
 
+
+/* ---------- attribute query engine --------------------------------------- */
+/* Words become predicates over measured fields. cf is Hasler-Suesstrunk
+   colourfulness computed at index time, which is why "black and white" is a
+   real test here and not a keyword that happens to appear in a filename. */
+const ATTRS = [
+  { key: "mono", rx: /\b(black\s*(and|&|\/)\s*white|b\s*&\s*w|b\/w|bw|monochrome|mono|gray ?scale|grey ?scale|desaturated|colou?rless)\b/,
+    label: "black & white", test: (x) => (x.cf !== undefined ? x.cf < 0.13 : x.sat < 0.12) },
+  { key: "colour", rx: /\b(colou?rful|vivid|saturated|colou?red|punchy)\b/,
+    label: "colourful", test: (x) => (x.cf || 0) > 0.28 },
+  { key: "dark", rx: /\b(dark|night|black)\b/,
+    label: "dark", test: (x) => (x.lum !== undefined ? x.lum < 0.3 : true) },
+  { key: "light", rx: /\b(light|bright|white)\b/,
+    label: "light", test: (x) => (x.lum !== undefined ? x.lum > 0.6 : true) },
+  { key: "portrait", rx: /\b(portrait|tall|vertical)\b/,
+    label: "portrait", test: (x) => x.w / x.h < 0.85 },
+  { key: "landscape", rx: /\b(landscape|wide|horizontal)\b/,
+    label: "landscape", test: (x) => x.w / x.h > 1.25 },
+  { key: "square", rx: /\bsquare\b/,
+    label: "square", test: (x) => { const a = x.w / x.h; return a > 0.9 && a < 1.12; } },
+  { key: "big", rx: /\b(big|large|hi[- ]?res|high[- ]?res|full[- ]?size)\b/,
+    label: "large", test: (x) => Math.min(x.w, x.h) >= 1000 },
+  { key: "small", rx: /\b(small|tiny|thumb|thumbnail)\b/,
+    label: "small", test: (x) => Math.max(x.w, x.h) < 600 },
+  { key: "shot", rx: /\b(screenshots?|screen ?caps?|screens?|captures?|ui|app ?shots?)\b/,
+    label: "screenshots", test: (x) => /shot|screen|captur|\bui\b|app|frame|page/.test(x.hay) ||
+      (x.w / x.h < 0.6 && x.h > 900) },
+  { key: "logo", rx: /\b(logos?|icons?|marks?|glyphs?|favicons?)\b/,
+    label: "logos & icons", test: (x) => /logo|icon|mark|glyph|brand/.test(x.hay) },
+  { key: "mockup", rx: /\b(mock ?ups?|renders?|concepts?)\b/,
+    label: "mockups", test: (x) => /mock|render|concept|comp\b/.test(x.hay) },
+  { key: "hue", rx: /\b(red|orange|yellow|green|teal|cyan|blue|purple|violet|magenta|pink|gold|amber)\b/,
+    label: "by colour", hue: true, test: null },
+  { key: "photo", rx: /\b(photos?|photographs?|pictures? of)\b/,
+    label: "photographs", test: (x) => (x.cf || 0) > 0.17 && !/shot|screen|ui/.test(x.hay) }
+];
+
+/* "realized" should reach realized, realized-shots and realized-threshold:
+   people name the family, not the exact slug. */
+function projectFamily(tok) {
+  const out = [];
+  for (const p of S.projects) {
+    const n = p.name.toLowerCase();
+    if (n === tok || n.startsWith(tok + "-") || n.startsWith(tok + "_") ||
+        tok.length > 3 && n.indexOf(tok) === 0) out.push(p);
+  }
+  return out;
+}
+
+function queryIndex(raw) {
+  let t = " " + raw.toLowerCase().replace(/[^a-z0-9&/\s-]/g, " ") + " ";
+  const used = [];
+
+  // 1. time window
+  const win = windowFrom(t);
+  if (win) {
+    t = t.replace(/\b(?:last|past|this)\s+\d+\s*(?:d|days?|h|hours?)\b/g, " ")
+         .replace(/\b(?:last|past|this)\s+(?:week|month)\b/g, " ")
+         .replace(/\b(?:today|yesterday)\b/g, " ");
+    used.push(win.label);
+  }
+
+  // 2. attributes, longest patterns first so "black and white" wins over "black"
+  const HUES = { red: 0, orange: 30, gold: 45, amber: 45, yellow: 55, green: 120,
+                 teal: 170, cyan: 185, blue: 220, purple: 280, violet: 280,
+                 magenta: 310, pink: 330 };
+  const attrs = [];
+  for (const a of ATTRS) {
+    const m = t.match(a.rx);
+    if (!m) continue;
+    if (a.hue) {
+      // Build the predicate from the colour that was actually named.
+      const name = m[1];
+      const want = HUES[name];
+      const pred = {
+        key: "hue", label: name,
+        test: (x) => {
+          const c = (x.tone || "").replace("#", "");
+          if (c.length < 6) return false;
+          const r = parseInt(c.slice(0, 2), 16) / 255,
+                g = parseInt(c.slice(2, 4), 16) / 255,
+                b = parseInt(c.slice(4, 6), 16) / 255;
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+          if (d < 0.07) return false;                 // too grey to have a hue
+          let h = 0;
+          if (mx === r) h = 60 * (((g - b) / d) % 6);
+          else if (mx === g) h = 60 * ((b - r) / d + 2);
+          else h = 60 * ((r - g) / d + 4);
+          if (h < 0) h += 360;
+          const dh = Math.min(Math.abs(h - want), 360 - Math.abs(h - want));
+          return dh <= 32;
+        }
+      };
+      attrs.push(pred); t = t.replace(a.rx, " "); used.push(name);
+      continue;
+    }
+    attrs.push(a);
+    t = t.replace(a.rx, " ");
+    used.push(a.label);
+  }
+
+  // 3. projects (family-aware)
+  const projSet = new Map();
+  for (const tok of t.split(/\s+/)) {
+    if (tok.length < 3) continue;
+    for (const p of projectFamily(tok)) projSet.set(p.name, p);
+  }
+  for (const p of S.projects) {                 // exact multiword names too
+    const n = p.name.toLowerCase();
+    if (t.indexOf(" " + n + " ") >= 0) projSet.set(p.name, p);
+  }
+  const projs = [...projSet.values()];
+  for (const p of projs) t = t.split(p.name.toLowerCase()).join(" ");
+  if (projs.length) used.push(projs.map((p) => p.name).join(" + "));
+
+  // 4. count + order
+  let n = null;
+  const dm = t.match(/(^|[^0-9])(\d{1,3})([^0-9]|$)/);
+  if (dm) { n = +dm[2]; t = t.replace(dm[0], " "); }
+  else {
+    for (const k in NUMWORD) {
+      if (new RegExp("(^|[^a-z])" + k + "([^a-z]|$)").test(t)) {
+        n = NUMWORD[k]; t = t.replace(new RegExp("\\b" + k + "\\b"), " "); break;
+      }
+    }
+  }
+  const oldest = /\b(oldest|earliest)\b/.test(t);
+  if (/\b(recent|newest|latest|new)\b/.test(t) && !win) used.push("newest first");
+
+  // 5. leftovers become SOFT text score, never a hard filter. This is the
+  //    actual bug being fixed: unknown words used to eliminate everything.
+  const terms = t.replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
+    .filter((w) => w.length > 2 && !QSTOP.has(w) && !/^\d+$/.test(w));
+
+  if (projs.length) { for (const p of projs) S.hidden.delete(p.name); renderChips(); }
+
+  // ---- apply, with a relaxation ladder ----
+  const base = S.items.filter((x) => !S.hidden.has(x.project));
+  const steps = [];
+  let termsMissed = false;
+  const apply = (useWin, useAttrs, useTerms) => {
+    let pool = base;
+    if (useWin && win) {
+      const cut = Date.now() / 1000 - win.days * 86400;
+      pool = pool.filter((x) => x.mtime >= cut);
+    }
+    if (projs.length) {
+      const names = projs.map((p) => p.name);
+      pool = pool.filter((x) => names.indexOf(x.project) >= 0);
+    }
+    for (const a of useAttrs) pool = pool.filter((x) => { try { return a.test(x); } catch (_) { return true; } });
+    let scored = pool.map((x) => ({ x: x, s: 0 }));
+    if (useTerms && terms.length) {
+      scored = scored.map((o) => {
+        let sc = 0;
+        for (const w of terms) {
+          if ((o.x.title || "").toLowerCase().indexOf(w) >= 0) sc += 3;
+          else if (o.x.project.toLowerCase().indexOf(w) >= 0) sc += 2.5;
+          else if ((o.x.path || "").toLowerCase().indexOf(w) >= 0) sc += 1;
+        }
+        return { x: o.x, s: sc };
+      });
+      const hits = scored.filter((o) => o.s > 0);
+      // Only filter when it finds something -- but never pretend it matched.
+      if (hits.length) scored = hits; else termsMissed = true;
+    }
+    return scored;
+  };
+
+  let scored = apply(true, attrs, true);
+  if (!scored.length && terms.length) { scored = apply(true, attrs, false); steps.push("ignored “" + terms.join(" ") + "”"); }
+  if (!scored.length && attrs.length) {
+    // Drop attributes one at a time, weakest (most speculative) first.
+    const order = attrs.slice().sort((a, b) =>
+      (a.key === "shot" ? 0 : 1) - (b.key === "shot" ? 0 : 1));
+    for (let i = 1; i <= order.length && !scored.length; i++) {
+      const keep = order.slice(i);
+      scored = apply(true, keep, false);
+      if (scored.length) steps.push("dropped " + order.slice(0, i).map((a) => a.label).join(" + "));
+    }
+  }
+  if (!scored.length && win) { scored = apply(false, [], false); steps.push("ignored the date range"); }
+
+  if (termsMissed && terms.length && !steps.length) {
+    steps.push("IGNORED:" + terms.join(" "));
+  }
+  scored.sort((a, b) => (b.s - a.s) || (oldest ? a.x.mtime - b.x.mtime : b.x.mtime - a.x.mtime));
+  const total = scored.length;
+  const ids = (n ? scored.slice(0, n) : scored).map((o) => o.x.id);
+  return { ids: ids, total: total, n: n, used: used, relaxed: steps,
+           attrs: attrs.map((a) => a.label), projs: projs.map((p) => p.name),
+           terms: terms, win: win, oldest: oldest };
+}
+
+function describeQuery(r) {
+  const bits = [];
+  if (r.n) bits.push("the " + r.ids.length + (r.oldest ? " oldest" : " newest"));
+  else bits.push(String(r.ids.length));
+  if (r.projs.length) bits.push("in " + r.projs.join(" + "));
+  if (r.attrs.length) bits.push(r.attrs.join(", "));
+  if (r.win) bits.push(r.win.label);
+  if (r.terms.length) bits.push("matching “" + r.terms.join(" ") + "”");
+  let out = "Selected " + bits.join(" · ");
+  if (r.n && r.total > r.ids.length) out += " (of " + r.total + ")";
+  out += ".";
+  // Two different admissions, phrased differently: dropping a term that the
+  // index simply does not contain is not the same as relaxing a constraint.
+  const ignored = r.relaxed.filter((x) => x.indexOf("IGNORED:") === 0);
+  const relaxed = r.relaxed.filter((x) => x.indexOf("IGNORED:") !== 0);
+  if (ignored.length) {
+    out += " Nothing in the index mentions “" +
+      ignored[0].slice(8) + "”, so I left that out.";
+  }
+  if (relaxed.length) out += " Nothing matched everything, so I " + relaxed.join(", then ") + ".";
+  return out;
+}
+
 function parseSelect(t) {
   const projs = projectsIn(t);
   let rest = t;
@@ -1454,15 +1671,18 @@ function fmtWhen(ts) {
 }
 
 /* ---- the command grammar ------------------------------------------------- */
+/* Only treat "and"/"then" as a clause break when what follows is actually an
+   instruction. "black and white" is one idea; "select X and enlarge them" is
+   two. Splitting blindly turned the first into "...black" + "white..." and
+   silently matched the wrong attribute. */
+const VERB = /^(enlarge|open|show|select|focus|zoom|hide|clear|fit|find|search|word ?cloud|pan|box|lasso|sort|all)\b/;
 function runCommand(raw) {
   const whole = raw.trim().toLowerCase();
-  if (/\b(and|then)\b/.test(whole) && !/^find\b/.test(whole)) {
-    const parts = whole.split(/\s+(?:and then|then|and)\s+/).filter((x) => x.trim());
-    if (parts.length > 1) {
-      let any = false;
-      for (const part of parts) any = runOne(part) || any;
-      return any;
-    }
+  const parts = whole.split(/\s+(?:and then|then|and)\s+/).filter((x) => x.trim());
+  if (parts.length > 1 && parts.slice(1).every((p) => VERB.test(p.trim()))) {
+    let any = false;
+    for (const part of parts) any = runOne(part) || any;
+    return any;
   }
   return runOne(whole);
 }
@@ -1496,11 +1716,12 @@ function runOne(raw) {
     return true;
   }
   if ((m = t.match(/^how many\b(.*)$/))) {
-    const r = parseSelect("select " + m[1]);
+    const r = queryIndex(m[1]);
     const where = r.projs.length ? " in " + r.projs.join(" + ") : "";
     const when = r.win ? " " + r.win.label : "";
-    const what = r.terms.length ? " matching “" + r.terms.join(" ") + "”" : "";
-    if (!r.projs.length && !r.terms.length && !r.win) {
+    const what = (r.attrs.length ? " " + r.attrs.join(", ") : "") +
+      (r.terms.length ? " matching “" + r.terms.join(" ") + "”" : "");
+    if (!r.projs.length && !r.terms.length && !r.win && !r.attrs.length) {
       botSay(S.items.length + " pieces across " + S.projects.length + " projects (" +
              visibleItems().length + " visible with the current filters).");
       return true;
@@ -1523,23 +1744,13 @@ function runOne(raw) {
   // ---- selection ----
   if (/^(select|pick|grab|get|show me|find me|open the|view the)\b/.test(t) ||
       /^(show|open|bring up)\b.*\b(newest|latest|oldest|recent|\d+)\b/.test(t)) {
-    const r = parseSelect(t);
+    const r = queryIndex(t);
     if (!r.ids.length) {
-      botSay("Nothing matched" +
-        (r.projs.length ? " in " + r.projs.join(" or ") : "") +
-        (r.win ? " " + r.win.label : "") +
-        (r.terms.length ? " for “" + r.terms.join(" ") + "”" : "") + ".", "sys");
+      botSay("Nothing in the index matches that, even after relaxing it.", "sys");
       return true;
     }
     setSel(r.ids, false);
-    const bits = [];
-    bits.push(r.n ? "the " + r.ids.length + (r.oldest ? " oldest" : " most recent")
-                  : String(r.ids.length));
-    if (r.projs.length) bits.push("from " + r.projs.join(" + "));
-    if (r.win) bits.push(r.win.label);
-    if (r.terms.length) bits.push("matching “" + r.terms.join(" ") + "”");
-    botSay("Selected " + bits.join(" ") +
-      (r.n && r.total > r.ids.length ? " (of " + r.total + ")" : "") + ".");
+    botSay(describeQuery(r));
     if (/\b(open|view|enlarge)\b/.test(t)) openCloud(S.sel);
     return true;
   }
@@ -1617,6 +1828,17 @@ function runOne(raw) {
   if ((m = t.match(/^(pan|box|lasso|zoom)(?:\s+(?:mode|tool))?$/))) {
     setMode(m[1] === "box" ? "marquee" : m[1]); botSay("Tool: " + m[1] + ".");
     return true;
+  }
+  // Last local resort: if the sentence carries any structure the index can
+  // act on, act on it. Only genuinely open questions reach the agent.
+  if (!/\?$/.test(t) && !/^(why|how come|should|could|what do you think)/.test(t)) {
+    const probe = queryIndex(t);
+    if ((probe.projs.length || probe.attrs.length || probe.win ||
+         probe.terms.length) && probe.ids.length) {
+      setSel(probe.ids, false);
+      botSay(describeQuery(probe));
+      return true;
+    }
   }
   if (/\b(generate|make|create|draw)\b.*\b(image|picture|art|render)\b/.test(t)) {
     botSay("I cannot generate images from here yet — the atlas indexes what already " +
@@ -1772,6 +1994,9 @@ fetch("/api/atlas", { credentials: "same-origin" })
     if (!S.items.length) throw new Error("the atlas cache is empty — run scripts/atlas-collect.py");
     for (const it of S.items) {
       it.hay = (it.project + " " + (it.title || "") + " " + (it.path || "")).toLowerCase();
+      // cf/sat/lum come from the collector; older caches may predate them, so
+      // every predicate that uses them tolerates undefined.
+      it.ar = it.w / it.h;
       S.byId.set(it.id, it);
     }
     layout(); build(); renderChips();
