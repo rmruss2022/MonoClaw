@@ -5,35 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dash · Activity City</title>
 <style>
-  :root{ --g1:#0284c7; --g2:#06b6d4; --g3:#10b981; --ink:#dbeafe; --muted:#64748b; }
+  :root{ --ink:#dbeafe; --muted:#64748b; }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#05070d;overflow:hidden;
+  html,body{margin:0;height:100%;background:#04060b;overflow:hidden;
     font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     color:var(--ink);-webkit-font-smoothing:antialiased}
   #c{position:fixed;inset:0;display:block}
   .hud{position:fixed;pointer-events:none;z-index:5}
-  #topleft{top:22px;left:26px}
-  .eyebrow{font-size:10.5px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#38bdf8}
-  h1{margin:4px 0 2px;font-size:26px;letter-spacing:-.02em;font-weight:800}
-  .sub{font-size:13px;color:var(--muted)}
-  #topright{top:22px;right:26px;text-align:right}
-  .big{font-size:42px;font-weight:800;line-height:1;
-    background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3));
+  #topleft{top:20px;left:24px}
+  .eyebrow{font-size:10px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#38bdf8}
+  h1{margin:4px 0 2px;font-size:24px;letter-spacing:-.02em;font-weight:800}
+  .sub{font-size:12.5px;color:var(--muted)}
+  #topright{top:20px;right:24px;text-align:right}
+  .big{font-size:40px;font-weight:800;line-height:1;
+    background:linear-gradient(90deg,#0284c7,#06b6d4,#10b981);
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-  #legend{bottom:22px;left:26px;font-size:12px;color:var(--muted);line-height:1.9}
-  #legend b{color:#e2e8f0;font-weight:700}
-  #ranges{bottom:22px;right:26px;pointer-events:auto;display:flex;gap:7px}
+
+  /* Ranked list: the ordering the scene encodes, stated in words so the
+     spatial claim is verifiable rather than decorative. */
+  #rank{top:96px;left:24px;width:260px}
+  .rrow{display:flex;align-items:baseline;gap:8px;padding:5px 0;
+    border-bottom:1px solid #0f1b2a;font-size:12.5px}
+  .rrow:last-child{border-bottom:none}
+  .rnum{color:#334155;font-weight:800;width:16px;font-size:11px}
+  .rdot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .rname{font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rwhen{color:var(--muted);font-size:11px;white-space:nowrap}
+  .rbar{height:2px;border-radius:2px;margin-top:3px}
+
+  #legend{bottom:20px;left:24px;font-size:11.5px;color:var(--muted);line-height:1.85}
+  #legend b{color:#cbd5e1;font-weight:700}
+  #ranges{bottom:20px;right:24px;pointer-events:auto;display:flex;gap:6px}
   #ranges button{border:1px solid #1e293b;background:#0b1220cc;color:#94a3b8;border-radius:9px;
     padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
   #ranges button.on{color:#021018;border-color:transparent;
-    background:linear-gradient(135deg,var(--g1),var(--g2),var(--g3))}
+    background:linear-gradient(135deg,#0284c7,#06b6d4,#10b981)}
   #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
-    background:#05070d;z-index:9;font-size:15px;color:var(--muted);text-align:center;padding:30px}
+    background:#04060b;z-index:9;font-size:15px;color:var(--muted);text-align:center;padding:30px}
   #err a{color:#38bdf8}
   .label{position:fixed;transform:translate(-50%,-100%);pointer-events:none;z-index:4;
-    font-size:11.5px;font-weight:700;white-space:nowrap;text-shadow:0 2px 10px #000;
-    transition:opacity .25s}
-  .label small{display:block;font-weight:600;color:#64748b;font-size:10px}
+    font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 2px 12px #000;transition:opacity .3s}
+  .label small{display:block;font-weight:600;color:#64748b;font-size:9.5px}
+  .ring-label{position:fixed;transform:translate(-50%,-50%);pointer-events:none;z-index:3;
+    font-size:9.5px;font-weight:700;letter-spacing:.14em;color:#1e3a5f;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -48,10 +62,12 @@
   <div class="big" id="bigcount">—</div>
   <div class="sub" id="bigsub">commits</div>
 </div>
+<div class="hud" id="rank"></div>
 <div class="hud" id="legend">
-  <div><b>Tower height</b> — commits in the window</div>
-  <div><b>Tower width</b> — files touched</div>
-  <div><b>Strikes</b> — each commit, newest last</div>
+  <div><b>Distance from centre</b> — how long ago you last touched it</div>
+  <div><b>Stacked blocks</b> — one per commit, thickness = files changed</div>
+  <div><b>Arcs</b> — projects changed together in one commit</div>
+  <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries</div>
 </div>
 <div class="hud" id="ranges"></div>
 <div id="err"></div>
@@ -69,7 +85,6 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
-/* ---------------------------------------------------------------- scene */
 const canvas = document.getElementById("c");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -78,147 +93,232 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x05070d, 0.0062);
-
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 400);
+scene.fog = new THREE.FogExp2(0x04060b, 0.0058);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 500);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.8, 0.22);
 composer.addPass(bloom);
 
-scene.add(new THREE.AmbientLight(0x1e3a5f, 1.4));
-const key = new THREE.DirectionalLight(0x7dd3fc, 0.9);
-key.position.set(14, 28, 10);
+scene.add(new THREE.AmbientLight(0x1e3a5f, 1.5));
+const key = new THREE.DirectionalLight(0x7dd3fc, 0.85);
+key.position.set(16, 30, 12);
 scene.add(key);
-
-/* A grid that fades out rather than ending in a hard line — the horizon is
-   what sells "city" instead of "objects on a plane". */
-const grid = new THREE.GridHelper(240, 60, 0x22d3ee, 0x0e3a52);
-grid.material.transparent = true;
-grid.material.opacity = 0.75;
-scene.add(grid);
-
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(110, 64).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0x061a26, transparent: true, opacity: 0.45 })
-);
-floor.position.y = -0.08;
-scene.add(floor);
-
-/* ---------------------------------------------------------------- state */
-const PALETTE = [0x0284c7, 0x06b6d4, 0x10b981, 0x38bdf8, 0x2dd4bf, 0x60a5fa, 0x34d399];
-let towers = [];          // {mesh, glow, group, data, targetH, curH, pulse}
-let strikes = [];         // flying commit particles
-let labels = [];          // DOM labels
-let hours = 24;
-let paused = false;
 
 const root = new THREE.Group();
 scene.add(root);
 
+/* Distance from the centre IS elapsed time. Log scale, because the gap between
+   "10 minutes ago" and "an hour ago" matters far more than the gap between
+   "four days" and "five days" -- a linear axis would bunch today's work into a
+   single point, which is exactly the thing worth seeing. */
+const R_MIN = 5, R_MAX = 24;
+const ringsFor = (h) => [1, 6, 24, 72].filter(r => r <= h);
+function radiusFor(ageH, windowH) {
+  const t = Math.log1p(Math.max(0, ageH)) / Math.log1p(Math.max(1, windowH));
+  return R_MIN + Math.min(1, t) * (R_MAX - R_MIN);
+}
+
+const PALETTE = [0x22d3ee, 0x34d399, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
+let towers = [], strikes = [], labels = [], ringLabels = [], arcs = [];
+let hours = 24, paused = false, clock = 0;
+
 function clearCity() {
   for (const t of towers) root.remove(t.group);
-  for (const l of labels) l.remove();
+  for (const a of arcs) root.remove(a);
   for (const s of strikes) root.remove(s.mesh);
-  towers = []; labels = []; strikes = [];
+  for (const l of labels) l.remove();
+  for (const l of ringLabels) l.remove();
+  towers = []; arcs = []; strikes = []; labels = []; ringLabels = [];
+  for (let i = root.children.length - 1; i >= 0; i--) root.remove(root.children[i]);
+}
+
+/* A pillar of light at t=0: "now" needs to be a place, or "closer means more
+   recent" has nothing to be closer to. */
+function addNow() {
+  const m = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 15, 12),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.10, depthWrite: false })
+  );
+  m.position.y = 7.5;
+  root.add(m);
+  const disc = new THREE.Mesh(
+    new THREE.RingGeometry(0.6, 1.1, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+  );
+  disc.position.y = 0.02;
+  root.add(disc);
+}
+
+function addRings(windowH) {
+  for (const h of ringsFor(windowH)) {
+    const r = radiusFor(h, windowH);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(r - 0.06, r + 0.06, 128).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x0e7490, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+    );
+    ring.position.y = 0.01;
+    root.add(ring);
+    const el = document.createElement("div");
+    el.className = "ring-label";
+    el.textContent = h < 24 ? h + "h ago" : (h / 24) + "d ago";
+    document.body.appendChild(el);
+    ringLabels.push(Object.assign(el, { _r: r }));
+  }
 }
 
 function buildCity(data) {
   clearCity();
-  const projects = (data.projects || []).slice(0, 14);
-  if (!projects.length) return;
+  addNow();
+  addRings(data.hours);
 
-  const maxC = Math.max(...projects.map(p => p.commits), 1);
+  const projects = (data.projects || []).slice(0, 16);
+  if (!projects.length) return;
+  const now = Date.now() / 1000;
   const maxF = Math.max(...projects.map(p => p.files), 1);
-  const R = Math.max(10, projects.length * 2.1);
+
+  // Commits per project, oldest first, so a tower stacks the way it was built.
+  const perProject = new Map();
+  for (const c of (data.commits || [])) {
+    for (const nm of (c.projects || [])) {
+      if (!perProject.has(nm)) perProject.set(nm, []);
+      perProject.get(nm).push(c);
+    }
+  }
+  for (const list of perProject.values()) list.sort((a, b) => a.when - b.when);
 
   projects.forEach((p, i) => {
-    const a = (i / projects.length) * Math.PI * 2;
-    // Spiral the ring slightly so towers never hide directly behind each other.
-    const r = R * (0.62 + 0.38 * ((i % 3) / 2));
+    const ageH = Math.max(0, (now - p.last) / 3600);
+    const r = radiusFor(ageH, data.hours);
+    // Golden angle keeps neighbours in time from overlapping in space.
+    const a = i * 2.39996 + 0.6;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const h = 1.8 + (p.commits / maxC) * 15;
-    const w = 1.5 + (p.files / maxF) * 2.3;
     const color = new THREE.Color(PALETTE[i % PALETTE.length]);
+    const w = 0.9 + (p.files / maxF) * 1.9;
 
     const group = new THREE.Group();
     group.position.set(x, 0, z);
-
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 1, w),
-      new THREE.MeshStandardMaterial({
-        color: color.clone().multiplyScalar(0.35),
-        emissive: color, emissiveIntensity: 0.72,
-        metalness: 0.25, roughness: 0.55
-      })
-    );
-    mesh.position.y = 0.5;
-    group.add(mesh);
-
-    // A soft column of light so a short tower still reads as "alive".
-    const glow = new THREE.Mesh(
-      new THREE.CylinderGeometry(w * 0.62, w * 0.62, 1, 12),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false })
-    );
-    glow.position.y = 0.5;
-    group.add(glow);
-
     root.add(group);
+
+    // One block per commit rather than a single bar: the tower is literally
+    // made of the commits, and you can see whether it was one big push or many.
+    const commits = perProject.get(p.name) || [];
+    const segs = [];
+    let y = 0;
+    const list = commits.length ? commits : [{ files: 1, when: p.last }];
+    list.forEach((c, k) => {
+      const h = 1.0 + Math.min(4.6, (c.files || 1) * 0.42);
+      const mat = new THREE.MeshStandardMaterial({
+        color: color.clone().multiplyScalar(0.34),
+        emissive: color, emissiveIntensity: 0.5 + (k / list.length) * 0.5,
+        metalness: 0.25, roughness: 0.55
+      });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat);
+      m.position.y = y + h / 2;
+      m.scale.set(0.001, 0.001, 0.001);
+      group.add(m);
+      segs.push({ mesh: m, mat, targetY: y + h / 2, h, delay: 0.25 + k * 0.1 + i * 0.05 });
+      y += h + 0.16;
+    });
+
+    const halo = new THREE.Mesh(
+      new THREE.CylinderGeometry(w * 0.75, w * 0.75, 1, 14),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, depthWrite: false })
+    );
+    group.add(halo);
 
     const el = document.createElement("div");
     el.className = "label";
-    el.innerHTML = p.name + "<small>" + p.commits + " commits · " + p.files + " files</small>";
+    el.innerHTML = p.name + "<small>" + p.commits + " commits · " + fmtAgo(ageH * 3600) + "</small>";
     document.body.appendChild(el);
     labels.push(el);
 
-    towers.push({ mesh, glow, group, data: p, targetH: h, curH: 0, pulse: 0, color, w });
+    towers.push({ group, segs, halo, data: p, color, w, top: y, pulse: 0, ageH });
   });
+
+  addArcs(data);
 }
 
-/* Commits arrive as light that falls into its tower. Ordered oldest -> newest
-   so the replay reads as the day actually happened. */
-function scheduleStrikes(data) {
-  const commits = (data.commits || []).slice().reverse();
+/* Commits that touched more than one project are the genuinely non-obvious
+   signal: they are where work actually spans boundaries. */
+function addArcs(data) {
   const byName = new Map(towers.map(t => [t.data.name, t]));
-  let delay = 0;
-  for (const c of commits) {
-    const t = byName.get((c.projects || [])[0]) || towers[0];
-    if (!t) continue;
-    delay += 0.22;
-    strikes.push(makeStrike(t, delay, c));
+  const seen = new Set();
+  for (const c of (data.commits || [])) {
+    const ps = (c.projects || []).filter(n => byName.has(n));
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+      const k = [ps[i], ps[j]].sort().join("|");
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const A = byName.get(ps[i]), B = byName.get(ps[j]);
+      const a = A.group.position, b = B.group.position;
+      const mid = new THREE.Vector3((a.x + b.x) / 2, 4 + Math.min(6, a.distanceTo(b) * 0.16), (a.z + b.z) / 2);
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(a.x, A.top * 0.8, a.z), mid, new THREE.Vector3(b.x, B.top * 0.8, b.z));
+      const geo = new THREE.TubeGeometry(curve, 36, 0.05, 6, false);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc, transparent: true, opacity: 0.22, depthWrite: false }));
+      root.add(m);
+      arcs.push(m);
+    }
   }
 }
 
-function makeStrike(tower, delay, commit) {
-  const geo = new THREE.SphereGeometry(0.17, 10, 10);
-  const mat = new THREE.MeshBasicMaterial({ color: tower.color, transparent: true, opacity: 0 });
-  const mesh = new THREE.Mesh(geo, mat);
-  const from = new THREE.Vector3(
-    tower.group.position.x * 2.4 + (Math.random() - 0.5) * 16,
-    26 + Math.random() * 10,
-    tower.group.position.z * 2.4 + (Math.random() - 0.5) * 16
-  );
-  mesh.position.copy(from);
-  root.add(mesh);
-  return { mesh, mat, from, tower, delay, t: 0, done: false, commit };
+function fmtAgo(sec) {
+  if (sec < 3600) return Math.max(1, Math.round(sec / 60)) + "m ago";
+  if (sec < 86400) return Math.round(sec / 3600) + "h ago";
+  return Math.round(sec / 86400) + "d ago";
 }
 
-/* ------------------------------------------------------------- data load */
+function drawRank(data) {
+  const now = Date.now() / 1000;
+  const ps = (data.projects || []).slice(0, 10);
+  const maxC = Math.max(...ps.map(p => p.commits), 1);
+  document.getElementById("rank").innerHTML = ps.map((p, i) => {
+    const col = "#" + new THREE.Color(PALETTE[i % PALETTE.length]).getHexString();
+    return '<div class="rrow"><span class="rnum">' + (i + 1) + '</span>'
+      + '<span class="rdot" style="background:' + col + '"></span>'
+      + '<span class="rname">' + p.name
+      + '<span class="rbar" style="background:' + col + ';width:'
+      + Math.round((p.commits / maxC) * 100) + '%"></span></span>'
+      + '<span class="rwhen">' + fmtAgo(now - p.last) + '</span></div>';
+  }).join("");
+}
+
+function scheduleStrikes(data) {
+  const commits = (data.commits || []).slice().reverse();
+  const byName = new Map(towers.map(t => [t.data.name, t]));
+  let delay = 1.2;
+  for (const c of commits) {
+    const t = byName.get((c.projects || [])[0]);
+    if (!t) continue;
+    delay += 0.2;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10),
+      new THREE.MeshBasicMaterial({ color: t.color, transparent: true, opacity: 0 }));
+    const from = new THREE.Vector3(
+      t.group.position.x * 1.7 + (Math.random() - 0.5) * 10, 30 + Math.random() * 10,
+      t.group.position.z * 1.7 + (Math.random() - 0.5) * 10);
+    mesh.position.copy(from);
+    root.add(mesh);
+    strikes.push({ mesh, mat: mesh.material, from, tower: t, delay, t: 0, done: false });
+  }
+}
+
 async function load() {
   try {
     const r = await fetch("/api/recent?hours=" + hours, { cache: "no-store" });
     if (r.status === 401) throw new Error("locked");
     const d = await r.json();
     document.getElementById("err").style.display = "none";
-    document.getElementById("title").textContent =
-      (d.projects || []).length + " projects moving";
+    document.getElementById("title").textContent = (d.projects || []).length + " projects moving";
     document.getElementById("sub").textContent =
-      "last " + d.hours + " hours · " + new Date().toLocaleTimeString();
+      "closest = most recent · last " + d.hours + "h · " + new Date().toLocaleTimeString();
     document.getElementById("bigcount").textContent = d.total_commits;
-    document.getElementById("bigsub").textContent =
-      d.total_commits === 1 ? "commit" : "commits";
+    document.getElementById("bigsub").textContent = d.total_commits === 1 ? "commit" : "commits";
+    clock = 0;
     buildCity(d);
+    drawRank(d);
     scheduleStrikes(d);
   } catch (e) {
     const box = document.getElementById("err");
@@ -232,68 +332,62 @@ async function load() {
 const RANGES = [6, 24, 72, 168];
 function drawRanges() {
   document.getElementById("ranges").innerHTML = RANGES.map(h =>
-    `<button data-h="${h}" class="${h === hours ? "on" : ""}">${h < 24 ? h + "h" : (h / 24) + "d"}</button>`
-  ).join("");
+    `<button data-h="${h}" class="${h === hours ? "on" : ""}">${h < 24 ? h + "h" : (h / 24) + "d"}</button>`).join("");
 }
 document.getElementById("ranges").addEventListener("click", e => {
   const b = e.target.closest("[data-h]");
   if (!b) return;
   hours = Number(b.getAttribute("data-h"));
-  drawRanges();
-  clock = 0;
-  load();
+  drawRanges(); load();
 });
 drawRanges();
 
-/* ---------------------------------------------------------------- loop */
-let clock = 0;
 const tmp = new THREE.Vector3();
-
 function tick(dt) {
   clock += dt;
-
-  // Camera: a slow orbit that never quite repeats, so it reads as alive.
-  const a = clock * 0.085;
-  const R = 44 + Math.sin(clock * 0.21) * 5;
-  camera.position.set(Math.cos(a) * R, 27 + Math.sin(clock * 0.14) * 3, Math.sin(a) * R);
-  camera.lookAt(0, 1.0, 0);
+  const a = clock * 0.075;
+  const R = 47 + Math.sin(clock * 0.19) * 4;
+  camera.position.set(Math.cos(a) * R, 27 + Math.sin(clock * 0.13) * 3, Math.sin(a) * R);
+  camera.lookAt(0, 4, 0);
 
   for (const t of towers) {
-    // Ease toward target height: the city "grows" on load instead of popping.
-    t.curH += (t.targetH - t.curH) * Math.min(1, dt * 2.1);
-    t.mesh.scale.y = Math.max(0.001, t.curH);
-    t.mesh.position.y = t.curH / 2;
-    t.glow.scale.y = Math.max(0.001, t.curH);
-    t.glow.position.y = t.curH / 2;
-
-    t.pulse = Math.max(0, t.pulse - dt * 1.6);
-    const breathe = 0.68 + Math.sin(clock * 1.6 + t.group.position.x) * 0.12;
-    t.mesh.material.emissiveIntensity = breathe + t.pulse * 2.2;
-    t.glow.material.opacity = 0.14 + t.pulse * 0.45;
+    t.pulse = Math.max(0, t.pulse - dt * 1.5);
+    let top = 0;
+    for (const s of t.segs) {
+      const k = Math.max(0, Math.min(1, (clock - s.delay) * 2.2));
+      const e = 1 - Math.pow(1 - k, 3);
+      s.mesh.scale.set(e || 0.001, e || 0.001, e || 0.001);
+      s.mesh.position.y = s.targetY * e;
+      s.mat.emissiveIntensity = 0.55 + t.pulse * 1.6;
+      if (e > 0.5) top = Math.max(top, s.targetY + s.h / 2);
+    }
+    t.curTop = top;
+    t.halo.scale.y = Math.max(0.001, top);
+    t.halo.position.y = top / 2;
+    t.halo.material.opacity = 0.08 + t.pulse * 0.3;
   }
 
   for (const s of strikes) {
-    if (s.done) continue;
-    if (clock < s.delay) continue;
-    s.t = Math.min(1, s.t + dt * 1.05);
-    const e = s.t * s.t;                       // accelerate as it falls
-    tmp.set(s.tower.group.position.x, s.tower.curH, s.tower.group.position.z);
-    s.mesh.position.lerpVectors(s.from, tmp, e);
+    if (s.done || clock < s.delay) continue;
+    s.t = Math.min(1, s.t + dt * 1.1);
+    tmp.set(s.tower.group.position.x, s.tower.curTop || 1, s.tower.group.position.z);
+    s.mesh.position.lerpVectors(s.from, tmp, s.t * s.t);
     s.mat.opacity = s.t < 0.1 ? s.t * 10 : 1 - Math.pow(s.t, 6);
-    if (s.t >= 1) {
-      s.done = true;
-      s.tower.pulse = 1;                        // the tower flashes on impact
-      root.remove(s.mesh);
-    }
+    if (s.t >= 1) { s.done = true; s.tower.pulse = 1; root.remove(s.mesh); }
   }
 
-  // HTML labels tracked to tower tops — crisper than any in-scene text.
+  for (const m of arcs) m.material.opacity = 0.16 + Math.sin(clock * 1.1) * 0.07;
+
   towers.forEach((t, i) => {
-    tmp.set(t.group.position.x, t.curH + 1.4 + (i % 3) * 2.6, t.group.position.z).project(camera);
-    const el = labels[i];
-    if (!el) return;
-    const vis = tmp.z < 1;
-    el.style.opacity = vis ? "1" : "0";
+    tmp.set(t.group.position.x, (t.curTop || 1) + 1.3, t.group.position.z).project(camera);
+    const el = labels[i]; if (!el) return;
+    el.style.opacity = tmp.z < 1 ? "1" : "0";
+    el.style.left = ((tmp.x * 0.5 + 0.5) * innerWidth) + "px";
+    el.style.top = ((-tmp.y * 0.5 + 0.5) * innerHeight) + "px";
+  });
+  ringLabels.forEach(el => {
+    tmp.set(el._r, 0.1, 0).project(camera);
+    el.style.opacity = tmp.z < 1 ? "1" : "0";
     el.style.left = ((tmp.x * 0.5 + 0.5) * innerWidth) + "px";
     el.style.top = ((-tmp.y * 0.5 + 0.5) * innerHeight) + "px";
   });
@@ -303,29 +397,20 @@ function tick(dt) {
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!paused) tick(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-/* A dashboard runs all day on a laptop that already hibernates on battery, so
-   stop rendering entirely when the tab is not visible. */
-document.addEventListener("visibilitychange", () => {
-  paused = document.hidden;
-  last = performance.now();
-});
-
+document.addEventListener("visibilitychange", () => { paused = document.hidden; last = performance.now(); });
 addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
 });
 
 load();
-setInterval(() => { if (!document.hidden) { clock = 0; load(); } }, 120000);
+setInterval(() => { if (!document.hidden) load(); }, 120000);
 </script>
 </body>
 </html>
