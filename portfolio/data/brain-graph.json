@@ -1,0 +1,281 @@
+{
+  "nodes": [
+    {
+      "id": "Matthew",
+      "type": "person",
+      "summary": "User directing the Realized app release, Helm and digital-brain work"
+    },
+    {
+      "id": "Realized",
+      "type": "app",
+      "summary": "Monochrome rebrand of the Lumen meditation iOS app, version 1.0.4"
+    },
+    {
+      "id": "Lumen",
+      "type": "project",
+      "summary": "Original purple/gold meditation project whose monolithic codebase now powers Realized"
+    },
+    {
+      "id": "lumen/server.py",
+      "type": "service",
+      "summary": "Monolithic 12k+ line server with the app UI and email template inlined"
+    },
+    {
+      "id": "Railway",
+      "type": "tech",
+      "summary": "Hosting platform where the Lumen server fixes were deployed"
+    },
+    {
+      "id": "Card art leak",
+      "type": "bug",
+      "summary": "13 collectible card JPGs kept purple/gold artwork; fixed by desaturation and verified live"
+    },
+    {
+      "id": "Email template leak",
+      "type": "bug",
+      "summary": "Email shell still used old purple/gold Lumen styling; color literals were neutralized"
+    },
+    {
+      "id": "Journal hero flash",
+      "type": "bug",
+      "summary": "CSS fallback painted the purple/orange gold hero; repointed to the monochrome image"
+    },
+    {
+      "id": "Desaturate card art",
+      "type": "decision",
+      "summary": "Convert existing card images to monochrome instead of regenerating them"
+    },
+    {
+      "id": "App Store screenshots",
+      "type": "concept",
+      "summary": "Five raw monochrome 1290x2796 shots that replaced the old purple marketing frames"
+    },
+    {
+      "id": "App Store Connect",
+      "type": "service",
+      "summary": "Accepted the screenshots and showed build 31 as VALID"
+    },
+    {
+      "id": "EAS",
+      "type": "tech",
+      "summary": "Expo cloud build and auto-submit pipeline used for the iOS release"
+    },
+    {
+      "id": "Build 31",
+      "type": "concept",
+      "summary": "iOS 1.0.4 production build, submitted and VALID; submission for review awaited Matthew's decision"
+    },
+    {
+      "id": "Helm",
+      "type": "project",
+      "summary": "Proposed pilot-AI dashboard of all work, connecting to always-on agent gateways"
+    },
+    {
+      "id": "OpenClaw",
+      "type": "tech",
+      "summary": "Always-on agent gateway being used to build Helm, with its own memory system"
+    },
+    {
+      "id": "Hermes",
+      "type": "concept",
+      "summary": "Not-yet-built self-improving agents proposed as execution layer to avoid disrupting OpenClaw"
+    },
+    {
+      "id": "Bootstrapping risk",
+      "type": "concept",
+      "summary": "Building Helm while working through OpenClaw risks breaking the active connection"
+    },
+    {
+      "id": "dash",
+      "type": "app",
+      "summary": "Web dashboard at dash.bedrock.casa, served by the Python portfolio server"
+    },
+    {
+      "id": "dash-app",
+      "type": "app",
+      "summary": "Thin Expo react-native-webview iOS shell around the web dashboards"
+    },
+    {
+      "id": "ccut-gateway",
+      "type": "service",
+      "summary": "HTTP gateway with bearer auth wrapping the signed-in claude CLI"
+    },
+    {
+      "id": "Cloudflare tunnel",
+      "type": "tech",
+      "summary": "Public route to bedrock services, including the gateway"
+    },
+    {
+      "id": "Python urllib 403",
+      "type": "bug",
+      "summary": "Gateway calls from urllib got 403 via the tunnel, suspected User-Agent filtering; loopback worked"
+    },
+    {
+      "id": "Digital brain",
+      "type": "project",
+      "summary": "Obsidian-like linked index of all work, transcripts and possibly images"
+    },
+    {
+      "id": "Session transcripts",
+      "type": "concept",
+      "summary": "7,536 JSONL files, 3.3GB, serving as source material for the digital brain"
+    },
+    {
+      "id": "memory_search",
+      "type": "tech",
+      "summary": "OpenClaw semantic memory tool backed by an embedding index; timed out needing rebuild"
+    },
+    {
+      "id": "Brain graph page",
+      "type": "app",
+      "summary": "Planned /brain page on dash with a force-directed graph of extracted knowledge"
+    }
+  ],
+  "edges": [
+    {
+      "source": "Matthew",
+      "target": "Realized",
+      "rel": "directs-release-of"
+    },
+    {
+      "source": "Realized",
+      "target": "Lumen",
+      "rel": "rebrand-of"
+    },
+    {
+      "source": "lumen/server.py",
+      "target": "Realized",
+      "rel": "powers"
+    },
+    {
+      "source": "lumen/server.py",
+      "target": "Railway",
+      "rel": "deployed-on"
+    },
+    {
+      "source": "Card art leak",
+      "target": "Realized",
+      "rel": "affected"
+    },
+    {
+      "source": "Desaturate card art",
+      "target": "Card art leak",
+      "rel": "fixes"
+    },
+    {
+      "source": "Email template leak",
+      "target": "lumen/server.py",
+      "rel": "found-in"
+    },
+    {
+      "source": "Journal hero flash",
+      "target": "lumen/server.py",
+      "rel": "found-in"
+    },
+    {
+      "source": "App Store screenshots",
+      "target": "Realized",
+      "rel": "showcases"
+    },
+    {
+      "source": "App Store screenshots",
+      "target": "App Store Connect",
+      "rel": "uploaded-to"
+    },
+    {
+      "source": "EAS",
+      "target": "Build 31",
+      "rel": "built-and-submitted"
+    },
+    {
+      "source": "Build 31",
+      "target": "App Store Connect",
+      "rel": "ingested-by"
+    },
+    {
+      "source": "Build 31",
+      "target": "Realized",
+      "rel": "release-of"
+    },
+    {
+      "source": "Matthew",
+      "target": "Helm",
+      "rel": "initiated"
+    },
+    {
+      "source": "Helm",
+      "target": "OpenClaw",
+      "rel": "connects-to"
+    },
+    {
+      "source": "Helm",
+      "target": "Hermes",
+      "rel": "proposed-to-execute-via"
+    },
+    {
+      "source": "Hermes",
+      "target": "Bootstrapping risk",
+      "rel": "proposed-mitigation-for"
+    },
+    {
+      "source": "Bootstrapping risk",
+      "target": "Helm",
+      "rel": "constrains"
+    },
+    {
+      "source": "dash-app",
+      "target": "dash",
+      "rel": "wraps"
+    },
+    {
+      "source": "ccut-gateway",
+      "target": "Cloudflare tunnel",
+      "rel": "exposed-via"
+    },
+    {
+      "source": "Python urllib 403",
+      "target": "Cloudflare tunnel",
+      "rel": "occurs-through"
+    },
+    {
+      "source": "Python urllib 403",
+      "target": "ccut-gateway",
+      "rel": "blocked-calls-to"
+    },
+    {
+      "source": "Digital brain",
+      "target": "Session transcripts",
+      "rel": "indexes"
+    },
+    {
+      "source": "Digital brain",
+      "target": "Helm",
+      "rel": "proposed-addition-to"
+    },
+    {
+      "source": "memory_search",
+      "target": "OpenClaw",
+      "rel": "part-of"
+    },
+    {
+      "source": "memory_search",
+      "target": "Session transcripts",
+      "rel": "semantically-indexes"
+    },
+    {
+      "source": "Brain graph page",
+      "target": "dash",
+      "rel": "hosted-on"
+    },
+    {
+      "source": "Brain graph page",
+      "target": "Digital brain",
+      "rel": "visualizes"
+    },
+    {
+      "source": "Brain graph page",
+      "target": "ccut-gateway",
+      "rel": "extracts-graph-via"
+    }
+  ]
+}

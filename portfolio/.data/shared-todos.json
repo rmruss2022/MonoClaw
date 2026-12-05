@@ -1,0 +1,80 @@
+{
+  "items": [
+    {
+      "id": "s1796318715649",
+      "text": "Add the verse.bedrock.casa tunnel ingress",
+      "project": "verse",
+      "people": [
+        "matthew"
+      ],
+      "bucket": "Owe them",
+      "created": "2026-12-03",
+      "done": true,
+      "done_at": "2026-12-03"
+    },
+    {
+      "id": "s1796318953890",
+      "text": "Sign off the nine-size run",
+      "project": "atelier-belt",
+      "people": [
+        "dana"
+      ],
+      "bucket": "Waiting on them",
+      "created": "2026-12-03",
+      "done": true,
+      "done_at": "2026-12-03"
+    },
+    {
+      "id": "s1796320192226",
+      "text": "Update tools and simplify app",
+      "project": "recilia",
+      "people": [
+        "Iino"
+      ],
+      "bucket": "Owe them",
+      "created": "2026-12-03",
+      "done": false
+    },
+    {
+      "id": "s1796325873054",
+      "text": "Mili define plan",
+      "project": "realized",
+      "people": [
+        "Mili"
+      ],
+      "bucket": "Owe them",
+      "created": "2026-12-03",
+      "done": false
+    },
+    {
+      "id": "s1796333748824",
+      "text": "Josh send realized version",
+      "project": "realized",
+      "people": [
+        "Josh"
+      ],
+      "bucket": "Owe them",
+      "created": "2026-12-03",
+      "done": false
+    }
+  ],
+  "projects": [
+    "realized",
+    "openhome",
+    "blog",
+    "atelier",
+    "capital-one",
+    "ripping",
+    "recilia",
+    "coupe",
+    "favorly",
+    "verse",
+    "personal",
+    "atelier-belt"
+  ],
+  "people": [
+    "Iino",
+    "dana",
+    "matthew"
+  ]
+}

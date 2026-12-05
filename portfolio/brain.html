@@ -1,0 +1,87 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Brain · Dash</title>
+<style>
+  :root{--bg:#0b0b12;--panel:#12121c;--line:#24243a;--text:#e9e9f2;--muted:#8a8aa0;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;overflow:hidden}
+  #wrap{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .hdr{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 16px;
+    background:linear-gradient(180deg,rgba(11,11,18,.92),rgba(11,11,18,0));pointer-events:none}
+  .hdr h1{font-size:17px;font-weight:700;letter-spacing:.2px}
+  .hdr .sub{font-size:12px;color:var(--muted)}
+  .legend{position:fixed;left:12px;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;max-width:62vw}
+  .chip{font-size:10.5px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 9px;display:flex;align-items:center;gap:5px}
+  .chip i{width:9px;height:9px;border-radius:50%}
+  .card{position:fixed;right:12px;bottom:12px;z-index:6;max-width:320px;background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;padding:14px 16px;box-shadow:0 20px 50px -20px #000;display:none}
+  .card.on{display:block}
+  .card .t{font-size:15px;font-weight:700;margin-bottom:3px}
+  .card .ty{font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin-bottom:8px}
+  .card .s{font-size:13px;line-height:1.5;color:#cdcde0}
+  .card .links{margin-top:10px;font-size:12px;color:var(--muted)}
+  .card .links b{color:var(--text);font-weight:600}
+  .srch{position:fixed;top:12px;right:12px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:8px 14px;color:var(--text);font-size:13px;width:160px;outline:none}
+  .cnt{position:fixed;top:52px;left:16px;z-index:5;font-size:11px;color:var(--muted)}
+</style></head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div class="hdr"><h1>🧠 Brain</h1><span class="sub">— your work, connected</span></div>
+<div class="cnt" id="cnt"></div>
+<input class="srch" id="srch" placeholder="search…">
+<div class="legend" id="legend"></div>
+<div class="card" id="card"><div class="t" id="ct"></div><div class="ty" id="cty"></div><div class="s" id="cs"></div><div class="links" id="cl"></div></div>
+<script>
+const TYPECOLOR={project:'#8ab4ff',app:'#7ee0c0',service:'#f0b36b',tech:'#b89cff',person:'#ff8ab4',company:'#9cd0ff',decision:'#8ee08a',bug:'#ff6b6b',concept:'#c9c9dd'};
+const c=document.getElementById('c'),ctx=c.getContext('2d');let DPR=Math.min(2,devicePixelRatio||1);
+let W,H;function resize(){W=innerWidth;H=innerHeight;c.width=W*DPR;c.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}resize();addEventListener('resize',resize);
+let nodes=[],edges=[],byId={},sel=null,hover=null;
+let view={x:0,y:0,s:1};
+async function load(){
+  const g=await (await fetch('/api/brain-graph')).json();
+  nodes=g.nodes.map((n,i)=>({...n,x:W/2+Math.cos(i/g.nodes.length*6.28)*220*(0.5+Math.random()),y:H/2+Math.sin(i/g.nodes.length*6.28)*220*(0.5+Math.random()),vx:0,vy:0,deg:0}));
+  byId={};nodes.forEach(n=>byId[n.id]=n);
+  edges=g.edges.filter(e=>byId[e.source]&&byId[e.target]);
+  edges.forEach(e=>{byId[e.source].deg++;byId[e.target].deg++;});
+  buildLegend();document.getElementById('cnt').textContent=nodes.length+' nodes · '+edges.length+' links';
+  requestAnimationFrame(tick);
+}
+function buildLegend(){const used=[...new Set(nodes.map(n=>n.type))];
+  document.getElementById('legend').innerHTML=used.map(t=>`<span class="chip"><i style="background:${TYPECOLOR[t]||'#999'}"></i>${t}</span>`).join('');}
+function sim(){
+  for(const a of nodes){for(const b of nodes){if(a===b)continue;let dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1;if(d<260){let f=(260-d)/d*0.42;a.vx+=dx*f*0.02;a.vy+=dy*f*0.02;}}}
+  for(const e of edges){let a=byId[e.source],b=byId[e.target],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-130)*0.008;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f;}
+  for(const n of nodes){n.vx+=(W/2-n.x)*0.0012;n.vy+=(H/2-n.y)*0.0012;n.x+=n.vx*=0.86;n.y+=n.vy*=0.86;}
+}
+function r(n){return 6+Math.min(16,n.deg*2.2);}
+function draw(){
+  ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.s,view.s);
+  ctx.lineWidth=1;for(const e of edges){const a=byId[e.source],b=byId[e.target];const hot=sel&&(e.source===sel.id||e.target===sel.id);
+    ctx.strokeStyle=hot?'rgba(255,255,255,.5)':'rgba(140,140,170,.16)';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    if(hot){ctx.fillStyle='rgba(200,200,220,.7)';ctx.font='10px system-ui';ctx.fillText(e.rel||'',(a.x+b.x)/2,(a.y+b.y)/2);}}
+  for(const n of nodes){const rad=r(n),col=TYPECOLOR[n.type]||'#999';const dim=sel&&sel!==n&&!edges.some(e=>(e.source===sel.id&&e.target===n.id)||(e.target===sel.id&&e.source===n.id));
+    ctx.globalAlpha=dim?0.28:1;ctx.beginPath();ctx.arc(n.x,n.y,rad,0,6.283);ctx.fillStyle=col;ctx.fill();
+    if(n===sel||n===hover){ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.stroke();}
+    ctx.fillStyle=dim?'rgba(233,233,242,.4)':'#e9e9f2';ctx.font=(n.deg>3?'600 ':'')+Math.round(11+Math.min(3,n.deg*0.4))+'px system-ui';ctx.textAlign='center';ctx.fillText(n.id,n.x,n.y+rad+13);ctx.globalAlpha=1;}
+  ctx.restore();
+}
+function tick(){sim();draw();requestAnimationFrame(tick);}
+function pick(mx,my){const x=(mx-view.x)/view.s,y=(my-view.y)/view.s;let best=null,bd=22;for(const n of nodes){const d=Math.hypot(n.x-x,n.y-y);if(d<Math.max(16,r(n)+6)&&d<bd){bd=d;best=n;}}return best;}
+function showCard(n){sel=n;const card=document.getElementById('card');if(!n){card.classList.remove('on');return;}
+  document.getElementById('ct').textContent=n.id;document.getElementById('cty').textContent=n.type;document.getElementById('cty').style.color=TYPECOLOR[n.type]||'#999';
+  document.getElementById('cs').textContent=n.summary||'';
+  const links=edges.filter(e=>e.source===n.id||e.target===n.id).map(e=>{const other=e.source===n.id?e.target:e.source;const dir=e.source===n.id?'→':'←';return `${dir} <b>${e.rel}</b> ${other}`;});
+  document.getElementById('cl').innerHTML=links.slice(0,8).map(l=>`<div>${l}</div>`).join('');card.classList.add('on');}
+// interaction
+let drag=null,pan=null,moved=false;
+c.addEventListener('pointerdown',e=>{moved=false;const n=pick(e.clientX,e.clientY);if(n){drag=n;}else{pan={x:e.clientX-view.x,y:e.clientY-view.y};}});
+c.addEventListener('pointermove',e=>{hover=pick(e.clientX,e.clientY);c.style.cursor=hover?'pointer':'grab';moved=true;
+  if(drag){drag.x=(e.clientX-view.x)/view.s;drag.y=(e.clientY-view.y)/view.s;drag.vx=drag.vy=0;}
+  else if(pan){view.x=e.clientX-pan.x;view.y=e.clientY-pan.y;}});
+c.addEventListener('pointerup',e=>{if(!moved){const n=pick(e.clientX,e.clientY);showCard(n);}drag=null;pan=null;});
+c.addEventListener('wheel',e=>{e.preventDefault();const f=e.deltaY<0?1.1:0.9;const mx=e.clientX,my=e.clientY;view.x=mx-(mx-view.x)*f;view.y=my-(my-view.y)*f;view.s*=f;},{passive:false});
+document.getElementById('srch').addEventListener('input',e=>{const q=e.target.value.toLowerCase();if(!q){showCard(null);return;}const hit=nodes.find(n=>n.id.toLowerCase().includes(q));if(hit){view.s=1.1;view.x=W/2-hit.x*view.s;view.y=H/2-hit.y*view.s;showCard(hit);}});
+load();
+</script></body></html>

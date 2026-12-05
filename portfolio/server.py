@@ -916,7 +916,7 @@ PAGE = r'''<!DOCTYPE html>
 .v2nav a:hover{color:#fff;border-color:#38bdf8}
 .v2nav a.v2cta{color:#021018;border-color:transparent;
   background:linear-gradient(135deg,#0284c7,#06b6d4,#10b981)}
-</style>
+.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style>
 </head>
 <body>
 <div class="wrap">
@@ -1969,7 +1969,7 @@ form.add input,form.add select{padding:10px;border:1px solid #e3e3ec;border-radi
 form.add button{padding:11px;border:0;border-radius:9px;background:#6d28d9;color:#fff;font-weight:700;cursor:pointer}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .empty{color:#7a7a8c}
-</style></head><body><div class="wrap">
+.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style></head><body><div class="wrap">
 <h1>Shared todos</h1>
 <div class="sub"><a href="/">&larr; Dash</a> &middot; work owed to or from a person, tagged by project</div>
 
@@ -2585,13 +2585,14 @@ h2{font-size:17px;margin:0 0 10px}
 .cmeta{font-size:11.5px;color:var(--muted);margin-top:2px}
 .sha{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--acc)}
 .muted{color:var(--muted);font-size:13.5px}
-</style></head><body><div class="wrap">
+.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style></head><body><div class="wrap">
 <header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
 <span class="sub" id="gen"></span></header>
 
 <div class="card">
   <div class="eyebrow">Recently worked on</div>
   <h1>What has been moving</h1>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
   <div class="rowbtns" id="ranges"></div>
   <div id="projects"><p class="muted">Loading&hellip;</p></div>
 </div>
@@ -2708,13 +2709,14 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 .idea.open .body{display:block}
 .muted{color:var(--muted);font-size:13.5px}
 .ok{color:#065f46;font-size:13px}
-</style></head><body><div class="wrap">
+.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style></head><body><div class="wrap">
 <header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
 <span class="muted" id="count"></span></header>
 
 <div class="card">
   <div class="eyebrow">Backlog</div>
   <h1>Ideas you have not gotten to yet</h1>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
   <p class="lede">Parking something here costs nothing. Tap an idea to add detail,
   or promote it when it becomes real work.</p>
   <div class="row">
@@ -3088,7 +3090,7 @@ class H(BaseHTTPRequestHandler):
                         "background:#f8fdfe}button{width:100%;margin-top:14px;"
                         "border:none;border-radius:12px;padding:13px;font-size:15px;"
                         "font-weight:700;color:#fff;cursor:pointer;background:"
-                        "linear-gradient(135deg,#0284c7,#06b6d4,#10b981)}</style>"
+                        "linear-gradient(135deg,#0284c7,#06b6d4,#10b981)}.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style>"
                         "</head><body><form method='get' action='/unlock'>"
                         "<input type='hidden' name='next' value='"
                         + _safe_next(_up.parse_qs(_up.urlparse(self.path).query)
