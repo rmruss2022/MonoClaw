@@ -171,6 +171,128 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #err p{color:var(--dim);font-size:13px;line-height:1.6;margin:0}
 #err a{color:#2fd4e8}
 @media(max-width:1000px){#rail,#legend{display:none}}
+
+/* ---- lasso ----------------------------------------------------------- */
+#lassoC{position:fixed;inset:0;z-index:38;pointer-events:none;display:none}
+#lassoC.on{display:block}
+#stage.lasso{cursor:crosshair}
+#modebar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:55;
+  display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);
+  border-radius:11px;padding:5px;backdrop-filter:blur(16px)}
+#modebar button{background:none;border:none;color:var(--dim);font:inherit;font-size:11px;
+  font-weight:700;letter-spacing:.4px;padding:7px 13px;border-radius:7px;cursor:pointer;
+  display:flex;align-items:center;gap:6px}
+#modebar button:hover{color:var(--ink)}
+#modebar button.on{background:#2fd4e8;color:#04212a}
+#modebar kbd{font-size:9px;opacity:.65;background:rgba(0,0,0,.2);border-radius:3px;
+  padding:0 4px}
+
+/* ---- cloud ----------------------------------------------------------- */
+#cloud{position:fixed;inset:0;z-index:150;display:none;
+  background:radial-gradient(900px 700px at 50% 45%,rgba(8,13,22,.82),rgba(3,5,9,.97))}
+#cloud.on{display:block}
+body.cloudOpen .hud,body.cloudOpen #modebar{opacity:0;pointer-events:none}
+.hud,#modebar{transition:opacity .35s ease}
+#cloud.grab{cursor:grab}
+#cloud.grabbing{cursor:grabbing}
+.ci{position:fixed;left:0;top:0;transform-origin:50% 50%;will-change:transform,opacity;
+  border-radius:6px;overflow:hidden;background:#0a0e16;cursor:pointer;
+  box-shadow:0 18px 50px -12px rgba(0,0,0,.85);outline:1px solid rgba(255,255,255,.1);
+  outline-offset:-1px}
+.ci img{width:100%;height:100%;object-fit:cover;display:block}
+.ci.focus{outline:2px solid #2fd4e8;outline-offset:0;
+  box-shadow:0 0 40px -4px rgba(47,212,232,.75),0 24px 60px -14px #000}
+.ci cap{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 6px;font-size:10px;
+  color:#cfd9ee;background:linear-gradient(transparent,rgba(0,0,0,.9));
+  display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;
+  transition:opacity .2s}
+.ci.focus cap,.ci:hover cap{opacity:1}
+#cloudHud{position:fixed;left:0;right:0;top:0;padding:18px 24px;z-index:160;
+  display:flex;align-items:flex-start;gap:14px;pointer-events:none}
+#cloudHud h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.3px}
+#cloudHud p{margin:3px 0 0;font-size:11.5px;color:var(--dim)}
+#cloudHud .sp{margin-left:auto;display:flex;gap:7px;pointer-events:auto}
+#cloudHud button{background:var(--panel);border:1px solid var(--line);color:var(--dim);
+  font:inherit;font-size:11px;font-weight:600;padding:7px 12px;border-radius:8px;cursor:pointer;
+  backdrop-filter:blur(14px)}
+#cloudHud button:hover{color:#fff}
+#cloudFoot{position:fixed;left:0;right:0;bottom:16px;text-align:center;z-index:160;
+  font-size:10.5px;color:#4a5570;pointer-events:none}
+#cloudFoot kbd{background:rgba(255,255,255,.07);border:1px solid var(--line);
+  border-radius:4px;padding:1px 5px;font:inherit;font-size:9.5px;color:#93a1bd}
+
+/* Tiles being shoved out of the way when the cloud opens. */
+.tile.shove{transition:transform .62s cubic-bezier(.3,0,.2,1),opacity .5s ease;
+  transform:translate(var(--sx),var(--sy)) scale(var(--ss)) rotate(var(--sr));opacity:.05}
+
+/* ---- keyboard sheet --------------------------------------------------- */
+#keys{position:fixed;inset:0;z-index:220;background:rgba(4,6,11,.9);backdrop-filter:blur(18px);
+  display:none;align-items:center;justify-content:center;padding:40px}
+#keys.on{display:flex}
+#keysIn{max-width:820px;width:100%}
+#keysIn h3{margin:0 0 16px;font-size:20px;font-weight:800}
+#keysGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 26px}
+#keysGrid div{display:flex;align-items:baseline;gap:10px;padding:6px 0;
+  border-bottom:1px solid rgba(255,255,255,.06);font-size:12.5px}
+#keysGrid span{color:var(--dim);flex:1}
+#keysGrid b{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:#2fd4e8;
+  background:rgba(47,212,232,.1);border:1px solid rgba(47,212,232,.25);border-radius:5px;
+  padding:2px 7px;font-weight:600;white-space:nowrap}
+#keysGrid .sec{border:none;color:#2fd4e8;font-size:10px;letter-spacing:1.6px;
+  text-transform:uppercase;font-weight:800;padding-top:14px}
+
+/* ---- word cloud -------------------------------------------------------- */
+#wc{position:fixed;inset:0;z-index:180;display:none;background:rgba(4,6,11,.94);
+  backdrop-filter:blur(20px)}
+#wc.on{display:block}
+#wcStage{position:absolute;inset:0}
+.wcw{position:absolute;transform-origin:50% 50%;white-space:nowrap;font-weight:800;
+  letter-spacing:-.5px;cursor:pointer;opacity:0;transition:opacity .5s ease,transform .2s ease}
+.wcw:hover{filter:brightness(1.4)}
+#wcClose{position:fixed;right:22px;top:18px;z-index:190;background:var(--panel);
+  border:1px solid var(--line);color:var(--dim);font:inherit;font-size:11px;font-weight:600;
+  padding:8px 13px;border-radius:8px;cursor:pointer}
+#wcTitle{position:fixed;left:24px;top:18px;z-index:190}
+#wcTitle h3{margin:0;font-size:18px;font-weight:800}
+#wcTitle p{margin:2px 0 0;font-size:11px;color:var(--dim)}
+
+/* ---- assistant --------------------------------------------------------- */
+#bot{position:fixed;right:22px;bottom:22px;z-index:200;display:flex;flex-direction:column;
+  align-items:flex-end;gap:10px}
+#botBtn{display:flex;align-items:center;gap:9px;background:linear-gradient(135deg,#1b6f8a,#2fd4e8);
+  color:#04212a;border:none;font:inherit;font-size:12.5px;font-weight:800;padding:12px 17px;
+  border-radius:999px;cursor:pointer;box-shadow:0 12px 34px -8px rgba(47,212,232,.6)}
+#botBtn svg{width:16px;height:16px;fill:none;stroke:#04212a;stroke-width:2}
+#botPanel{display:none;flex-direction:column;width:355px;max-height:min(560px,72vh);
+  background:rgba(9,13,21,.93);border:1px solid var(--line);border-radius:16px;
+  backdrop-filter:blur(22px);overflow:hidden;box-shadow:0 30px 70px -20px rgba(0,0,0,.9)}
+#botPanel.on{display:flex}
+#botHead{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+#botHead b{font-size:12.5px;font-weight:700}
+#botHead .st{font-size:9px;letter-spacing:.8px;text-transform:uppercase;font-weight:700;
+  padding:3px 7px;border-radius:999px;border:1px solid var(--line);color:var(--faint,#4a5570)}
+#botHead .st.ok{color:#8ef0c0;border-color:rgba(72,227,155,.35)}
+#botHead button{margin-left:auto;background:none;border:none;color:var(--dim);cursor:pointer;
+  font-size:16px;line-height:1}
+#botLog{flex:1;overflow-y:auto;padding:13px 15px;display:flex;flex-direction:column;gap:10px;
+  min-height:120px}
+#botLog::-webkit-scrollbar{width:4px}
+#botLog::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}
+.bm{font-size:12px;line-height:1.55}
+.bm.u{color:#9fb0cd;text-align:right}
+.bm.a{background:rgba(47,212,232,.08);border:1px solid rgba(47,212,232,.2);
+  border-radius:10px;padding:9px 11px}
+.bm.sys{color:#5b667f;font-size:11px;font-style:italic}
+#botChips{display:flex;flex-wrap:wrap;gap:5px;padding:0 15px 10px}
+#botChips button{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--dim);
+  font:inherit;font-size:10.5px;padding:5px 9px;border-radius:7px;cursor:pointer}
+#botChips button:hover{color:#2fd4e8;border-color:#2fd4e8}
+#botForm{display:flex;gap:7px;padding:11px 13px;border-top:1px solid var(--line)}
+#botForm input{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  border-radius:9px;color:var(--ink);font:inherit;font-size:12.5px;padding:9px 11px}
+#botForm input:focus{outline:none;border-color:#2fd4e8}
+#botForm button{background:#2fd4e8;border:none;color:#04212a;font:inherit;font-weight:700;
+  font-size:12px;padding:0 13px;border-radius:9px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -214,6 +336,51 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 
 <div id="lb"><button id="lbx">×</button><div id="lbgrid"></div><div id="lbbar"></div></div>
 <div id="err"><div><h2>Atlas unavailable</h2><p id="errm"></p></div></div>
+
+<canvas id="lassoC"></canvas>
+
+<div id="modebar">
+  <button data-mode="pan" class="on">Pan <kbd>V</kbd></button>
+  <button data-mode="marquee">Box <kbd>B</kbd></button>
+  <button data-mode="lasso">Lasso <kbd>L</kbd></button>
+  <button data-mode="zoom">Zoom <kbd>Z</kbd></button>
+</div>
+
+<div id="cloud">
+  <div id="cloudHud">
+    <div><h3 id="cloudT">—</h3><p id="cloudP"></p></div>
+    <div class="sp">
+      <button id="cloudSpin">pause spin</button>
+      <button id="cloudWC">word cloud</button>
+      <button id="cloudX">close · esc</button>
+    </div>
+  </div>
+  <div id="cloudFoot"><kbd>drag</kbd> spin · <kbd>scroll</kbd> depth ·
+    <kbd>←</kbd><kbd>→</kbd> step · <kbd>space</kbd> focus · <kbd>esc</kbd> back</div>
+</div>
+
+<div id="wc"><div id="wcTitle"><h3>Word cloud</h3><p id="wcSub"></p></div>
+  <button id="wcClose">close · esc</button><div id="wcStage"></div></div>
+
+<div id="keys"><div id="keysIn"><h3>Keyboard</h3><div id="keysGrid"></div></div></div>
+
+<div id="bot">
+  <div id="botPanel">
+    <div id="botHead"><b>Atlas assistant</b><span class="st" id="botSt">local</span>
+      <button id="botX">×</button></div>
+    <div id="botLog"></div>
+    <div id="botChips"></div>
+    <form id="botForm" autocomplete="off">
+      <input id="botIn" placeholder="show open-home · select last 7 days · word cloud"/>
+      <button type="submit">Go</button>
+    </form>
+  </div>
+  <button id="botBtn">
+    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3a7 7 0 0 1 7 7v1a7 7 0 0 1-7 7H9l-4 3v-3.6A7 7 0 0 1 5 11v-1a7 7 0 0 1 7-7z"/>
+    </svg>Ask
+  </button>
+</div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -449,74 +616,334 @@ function setSel(ids, add) {
   $("#selc").textContent = n + " selected";
   scheduleVis();
 }
+
+/* ---------- enlarge: the cloud ------------------------------------------ */
+/* Not a grid. The selected images lift out of the map, everything else is
+   shoved aside, and the selection reassembles as a slowly turning cloud with
+   real perspective: each item gets a point on a Fibonacci sphere, is rotated
+   about Y, then projected. Depth drives scale, blur, opacity and z-index, so
+   the far side genuinely sits behind the near side. */
+const CL = { on: false, items: [], spin: 0, spinning: true, vel: 0.0022, depth: 1,
+             focus: -1, raf: 0, t0: 0, drag: null, R: 300 };
+
+function cloudTargets(n) {
+  // Fibonacci sphere: the only placement that stays even at any count, which
+  // matters because a selection can be 3 images or 60.
+  const pts = [];
+  const off = 2 / n, ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const y = i * off - 1 + off / 2;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const phi = i * ga;
+    pts.push({ x: Math.cos(phi) * r, y: y, z: Math.sin(phi) * r });
+  }
+  return pts;
+}
+
+const CLOUD_MAX = 54;
+function openCloud(ids) {
+  const all = S.items.filter((it) => ids.has(it.id)).sort((a, b) => b.mtime - a.mtime);
+  const list = all.slice(0, CLOUD_MAX);
+  if (!list.length || CL.on) return;
+  CL.total = all.length;
+  CL.on = true; CL.spin = 0; CL.spinning = true; CL.depth = 1; CL.focus = -1;
+  CL.R = Math.min(innerWidth, innerHeight) * (list.length > 24 ? 0.46 : 0.33);
+
+  const pts = cloudTargets(list.length);
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  const host = $("#cloud");
+  host.classList.add("on", "grab");
+  document.body.classList.add("cloudOpen");
+  host.querySelectorAll(".ci").forEach((n) => n.remove());
+
+  // Shove the map aside, radially, staggered by distance from centre. This is
+  // what sells the lift: the world physically makes room.
+  for (const it of S.items) {
+    const el = it.el;
+    if (!el || el.className.indexOf("off") >= 0) continue;
+    if (ids.has(it.id)) { el.style.visibility = "hidden"; continue; }
+    const r = el.getBoundingClientRect();
+    const dx = (r.left + r.width / 2) - cx, dy = (r.top + r.height / 2) - cy;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    const push = 420 + 520 * (1 - Math.min(1, d / 900));
+    el.style.setProperty("--sx", (dx / d * push) + "px");
+    el.style.setProperty("--sy", (dy / d * push) + "px");
+    el.style.setProperty("--ss", 0.55);
+    el.style.setProperty("--sr", ((dx > 0 ? 1 : -1) * 14) + "deg");
+    el.style.transitionDelay = Math.min(220, d * 0.18) + "ms";
+    el.classList.add("shove");
+  }
+
+  CL.items = list.map((it, i) => {
+    const node = document.createElement("div");
+    node.className = "ci";
+    const src = (it.large ? "/atlas/img/l/" : "/atlas/img/t/") + it.id + ".webp";
+    node.innerHTML = '<img src="' + src + '" alt=""/><cap>' +
+      esc(it.title || it.project) + " · " + esc(it.project) + "</cap>";
+    node.onclick = (e) => { e.stopPropagation(); focusItem(i); };
+    host.appendChild(node);
+    // FLIP: start from exactly where the tile sits on the map so the lift
+    // reads as the same object moving, not a new panel appearing.
+    const r = it.el ? it.el.getBoundingClientRect() : { left: cx, top: cy, width: 90, height: 90 };
+    const ar = it.w / it.h;
+    const base = ar >= 1 ? 1 : ar;
+    return { it, node, p: pts[i], from: r, base: base, ar: ar,
+             delay: i * 16, t: 0 };
+  });
+
+  $("#cloudT").textContent = list.length === 1
+    ? (list[0].title || list[0].project)
+    : list.length + " pieces" +
+      (all.length > list.length ? " · newest of " + all.length : "");
+  $("#cloudP").textContent = [...new Set(list.map((x) => x.project))].slice(0, 6).join(" · ");
+  CL.t0 = performance.now();
+  cancelAnimationFrame(CL.raf);
+  CL.raf = requestAnimationFrame(cloudFrame);
+}
+
+function cloudFrame(now) {
+  if (!CL.on) return;
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  const el = performance.now ? now : Date.now();
+  if (CL.spinning && CL.focus < 0) CL.spin += CL.vel;
+  CL.spin += CL.drag ? 0 : CL.inertia || 0;
+  if (!CL.drag && CL.inertia) {
+    CL.inertia *= 0.94;
+    if (Math.abs(CL.inertia) < 0.00012) CL.inertia = 0;
+  }
+  const cos = Math.cos(CL.spin), sin = Math.sin(CL.spin);
+  const R = CL.R * CL.depth, FOV = 980;
+
+  for (let i = 0; i < CL.items.length; i++) {
+    const c = CL.items[i];
+    const k = Math.max(0, Math.min(1, (el - CL.t0 - c.delay) / 760));
+    // Overshoot easing: the cloud settles rather than stopping dead.
+    const e = k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * (1 - 0.14 * Math.sin(k * Math.PI * 2));
+    c.t = e;
+
+    const X = c.p.x * cos - c.p.z * sin, Z = c.p.x * sin + c.p.z * cos;
+    const persp = FOV / (FOV + Z * R + R * 0.55);
+    const near = (1 - (Z + 1) / 2);
+    const spread = Math.max(0.085, Math.min(0.235, 0.30 - CL.items.length * 0.0034));
+    let tw = Math.min(innerWidth, innerHeight) * spread * persp * (0.75 + c.base * 0.45);
+    let tx = cx + X * R * persp, ty = cy + c.p.y * R * persp * 0.92;
+    let blur = (1 - near) * 2.6, op = 0.34 + near * 0.66, zi = Math.round(400 - Z * 180);
+
+    if (i === CL.focus) {
+      const fw = Math.min(innerWidth * 0.62, innerHeight * 0.74 * c.ar);
+      tw = fw; tx = cx; ty = cy; blur = 0; op = 1; zi = 999;
+    }
+    const th = tw / (c.ar || 1);
+
+    // Interpolate from the tile's map rect (FLIP) during the entrance.
+    const fw = c.from.width || 90, fh = c.from.height || 90;
+    const fx = c.from.left + fw / 2, fy = c.from.top + fh / 2;
+    const w = fw + (tw - fw) * e, h = fh + (th - fh) * e;
+    const x = fx + (tx - fx) * e, y = fy + (ty - fy) * e;
+
+    const n = c.node;
+    n.style.width = w + "px"; n.style.height = h + "px";
+    n.style.transform = "translate3d(" + (x - w / 2) + "px," + (y - h / 2) + "px,0)";
+    n.style.filter = blur > 0.08 ? "blur(" + (blur * e).toFixed(2) + "px)" : "none";
+    n.style.opacity = 0.2 + (op - 0.2) * e;
+    n.style.zIndex = zi;
+    n.classList.toggle("focus", i === CL.focus);
+  }
+  CL.raf = requestAnimationFrame(cloudFrame);
+}
+
+function focusItem(i) {
+  CL.focus = (CL.focus === i) ? -1 : i;
+  CL.t0 = performance.now() - 800;      // skip the entrance, animate in place
+  for (const c of CL.items) c.delay = 0;
+}
+function stepFocus(d) {
+  if (!CL.items.length) return;
+  CL.focus = CL.focus < 0 ? 0 : (CL.focus + d + CL.items.length) % CL.items.length;
+  CL.t0 = performance.now() - 800;
+  for (const c of CL.items) c.delay = 0;
+}
+
+function closeCloud() {
+  if (!CL.on) return;
+  CL.on = false;
+  cancelAnimationFrame(CL.raf);
+  const host = $("#cloud");
+  host.classList.remove("on", "grab", "grabbing");
+  document.body.classList.remove("cloudOpen");
+  host.querySelectorAll(".ci").forEach((n) => n.remove());
+  for (const it of S.items) {
+    const el = it.el;
+    if (!el) continue;
+    el.classList.remove("shove");
+    el.style.transitionDelay = "";
+    el.style.visibility = "";
+  }
+  CL.items = [];
+}
+
+/* Kept as the public entry point so every old call site still works. */
+function enlarge(ids) { openCloud(ids); }
+
+/* ---------- word cloud --------------------------------------------------- */
+const STOP = new Set(("the a an and or of to in on for with at by from is are was this that " +
+  "png jpg jpeg webp screen shot screenshot img image final new old copy v1 v2 v3 " +
+  "frame frames test tmp out output after before fix fixed").split(" "));
+
+function wordCloud(scope) {
+  const items = scope && scope.length ? scope : visibleItems();
+  const freq = new Map();
+  for (const it of items) {
+    const toks = ((it.title || "") + " " + it.project + " " + (it.path || ""))
+      .toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/[\s\-_/]+/);
+    for (const t of toks) {
+      if (t.length < 3 || STOP.has(t) || /^\d+$/.test(t)) continue;
+      freq.set(t, (freq.get(t) || 0) + 1);
+    }
+  }
+  const words = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 70);
+  if (!words.length) { botSay("Nothing to build a word cloud from.", "sys"); return; }
+
+  const stage = $("#wcStage");
+  stage.innerHTML = "";
+  $("#wcSub").textContent = words.length + " terms from " + items.length + " pieces";
+  $("#wc").classList.add("on");
+
+  const max = words[0][1], min = words[words.length - 1][1];
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  const placed = [];
+  words.forEach(([w, n], i) => {
+    const t = (n - min) / Math.max(1, max - min);
+    const size = 13 + t * 58;
+    const el = document.createElement("div");
+    el.className = "wcw";
+    el.textContent = w;
+    el.style.fontSize = size + "px";
+    el.style.color = PALETTE[i % PALETTE.length];
+    stage.appendChild(el);
+    const bw = el.offsetWidth, bh = el.offsetHeight;
+    // Archimedean spiral with rejection: the classic layout, and the only
+    // cheap way to avoid overlaps without a quadtree.
+    let a = Math.random() * 6.28, rad = 0, x = cx, y = cy, guard = 0;
+    for (;;) {
+      x = cx + Math.cos(a) * rad * 1.65 - bw / 2;
+      y = cy + Math.sin(a) * rad - bh / 2;
+      const hit = placed.some((p) => !(x + bw < p.x - 6 || x > p.x + p.w + 6 ||
+                                       y + bh < p.y - 4 || y > p.y + p.h + 4));
+      if ((!hit && x > 10 && y > 60 && x + bw < innerWidth - 10 &&
+           y + bh < innerHeight - 20) || guard++ > 2600) break;
+      a += 0.32; rad += 0.9;
+    }
+    placed.push({ x: x, y: y, w: bw, h: bh });
+    el.style.left = x + "px"; el.style.top = y + "px";
+    el.onclick = () => { $("#wc").classList.remove("on"); S.q = w; $("#find").value = w; scheduleVis(); };
+    setTimeout(() => { el.style.opacity = 0.55 + t * 0.45; }, 40 + i * 14);
+  });
+}
+function closeWC() { $("#wc").classList.remove("on"); }
+
+/* ---------- helpers ------------------------------------------------------ */
+function visibleItems() {
+  const cut = Date.now() / 1000 - S.days * 86400;
+  return S.items.filter((it) => it.mtime >= cut && !S.hidden.has(it.project) &&
+                        (!S.q || it.hay.indexOf(S.q) >= 0));
+}
 function focusProject(p) {
   const b = { x: p.x - p.radius, y: p.y - p.radius, w: p.radius * 2, h: p.radius * 2 };
   flyTo(b, 40);
 }
-
-/* ---------- lightbox ---------------------------------------------------- */
-let lbList = [], lbOne = -1;
-function enlarge(ids) {
-  lbList = S.items.filter((it) => ids.has(it.id)).sort((a, b) => b.mtime - a.mtime);
-  if (!lbList.length) return;
-  lbOne = lbList.length === 1 ? 0 : -1;
-  renderLb();
-  $("#lb").classList.add("on");
+/* Quick selection: walk the visible set in recency order. */
+function stepSelection(d) {
+  const vis = visibleItems().sort((a, b) => b.mtime - a.mtime);
+  if (!vis.length) return;
+  const cur = [...S.sel][S.sel.size - 1];
+  let i = vis.findIndex((x) => x.id === cur);
+  i = i < 0 ? 0 : (i + d + vis.length) % vis.length;
+  const it = vis[i];
+  setSel([it.id], false);
+  const pad = Math.max(it.tw, it.th) * 3.4;
+  flyTo({ x: it.x - pad, y: it.y - pad, w: it.tw + pad * 2, h: it.th + pad * 2 }, 10, 420);
 }
-function renderLb() {
-  const g = $("#lbgrid");
-  g.innerHTML = "";
-  const MAXC = 30;
-  const list = lbOne >= 0 ? [lbList[lbOne]] : lbList.slice(0, MAXC);
-  const cols = Math.min(6, Math.ceil(Math.sqrt(list.length)));
-  g.style.gridTemplateColumns = "repeat(" + cols + ",1fr)";
-  g.style.gridAutoRows = "1fr";
-  list.forEach((it, i) => {
-    const f = document.createElement("figure");
-    f.className = "lbc" + (lbOne >= 0 ? " one" : "");
-    f.style.margin = 0;
-    const src = (it.large ? "/atlas/img/l/" : "/atlas/img/t/") + it.id + ".webp";
-    f.innerHTML = '<img src="' + src + '"/><figcaption><b>' +
-      esc(it.title || it.project) + "</b>" + esc(it.project) +
-      "<span>" + ago(it.mtime) + "</span></figcaption>";
-    f.onclick = () => {
-      lbOne = lbOne >= 0 ? -1 : lbList.indexOf(it);
-      renderLb();
-    };
-    g.appendChild(f);
-  });
-  const cur = lbOne >= 0 ? lbList[lbOne] : null;
-  $("#lbbar").innerHTML = cur
-    ? "<b>" + esc(cur.title || cur.project) + "</b><span>" + esc(cur.path) +
-      "</span><span class='sp'>" + (lbOne + 1) + " / " + lbList.length +
-      " · ← → to step · click to go back</span>"
-    : "<b>" + lbList.length + " pieces</b><span>" +
-      (lbList.length > 30 ? "showing the 30 newest · " : "") +
-      "click any to enlarge · Esc to close</span>";
-}
-function closeLb() { $("#lb").classList.remove("on"); }
 
-/* ---------- interaction ------------------------------------------------- */
-let drag = null, marq = null;
+/* ---------- modes + interaction ------------------------------------------ */
+let MODE = "pan";
+function setMode(m) {
+  MODE = m;
+  for (const b of document.querySelectorAll("#modebar button"))
+    b.classList.toggle("on", b.dataset.mode === m);
+  stage.classList.toggle("marq", m === "marquee" || m === "zoom");
+  stage.classList.toggle("lasso", m === "lasso");
+}
+for (const b of document.querySelectorAll("#modebar button"))
+  b.onclick = () => setMode(b.dataset.mode);
+
+let drag = null, marq = null, lasso = null;
+const lc = $("#lassoC"), lctx = lc.getContext("2d");
+function sizeLasso() { lc.width = innerWidth; lc.height = innerHeight; }
+sizeLasso();
+
+function drawLasso(pts, closing) {
+  lctx.clearRect(0, 0, lc.width, lc.height);
+  if (pts.length < 2) return;
+  lctx.beginPath();
+  lctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) lctx.lineTo(pts[i][0], pts[i][1]);
+  if (closing) lctx.closePath();
+  lctx.fillStyle = "rgba(47,212,232,.10)";
+  if (closing) lctx.fill();
+  lctx.strokeStyle = "#2fd4e8";
+  lctx.lineWidth = 1.6;
+  lctx.setLineDash(closing ? [] : [5, 4]);
+  lctx.stroke();
+}
+/* Ray casting. Tile centres are tested, not corners: selecting by where a
+   thing visibly IS beats selecting by whether a hitbox grazed the line. */
+function inPoly(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if ((yi > py) !== (yj > py) &&
+        px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 stage.addEventListener("mousedown", (e) => {
-  if (e.button === 2) return;
+  if (e.button === 2 || CL.on) return;
   const tileEl = e.target.closest(".tile");
-  if (e.shiftKey || e.altKey) {
-    marq = { x0: e.clientX, y0: e.clientY, zoom: e.altKey, add: e.shiftKey && e.metaKey };
+  const wantLasso = MODE === "lasso" || (e.altKey && e.shiftKey);
+  const wantMarq = !wantLasso && (MODE === "marquee" || e.shiftKey);
+  const wantZoom = !wantLasso && !wantMarq && (MODE === "zoom" || e.altKey);
+
+  if (wantLasso) {
+    lasso = { pts: [[e.clientX, e.clientY]], add: e.metaKey || e.ctrlKey };
+    lc.classList.add("on");
+    e.preventDefault(); return;
+  }
+  if (wantMarq || wantZoom) {
+    marq = { x0: e.clientX, y0: e.clientY, zoom: wantZoom, add: e.metaKey || e.ctrlKey };
     $("#marquee").classList.toggle("zoom", !!marq.zoom);
     stage.classList.add("marq");
     e.preventDefault(); return;
   }
   if (tileEl) {
     const it = S.byId.get(tileEl.dataset.id);
-    setSel([it.id], e.metaKey || e.ctrlKey);
+    setSel([it.id], e.metaKey || e.ctrlKey || e.shiftKey);
     drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0, onTile: true };
     return;
   }
   drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0 };
   stage.classList.add("drag");
 });
+
 addEventListener("mousemove", (e) => {
+  if (lasso) {
+    const p = lasso.pts[lasso.pts.length - 1];
+    if (Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 4)
+      lasso.pts.push([e.clientX, e.clientY]);
+    drawLasso(lasso.pts, false);
+    return;
+  }
   if (marq) {
     const m = $("#marquee");
     const x = Math.min(marq.x0, e.clientX), y = Math.min(marq.y0, e.clientY);
@@ -533,38 +960,49 @@ addEventListener("mousemove", (e) => {
   S.ty = drag.ty + (e.clientY - drag.y);
   apply();
 });
+
 addEventListener("mouseup", (e) => {
+  if (lasso) {
+    drawLasso(lasso.pts, true);
+    const hits = [];
+    if (lasso.pts.length > 4) {
+      for (const it of visibleItems()) {
+        const sx = it.x * S.k + S.tx + (it.tw * S.k) / 2;
+        const sy = it.y * S.k + S.ty + (it.th * S.k) / 2;
+        if (inPoly(sx, sy, lasso.pts)) hits.push(it.id);
+      }
+      setSel(hits, lasso.add);
+    }
+    setTimeout(() => { lctx.clearRect(0, 0, lc.width, lc.height); lc.classList.remove("on"); }, 160);
+    lasso = null; return;
+  }
   if (marq) {
     const a = scr2world(Math.min(marq.x0, e.clientX), Math.min(marq.y0, e.clientY));
     const b = scr2world(Math.max(marq.x0, e.clientX), Math.max(marq.y0, e.clientY));
     const w = b.x - a.x, h = b.y - a.y;
     if (w * S.k > 12 && h * S.k > 12) {
-      if (marq.zoom) {
-        flyTo({ x: a.x, y: a.y, w: w, h: h }, 20);
-      } else {
-        const hits = S.items.filter((it) =>
-          !S.hidden.has(it.project) && it.el.className.indexOf("off") < 0 &&
-          it.x < b.x && it.x + it.tw > a.x && it.y < b.y && it.y + it.th > a.y)
-          .map((it) => it.id);
-        setSel(hits, marq.add);
-      }
+      if (marq.zoom) flyTo({ x: a.x, y: a.y, w: w, h: h }, 20);
+      else setSel(visibleItems().filter((it) =>
+        it.x < b.x && it.x + it.tw > a.x && it.y < b.y && it.y + it.th > a.y)
+        .map((it) => it.id), marq.add);
     }
     $("#marquee").style.display = "none";
-    stage.classList.remove("marq");
+    if (MODE === "pan") stage.classList.remove("marq");
     marq = null; return;
   }
   if (drag && !drag.onTile && drag.moved < 5) setSel([], false);
   drag = null; stage.classList.remove("drag");
 });
+
 stage.addEventListener("wheel", (e) => {
+  if (CL.on) return;
   e.preventDefault();
-  const f = Math.pow(0.9988, e.deltaY * (e.ctrlKey ? 4 : 1.6));
-  zoomAt(e.clientX, e.clientY, f);
+  zoomAt(e.clientX, e.clientY, Math.pow(0.9988, e.deltaY * (e.ctrlKey ? 4 : 1.6)));
 }, { passive: false });
+
 stage.addEventListener("dblclick", (e) => {
   const tileEl = e.target.closest(".tile");
-  if (tileEl) { const it = S.byId.get(tileEl.dataset.id); setSel([it.id], false); enlarge(new Set([it.id])); return; }
-  // Dive into the nearest visible cluster rather than zooming into void.
+  if (tileEl) { const it = S.byId.get(tileEl.dataset.id); setSel([it.id], false); openCloud(new Set([it.id])); return; }
   const w = scr2world(e.clientX, e.clientY);
   let best = null, bd = 1e9;
   for (const p of S.projects) {
@@ -575,24 +1013,131 @@ stage.addEventListener("dblclick", (e) => {
   if (best && bd < best.radius * 2.6) focusProject(best);
   else zoomAt(e.clientX, e.clientY, 1.9);
 });
+
+/* ---- cloud gestures ---- */
+const cloudEl = $("#cloud");
+cloudEl.addEventListener("mousedown", (e) => {
+  if (e.target.closest(".ci") || e.target.closest("#cloudHud")) return;
+  CL.drag = { x: e.clientX, spin: CL.spin, moved: 0 };
+  cloudEl.classList.add("grabbing");
+});
+addEventListener("mousemove", (e) => {
+  if (!CL.drag) return;
+  const dx = e.clientX - CL.drag.x;
+  CL.drag.moved += Math.abs(e.movementX);
+  CL.inertia = e.movementX * 0.00016;
+  CL.spin = CL.drag.spin + dx * 0.006;
+});
+addEventListener("mouseup", () => {
+  if (!CL.drag) return;
+  if (CL.drag.moved < 4) CL.focus = -1;
+  CL.drag = null;
+  cloudEl.classList.remove("grabbing");
+});
+cloudEl.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  CL.depth = Math.max(0.45, Math.min(2.4, CL.depth * Math.pow(0.999, e.deltaY)));
+}, { passive: false });
+$("#cloudX").onclick = closeCloud;
+$("#cloudSpin").onclick = () => {
+  CL.spinning = !CL.spinning;
+  $("#cloudSpin").textContent = CL.spinning ? "pause spin" : "resume spin";
+};
+$("#cloudWC").onclick = () => wordCloud(CL.items.map((c) => c.it));
+$("#wcClose").onclick = closeWC;
+
+/* ---------- keyboard ------------------------------------------------------ */
+const KEYS = [
+  ["sec", "Navigate"],
+  ["F", "fit everything"], ["1 – 9", "jump to project n"],
+  ["Tab / ⇧Tab", "next / previous project"], ["+ / −", "zoom in / out"],
+  ["double-click", "dive into a cluster"],
+  ["sec", "Select"],
+  ["← / →", "step through images"], ["↑ / ↓", "step by 10"],
+  ["A", "select everything visible"], ["G", "select this image's whole project"],
+  ["I", "invert selection"], ["⌘click", "add to selection"], ["Esc", "clear"],
+  ["sec", "Tools"],
+  ["V", "pan"], ["B", "box select"], ["L", "lasso"], ["Z", "zoom to area"],
+  ["⇧drag", "box select anywhere"], ["⌥drag", "zoom to area anywhere"],
+  ["sec", "Cloud"],
+  ["E / Enter", "enlarge selection"], ["space", "focus / unfocus an image"],
+  ["drag", "spin"], ["scroll", "depth"], ["W", "word cloud"],
+  ["sec", "Other"],
+  ["/", "search"], ["C", "ask the assistant"], ["?", "this sheet"],
+];
+$("#keysGrid").innerHTML = KEYS.map(([k, v]) =>
+  k === "sec" ? '<div class="sec">' + v + "</div>"
+              : "<div><b>" + esc(k) + "</b><span>" + esc(v) + "</span></div>").join("");
+
+function allVisibleIds() { return visibleItems().map((x) => x.id); }
+
 addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") {
-    if (e.key === "Escape") { e.target.value = ""; S.q = ""; e.target.blur(); scheduleVis(); }
+  const typing = e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA";
+  if (typing) {
+    if (e.key === "Escape") { e.target.blur(); }
     return;
   }
-  const k = e.key.toLowerCase();
-  if (e.key === "Escape") { if ($("#lb").classList.contains("on")) closeLb(); else setSel([], false); }
-  else if (k === "e" || e.key === "Enter") { if (S.sel.size) enlarge(S.sel); }
-  else if (k === "f") flyTo(S.bounds, 60);
+  const k = e.key;
+  const lower = k.toLowerCase();
+
+  if ($("#wc").classList.contains("on")) {
+    if (k === "Escape" || lower === "w") { closeWC(); e.preventDefault(); }
+    return;
+  }
+  if ($("#keys").classList.contains("on")) {
+    $("#keys").classList.remove("on"); e.preventDefault(); return;
+  }
+  if (CL.on) {
+    if (k === "Escape") { closeCloud(); e.preventDefault(); }
+    else if (k === "ArrowRight") { stepFocus(1); e.preventDefault(); }
+    else if (k === "ArrowLeft") { stepFocus(-1); e.preventDefault(); }
+    else if (k === " ") { focusItem(CL.focus < 0 ? 0 : CL.focus); e.preventDefault(); }
+    else if (lower === "w") { wordCloud(CL.items.map((c) => c.it)); e.preventDefault(); }
+    return;
+  }
+
+  if (k === "Escape") { setSel([], false); }
+  else if (lower === "e" || k === "Enter") { if (S.sel.size) openCloud(S.sel); }
+  else if (lower === "f") flyTo(S.bounds, 60);
   else if (k === "/") { e.preventDefault(); $("#find").focus(); }
-  else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && lbOne >= 0) {
-    lbOne = (lbOne + (e.key === "ArrowRight" ? 1 : lbList.length - 1)) % lbList.length;
-    renderLb();
+  else if (k === "?") { $("#keys").classList.add("on"); }
+  else if (lower === "v") setMode("pan");
+  else if (lower === "b") setMode("marquee");
+  else if (lower === "l") setMode("lasso");
+  else if (lower === "z") setMode("zoom");
+  else if (lower === "w") wordCloud();
+  else if (lower === "c") { $("#botPanel").classList.add("on"); $("#botIn").focus(); }
+  else if (lower === "a") setSel(allVisibleIds(), false);
+  else if (lower === "i") {
+    const all = allVisibleIds();
+    setSel(all.filter((id) => !S.sel.has(id)), false);
+  }
+  else if (lower === "g") {
+    const cur = [...S.sel][S.sel.size - 1];
+    const it = cur && S.byId.get(cur);
+    if (it) setSel(visibleItems().filter((x) => x.project === it.project).map((x) => x.id), false);
+  }
+  else if (k === "ArrowRight") { e.preventDefault(); stepSelection(1); }
+  else if (k === "ArrowLeft") { e.preventDefault(); stepSelection(-1); }
+  else if (k === "ArrowDown") { e.preventDefault(); for (let i = 0; i < 10; i++) stepSelection(1); }
+  else if (k === "ArrowUp") { e.preventDefault(); for (let i = 0; i < 10; i++) stepSelection(-1); }
+  else if (k === "Tab") {
+    e.preventDefault();
+    const live = S.projects.filter((p) => !S.hidden.has(p.name));
+    if (!live.length) return;
+    S.pIdx = ((S.pIdx === undefined ? -1 : S.pIdx) + (e.shiftKey ? -1 : 1) + live.length) % live.length;
+    focusProject(live[S.pIdx]);
+  }
+  else if (k === "+" || k === "=") zoomAt(innerWidth / 2, innerHeight / 2, 1.25);
+  else if (k === "-" || k === "_") zoomAt(innerWidth / 2, innerHeight / 2, 0.8);
+  else if (k >= "1" && k <= "9") {
+    const p = S.projects.filter((q) => !S.hidden.has(q.name))[+k - 1];
+    if (p) focusProject(p);
   }
 });
-$("#lbx").onclick = closeLb;
-$("#lb").onclick = (e) => { if (e.target.id === "lb") closeLb(); };
-$("#benl").onclick = () => enlarge(S.sel);
+addEventListener("resize", sizeLasso);
+
+$("#benl").onclick = () => openCloud(S.sel);
 $("#bclr").onclick = () => setSel([], false);
 $("#bfit").onclick = () => flyTo(S.bounds, 60);
 $("#ball").onclick = () => { S.hidden.clear(); renderChips(); scheduleVis(); };
@@ -660,6 +1205,198 @@ function ago(ts) {
   return Math.round(s / 604800) + "w ago";
 }
 
+
+/* ---------- assistant ----------------------------------------------------- */
+/* Deterministic first. Every verb below maps to something the page can already
+   do, so it answers instantly and works with no network at all. Anything that
+   is not a command goes to the agent -- if this browser can reach the bridge. */
+const BRIDGE = "http://127.0.0.1:18811";
+let bridgeUp = false;
+
+function botSay(text, cls) {
+  const d = document.createElement("div");
+  d.className = "bm " + (cls || "a");
+  d.textContent = text;
+  $("#botLog").appendChild(d);
+  $("#botLog").scrollTop = $("#botLog").scrollHeight;
+  return d;
+}
+
+function matchProject(q) {
+  if (!q) return null;
+  q = q.trim().toLowerCase();
+  let best = null, score = 1e9;
+  for (const p of S.projects) {
+    const n = p.name.toLowerCase();
+    if (n === q) return p;
+    if (n.indexOf(q) >= 0 && n.length < score) { best = p; score = n.length; }
+  }
+  return best;
+}
+
+function runCommand(raw) {
+  const t = raw.trim().toLowerCase();
+  if (!t) return true;
+  let m;
+
+  if (/^(help|\?|what can you do)/.test(t)) {
+    botSay("Try: show open-home · hide realized · all · select lumen · select all · " +
+           "enlarge · word cloud · last 7 days · find icon · fit · clear. " +
+           "Press ? for the keyboard sheet.");
+    return true;
+  }
+  if ((m = t.match(/^(?:show|only|focus|go to|open)\s+(.+)$/))) {
+    const p = matchProject(m[1]);
+    if (!p) { botSay("No project matches “" + m[1] + "”.", "sys"); return true; }
+    S.projects.forEach((q) => S.hidden.add(q.name));
+    S.hidden.delete(p.name);
+    renderChips(); scheduleVis(); focusProject(p);
+    botSay("Showing " + p.name + " only — " + p.n + " pieces.");
+    return true;
+  }
+  if ((m = t.match(/^hide\s+(.+)$/))) {
+    const p = matchProject(m[1]);
+    if (!p) { botSay("No project matches “" + m[1] + "”.", "sys"); return true; }
+    S.hidden.add(p.name); renderChips(); scheduleVis();
+    botSay("Hid " + p.name + ".");
+    return true;
+  }
+  if (/^(all|show all|everything|reset)$/.test(t)) {
+    S.hidden.clear(); S.q = ""; $("#find").value = "";
+    renderChips(); scheduleVis(); flyTo(S.bounds, 60);
+    botSay("Everything is back — " + S.items.length + " pieces.");
+    return true;
+  }
+  if (/^select all$/.test(t)) {
+    const ids = visibleItems().map((x) => x.id);
+    setSel(ids, false); botSay("Selected " + ids.length + " visible pieces.");
+    return true;
+  }
+  if ((m = t.match(/^select\s+(.+)$/))) {
+    const p = matchProject(m[1]);
+    if (p) {
+      const ids = visibleItems().filter((x) => x.project === p.name).map((x) => x.id);
+      setSel(ids, false); focusProject(p);
+      botSay("Selected " + ids.length + " from " + p.name + ". Press E to enlarge.");
+    } else {
+      const q = m[1];
+      const ids = visibleItems().filter((x) => x.hay.indexOf(q) >= 0).map((x) => x.id);
+      setSel(ids, false);
+      botSay(ids.length ? "Selected " + ids.length + " matching “" + q + "”."
+                        : "Nothing matches “" + q + "”.", ids.length ? "a" : "sys");
+    }
+    return true;
+  }
+  if (/^(enlarge|open|cloud|blow up)/.test(t)) {
+    if (!S.sel.size) { botSay("Nothing is selected yet — try “select lumen”.", "sys"); return true; }
+    openCloud(S.sel); botSay("Opened " + S.sel.size + " in the cloud.");
+    return true;
+  }
+  if ((m = t.match(/^word ?cloud(?:\s+(?:of|for)\s+(.+))?$/))) {
+    if (m[1]) {
+      const p = matchProject(m[1]);
+      if (p) { wordCloud(S.items.filter((x) => x.project === p.name));
+               botSay("Word cloud for " + p.name + "."); return true; }
+    }
+    wordCloud(); botSay("Word cloud from what is on screen.");
+    return true;
+  }
+  if ((m = t.match(/^(?:last|past)\s+(\d+)\s*(?:d|days?)$/)) ||
+      (m = t.match(/^(\d+)\s*d$/))) {
+    S.days = Math.max(1, +m[1]);
+    document.querySelectorAll("#bottom .tbtn[data-d]").forEach((x) => x.classList.remove("on"));
+    scheduleVis();
+    botSay("Showing the last " + S.days + " days — " + visibleItems().length + " pieces.");
+    return true;
+  }
+  if ((m = t.match(/^(?:find|search|filter)\s+(.+)$/))) {
+    S.q = m[1]; $("#find").value = m[1]; scheduleVis();
+    botSay(visibleItems().length + " match “" + m[1] + "”.");
+    return true;
+  }
+  if (/^(fit|zoom out|overview)$/.test(t)) { flyTo(S.bounds, 60); botSay("Fitted everything."); return true; }
+  if (/^clear$/.test(t)) { setSel([], false); botSay("Selection cleared."); return true; }
+  if ((m = t.match(/^(pan|box|lasso|zoom)(?:\s+mode)?$/))) {
+    setMode(m[1] === "box" ? "marquee" : m[1]);
+    botSay("Tool: " + m[1] + ".");
+    return true;
+  }
+  return false;
+}
+
+async function botAsk(raw) {
+  if (runCommand(raw)) return;
+  if (!bridgeUp) {
+    botSay("I can only run atlas commands from here — the agent lives behind the " +
+           "voice bridge on the Mac (127.0.0.1:18811), and Chrome will not let this " +
+           "page reach it. Type “help” for what I can do, or open /voice on that Mac " +
+           "to ask me anything.", "sys");
+    return;
+  }
+  const pending = botSay("thinking…", "sys");
+  try {
+    const sys = "You are the assistant inside a visual atlas of Matthew's work. " +
+      "Projects on screen: " + S.projects.map((p) => p.name).join(", ") + ". " +
+      "If the user's request maps to one of these atlas commands, reply with ONLY " +
+      "that command on a single line: show <project> | hide <project> | all | " +
+      "select <project> | select all | enlarge | word cloud | last <n> days | " +
+      "find <text> | fit | clear. Otherwise answer normally in two sentences.";
+    const r = await fetch(BRIDGE + "/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: sys + "\n\nUser: " + raw, speak: false })
+    });
+    const d = await r.json();
+    pending.remove();
+    if (!d.ok) { botSay(d.error || "the agent turn failed", "sys"); return; }
+    const reply = (d.reply || "").trim();
+    // If it handed back a command, execute it and say so; otherwise show text.
+    if (reply.split("\n").length === 1 && runCommand(reply)) {
+      botSay("↳ " + reply, "sys");
+    } else {
+      botSay(reply);
+    }
+  } catch (e) {
+    pending.remove();
+    botSay("Could not reach the agent: " + e.message, "sys");
+  }
+}
+
+const BOT_CHIPS = ["word cloud", "select all", "enlarge", "last 7 days", "fit", "help"];
+$("#botChips").innerHTML = BOT_CHIPS.map((c) =>
+  "<button>" + esc(c) + "</button>").join("");
+for (const b of $("#botChips").querySelectorAll("button")) {
+  b.onclick = () => { botSay(b.textContent, "u"); botAsk(b.textContent); };
+}
+$("#botBtn").onclick = () => {
+  const p = $("#botPanel");
+  p.classList.toggle("on");
+  if (p.classList.contains("on")) $("#botIn").focus();
+};
+$("#botX").onclick = () => $("#botPanel").classList.remove("on");
+$("#botForm").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("#botIn").value.trim();
+  if (!v) return;
+  $("#botIn").value = "";
+  botSay(v, "u");
+  botAsk(v);
+};
+
+(async function botProbe() {
+  try {
+    const r = await fetch(BRIDGE + "/health", { cache: "no-store" });
+    bridgeUp = r.ok;
+  } catch (_) { bridgeUp = false; }
+  const st = $("#botSt");
+  st.textContent = bridgeUp ? "agent" : "local";
+  st.className = "st" + (bridgeUp ? " ok" : "");
+  st.title = bridgeUp ? "connected to the agent through the voice bridge"
+                      : "atlas commands only — the agent is not reachable from this origin";
+})();
+
+botSay("Ask me to bring things up: “show open-home”, “select lumen”, “word cloud”, " +
+       "“last 7 days”. Press ? for every shortcut.", "sys");
+
 /* ---------- boot ----------------------------------------------------------- */
 fetch("/api/atlas", { credentials: "same-origin" })
   .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
@@ -682,5 +1419,6 @@ fetch("/api/atlas", { credentials: "same-origin" })
     $("#title").textContent = "atlas";
   });
 </script>
+
 </body>
 </html>
