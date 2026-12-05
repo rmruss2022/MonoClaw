@@ -327,8 +327,9 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
   overflow:hidden;background:#0a0e16;border:1px solid var(--line)}
 #bStage.pen{cursor:crosshair}
 #bInk{position:absolute;inset:0;width:100%;height:100%}
-#bObjs{position:absolute;inset:0}
-.bobj{position:absolute;cursor:move;user-select:none}
+#bObjs{position:absolute;inset:0;pointer-events:none}   /* the ink canvas sits under this */
+.bobj{pointer-events:auto}
+.bobj{position:absolute;cursor:move;user-select:none;pointer-events:auto}
 .bobj img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;
   box-shadow:0 10px 26px -8px rgba(0,0,0,.9);pointer-events:none}
 .bobj.sel{outline:2px solid #2fd4e8;outline-offset:3px;border-radius:8px}
@@ -342,9 +343,11 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 .bnote{background:rgba(12,18,28,.94);border:1px solid rgba(47,212,232,.35);
   border-radius:10px;padding:11px 13px;font-size:13px;line-height:1.55;color:#dfe8f8;
   overflow:auto;box-shadow:0 10px 26px -10px rgba(0,0,0,.9)}
-.bnote b{display:block;font-size:9.5px;letter-spacing:1.3px;text-transform:uppercase;
-  color:#2fd4e8;margin-bottom:5px;font-weight:800}
-.bnote[contenteditable]:focus{outline:none}
+.bnote b.bh{display:block;font-size:9.5px;letter-spacing:1.3px;text-transform:uppercase;
+  color:#2fd4e8;margin:-3px -4px 6px;font-weight:800;cursor:move;padding:3px 4px;
+  border-bottom:1px solid rgba(47,212,232,.2)}
+.bnote .bt{outline:none;min-height:18px}
+.bnote .bt:focus{outline:none}
 #bHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   color:#3b445c;font-size:13px;text-align:center;line-height:1.8;pointer-events:none}
 #bBusy{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(47,212,232,.15);
@@ -396,7 +399,7 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 </div>
 
 <div class="hud" id="legend">
-  <div><b>Drag</b> pan · <b>Scroll</b> zoom · <b>Double-click</b> a cluster to dive</div>
+  <div><b>Drag</b> pan · <b>Scroll</b> zoom · <b>Click a cluster</b> to dive, again to exit</div>
   <div><kbd>Shift</kbd>+drag to select a group · <kbd>Alt</kbd>+drag to zoom an area</div>
   <div><kbd>E</kbd> enlarge selection · <kbd>F</kbd> fit all · <kbd>Esc</kbd> clear</div>
   <div><b>Size &amp; centre</b> = how recently you touched it</div>
@@ -1025,6 +1028,12 @@ function visibleItems() {
   return S.items.filter((it) => it.mtime >= cut && !S.hidden.has(it.project) &&
                         (!S.q || it.hay.indexOf(S.q) >= 0));
 }
+/* Zoom state is remembered so a second click is an exit, not a re-zoom. */
+function toggleCluster(p) {
+  if (S.zoomed === p.name) { S.zoomed = null; flyTo(S.bounds, 60); }
+  else { S.zoomed = p.name; focusProject(p); }
+}
+
 function focusProject(p) {
   const b = { x: p.x - p.radius, y: p.y - p.radius, w: p.radius * 2, h: p.radius * 2 };
   flyTo(b, 40);
@@ -1105,7 +1114,15 @@ stage.addEventListener("mousedown", (e) => {
   }
   if (tileEl) {
     const it = S.byId.get(tileEl.dataset.id);
-    setSel([it.id], e.metaKey || e.ctrlKey || e.shiftKey);
+    const additive = e.metaKey || e.ctrlKey || e.shiftKey;
+    // In pan mode, the first click on a cluster you are not inside yet dives
+    // into it; modifier-clicks always select, so nothing is lost.
+    if (MODE === "pan" && !additive && S.zoomed !== it.project) {
+      drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0,
+               onTile: true, dive: it.project };
+      return;
+    }
+    setSel([it.id], additive);
     drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0, onTile: true };
     return;
   }
@@ -1139,6 +1156,11 @@ addEventListener("mousemove", (e) => {
 });
 
 addEventListener("mouseup", (e) => {
+  if (drag && drag.dive && drag.moved < 5) {
+    const p = S.projects.find((q) => q.name === drag.dive);
+    drag = null; stage.classList.remove("drag");
+    if (p) { toggleCluster(p); return; }
+  }
   if (lasso) {
     drawLasso(lasso.pts, true);
     const hits = [];
@@ -1167,7 +1189,22 @@ addEventListener("mouseup", (e) => {
     if (MODE === "pan") stage.classList.remove("marq");
     marq = null; return;
   }
-  if (drag && !drag.onTile && drag.moved < 5) setSel([], false);
+  if (drag && !drag.onTile && drag.moved < 5) {
+    /* Click a cluster to dive into it, click it again to come back out.
+       Only in pan mode -- with a selection tool active a click is a selection
+       gesture and must not move the camera. */
+    if (MODE === "pan" && !e.shiftKey && !e.altKey) {
+      const w = scr2world(e.clientX, e.clientY);
+      let best = null, bd = 1e9;
+      for (const p of S.projects) {
+        if (S.hidden.has(p.name)) continue;
+        const d = Math.hypot(p.x - w.x, p.y - w.y);
+        if (d < bd) { bd = d; best = p; }
+      }
+      if (best && bd < best.radius * 1.5) { toggleCluster(best); drag = null; stage.classList.remove("drag"); return; }
+    }
+    setSel([], false);
+  }
   drag = null; stage.classList.remove("drag");
 });
 
@@ -1187,7 +1224,7 @@ stage.addEventListener("dblclick", (e) => {
     const d = Math.hypot(p.x - w.x, p.y - w.y);
     if (d < bd) { bd = d; best = p; }
   }
-  if (best && bd < best.radius * 2.6) focusProject(best);
+  if (best && bd < best.radius * 2.6) toggleCluster(best);
   else zoomAt(e.clientX, e.clientY, 1.9);
 });
 
@@ -1229,7 +1266,10 @@ addEventListener("mousemove", (e) => {
 addEventListener("mouseup", () => {
   if (CL.pan) { CL.pan = null; cloudEl.classList.remove("grabbing"); return; }
   if (!CL.drag) return;
-  if (CL.drag.moved < 4) { CL.focus = -1; }
+  if (CL.drag.moved < 4) {
+    if (CL.focus >= 0) CL.focus = -1;   // first click drops the focused card
+    else { CL.drag = null; cloudEl.classList.remove("grabbing"); closeCloud(); return; }
+  }
   CL.drag = null;
   cloudEl.classList.remove("grabbing");
 });
@@ -1312,7 +1352,10 @@ addEventListener("keydown", (e) => {
     return;
   }
 
-  if (k === "Escape") { setSel([], false); }
+  if (k === "Escape") {
+    if (!S.sel.size && S.zoomed) { S.zoomed = null; flyTo(S.bounds, 60); }
+    else setSel([], false);
+  }
   else if (lower === "e" || k === "Enter") { if (S.sel.size) openCloud(S.sel); }
   else if (lower === "f") flyTo(S.bounds, 60);
   else if (k === "/") { e.preventDefault(); $("#find").focus(); }
@@ -1398,7 +1441,7 @@ function renderChips() {
       '<span class="ct">' + p.n + '</span><span class="go">→</span>';
     d.onclick = (e) => {
       if (e.target.classList.contains("go")) {
-        S.hidden.delete(p.name); renderChips(); focusProject(p); scheduleVis(); return;
+        S.hidden.delete(p.name); renderChips(); toggleCluster(p); scheduleVis(); return;
       }
       if (e.altKey) {                        // alt-click solos a project
         S.projects.forEach((q) => S.hidden.add(q.name));
@@ -1964,7 +2007,8 @@ function runOne(raw) {
   }
   // Last local resort: if the sentence carries any structure the index can
   // act on, act on it. Only genuinely open questions reach the agent.
-  if (!/\?$/.test(t) && !/^(why|how come|should|could|what do you think)/.test(t)) {
+  const OPEN_Q = /^(what|which|who|when|where|why|how|should|can|could|would|do|does|did|is|are|was|tell me|explain|summar|compare|describe|any\b)/;
+  if (!/\?$/.test(t) && !OPEN_Q.test(t)) {
     const probe = queryIndex(t);
     if ((probe.projs.length || probe.attrs.length || probe.win ||
          probe.terms.length) && probe.ids.length) {
@@ -1985,17 +2029,18 @@ function runOne(raw) {
 /* ---- actions the agent may request --------------------------------------- */
 function applyActions(actions) {
   let did = 0;
+  const said = [];
   for (const a of (actions || [])) {
     const op = (a.op || "").toLowerCase();
     try {
       if (op === "solo" || op === "show") {
         const p = matchProject(a.project || "");
-        if (p) { soloProject(p); did++; }
+        if (p) { soloProject(p); did++; said.push("showing " + p.name + " only"); }
       } else if (op === "hide") {
         const p = matchProject(a.project || "");
-        if (p) { S.hidden.add(p.name); renderChips(); scheduleVis(); did++; }
+        if (p) { S.hidden.add(p.name); renderChips(); scheduleVis(); did++; said.push("hid " + p.name); }
       } else if (op === "all") {
-        S.hidden.clear(); S.q = ""; $("#find").value = ""; renderChips(); scheduleVis(); did++;
+        S.hidden.clear(); S.q = ""; $("#find").value = ""; renderChips(); scheduleVis(); did++; said.push("showing everything");
       } else if (op === "select") {
         let q = "select ";
         if (a.n) q += a.n + " ";
@@ -2003,17 +2048,17 @@ function applyActions(actions) {
         if (a.project) q += a.project + " ";
         if (a.text) q += a.text;
         const r = parseSelect(q);
-        setSel(r.ids, false); did++;
-      } else if (op === "enlarge") { openCloud(S.sel); did++; }
-      else if (op === "focus") { focusSelection(); did++; }
-      else if (op === "wordcloud") { wordCloud(); did++; }
-      else if (op === "days") { S.days = +a.n || 75; scheduleVis(); did++; }
+        setSel(r.ids, false); did++; said.push("selected " + r.ids.length);
+      } else if (op === "enlarge") { openCloud(S.sel); did++; said.push("opened the cloud"); }
+      else if (op === "focus") { focusSelection(); did++; said.push("focused the selection"); }
+      else if (op === "wordcloud") { wordCloud(); did++; said.push("built a word cloud"); }
+      else if (op === "days") { S.days = +a.n || 75; scheduleVis(); did++; said.push("window set to " + S.days + "d"); }
       else if (op === "find") { S.q = (a.text || "").toLowerCase(); $("#find").value = a.text || ""; scheduleVis(); did++; }
-      else if (op === "fit") { flyTo(S.bounds, 60); did++; }
-      else if (op === "clear") { setSel([], false); did++; }
+      else if (op === "fit") { flyTo(S.bounds, 60); did++; said.push("fitted the view"); }
+      else if (op === "clear") { setSel([], false); did++; said.push("cleared the selection"); }
     } catch (_) { /* one bad action must not kill the rest */ }
   }
-  return did;
+  return { did: did, said: said };
 }
 
 const TOOL_SPEC =
@@ -2059,12 +2104,15 @@ async function botAsk(raw) {
     const jm = reply.match(/\{[\s\S]*\}/);
     if (jm) { try { obj = JSON.parse(jm[0]); } catch (_) { obj = null; } }
     if (obj) {
-      if (obj.say) botSay(obj.say);
-      const n = applyActions(obj.actions);
-      if (n) botSay("↳ ran " + n + " action" + (n === 1 ? "" : "s"), "sys");
+      const res = applyActions(obj.actions);
+      const say = (obj.say || "").trim();
+      if (say) botSay(say);
+      else if (res.said.length) botSay(res.said.join(", ") + ".");
+      else botSay("I did not find anything to change for that.", "sys");
+      if (say && res.said.length) botSay("↳ " + res.said.join(", "), "sys");
     } else {
       // Not JSON: it is still an answer, so show it rather than discarding it.
-      botSay(reply);
+      botSay(reply || "The agent returned an empty answer.", "sys");
     }
   } catch (e) {
     pending.remove();
@@ -2218,8 +2266,8 @@ function addObj(kind, data, quiet) {
   if (kind === "photo") {
     el.innerHTML = '<img src="' + o.src + '" alt=""/>';
   } else {
-    el.innerHTML = '<div class="bnote" contenteditable="true"><b>' +
-      esc(o.label || "note") + "</b>" + esc(o.text) + "</div>";
+    el.innerHTML = '<div class="bnote"><b class="bh">' + esc(o.label || "note") +
+      '</b><div class="bt" contenteditable="true">' + esc(o.text) + "</div></div>";
   }
   el.innerHTML += '<button class="del">×</button><span class="rs"></span>';
   el.style.left = o.x + "px"; el.style.top = o.y + "px";
@@ -2259,9 +2307,8 @@ function selectObj(o) {
   BOARD.sel = o;
   for (const x of BOARD.objs) x.el.classList.toggle("sel", x === o);
 }
-$("#bObjs").addEventListener("pointerdown", (e) => {
-  if (e.target === $("#bObjs")) selectObj(null);
-});
+/* #bObjs is pointer-events:none, so empty-space clicks land on the canvas,
+   which deselects there. */
 
 /* ---- ink ---- */
 (function ink() {
@@ -2305,7 +2352,7 @@ $("#bClear").onclick = () => {
   BOARD.objs = []; updateHint();
 };
 $("#bAddText").onclick = () => { const o = addObj("note", { text: "", label: "note" });
-  selectObj(o); o.el.querySelector(".bnote").focus(); };
+  selectObj(o); o.el.querySelector(".bt").focus(); };
 $("#bAddPhotos").onclick = () => {
   const ids = [...S.sel];
   if (!ids.length) { botSay("Select some photos in the atlas first.", "sys"); return; }
@@ -2397,8 +2444,8 @@ async function compositeBoard() {
   }
   g.drawImage($("#bInk"), 0, 0, W, H);
   for (const o of BOARD.objs.filter((x) => x.kind === "note")) {
-    const note = o.el.querySelector(".bnote");
-    const text = (note.innerText || "").replace(/^note\n?|^ai\n?/i, "").trim();
+    const note = o.el.querySelector(".bt") || o.el.querySelector(".bnote");
+    const text = (note.innerText || "").trim();
     g.fillStyle = "rgba(12,18,28,0.95)";
     g.strokeStyle = "rgba(47,212,232,0.4)";
     g.lineWidth = 1;
@@ -2471,7 +2518,7 @@ $("#bSave").onclick = async () => {
       objs: BOARD.objs.map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h,
         src: o.src, label: o.label,
         text: o.kind === "note"
-          ? (o.el.querySelector(".bnote").innerText || "").replace(/^note\n?|^ai\n?/i, "").trim()
+          ? ((o.el.querySelector(".bt") || o.el.querySelector(".bnote")).innerText || "").trim()
           : "" })),
       srcIds: BOARD.srcIds, created: prev ? prev.created : Math.floor(Date.now() / 1000),
       updated: Math.floor(Date.now() / 1000),

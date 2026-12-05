@@ -51,9 +51,20 @@
   #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
     background:#04060b;z-index:9;font-size:15px;color:var(--muted);text-align:center;padding:30px}
   #err a{color:#38bdf8}
+  /* The project name is what you are actually reading; the metadata is
+     support. Name gets the project's own colour, a weight the eye lands on,
+     and a dark pill so it stays legible against lit facades. */
   .label{position:fixed;transform:translate(-50%,-100%);pointer-events:none;z-index:4;
-    font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 2px 12px #000;transition:opacity .3s}
-  .label small{display:block;font-weight:600;color:#64748b;font-size:9.5px}
+    white-space:nowrap;transition:opacity .3s;text-align:center}
+  .label .nm{display:inline-block;font-size:13.5px;font-weight:800;letter-spacing:-.2px;
+    padding:3px 10px;border-radius:7px;background:rgba(4,8,14,.62);
+    border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(4px);
+    text-shadow:0 0 14px currentColor,0 2px 10px #000}
+  .label small{display:block;font-weight:600;color:#7c8aa3;font-size:9.5px;margin-top:3px;
+    text-shadow:0 2px 8px #000;letter-spacing:.02em}
+  /* A leader line down to the roof, so a label is unambiguously ITS tower. */
+  .label .lead{display:block;width:1px;margin:3px auto 0;background:linear-gradient(
+      currentColor,transparent);opacity:.55}
   .ring-label{position:fixed;transform:translate(-50%,-50%);pointer-events:none;z-index:3;
     font-size:9.5px;font-weight:700;letter-spacing:.14em;color:#1e3a5f;text-transform:uppercase}
 
@@ -294,10 +305,10 @@ const ARCH = [
       // Flare WIDER than the shaft at the first arch, then step in seven
       // times. Each step gets a bright lip: without it the frusta blend into
       // one smooth cone, which is what the close-up showed.
-      const R = w * 0.82;
+      const R = w * 0.54;
       for (let i = 0; i < 7; i++) {
-        const rb = R * (1 - i * 0.125), rt = R * (1 - (i + 1) * 0.125);
-        const th = 0.42 - i * 0.035;
+        const rb = R * (1 - i * 0.132), rt = R * (1 - (i + 1) * 0.132);
+        const th = 0.48 - i * 0.035;
         const tier = new THREE.Mesh(
           new THREE.CylinderGeometry(rt, rb, th, 24, 1, true),
           matMetal(c, 0.45 + i * 0.2));
@@ -750,7 +761,11 @@ function assignArchetypes(names) {
    either crops the tall view or strands the short one in the middle of the
    frame. */
 const CAM = { az: 0.6, el: 0.46, dist: 60, fit: 60, target: new THREE.Vector3(0, 6, 0),
-              auto: true, idle: 0, drag: null, zoom: 1 };
+              auto: true, idle: 0, drag: null, zoom: 1,
+              // spin is the CURRENT rate; it eases toward the target rate so
+              // the turn resumes rather than snapping back on.
+              spin: 0, inertia: 0 };
+const AUTO_SPIN = 0.075, RESUME_AFTER = 0.4;
 
 /* A bounding sphere is a loose fit around a cylinder of towers: it reserves
    room in directions nothing occupies, so the city sits small in the middle of
@@ -814,14 +829,23 @@ function fitCamera() {
 }
 
 function updateCamera(dt) {
-  if (CAM.auto && !CAM.drag) CAM.az += dt * 0.075;
-  if (CAM.drag) CAM.idle = 0;
-  else if (!CAM.auto) {
-    // Resume the slow turn once the room has been still for a while; a scene
-    // that is permanently frozen after one drag looks broken.
+  if (CAM.drag) { CAM.idle = 0; CAM.inertia = 0; }
+  else {
     CAM.idle += dt;
-    if (CAM.idle > 6) CAM.auto = true;
+    if (!CAM.auto && CAM.idle > RESUME_AFTER) CAM.auto = true;
+    // Flick inertia, exactly like the atlas cloud: let go mid-drag and the
+    // city keeps turning, decaying into the ambient rotation.
+    if (CAM.inertia) {
+      CAM.az += CAM.inertia * dt * 60;
+      CAM.inertia *= Math.pow(0.93, dt * 60);
+      if (Math.abs(CAM.inertia) < 0.00008) CAM.inertia = 0;
+    }
   }
+  // Ease the rate in and out instead of toggling it; the snap was the thing
+  // that felt mechanical next to the atlas.
+  const want = (CAM.auto && !CAM.drag) ? AUTO_SPIN : 0;
+  CAM.spin += (want - CAM.spin) * Math.min(1, dt * 4.5);
+  CAM.az += CAM.spin * dt;
   const breathe = Math.sin(clock * 0.19) * 0.012;
   const d = CAM.dist * (1 + breathe);
   const ce = Math.cos(CAM.el), se = Math.sin(CAM.el);
@@ -845,8 +869,12 @@ function updateCamera(dt) {
     if (!CAM.drag) return;
     CAM.az = CAM.drag.az - (e.clientX - CAM.drag.x) * 0.006;
     CAM.el = Math.max(0.1, Math.min(1.35, CAM.drag.el + (e.clientY - CAM.drag.y) * 0.004));
+    CAM.flick = -(e.movementX || 0) * 0.00035;
   });
-  const end = () => { CAM.drag = null; CAM.idle = 0; el.style.cursor = "grab"; };
+  const end = () => {
+    CAM.drag = null; CAM.idle = 0; el.style.cursor = "grab";
+    CAM.inertia = CAM.flick || 0; CAM.flick = 0;
+  };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
   el.style.cursor = "grab";
@@ -1168,8 +1196,10 @@ function buildCity(data) {
 
     const el = document.createElement("div");
     el.className = "label";
-    el.innerHTML = p.name + "<small>" + p.commits + " commits · " + fmtAgo(ageH * 3600) +
-      " · " + arch.name + "</small>";
+    el.innerHTML = '<span class="nm">' + p.name + "</span><small>" + p.commits +
+      " commits · " + fmtAgo(ageH * 3600) + " · " + arch.name + "</small>" +
+      '<span class="lead"></span>';
+    el.style.color = "#" + color.getHexString();
     document.body.appendChild(el);
     labels.push(el);
 
@@ -1402,20 +1432,24 @@ function tick(dt) {
     tmp.set(t.group.position.x, (t.curTop || 1) + 1.4, t.group.position.z).project(camera);
     const onScreen = tmp.z < 1 && Math.abs(tmp.x) < 1.14 && Math.abs(tmp.y) < 1.14;
     if (!onScreen) { el.style.opacity = "0"; continue; }
-    const scale = Math.max(0.66, Math.min(1.3, 58 / o.dist));
-    const fs = 11 * scale;
+    const scale = Math.max(0.72, Math.min(1.25, 58 / o.dist));
+    const fs = 13.5 * scale;
     const x = (tmp.x * 0.5 + 0.5) * innerWidth;
     const y = (-tmp.y * 0.5 + 0.5) * innerHeight;
     // Estimated box: label is centred horizontally and sits above the point.
-    const w = Math.max(70, (t.data.name.length + 16) * fs * 0.46);
-    const h = fs * 2.5;
+    const w = Math.max(90, (t.data.name.length + 16) * fs * 0.44);
+    const h = fs * 3.0;
     const box = { x: x - w / 2, y: y - h, w: w, h: h };
     const clash = placedLabels.some((p) => !(box.x + box.w < p.x || box.x > p.x + p.w ||
                                              box.y + box.h < p.y || box.y > p.y + p.h));
     if (clash) { el.style.opacity = "0"; continue; }
     placedLabels.push(box);
-    el.style.opacity = String(Math.max(0.42, Math.min(1, 120 / o.dist)));
-    el.style.fontSize = fs.toFixed(1) + "px";
+    el.style.opacity = String(Math.max(0.5, Math.min(1, 130 / o.dist)));
+    const nm = el.firstElementChild;
+    if (nm) nm.style.fontSize = fs.toFixed(1) + "px";
+    const lead = el.querySelector(".lead");
+    // Leader reaches from the label down to the roof it belongs to.
+    if (lead) lead.style.height = Math.max(6, Math.min(34, 26 * scale)) + "px";
     el.style.left = x + "px";
     el.style.top = y + "px";
   }
