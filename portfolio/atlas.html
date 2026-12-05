@@ -299,6 +299,75 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
   font-size:12px;padding:0 13px;border-radius:9px;cursor:pointer}
 
 #nav a.cur{color:#2fd4e8;border-color:#2fd4e8}
+
+/* ---- board ------------------------------------------------------------- */
+#board{position:fixed;inset:0;z-index:240;display:none;background:rgba(4,6,11,.93);
+  backdrop-filter:blur(20px)}
+#board.on{display:flex;flex-direction:column}
+#bTop{display:flex;align-items:center;gap:10px;padding:14px 20px;
+  border-bottom:1px solid var(--line)}
+#bTop input#bTitle{background:none;border:none;color:var(--ink);font:inherit;
+  font-size:17px;font-weight:800;letter-spacing:-.2px;width:260px;padding:4px 0}
+#bTop input#bTitle:focus{outline:none;border-bottom:1px solid #2fd4e8}
+#bTools{display:flex;align-items:center;gap:5px;margin-left:12px;flex-wrap:wrap}
+.btool{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--dim);
+  font:inherit;font-size:11.5px;font-weight:600;padding:7px 11px;border-radius:8px;
+  cursor:pointer;display:flex;align-items:center;gap:6px}
+.btool:hover{color:var(--ink)}
+.btool.on{background:#2fd4e8;color:#04212a;border-color:#2fd4e8}
+.btool.key{opacity:.55;font-size:9px;background:rgba(0,0,0,.25);padding:1px 4px;
+  border-radius:3px;border:none}
+#bSw{display:flex;gap:4px;margin-left:4px}
+.sw{width:19px;height:19px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.sw.on{border-color:#fff}
+#bSize{width:92px;accent-color:#2fd4e8}
+#bRight{margin-left:auto;display:flex;gap:7px}
+#bRight .btool.go{background:#2fd4e8;color:#04212a;border-color:#2fd4e8;font-weight:800}
+#bStage{flex:1;position:relative;margin:16px 20px 20px;border-radius:14px;
+  overflow:hidden;background:#0a0e16;border:1px solid var(--line)}
+#bStage.pen{cursor:crosshair}
+#bInk{position:absolute;inset:0;width:100%;height:100%}
+#bObjs{position:absolute;inset:0}
+.bobj{position:absolute;cursor:move;user-select:none}
+.bobj img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;
+  box-shadow:0 10px 26px -8px rgba(0,0,0,.9);pointer-events:none}
+.bobj.sel{outline:2px solid #2fd4e8;outline-offset:3px;border-radius:8px}
+.bobj .rs{position:absolute;right:-7px;bottom:-7px;width:15px;height:15px;
+  border-radius:50%;background:#2fd4e8;cursor:nwse-resize;display:none}
+.bobj.sel .rs{display:block}
+.bobj .del{position:absolute;right:-8px;top:-8px;width:17px;height:17px;border-radius:50%;
+  background:#ff6b9d;color:#2a0410;border:none;font-size:11px;line-height:17px;
+  cursor:pointer;display:none;padding:0;font-weight:800}
+.bobj.sel .del{display:block}
+.bnote{background:rgba(12,18,28,.94);border:1px solid rgba(47,212,232,.35);
+  border-radius:10px;padding:11px 13px;font-size:13px;line-height:1.55;color:#dfe8f8;
+  overflow:auto;box-shadow:0 10px 26px -10px rgba(0,0,0,.9)}
+.bnote b{display:block;font-size:9.5px;letter-spacing:1.3px;text-transform:uppercase;
+  color:#2fd4e8;margin-bottom:5px;font-weight:800}
+.bnote[contenteditable]:focus{outline:none}
+#bHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  color:#3b445c;font-size:13px;text-align:center;line-height:1.8;pointer-events:none}
+#bBusy{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(47,212,232,.15);
+  display:none}
+#bBusy.on{display:block}
+#bBusy i{display:block;height:100%;width:30%;background:#2fd4e8;
+  animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
+
+/* board tiles pinned back into the map */
+.btile{position:absolute;border-radius:9px;overflow:hidden;cursor:pointer;
+  background:#0a0e16;border:1px solid rgba(47,212,232,.45);
+  box-shadow:0 0 0 1px rgba(0,0,0,.6),0 14px 40px -12px rgba(0,0,0,.9);
+  transition:box-shadow .2s,border-color .2s}
+.btile:hover{border-color:#2fd4e8;box-shadow:0 0 34px -6px rgba(47,212,232,.55)}
+.btile img{width:100%;height:100%;object-fit:cover;display:block}
+.btile .cap{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 7px;
+  font-size:11px;font-weight:700;color:#eaf2ff;
+  background:linear-gradient(transparent,rgba(0,0,0,.92));white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.btile .pin{position:absolute;left:7px;top:7px;font-size:8.5px;letter-spacing:1.2px;
+  text-transform:uppercase;font-weight:800;color:#04212a;background:#2fd4e8;
+  padding:2px 6px;border-radius:4px}
 </style>
 </head>
 <body>
@@ -315,7 +384,7 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 
 <div class="hud" id="rail">
   <input id="find" placeholder="Search images and ideas…" autocomplete="off" spellcheck="false"/>
-  <div id="railhead"><span>Projects</span><button id="ball">all</button><button id="bnone">none</button></div>
+  <div id="railhead"><span>Projects</span><button id="brec3" title="3 most recently worked on">3</button><button id="brec5" title="5 most recently worked on">5</button><button id="brec10" title="10 most recently worked on">10</button><button id="ball">all</button><button id="bnone">none</button></div>
   <div id="chips"></div>
 </div>
 
@@ -349,7 +418,7 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
   <button data-mode="pan" class="on">Pan <kbd>V</kbd></button>
   <button data-mode="marquee">Box <kbd>B</kbd></button>
   <button data-mode="lasso">Lasso <kbd>L</kbd></button>
-  <button data-mode="zoom">Zoom <kbd>Z</kbd></button>
+  <button data-mode="zoom">Zoom <kbd>Z</kbd></button><button id="newBoard" style="color:#2fd4e8">+ Board <kbd>N</kbd></button>
 </div>
 
 <div id="cloud">
@@ -389,6 +458,36 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
   </button>
 </div>
 
+
+
+<div id="board">
+  <div id="bTop">
+    <input id="bTitle" value="Untitled board" spellcheck="false"/>
+    <div id="bTools">
+      <button class="btool on" data-tool="pen">Draw <span class="btool key">P</span></button>
+      <button class="btool" data-tool="erase">Erase <span class="btool key">E</span></button>
+      <button class="btool" data-tool="move">Move <span class="btool key">V</span></button>
+      <div id="bSw"></div>
+      <input id="bSize" type="range" min="1" max="26" value="4"/>
+      <button class="btool" id="bAddText">+ Note</button>
+      <button class="btool" id="bAddPhotos">+ Selected photos</button>
+      <button class="btool" id="bAI">✦ Ask AI</button>
+      <button class="btool" id="bClear">Clear</button>
+    </div>
+    <div id="bRight">
+      <button class="btool" id="bCancel">Cancel</button>
+      <button class="btool go" id="bSave">Pin to atlas</button>
+    </div>
+  </div>
+  <div id="bStage" class="pen">
+    <canvas id="bInk"></canvas>
+    <div id="bObjs"></div>
+    <div id="bHint">Draw here. Drop in your selected photos, add notes,<br/>
+      or ask the AI to write something onto the board.<br/>
+      When you pin it, it lands back in the map beside the work it came from.</div>
+    <div id="bBusy"><i></i></div>
+  </div>
+</div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -1167,6 +1266,10 @@ const KEYS = [
   ["sec", "Cloud"],
   ["E / Enter", "enlarge selection"], ["space", "focus / unfocus an image"],
   ["drag", "spin"], ["scroll", "depth"], ["W", "word cloud"],
+  ["sec", "Projects"],
+  ["rail 3/5/10", "most recently worked on"],
+  ["sec", "Boards"],
+  ["N", "new board"], ["P / E / V", "draw · erase · move"],
   ["sec", "Other"],
   ["/", "search"], ["C", "ask the assistant"], ["?", "this sheet"],
 ];
@@ -1253,6 +1356,26 @@ addEventListener("resize", sizeLasso);
 $("#benl").onclick = () => openCloud(S.sel);
 $("#bclr").onclick = () => setSel([], false);
 $("#bfit").onclick = () => flyTo(S.bounds, 60);
+/* The N most recently worked on. S.projects is built in recency order, so
+   this is a prefix -- and it is the filter actually wanted day to day, far
+   more than any individual project toggle. */
+function recentProjects(n) {
+  const live = S.projects.slice(0, n).map((p) => p.name);
+  S.hidden.clear();
+  for (const p of S.projects) if (live.indexOf(p.name) < 0) S.hidden.add(p.name);
+  renderChips(); scheduleVis();
+  const b = { x: 1e9, y: 1e9, X: -1e9, Y: -1e9 };
+  for (const it of S.items) {
+    if (S.hidden.has(it.project)) continue;
+    b.x = Math.min(b.x, it.x); b.y = Math.min(b.y, it.y);
+    b.X = Math.max(b.X, it.x + it.tw); b.Y = Math.max(b.Y, it.y + it.th);
+  }
+  if (b.X > b.x) flyTo({ x: b.x, y: b.y, w: b.X - b.x, h: b.Y - b.y }, 80, 650);
+  return live;
+}
+$("#brec3").onclick = () => recentProjects(3);
+$("#brec5").onclick = () => recentProjects(5);
+$("#brec10").onclick = () => recentProjects(10);
 $("#ball").onclick = () => { S.hidden.clear(); renderChips(); scheduleVis(); };
 $("#bnone").onclick = () => { S.projects.forEach((p) => S.hidden.add(p.name)); renderChips(); scheduleVis(); };
 $("#find").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); scheduleVis(); };
@@ -1741,6 +1864,16 @@ function runOne(raw) {
     return true;
   }
 
+  // ---- project-level filters, before selection so
+  // "show the last 3 ... projects" is not read as an image query ----
+  if ((m = t.match(/^(?:show|only|filter(?: by)?|give me)?\s*(?:the\s+)?(?:last|top|latest|most recent|newest)\s+(\d+|three|five|ten)\s+(?:recently (?:worked on|updated|touched)\s+)?projects?\b/)) ||
+      (m = t.match(/^(?:show|only)?\s*(?:my\s+)?recent(?:ly)?\s+(?:worked on\s+)?projects?\b/))) {
+    const n = m[1] ? (NUMWORD[m[1]] || +m[1] || 5) : 5;
+    const live = recentProjects(n);
+    botSay("Showing the " + live.length + " most recently worked on: " +
+           live.join(" · ") + ".");
+    return true;
+  }
   // ---- selection ----
   if (/^(select|pick|grab|get|show me|find me|open the|view the)\b/.test(t) ||
       /^(show|open|bring up)\b.*\b(newest|latest|oldest|recent|\d+)\b/.test(t)) {
@@ -1986,6 +2119,411 @@ $("#botForm").onsubmit = (e) => {
 botSay("Ask me anything about what is here: “what is here”, “5 newest lumen”, " +
        "“everything from today”, “how many open-home”, “word cloud”. Press ? for shortcuts.", "sys");
 
+
+/* ---------- boards -------------------------------------------------------- */
+/* A board is ink on a canvas plus DOM objects (photos, notes) on top. Keeping
+   objects as elements is what makes them draggable, resizable and readable;
+   only the freehand lives in pixels. Save composites both into one PNG. */
+const BOARD = { on: false, tool: "pen", colour: "#2fd4e8", size: 4, drawing: false,
+                objs: [], sel: null, editing: null, srcIds: [] };
+const BCOLS = ["#2fd4e8", "#48e39b", "#ffd166", "#ff6b9d", "#b388ff", "#ffffff", "#0a0e16"];
+let BOARDS = [];
+
+try { BOARDS = JSON.parse(localStorage.getItem("atlasBoards") || "[]"); } catch (_) { BOARDS = []; }
+function saveBoards() {
+  try { localStorage.setItem("atlasBoards", JSON.stringify(BOARDS)); }
+  catch (e) { botSay("Could not save the board locally (storage full).", "sys"); }
+}
+
+$("#bSw").innerHTML = BCOLS.map((c, i) =>
+  '<span class="sw' + (i === 0 ? " on" : "") + '" data-c="' + c +
+  '" style="background:' + c + '"></span>').join("");
+for (const el of $("#bSw").querySelectorAll(".sw")) {
+  el.onclick = () => {
+    BOARD.colour = el.dataset.c;
+    $("#bSw").querySelectorAll(".sw").forEach((x) => x.classList.remove("on"));
+    el.classList.add("on");
+    setTool("pen");
+  };
+}
+$("#bSize").oninput = (e) => { BOARD.size = +e.target.value; };
+
+function setTool(t) {
+  BOARD.tool = t;
+  for (const b of document.querySelectorAll("#bTools .btool[data-tool]"))
+    b.classList.toggle("on", b.dataset.tool === t);
+  $("#bStage").className = t === "pen" || t === "erase" ? "pen" : "";
+}
+for (const b of document.querySelectorAll("#bTools .btool[data-tool]"))
+  b.onclick = () => setTool(b.dataset.tool);
+
+function sizeInk() {
+  const cv = $("#bInk"), r = $("#bStage").getBoundingClientRect();
+  const prev = cv.width ? cv.toDataURL() : null;
+  cv.width = Math.max(1, Math.round(r.width));
+  cv.height = Math.max(1, Math.round(r.height));
+  if (prev) { const im = new Image(); im.onload = () => cv.getContext("2d").drawImage(im, 0, 0); im.src = prev; }
+}
+
+function openBoard(existing) {
+  BOARD.on = true;
+  BOARD.objs = []; BOARD.sel = null;
+  $("#bObjs").innerHTML = "";
+  $("#board").classList.add("on");
+  requestAnimationFrame(() => {
+    sizeInk();
+    const cv = $("#bInk"), g = cv.getContext("2d");
+    g.clearRect(0, 0, cv.width, cv.height);
+    if (existing && existing.ink) {
+      const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, cv.width, cv.height);
+      im.src = existing.ink;
+    }
+    if (existing) {
+      $("#bTitle").value = existing.title || "Untitled board";
+      BOARD.srcIds = existing.srcIds || [];
+      for (const o of (existing.objs || [])) addObj(o.kind, o, true);
+      BOARD.editing = existing.id;
+    } else {
+      $("#bTitle").value = "Untitled board";
+      BOARD.srcIds = [...S.sel];
+      BOARD.editing = null;
+    }
+    updateHint();
+  });
+}
+function closeBoard() {
+  BOARD.on = false;
+  $("#board").classList.remove("on");
+}
+function updateHint() {
+  const cv = $("#bInk");
+  const blank = BOARD.objs.length === 0;
+  $("#bHint").style.display = blank ? "block" : "none";
+}
+
+/* ---- objects ---- */
+function addObj(kind, data, quiet) {
+  const el = document.createElement("div");
+  el.className = "bobj";
+  const st = $("#bStage").getBoundingClientRect();
+  const o = {
+    kind: kind,
+    x: data.x !== undefined ? data.x : 40 + BOARD.objs.length * 26,
+    y: data.y !== undefined ? data.y : 40 + BOARD.objs.length * 20,
+    w: data.w || (kind === "note" ? 270 : 190),
+    h: data.h || (kind === "note" ? 130 : 150),
+    src: data.src || "", text: data.text || "", label: data.label || "",
+    el: el
+  };
+  if (kind === "photo") {
+    el.innerHTML = '<img src="' + o.src + '" alt=""/>';
+  } else {
+    el.innerHTML = '<div class="bnote" contenteditable="true"><b>' +
+      esc(o.label || "note") + "</b>" + esc(o.text) + "</div>";
+  }
+  el.innerHTML += '<button class="del">×</button><span class="rs"></span>';
+  el.style.left = o.x + "px"; el.style.top = o.y + "px";
+  el.style.width = o.w + "px"; el.style.height = o.h + "px";
+  $("#bObjs").appendChild(el);
+  BOARD.objs.push(o);
+
+  el.querySelector(".del").onclick = (e) => {
+    e.stopPropagation();
+    BOARD.objs = BOARD.objs.filter((x) => x !== o);
+    el.remove(); updateHint();
+  };
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target.isContentEditable) return;
+    e.stopPropagation();
+    selectObj(o);
+    const rs = e.target.classList.contains("rs");
+    const s0 = { x: e.clientX, y: e.clientY, ox: o.x, oy: o.y, ow: o.w, oh: o.h };
+    const mv = (ev) => {
+      if (rs) {
+        o.w = Math.max(60, s0.ow + (ev.clientX - s0.x));
+        o.h = Math.max(50, s0.oh + (ev.clientY - s0.y));
+        el.style.width = o.w + "px"; el.style.height = o.h + "px";
+      } else {
+        o.x = s0.ox + (ev.clientX - s0.x);
+        o.y = s0.oy + (ev.clientY - s0.y);
+        el.style.left = o.x + "px"; el.style.top = o.y + "px";
+      }
+    };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up);
+  });
+  if (!quiet) updateHint();
+  return o;
+}
+function selectObj(o) {
+  BOARD.sel = o;
+  for (const x of BOARD.objs) x.el.classList.toggle("sel", x === o);
+}
+$("#bObjs").addEventListener("pointerdown", (e) => {
+  if (e.target === $("#bObjs")) selectObj(null);
+});
+
+/* ---- ink ---- */
+(function ink() {
+  const cv = $("#bInk");
+  let last = null;
+  cv.addEventListener("pointerdown", (e) => {
+    if (BOARD.tool === "move") return;
+    BOARD.drawing = true;
+    const r = cv.getBoundingClientRect();
+    last = { x: e.clientX - r.left, y: e.clientY - r.top };
+    cv.setPointerCapture(e.pointerId);
+    selectObj(null);
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!BOARD.drawing) return;
+    const r = cv.getBoundingClientRect();
+    const p = { x: e.clientX - r.left, y: e.clientY - r.top };
+    const g = cv.getContext("2d");
+    g.lineCap = "round"; g.lineJoin = "round";
+    if (BOARD.tool === "erase") {
+      g.globalCompositeOperation = "destination-out";
+      g.lineWidth = BOARD.size * 4;
+      g.strokeStyle = "rgba(0,0,0,1)";
+    } else {
+      g.globalCompositeOperation = "source-over";
+      g.lineWidth = BOARD.size;
+      g.strokeStyle = BOARD.colour;
+    }
+    g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke();
+    last = p;
+  });
+  const stop = () => { BOARD.drawing = false; last = null; };
+  cv.addEventListener("pointerup", stop);
+  cv.addEventListener("pointercancel", stop);
+})();
+
+$("#bClear").onclick = () => {
+  const cv = $("#bInk");
+  cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+  BOARD.objs.forEach((o) => o.el.remove());
+  BOARD.objs = []; updateHint();
+};
+$("#bAddText").onclick = () => { const o = addObj("note", { text: "", label: "note" });
+  selectObj(o); o.el.querySelector(".bnote").focus(); };
+$("#bAddPhotos").onclick = () => {
+  const ids = [...S.sel];
+  if (!ids.length) { botSay("Select some photos in the atlas first.", "sys"); return; }
+  const st = $("#bStage").getBoundingClientRect();
+  ids.slice(0, 12).forEach((id, i) => {
+    const it = S.byId.get(id);
+    if (!it) return;
+    const ar = it.w / it.h;
+    const w = 190, h = Math.round(w / (ar || 1));
+    addObj("photo", { src: "/atlas/img/t/" + id + ".webp",
+      x: 40 + (i % 4) * 205, y: 40 + Math.floor(i / 4) * (h + 18), w: w, h: h });
+  });
+  BOARD.srcIds = ids;
+};
+
+/* AI writes onto the board. Honest about what it can do: it produces text,
+   not pictures -- image generation is not wired to this page yet. */
+$("#bAI").onclick = async () => {
+  const want = prompt("What should the AI put on the board?\n" +
+    "e.g. “summarise what these images have in common”, “write three taglines”, " +
+    "“list next steps for this project”");
+  if (!want) return;
+  $("#bBusy").classList.add("on");
+  try {
+    const ctxIds = BOARD.objs.filter((o) => o.kind === "photo").length
+      ? BOARD.objs.filter((o) => o.kind === "photo")
+      : [];
+    const names = [...new Set((BOARD.srcIds || []).map((id) => {
+      const it = S.byId.get(id); return it ? it.project : null;
+    }).filter(Boolean))];
+    const titles = (BOARD.srcIds || []).slice(0, 18).map((id) => {
+      const it = S.byId.get(id); return it ? (it.title || it.path) : "";
+    }).filter(Boolean);
+    const sys = "You are writing directly onto a visual board in Matthew's work atlas. " +
+      (names.length ? "The board holds images from: " + names.join(", ") + ". " : "") +
+      (titles.length ? "Their titles: " + titles.join("; ") + ". " : "") +
+      "Answer in at most 90 words, as plain text with no markdown, suitable for " +
+      "writing on a sticky note.";
+    const live = bridgeUp || proxyUp;
+    if (!live) throw new Error("the agent is not reachable");
+    const url = bridgeUp ? BRIDGE + "/ask" : "/api/agent/ask";
+    const r = await fetch(url, { method: "POST",
+      headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+      body: JSON.stringify({ text: sys + "\n\nTask: " + want, speak: false }) });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || "agent turn failed");
+    const o = addObj("note", { text: (d.reply || "").trim(), label: "ai",
+      w: 330, h: 190, x: 60, y: 60 });
+    selectObj(o);
+  } catch (e) {
+    addObj("note", { text: "Could not reach the agent: " + e.message, label: "error" });
+  } finally {
+    $("#bBusy").classList.remove("on");
+  }
+};
+
+/* ---- composite + pin back ---- */
+async function compositeBoard() {
+  const stage = $("#bStage").getBoundingClientRect();
+  const W = Math.round(stage.width), H = Math.round(stage.height);
+  const out = document.createElement("canvas");
+  out.width = W; out.height = H;
+  const g = out.getContext("2d");
+  g.fillStyle = "#0a0e16"; g.fillRect(0, 0, W, H);
+
+  // Photos first so ink and notes sit above them, matching what you see.
+  for (const o of BOARD.objs.filter((x) => x.kind === "photo")) {
+    const im = o.el.querySelector("img");
+    try {
+      if (!im.complete || !im.naturalWidth) {
+        await new Promise((res) => {
+          let done = false;
+          const fin = () => { if (!done) { done = true; res(); } };
+          im.addEventListener("load", fin, { once: true });
+          im.addEventListener("error", fin, { once: true });
+          setTimeout(fin, 1500);            // never wait forever on one tile
+        });
+      }
+      g.save();
+      const r = 7;
+      g.beginPath();
+      g.moveTo(o.x + r, o.y); g.arcTo(o.x + o.w, o.y, o.x + o.w, o.y + o.h, r);
+      g.arcTo(o.x + o.w, o.y + o.h, o.x, o.y + o.h, r);
+      g.arcTo(o.x, o.y + o.h, o.x, o.y, r); g.arcTo(o.x, o.y, o.x + o.w, o.y, r);
+      g.closePath(); g.clip();
+      g.drawImage(im, o.x, o.y, o.w, o.h);
+      g.restore();
+    } catch (_) { /* a photo that will not decode must not sink the save */ }
+  }
+  g.drawImage($("#bInk"), 0, 0, W, H);
+  for (const o of BOARD.objs.filter((x) => x.kind === "note")) {
+    const note = o.el.querySelector(".bnote");
+    const text = (note.innerText || "").replace(/^note\n?|^ai\n?/i, "").trim();
+    g.fillStyle = "rgba(12,18,28,0.95)";
+    g.strokeStyle = "rgba(47,212,232,0.4)";
+    g.lineWidth = 1;
+    const r = 10;
+    g.beginPath();
+    g.moveTo(o.x + r, o.y); g.arcTo(o.x + o.w, o.y, o.x + o.w, o.y + o.h, r);
+    g.arcTo(o.x + o.w, o.y + o.h, o.x, o.y + o.h, r);
+    g.arcTo(o.x, o.y + o.h, o.x, o.y, r); g.arcTo(o.x, o.y, o.x + o.w, o.y, r);
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = "#2fd4e8";
+    g.font = "800 10px Inter, sans-serif";
+    g.fillText((o.label || "note").toUpperCase(), o.x + 13, o.y + 20);
+    g.fillStyle = "#dfe8f8";
+    g.font = "500 14px Inter, sans-serif";
+    // Wrap by measurement, so long AI answers stay inside the card.
+    let line = "", y = o.y + 42;
+    for (const word of text.split(/\s+/)) {
+      const t = line ? line + " " + word : word;
+      if (g.measureText(t).width > o.w - 26) { g.fillText(line, o.x + 13, y); line = word; y += 19; }
+      else line = t;
+      if (y > o.y + o.h - 8) break;
+    }
+    if (line && y <= o.y + o.h - 8) g.fillText(line, o.x + 13, y);
+  }
+  return { png: out.toDataURL("image/png"), w: W, h: H };
+}
+
+/* Spiral out from where the board's source images live until nothing overlaps.
+   A board dropped on a cluster hides the very work it was made from. */
+function placeBoard(bw, bh, srcIds) {
+  let cx = 0, cy = 0, n = 0;
+  for (const id of (srcIds || [])) {
+    const it = S.byId.get(id);
+    if (!it) continue;
+    cx += it.x; cy += it.y; n++;
+  }
+  if (n) { cx /= n; cy /= n; } else if (S.projects[0]) { cx = S.projects[0].x; cy = S.projects[0].y; }
+
+  const boxes = S.items.map((it) => ({ x: it.x, y: it.y, w: it.tw, h: it.th }))
+    .concat(BOARDS.filter((b) => b.x !== undefined)
+      .map((b) => ({ x: b.x, y: b.y, w: b.vw, h: b.vh })));
+  const clear = (x, y) => !boxes.some((p) => !(x + bw + 40 < p.x || x - 40 > p.x + p.w ||
+                                               y + bh + 40 < p.y || y - 40 > p.y + p.h));
+  let a = 0.8, r = 220;
+  for (let i = 0; i < 900; i++) {
+    const x = cx + Math.cos(a) * r - bw / 2, y = cy + Math.sin(a) * r * 0.8 - bh / 2;
+    if (clear(x, y)) return { x: x, y: y };     // first spot colliding with nothing
+    a += 0.5; r += 11;
+  }
+  return { x: cx + 400, y: cy - bh / 2 };
+}
+
+$("#bSave").onclick = async () => {
+  $("#bBusy").classList.add("on");
+  try {
+    const comp = await Promise.race([
+      compositeBoard(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("composite timed out")), 8000))
+    ]);
+    // World size: boards are deliberately larger than tiles so they stay
+    // readable at the zoom levels you actually browse at.
+    const vw = 300, vh = Math.max(150, Math.round(300 * comp.h / comp.w));
+    const id = BOARD.editing || ("b_" + Date.now().toString(36));
+    const prev = BOARDS.find((b) => b.id === id);
+    const spot = prev && prev.x !== undefined ? { x: prev.x, y: prev.y }
+                                              : placeBoard(vw, vh, BOARD.srcIds);
+    const rec = {
+      id: id, title: $("#bTitle").value.trim() || "Untitled board",
+      png: comp.png, ink: $("#bInk").toDataURL("image/png"),
+      objs: BOARD.objs.map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h,
+        src: o.src, label: o.label,
+        text: o.kind === "note"
+          ? (o.el.querySelector(".bnote").innerText || "").replace(/^note\n?|^ai\n?/i, "").trim()
+          : "" })),
+      srcIds: BOARD.srcIds, created: prev ? prev.created : Math.floor(Date.now() / 1000),
+      updated: Math.floor(Date.now() / 1000),
+      x: spot.x, y: spot.y, vw: vw, vh: vh
+    };
+    BOARDS = BOARDS.filter((b) => b.id !== id).concat([rec]);
+    saveBoards();
+    renderBoards();
+    closeBoard();
+    flyTo({ x: rec.x - 120, y: rec.y - 120, w: vw + 240, h: vh + 240 }, 20, 700);
+    botSay("Pinned “" + rec.title + "” into the map.", "sys");
+  } catch (e) {
+    botSay("Could not pin the board: " + e.message, "sys");
+  } finally {
+    $("#bBusy").classList.remove("on");
+  }
+};
+$("#bCancel").onclick = closeBoard;
+
+/* Boards live in the same world layer as tiles, so they pan and zoom with
+   everything else -- but they never hide below the LOD threshold. */
+function renderBoards() {
+  for (const el of world.querySelectorAll(".btile")) el.remove();
+  for (const b of BOARDS) {
+    if (b.x === undefined) continue;
+    const d = document.createElement("div");
+    d.className = "btile";
+    d.style.cssText = "left:" + b.x + "px;top:" + b.y + "px;width:" + b.vw +
+      "px;height:" + b.vh + "px;z-index:9500";
+    d.innerHTML = '<img src="' + b.png + '" alt=""/><span class="pin">board</span>' +
+      '<span class="cap">' + esc(b.title) + "</span>";
+    d.onclick = (e) => { e.stopPropagation(); openBoard(b); };
+    world.appendChild(d);
+  }
+}
+
+$("#newBoard").onclick = () => openBoard(null);
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.isContentEditable) return;
+  if (BOARD.on) {
+    if (e.key === "Escape") { closeBoard(); e.preventDefault(); }
+    else if (e.key.toLowerCase() === "p") setTool("pen");
+    else if (e.key.toLowerCase() === "e") setTool("erase");
+    else if (e.key.toLowerCase() === "v") setTool("move");
+    return;
+  }
+  if (e.key.toLowerCase() === "n" && !CL.on && !$("#wc").classList.contains("on")) {
+    openBoard(null); e.preventDefault();
+  }
+});
+addEventListener("resize", () => { if (BOARD.on) sizeInk(); });
+
 /* ---------- boot ----------------------------------------------------------- */
 fetch("/api/atlas", { credentials: "same-origin" })
   .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
@@ -1999,7 +2537,7 @@ fetch("/api/atlas", { credentials: "same-origin" })
       it.ar = it.w / it.h;
       S.byId.set(it.id, it);
     }
-    layout(); build(); renderChips();
+    layout(); build(); renderChips(); renderBoards();
     $("#title").textContent = S.projects.length + " threads of work";
     $("#sub").textContent = S.items.length + " pieces · newest at the centre · " +
       new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" });
