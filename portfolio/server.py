@@ -10,7 +10,7 @@ Env:
   PORTFOLIO_PORT   (default 18824)
   PORTFOLIO_BASE   optional mount path (default "" = root)
 """
-import os, sys, json, sqlite3, time, threading, urllib.request
+import os, sys, json, re, sqlite3, time, threading, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # ---- Foreman: live subagent activity, read from OpenClaw's state DB ----
@@ -2255,6 +2255,45 @@ DASH_SECRET_FILE = "/root/.openclaw/dash-secret"
 LOCK_READS = False
 
 
+
+# ---------------------------------------------------------------- atlas ----
+ATLAS_DIR = '/root/atlas'
+# Ids are minted by scripts/atlas-collect.py as <side-initial>_<14 hex>. Pinning
+# the shape here means a request can only ever name a file inside the cache --
+# there is no component an attacker controls that reaches the filesystem.
+_ATLAS_ID = re.compile(r'^([md])_([0-9a-f]{14})$')
+_ATLAS_SIDE = {'m': 'mac', 'd': 'drop'}
+_atlas_cache = {'at': 0, 'body': b''}
+
+
+def _atlas_payload():
+    """Merge both machines' indexes and the backlog ideas into one document.
+
+    Cached for 30s: the page fetches it on every load and rebuilding it means
+    reading two multi-hundred-entry JSON files off disk."""
+    now = time.time()
+    if _atlas_cache['body'] and now - _atlas_cache['at'] < 30:
+        return _atlas_cache['body']
+    items = []
+    for side in ('mac', 'drop'):
+        try:
+            with open(os.path.join(ATLAS_DIR, side, 'index.json')) as f:
+                items.extend(json.load(f).get('items', []))
+        except Exception:
+            pass
+    ideas = []
+    try:
+        ideas = (dash_api('/api/v1/ideas') or {}).get('ideas', [])
+    except Exception:
+        pass            # backlog is a nice-to-have; the atlas still works
+    items.sort(key=lambda d: -d.get('mtime', 0))
+    body = json.dumps({'items': items, 'ideas': ideas,
+                       'built': int(now), 'count': len(items)},
+                      separators=(',', ':')).encode()
+    _atlas_cache.update(at=now, body=body)
+    return body
+
+
 def _safe_next(raw):
     """Same-origin path only, or '/' -- never an open redirect."""
     v = (raw or "").strip()
@@ -2761,6 +2800,52 @@ class H(BaseHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({'error': str(e)}).encode())
+        elif p == '/atlas':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'atlas.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
+        elif p.startswith('/atlas/img/'):
+            # /atlas/img/<t|l>/<id>.webp
+            parts = p.split('/')
+            ok = (len(parts) == 5 and parts[3] in ('t', 'l')
+                  and parts[4].endswith('.webp'))
+            m = _ATLAS_ID.match(parts[4][:-5]) if ok else None
+            # Unlike todos, these are private work images and screenshots, so
+            # they are gated regardless of LOCK_READS.
+            if not _authorised(self):
+                return _deny(self)
+            if not m:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            fp = os.path.join(ATLAS_DIR, _ATLAS_SIDE[m.group(1)], parts[3],
+                              parts[4])
+            try:
+                with open(fp, 'rb') as f:
+                    body = f.read()
+            except OSError:
+                # Large renders are only built for the newest few hundred;
+                # falling back to the thumbnail beats a broken image.
+                try:
+                    with open(fp.replace('/l/', '/t/'), 'rb') as f:
+                        body = f.read()
+                except OSError:
+                    self.send_response(404); self.end_headers()
+                    self.wfile.write(b'not found'); return
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/webp')
+            self.send_header('Content-Length', str(len(body)))
+            # Content-addressed ids never change meaning, so cache hard.
+            self.send_header('Cache-Control', 'private, max-age=604800, immutable')
+            self.end_headers()
+            self.wfile.write(body)
+        elif p == '/api/atlas':
+            if not _authorised(self):
+                return _deny(self)
+            self._send(_atlas_payload(), 'application/json; charset=utf-8')
         elif p == '/city':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),

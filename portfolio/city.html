@@ -11,12 +11,20 @@
     font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     color:var(--ink);-webkit-font-smoothing:antialiased}
   #c{position:fixed;inset:0;display:block}
+  /* The backdrop legitimately sits high in frame; a scrim keeps the HUD
+     readable without faking the perspective. */
+  #scrim{position:fixed;left:0;right:0;top:0;height:230px;z-index:1;
+    pointer-events:none;background:linear-gradient(180deg,#04060bdd,#04060b88 45%,transparent)}
   .hud{position:fixed;pointer-events:none;z-index:5}
   #topleft{top:20px;left:24px}
   .eyebrow{font-size:10px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#38bdf8}
   h1{margin:4px 0 2px;font-size:24px;letter-spacing:-.02em;font-weight:800}
   .sub{font-size:12.5px;color:var(--muted)}
   #topright{top:20px;right:24px;text-align:right}
+  #nav{margin-top:9px;display:flex;gap:12px;pointer-events:auto}
+  #nav a{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;
+    color:#41556f;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
+  #nav a:hover{color:#38bdf8;border-color:#38bdf8}
   .big{font-size:40px;font-weight:800;line-height:1;
     background:linear-gradient(90deg,#0284c7,#06b6d4,#10b981);
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
@@ -52,11 +60,13 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="scrim"></div>
 
 <div class="hud" id="topleft">
   <div class="eyebrow">Dash · Activity City</div>
   <h1 id="title">Loading…</h1>
   <div class="sub" id="sub"></div>
+  <div id="nav"><a href="/">dash</a><a href="/atlas">atlas</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
 </div>
 <div class="hud" id="topright">
   <div class="big" id="bigcount">—</div>
@@ -68,6 +78,7 @@
   <div><b>Floors</b> — one per commit, thickness = files changed; they light on impact</div>
   <div><b>Arcs</b> — projects changed together in one commit</div>
   <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries</div>
+  <div><b>Shape</b> — each project keeps one Manhattan form (Empire, Chrysler, Flatiron, 432 Park…)</div>
 </div>
 <div class="hud" id="ranges"></div>
 <div id="err"></div>
@@ -93,7 +104,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x04060b, 0.0058);
+scene.fog = new THREE.FogExp2(0x0a1422, 0.0062);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 500);
 
 const composer = new EffectComposer(renderer);
@@ -102,12 +113,16 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 
 scene.add(new THREE.AmbientLight(0x1e3a5f, 1.5));
-const key = new THREE.DirectionalLight(0x7dd3fc, 0.85);
-key.position.set(16, 30, 12);
+const key = new THREE.DirectionalLight(0xbcd8ff, 0.7);
+key.position.set(-26, 34, -22);        // from the moon, so highlights agree
 scene.add(key);
+const bounce = new THREE.DirectionalLight(0xff9a52, 0.3);
+bounce.position.set(20, 6, 18);        // sodium streetlight wash from below
+scene.add(bounce);
 
 const root = new THREE.Group();
 scene.add(root);
+buildEnvironment();
 
 /* Distance from the centre IS elapsed time. Log scale, because the gap between
    "10 minutes ago" and "an hour ago" matters far more than the gap between
@@ -159,17 +174,321 @@ function hashName(nm) {
   return h >>> 0;
 }
 
-/* Four silhouettes. Which one a project gets is fixed by its name, so the
-   skyline is stable between loads. */
-function profileFor(h, floors) {
-  const kind = h % 4;
-  return (k) => {
-    const t = floors <= 1 ? 0 : k / (floors - 1);
-    if (kind === 0) return 1;                                  // slab
-    if (kind === 1) return 1 - t * 0.42;                       // tapered
-    if (kind === 2) return k < floors * 0.45 ? 1.16 : 0.8;     // podium + shaft
-    return 1 - Math.floor(t * 3) * 0.16;                       // stepped setbacks
-  };
+/* ---- Manhattan archetypes -------------------------------------------- */
+/* Eight real forms from the island. A project is assigned one by the hash of
+   its name, so it keeps the same building forever -- the skyline becomes
+   something you can navigate from memory rather than a bar chart that moves.
+
+   profile(t) returns the floor plate scale at height fraction t; shape picks
+   the footprint; crown() builds the top, which is the part that actually makes
+   a NYC building recognisable from a silhouette. */
+
+function matFacade(color, tex) {
+  return new THREE.MeshStandardMaterial({
+    color: 0x080c14, emissive: color, emissiveMap: tex,
+    emissiveIntensity: 0.0, metalness: 0.4, roughness: 0.6
+  });
+}
+function matMetal(color, e) {
+  return new THREE.MeshStandardMaterial({
+    color: 0x11161f, emissive: color, emissiveIntensity: e === undefined ? 0.5 : e,
+    metalness: 0.85, roughness: 0.25
+  });
+}
+function mast(color, h, r) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.22, r, h, 7), matMetal(color, 0.7));
+  m.position.y = h / 2; g.add(m);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(r * 0.75, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xff5566 }));
+  beacon.position.y = h + r * 0.4; beacon.userData.beacon = true;
+  g.add(beacon);
+  return g;
+}
+
+const ARCH = [
+  { // 1. Empire State: broad base, two hard setbacks, slim shaft, stepped crown
+    name: "empire",
+    profile: (t) => t < 0.17 ? 1.22 : t < 0.34 ? 1.0 : t < 0.66 ? 0.78 : 0.6,
+    crown(w, d, c, h) {
+      const g = new THREE.Group();
+      [[0.92, 0.42], [0.66, 0.34], [0.44, 0.3]].forEach((v, i) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w * v[0], v[1], d * v[0]), matMetal(c, 0.4));
+        b.position.y = g.userData.y = (g.userData.y || 0) + v[1] / 2 + (i ? 0.02 : 0);
+        g.add(b); g.userData.y += v[1] / 2;
+      });
+      const top = g.userData.y;
+      const dome = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.1, w * 0.26, 0.5, 10), matMetal(c, 0.55));
+      dome.position.y = top + 0.25; g.add(dome);
+      const ms = mast(c, 1.9, w * 0.055); ms.position.y = top + 0.5; g.add(ms);
+      g.userData.h = top + 2.5; return g;
+    }
+  },
+  { // 2. Chrysler: the crown is the whole point -- stacked radiant arches
+    name: "chrysler",
+    profile: (t) => t < 0.12 ? 1.1 : 1 - t * 0.2,
+    crown(w, d, c, h) {
+      const g = new THREE.Group();
+      let y = 0;
+      for (let i = 0; i < 6; i++) {
+        const r = w * (0.56 - i * 0.082), th = 0.4 - i * 0.045;
+        const tier = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.82, r, th, 16, 1, true),
+          matMetal(c, 0.75 + i * 0.12));
+        tier.position.y = y + th / 2; g.add(tier); y += th;
+      }
+      const ms = mast(c, 2.6, w * 0.045); ms.position.y = y; g.add(ms);
+      g.userData.h = y + 3.0; return g;
+    }
+  },
+  { // 3. 1916 zoning wedding cake: setback every few floors, no tower
+    name: "deco",
+    profile: (t) => 1.15 - Math.floor(t * 5) * 0.13,
+    crown(w, d, c) {
+      const g = new THREE.Group();
+      const a = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, 0.34, d * 0.8), matMetal(c, 0.35));
+      a.position.y = 0.17; g.add(a);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w * 0.46, 0.5, d * 0.46), matMetal(c, 0.45));
+      b.position.y = 0.59; g.add(b);
+      g.userData.h = 0.85; return g;
+    }
+  },
+  { // 4. One WTC: square base twisting into a square top, single long spire
+    name: "onewtc", shape: "oct",
+    profile: (t) => 1.05 - t * 0.42,
+    twist: (t) => t * 0.78,
+    crown(w, d, c) {
+      const g = new THREE.Group();
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.34, w * 0.44, 0.3, 8), matMetal(c, 0.5));
+      p.position.y = 0.15; g.add(p);
+      const ms = mast(c, 4.2, w * 0.05); ms.position.y = 0.3; g.add(ms);
+      g.userData.h = 4.6; return g;
+    }
+  },
+  { // 5. 432 Park: pencil-thin, perfectly square, open mechanical floors
+    name: "park432", square: true,
+    profile: () => 0.62,
+    crown(w, d, c) {
+      const g = new THREE.Group();
+      const a = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.1, d * 1.02), matMetal(c, 0.3));
+      a.position.y = 0.05; g.add(a);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.1, d * 1.02), matMetal(c, 0.3));
+      b.position.y = 0.46; g.add(b);
+      g.userData.h = 0.56; return g;
+    }
+  },
+  { // 6. Seagram: modernist bronze slab, plaza podium, flat mechanical cap
+    name: "seagram",
+    profile: (t) => t < 0.08 ? 1.3 : 0.88,
+    crown(w, d, c) {
+      const g = new THREE.Group();
+      const p = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.42, d * 0.5), matMetal(c, 0.3));
+      p.position.y = 0.21; g.add(p);
+      g.userData.h = 0.42; return g;
+    }
+  },
+  { // 7. Flatiron: the wedge. Three-sided plate, heavy cornice.
+    name: "flatiron", shape: "tri",
+    profile: (t) => 1.08 - t * 0.1,
+    crown(w, d, c) {
+      const g = new THREE.Group();
+      const corn = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.76, w * 0.7, 0.3, 3), matMetal(c, 0.4));
+      corn.position.y = 0.15; g.add(corn);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.2, w * 0.34, 0.45, 3), matMetal(c, 0.5));
+      cup.position.y = 0.52; g.add(cup);
+      g.userData.h = 0.75; return g;
+    }
+  },
+  { // 8. The midrise block every street actually has -- with a water tower
+    name: "midrise",
+    profile: () => 1.25,
+    crown(w, d, c) {
+      const g = new THREE.Group();
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(w * 1.04, 0.12, d * 1.04), matMetal(c, 0.25));
+      parapet.position.y = 0.06; g.add(parapet);
+      const legM = matMetal(c, 0.2);
+      const lr = Math.min(w, d) * 0.19;
+      for (let i = 0; i < 4; i++) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 4), legM);
+        leg.position.set(Math.cos(i * 1.5708) * lr, 0.29, Math.sin(i * 1.5708) * lr);
+        g.add(leg);
+      }
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(lr * 1.25, lr * 1.25, 0.46, 10),
+        new THREE.MeshStandardMaterial({ color: 0x241a14, emissive: c,
+          emissiveIntensity: 0.16, roughness: 0.95 }));
+      tank.position.y = 0.69; g.add(tank);
+      const lid = new THREE.Mesh(new THREE.ConeGeometry(lr * 1.35, 0.26, 10), matMetal(c, 0.3));
+      lid.position.y = 1.03; g.add(lid);
+      g.userData.h = 1.2; return g;
+    }
+  }
+];
+
+/* ---- environment ------------------------------------------------------ */
+/* Parented to `scene`, not `root`. clearCity() empties root on every data
+   refresh; an environment under root would disappear on the first reload. */
+function buildEnvironment() {
+  const env = new THREE.Group();
+  scene.add(env);
+
+  // Sky. A dome rather than a flat clear colour, so the horizon can carry the
+  // sodium-orange glow a real city throws onto the underside of the night.
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(300, 32, 20),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      uniforms: {
+        cTop: { value: new THREE.Color(0x03050b) },
+        cMid: { value: new THREE.Color(0x0a1424) },
+        cHor: { value: new THREE.Color(0x1d3350) },
+        cGlow: { value: new THREE.Color(0x4a3a2e) }
+      },
+      vertexShader: "varying vec3 vP; void main(){ vP = position;" +
+        "gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+      fragmentShader:
+        "varying vec3 vP; uniform vec3 cTop, cMid, cHor, cGlow;" +
+        "void main(){ float h = normalize(vP).y;" +
+        "  vec3 c = mix(cHor, cMid, smoothstep(0.0, 0.30, h));" +
+        "  c = mix(c, cTop, smoothstep(0.25, 0.85, h));" +
+        "  c += cGlow * (1.0 - smoothstep(-0.05, 0.14, h)) * 0.75;" +
+        "  gl_FragColor = vec4(c, 1.0); }"
+    })
+  );
+  env.add(sky);
+
+  // Stars. Thin out near the horizon, where a real city's light dome eats them.
+  const N = 900, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  let r = 99991;
+  const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < N; i++) {
+    const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2;
+    const y = Math.abs(u) * 0.95 + 0.04, sp = Math.sqrt(Math.max(0, 1 - y * y));
+    pos[i * 3] = Math.cos(th) * sp * 270;
+    pos[i * 3 + 1] = y * 270;
+    pos[i * 3 + 2] = Math.sin(th) * sp * 270;
+    const b = (0.25 + rnd() * 0.75) * Math.min(1, y * 2.4);
+    col[i * 3] = b * 0.85; col[i * 3 + 1] = b * 0.92; col[i * 3 + 2] = b;
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  sg.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  env.add(new THREE.Points(sg, new THREE.PointsMaterial({
+    size: 1.25, sizeAttenuation: false, vertexColors: true,
+    transparent: true, opacity: 0.9, fog: false
+  })));
+
+  // Moon, with a soft halo. One warm-cool anchor keeps the palette from going
+  // uniformly cyan.
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false }));
+  moon.position.set(-150, 112, -186);
+  env.add(moon);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: radialTexture(0xaecbff), transparent: true, opacity: 0.4,
+    depthWrite: false, fog: false, blending: THREE.AdditiveBlending
+  }));
+  halo.scale.set(70, 70, 1); halo.position.copy(moon.position);
+  env.add(halo);
+
+  // Ground: an asphalt plane with a street grid baked in. The grid is what
+  // gives the towers a sense of scale -- without it they float.
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,            // map carries the darkness; a tint here
+      roughness: 0.82, metalness: 0.2,   // multiplies the streets into black
+      map: streetTexture(), transparent: true, opacity: 0.95
+    })
+  );
+  ground.position.y = -0.02;
+  ground.material.map.wrapS = ground.material.map.wrapT = THREE.RepeatWrapping;
+  ground.material.map.repeat.set(3, 3);
+  env.add(ground);
+
+  // The rest of Manhattan, out past the data. Silhouettes only: this is
+  // context, and anything brighter would compete with the projects.
+  const city = new THREE.Group();
+  const bm = new THREE.MeshStandardMaterial({ color: 0x04070d, roughness: 1,
+    metalness: 0, emissiveIntensity: 0 });
+  bm.emissive = new THREE.Color(0x0a1526);
+  bm.emissiveIntensity = 0.1;
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const inst = new THREE.InstancedMesh(unit, bm, 340);
+  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion();
+  for (let i = 0; i < 340; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rad = 115 + rnd() * 165;
+    const hh = 1.4 + Math.pow(rnd(), 2.6) * 12;
+    const ww = 2.4 + rnd() * 6;
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.42);
+    mtx.compose(new THREE.Vector3(Math.cos(a) * rad, hh / 2, Math.sin(a) * rad),
+                q, new THREE.Vector3(ww, hh, ww * (0.7 + rnd() * 0.7)));
+    inst.setMatrixAt(i, mtx);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  city.add(inst);
+
+  // Window specks on the far skyline, as points rather than textures.
+  const M = 1400, fp = new Float32Array(M * 3);
+  for (let i = 0; i < M; i++) {
+    const a = rnd() * Math.PI * 2, rad = 115 + rnd() * 165;
+    fp[i * 3] = Math.cos(a) * rad + (rnd() - 0.5) * 3;
+    fp[i * 3 + 1] = 0.4 + Math.pow(rnd(), 2.6) * 10;
+    fp[i * 3 + 2] = Math.sin(a) * rad + (rnd() - 0.5) * 3;
+  }
+  const fg = new THREE.BufferGeometry();
+  fg.setAttribute("position", new THREE.BufferAttribute(fp, 3));
+  city.add(new THREE.Points(fg, new THREE.PointsMaterial({
+    size: 0.42, color: 0xffd9a0, transparent: true, opacity: 0.72
+  })));
+  env.add(city);
+
+  return env;
+}
+
+function radialTexture(hex) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  const c = new THREE.Color(hex);
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const rgb = Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255);
+  grd.addColorStop(0, "rgba(" + rgb + ",0.9)");
+  grd.addColorStop(0.35, "rgba(" + rgb + ",0.22)");
+  grd.addColorStop(1, "rgba(" + rgb + ",0)");
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(cv);
+}
+
+/* Street grid, aligned to the same heading the buildings use. Drawn once into
+   a canvas rather than as line geometry: one texture beats 200 draw calls. */
+function streetTexture() {
+  const S = 2048, cell = 44;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#070a11"; g.fillRect(0, 0, S, S);
+  g.strokeStyle = "rgba(125,180,240,0.20)";
+  g.lineWidth = 1.4;
+  for (let x = 0; x <= S; x += cell) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke();
+  }
+  g.strokeStyle = "rgba(125,180,240,0.13)";
+  for (let y = 0; y <= S; y += cell * 2.3) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke();
+  }
+  // Avenues: a few brighter lines, because a uniform grid reads as graph paper.
+  g.strokeStyle = "rgba(160,210,255,0.34)"; g.lineWidth = 2.6;
+  for (let x = cell * 5; x <= S; x += cell * 11) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke();
+  }
+  // Fade the plate out at its edges so it meets the fog instead of ending.
+  const v = g.createRadialGradient(S / 2, S / 2, S * 0.20, S / 2, S / 2, S * 0.49);
+  v.addColorStop(0, "rgba(7,10,17,0)");
+  v.addColorStop(1, "rgba(7,10,17,1)");
+  g.fillStyle = v; g.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 4;
+  return tex;
 }
 
 const PALETTE = [0x22d3ee, 0x34d399, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
@@ -260,23 +579,29 @@ function buildCity(data) {
     let y = 0;
     const list = commits.length ? commits : [{ files: 1, when: p.last }];
     const hsh = hashName(p.name);
-    const prof = profileFor(hsh, list.length);
-    const depth = w * (0.70 + ((hsh >> 5) % 5) * 0.12);   // not square: reads as architecture
+    const arch = ARCH[hsh % ARCH.length];
+    const depth = arch.square ? w : w * (0.74 + ((hsh >> 5) % 4) * 0.1);
+    // Manhattan is a grid. Aligning every building to one heading (with a
+    // degree of jitter) is what separates a city from scattered obelisks.
+    group.rotation.y = 0.42 + (((hsh >> 11) & 7) - 3.5) * 0.012;
 
     list.forEach((c, k) => {
       const h = 1.0 + Math.min(4.6, (c.files || 1) * 0.42);
-      const sc = prof(k);
+      const t = list.length <= 1 ? 0 : k / (list.length - 1);
+      const sc = arch.profile(t, k, list.length);
       const rows = Math.max(2, Math.round(h * 2.4));
       const cols = Math.max(2, Math.round(w * sc * 2.6));
       const tex = windowTexture((hsh + k * 7919) >>> 0, cols, rows);
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0x080c14,                       // dark facade, lit only by its windows
-        emissive: color,
-        emissiveMap: tex,
-        emissiveIntensity: 0.0,                // raised by the lighting wave below
-        metalness: 0.4, roughness: 0.6
-      });
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w * sc, h, depth * sc), mat);
+      const mat = matFacade(color, tex);
+      let geo;
+      if (arch.shape === "tri")
+        geo = new THREE.CylinderGeometry(w * sc * 0.72, w * sc * 0.72, h, 3);
+      else if (arch.shape === "oct")
+        geo = new THREE.CylinderGeometry(w * sc * 0.6, w * sc * 0.62, h, 8);
+      else
+        geo = new THREE.BoxGeometry(w * sc, h, depth * sc);
+      const m = new THREE.Mesh(geo, mat);
+      if (arch.twist) m.rotation.y = arch.twist(t);
       m.position.y = y + h / 2;
       m.scale.set(0.001, 0.001, 0.001);
       group.add(m);
@@ -287,37 +612,23 @@ function buildCity(data) {
       y += h + 0.16;
     });
 
-    // A crown on roughly half the buildings so the skyline has a silhouette.
-    let spire = null, spireH = 0;
-    if (hsh % 2 === 0 && list.length > 1) {
-      spireH = 2.2 + (hsh % 3);
-      spire = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04, w * 0.1, spireH, 6),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 })
-      );
-      spire.visible = false;
-      group.add(spire);
-    }
+    // The crown is a Group, not a mesh: a Chrysler top is six tiers plus a
+    // needle, and a midrise top is a water tower on four legs. It rides on the
+    // roof, so it only has to be positioned once per frame.
+    const topSc = arch.profile(1, list.length - 1, list.length);
+    const crown = arch.crown(w * topSc, depth * topSc, color, hsh);
+    crown.visible = false;
+    group.add(crown);
 
     // Glow pooled on the ground instead of a cylinder around the tower: a
     // full-height cylinder reads as glass casing and flattens the facade.
     const halo = new THREE.Mesh(
-      new THREE.CircleGeometry(w * 1.5, 28),
+      new THREE.CircleGeometry(w * 1.6, 28),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, depthWrite: false })
     );
     halo.rotation.x = -Math.PI / 2;
     halo.position.y = 0.02;
     group.add(halo);
-
-    // Cornice: a thin overhanging slab so the roofline is a deliberate edge.
-    const topSc = prof(list.length - 1);
-    const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(w * topSc * 1.07, 0.13, depth * topSc * 1.07),
-      new THREE.MeshStandardMaterial({ color: 0x0c1119, emissive: color,
-        emissiveIntensity: 0.22, metalness: 0.55, roughness: 0.4 })
-    );
-    cap.visible = false;
-    group.add(cap);
 
     const el = document.createElement("div");
     el.className = "label";
@@ -325,7 +636,7 @@ function buildCity(data) {
     document.body.appendChild(el);
     labels.push(el);
 
-    towers.push({ group, segs, halo, cap, spire, spireH, data: p, color, w, top: y, pulse: 0, wave: 0, ageH });
+    towers.push({ group, segs, halo, crown, arch, data: p, color, w, top: y, pulse: 0, wave: 0, ageH });
   });
 
   addArcs(data);
@@ -467,15 +778,20 @@ function tick(dt) {
       if (e > 0.5) top = Math.max(top, s.targetY + s.h / 2);
     }
     t.wave = Math.max(0, t.wave - dt * 0.7);
-    if (t.spire) {
-      t.spire.visible = top > 0.5;
-      t.spire.material.opacity = 0.45 + t.pulse * 0.45;
+    if (t.beacons === undefined) {
+      t.beacons = [];
+      t.crown.traverse((o) => { if (o.userData.beacon) t.beacons.push(o); });
     }
-    t.curTop = top + (t.spire && t.spire.visible ? t.spireH : 0);
+    for (const b of t.beacons) {
+      const on = (clock * 0.9 + t.ageH) % 2 < 0.55;
+      b.material.opacity = on ? 1 : 0.1;
+      b.material.transparent = true;
+      b.scale.setScalar(on ? 1 : 0.55);
+    }
     t.halo.scale.setScalar(0.6 + t.pulse * 0.5);
     t.halo.material.opacity = 0.07 + t.pulse * 0.35;
-    if (top > 0.5) { t.cap.visible = true; t.cap.position.y = top + 0.065; }
-    if (t.spire) t.spire.position.y = top + 0.19 + t.spireH * 0.5;
+    if (top > 0.5) { t.crown.visible = true; t.crown.position.y = top; }
+    t.curTop = top + (t.crown.visible ? (t.crown.userData.h || 0) : 0);
   }
 
   for (const s of strikes) {

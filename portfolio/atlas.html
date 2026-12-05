@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Work Atlas · dash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#05070c; --ink:#e8eefc; --dim:#7d8aa8; --line:rgba(255,255,255,.10);
+  --panel:rgba(10,14,22,.80);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+
+/* ---- stage ---------------------------------------------------------- */
+#stage{position:fixed;inset:0;cursor:grab;overflow:hidden;
+  background:radial-gradient(1200px 800px at 50% 42%,#0a1020 0%,#05070c 70%)}
+#stage.drag{cursor:grabbing}
+#stage.marq{cursor:crosshair}
+#stars{position:fixed;inset:0;pointer-events:none;opacity:.5}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+
+/* Cluster atmosphere. A soft radial wash per project, which is what makes the
+   regions read as places rather than as piles. */
+.neb{position:absolute;border-radius:50%;pointer-events:none;
+  transition:opacity .35s ease}
+.plabel{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;
+  cursor:pointer;text-align:center;white-space:nowrap;user-select:none;
+  transition:opacity .25s ease}
+.plabel b{display:block;font-size:15px;font-weight:800;letter-spacing:.2px}
+.plabel small{display:block;font-size:10.5px;color:var(--dim);margin-top:1px;
+  letter-spacing:.8px;text-transform:uppercase}
+
+/* ---- tiles ---------------------------------------------------------- */
+.tile{position:absolute;border-radius:4px;overflow:hidden;cursor:pointer;
+  background-size:cover;background-position:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.55);
+  outline:1px solid rgba(255,255,255,.07);outline-offset:-1px;
+  transition:opacity .3s ease,filter .3s ease}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;
+  opacity:0;transition:opacity .3s ease}
+.tile img.on{opacity:1}
+.tile.dim{opacity:.07;filter:grayscale(1)}
+.tile.off{display:none}
+.tile.sel{outline:2px solid var(--c);outline-offset:1px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.8),0 0 26px -2px var(--c),0 4px 18px rgba(0,0,0,.6);
+  z-index:9000!important}
+
+/* ---- idea clouds ---------------------------------------------------- */
+.idea{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;
+  cursor:pointer;max-width:280px;padding:18px 22px;border-radius:999px;
+  text-align:center;user-select:none;
+  animation:drift 18s ease-in-out infinite alternate}
+.idea .glow{position:absolute;inset:-70px;border-radius:50%;z-index:-1;
+  filter:blur(2px);opacity:.5}
+.idea b{font-size:13.5px;font-weight:700;line-height:1.3;display:block;
+  text-shadow:0 2px 14px rgba(0,0,0,.9)}
+.idea small{display:block;font-size:9.5px;letter-spacing:1.4px;margin-bottom:5px;
+  text-transform:uppercase;opacity:.75;font-weight:700}
+.idea p{margin:7px 0 0;font-size:11.5px;line-height:1.45;color:#c3cde4;
+  max-height:0;overflow:hidden;opacity:0;transition:max-height .35s ease,opacity .3s ease}
+.idea.open p{max-height:200px;opacity:1}
+.idea.open{border-radius:18px}
+@keyframes drift{from{transform:translate(-50%,-50%) translateY(-9px)}
+                 to{transform:translate(-50%,-50%) translateY(9px)}}
+
+/* ---- chrome --------------------------------------------------------- */
+.hud{position:fixed;z-index:50}
+#top{left:22px;top:18px;max-width:300px}
+#kicker{font-size:10px;letter-spacing:2.6px;color:#2fd4e8;font-weight:700;
+  text-transform:uppercase}
+#title{font-size:25px;font-weight:800;margin:3px 0 1px;letter-spacing:-.4px}
+#sub{font-size:11.5px;color:var(--dim)}
+#nav{margin-top:9px;display:flex;gap:12px}
+#nav a{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;
+  color:#55617a;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
+#nav a:hover{color:#2fd4e8;border-color:#2fd4e8}
+
+#rail{left:22px;top:104px;bottom:132px;width:252px;display:flex;flex-direction:column;
+  gap:7px}
+#railhead{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:1.6px;
+  color:var(--dim);text-transform:uppercase;font-weight:700}
+#railhead button{margin-left:auto;background:none;border:1px solid var(--line);
+  color:var(--dim);font:inherit;font-size:9.5px;letter-spacing:1px;padding:3px 8px;
+  border-radius:5px;cursor:pointer}
+#railhead button:hover{color:var(--ink);border-color:rgba(255,255,255,.3)}
+#chips{overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:4px}
+#chips::-webkit-scrollbar{width:5px}
+#chips::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}
+.chip{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;
+  cursor:pointer;border:1px solid transparent;font-size:12.5px;font-weight:600;
+  transition:background .15s ease,border-color .15s ease}
+.chip:hover{background:rgba(255,255,255,.055);border-color:var(--line)}
+.chip .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;
+  box-shadow:0 0 9px -1px var(--c)}
+.chip .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .ct{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.chip .go{opacity:0;font-size:12px;color:var(--dim);transition:opacity .15s ease}
+.chip:hover .go{opacity:1}
+.chip.out{opacity:.34}
+.chip.out .dot{background:transparent!important;
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)!important}
+
+#find{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  border-radius:8px;color:var(--ink);font:inherit;font-size:12px;padding:8px 10px}
+#find:focus{outline:none;border-color:#2fd4e8}
+#find::placeholder{color:#55617a}
+
+#legend{left:22px;bottom:18px;font-size:10.5px;color:#55617a;line-height:1.85;
+  max-width:300px}
+#legend b{color:#93a1bd;font-weight:600}
+#legend kbd{background:rgba(255,255,255,.07);border:1px solid var(--line);
+  border-radius:4px;padding:1px 5px;font:inherit;font-size:9.5px;color:#93a1bd}
+
+#right{right:22px;top:18px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#count{font-size:30px;font-weight:800;line-height:1;letter-spacing:-1px}
+#countl{font-size:10px;letter-spacing:1.8px;color:var(--dim);text-transform:uppercase;
+  text-align:right}
+#selbar{display:none;align-items:center;gap:9px;background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;padding:7px 9px 7px 12px;
+  backdrop-filter:blur(14px)}
+#selbar.on{display:flex}
+#selbar span{font-size:11.5px;color:var(--dim);font-weight:600}
+#selbar button{background:#2fd4e8;border:none;color:#04212a;font:inherit;
+  font-size:11.5px;font-weight:700;padding:6px 12px;border-radius:7px;cursor:pointer}
+#selbar button.ghost{background:transparent;color:var(--dim);border:1px solid var(--line)}
+
+#bottom{right:22px;bottom:18px;display:flex;gap:7px;align-items:center}
+.tbtn{background:var(--panel);border:1px solid var(--line);color:var(--dim);
+  font:inherit;font-size:11px;font-weight:600;padding:7px 11px;border-radius:8px;
+  cursor:pointer;backdrop-filter:blur(14px)}
+.tbtn:hover{color:var(--ink)}
+.tbtn.on{background:#2fd4e8;color:#04212a;border-color:#2fd4e8}
+
+#marquee{position:fixed;border:1px solid #2fd4e8;background:rgba(47,212,232,.09);
+  border-radius:3px;pointer-events:none;display:none;z-index:40}
+#marquee.zoom{border-color:#ffd166;background:rgba(255,209,102,.1);border-style:dashed}
+
+/* ---- lightbox ------------------------------------------------------- */
+#lb{position:fixed;inset:0;z-index:200;background:rgba(3,5,9,.94);
+  backdrop-filter:blur(22px);display:none;flex-direction:column;padding:50px 50px 26px}
+#lb.on{display:flex}
+#lbgrid{flex:1;display:grid;gap:12px;min-height:0}
+.lbc{position:relative;border-radius:8px;overflow:hidden;background:#0a0e16;
+  outline:1px solid rgba(255,255,255,.1);cursor:zoom-in;min-height:0}
+.lbc img{width:100%;height:100%;object-fit:contain;display:block}
+.lbc.one{cursor:zoom-out}
+.lbc figcaption{position:absolute;left:0;right:0;bottom:0;padding:16px 14px 9px;
+  font-size:10.5px;color:#aeb9d0;background:linear-gradient(transparent,rgba(0,0,0,.9));
+  display:flex;gap:8px;align-items:baseline}
+.lbc figcaption b{font-size:11.5px;color:#fff;font-weight:700}
+.lbc figcaption span{margin-left:auto;opacity:.65;font-size:10px}
+#lbbar{display:flex;align-items:center;gap:12px;padding-top:16px;font-size:11.5px;
+  color:var(--dim)}
+#lbbar b{color:var(--ink);font-size:13px}
+#lbbar .sp{margin-left:auto}
+#lbx{position:absolute;right:20px;top:18px;background:none;border:1px solid var(--line);
+  color:var(--dim);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px}
+#lbx:hover{color:#fff}
+
+#err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(5,7,12,.95);z-index:300;text-align:center;padding:30px}
+#err.on{display:flex}
+#err div{max-width:420px}
+#err h2{margin:0 0 8px;font-size:19px}
+#err p{color:var(--dim);font-size:13px;line-height:1.6;margin:0}
+#err a{color:#2fd4e8}
+@media(max-width:1000px){#rail,#legend{display:none}}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="stage"><div id="world"></div></div>
+<div id="marquee"></div>
+
+<div class="hud" id="top">
+  <div id="kicker">dash · work atlas</div>
+  <div id="title">loading…</div>
+  <div id="sub">reading the shelves</div>
+  <div id="nav"><a href="/">dash</a><a href="/city">city</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
+</div>
+
+<div class="hud" id="rail">
+  <input id="find" placeholder="Search images and ideas…" autocomplete="off" spellcheck="false"/>
+  <div id="railhead"><span>Projects</span><button id="ball">all</button><button id="bnone">none</button></div>
+  <div id="chips"></div>
+</div>
+
+<div class="hud" id="right">
+  <div style="text-align:right"><div id="count">—</div><div id="countl">pieces</div></div>
+  <div id="selbar"><span id="selc">0 selected</span>
+    <button id="benl">Enlarge</button>
+    <button id="bclr" class="ghost">Clear</button></div>
+</div>
+
+<div class="hud" id="legend">
+  <div><b>Drag</b> pan · <b>Scroll</b> zoom · <b>Double-click</b> a cluster to dive</div>
+  <div><kbd>Shift</kbd>+drag to select a group · <kbd>Alt</kbd>+drag to zoom an area</div>
+  <div><kbd>E</kbd> enlarge selection · <kbd>F</kbd> fit all · <kbd>Esc</kbd> clear</div>
+  <div><b>Size &amp; centre</b> = how recently you touched it</div>
+</div>
+
+<div class="hud" id="bottom">
+  <button class="tbtn" data-d="7">7d</button>
+  <button class="tbtn" data-d="30">30d</button>
+  <button class="tbtn on" data-d="75">all</button>
+  <button class="tbtn" id="bfit">fit</button>
+</div>
+
+<div id="lb"><button id="lbx">×</button><div id="lbgrid"></div><div id="lbbar"></div></div>
+<div id="err"><div><h2>Atlas unavailable</h2><p id="errm"></p></div></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const world = $("#world"), stage = $("#stage");
+
+/* Same palette as /city so a project keeps one colour across the whole dash. */
+const PALETTE = ["#2fd4e8","#7c8cff","#48e39b","#ffd166","#ff6b9d","#b388ff",
+                 "#4fc3f7","#ff9e6b","#9ae66e","#ff8fb1","#64d8cb","#c3a6ff"];
+
+const S = {
+  items: [], projects: [], ideas: [], byId: new Map(),
+  sel: new Set(), hidden: new Set(), days: 75, q: "",
+  tx: 0, ty: 0, k: 1, bounds: null
+};
+
+/* ---------- camera ---------------------------------------------------- */
+function apply() {
+  world.style.transform = "translate(" + S.tx + "px," + S.ty + "px) scale(" + S.k + ")";
+  scheduleVis();
+}
+function zoomAt(px, py, factor) {
+  const k2 = Math.max(0.035, Math.min(5, S.k * factor));
+  const r = k2 / S.k;
+  S.tx = px - (px - S.tx) * r;
+  S.ty = py - (py - S.ty) * r;
+  S.k = k2; apply();
+}
+function flyTo(b, pad, dur) {
+  pad = pad || 120; dur = dur === undefined ? 620 : dur;
+  const W = innerWidth, H = innerHeight;
+  const railL = innerWidth > 1000 ? 290 : 20;
+  const availW = W - railL - 60, availH = H - 150;
+  const k2 = Math.max(0.035, Math.min(2.6,
+    Math.min(availW / (b.w + pad * 2), availH / (b.h + pad * 2))));
+  const tx2 = railL + availW / 2 - (b.x + b.w / 2) * k2;
+  const ty2 = 95 + availH / 2 - (b.y + b.h / 2) * k2;
+  if (!dur) { S.tx = tx2; S.ty = ty2; S.k = k2; apply(); return; }
+  const x0 = S.tx, y0 = S.ty, k0 = S.k, t0 = performance.now();
+  (function step(now) {
+    const t = Math.min(1, (now - t0) / dur);
+    const e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    S.tx = x0 + (tx2 - x0) * e; S.ty = y0 + (ty2 - y0) * e;
+    S.k = k0 + (k2 - k0) * e; apply();
+    if (t < 1) requestAnimationFrame(step);
+  })(t0);
+}
+const scr2world = (x, y) => ({ x: (x - S.tx) / S.k, y: (y - S.ty) / S.k });
+
+/* ---------- layout ---------------------------------------------------- */
+/* Projects spiral outward by recency and images spiral outward by recency
+   inside each project, so "near the middle and large" means "you touched this
+   lately" at both scales. That single rule is the whole reading of the page. */
+function layout() {
+  const groups = new Map();
+  for (const it of S.items) {
+    if (!groups.has(it.project)) groups.set(it.project, []);
+    groups.get(it.project).push(it);
+  }
+  const projects = [];
+  for (const [name, list] of groups) {
+    list.sort((a, b) => b.mtime - a.mtime);
+    projects.push({ name, list, last: list[0].mtime, n: list.length });
+  }
+  projects.sort((a, b) => b.last - a.last);
+
+  const placed = [];
+  projects.forEach((p, i) => {
+    p.color = PALETTE[i % PALETTE.length];
+    const step = 74;
+    p.radius = step * Math.sqrt(Math.max(1, p.n - 1)) + 90;
+
+    // Golden-angle walk outward until this disc clears every placed disc.
+    let a = i * 2.39996, r = i === 0 ? 0 : 320, guard = 0;
+    for (;;) {
+      const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.78;
+      let ok = true;
+      for (const q of placed) {
+        const d = Math.hypot(x - q.x, y - q.y);
+        if (d < p.radius + q.radius + 110) { ok = false; break; }
+      }
+      if (ok || guard++ > 900) { p.x = x; p.y = y; break; }
+      a += 0.55; r += 26;
+    }
+    placed.push({ x: p.x, y: p.y, radius: p.radius });
+
+    p.list.forEach((it, j) => {
+      const ang = j * 2.39996 + (i * 0.7);
+      const rr = step * Math.sqrt(j);
+      const fall = 1 - (j / Math.max(1, p.list.length)) * 0.56;
+      const big = 128 * (0.44 + 0.56 * fall);
+      const ar = it.w / it.h;
+      it.tw = ar >= 1 ? big : big * ar;
+      it.th = ar >= 1 ? big / ar : big;
+      it.x = p.x + Math.cos(ang) * rr - it.tw / 2;
+      it.y = p.y + Math.sin(ang) * rr - it.th / 2;
+      it.z = 1000 - j;
+      it.proj = p;
+    });
+  });
+
+  // Idea clouds sit just outside their project's disc, or drift in the margin
+  // if they do not name a project yet.
+  S.ideas.forEach((idea, i) => {
+    const p = projects.find((q) => q.name === idea.project);
+    const ang = -0.9 + i * 1.3;
+    if (p) {
+      idea.x = p.x + Math.cos(ang) * (p.radius + 180);
+      idea.y = p.y + Math.sin(ang) * (p.radius + 150);
+      idea.color = p.color;
+    } else {
+      const far = 1100 + i * 260;
+      idea.x = Math.cos(ang) * far; idea.y = Math.sin(ang) * far * .8;
+      idea.color = "#b388ff";
+    }
+  });
+
+  S.projects = projects;
+  const xs = S.items.map((d) => d.x), ys = S.items.map((d) => d.y);
+  const x2 = S.items.map((d) => d.x + d.tw), y2 = S.items.map((d) => d.y + d.th);
+  const bx = Math.min(...xs), by = Math.min(...ys);
+  S.bounds = { x: bx, y: by, w: Math.max(...x2) - bx, h: Math.max(...y2) - by };
+}
+
+/* ---------- build DOM -------------------------------------------------- */
+function build() {
+  world.innerHTML = "";
+  const frag = document.createDocumentFragment();
+
+  for (const p of S.projects) {
+    const n = document.createElement("div");
+    n.className = "neb";
+    const R = p.radius * 1.5;
+    n.style.cssText = "left:" + (p.x - R) + "px;top:" + (p.y - R) + "px;width:" +
+      (R * 2) + "px;height:" + (R * 2) + "px;background:radial-gradient(circle," +
+      p.color + "22 0%," + p.color + "0d 42%,transparent 70%)";
+    p.neb = n; frag.appendChild(n);
+
+    const l = document.createElement("div");
+    l.className = "plabel";
+    l.style.cssText = "left:" + p.x + "px;top:" + (p.y - p.radius - 16) + "px;color:" + p.color;
+    l.innerHTML = "<b>" + p.name + "</b><small>" + p.n + " · " + ago(p.last) + "</small>";
+    l.onclick = (e) => { e.stopPropagation(); focusProject(p); };
+    p.label = l; frag.appendChild(l);
+  }
+
+  for (const it of S.items) {
+    const d = document.createElement("div");
+    d.className = "tile";
+    d.style.cssText = "left:" + it.x + "px;top:" + it.y + "px;width:" + it.tw +
+      "px;height:" + it.th + "px;z-index:" + it.z + ";background-color:" + it.tone +
+      ";--c:" + it.proj.color;
+    d.dataset.id = it.id;
+    it.el = d; frag.appendChild(d);
+  }
+
+  for (const idea of S.ideas) {
+    const d = document.createElement("div");
+    d.className = "idea";
+    d.style.cssText = "left:" + idea.x + "px;top:" + idea.y + "px;color:" + idea.color +
+      ";animation-delay:" + (-(idea.id || 1) * 2.3) + "s";
+    d.innerHTML = '<div class="glow" style="background:radial-gradient(circle,' +
+      idea.color + '2e 0%,' + idea.color + '12 45%,transparent 72%)"></div>' +
+      "<small>idea</small><b>" + esc(idea.title) + "</b>" +
+      (idea.description ? "<p>" + esc(idea.description) + "</p>" : "");
+    d.onclick = (e) => { e.stopPropagation(); d.classList.toggle("open"); };
+    idea.el = d; frag.appendChild(d);
+  }
+
+  world.appendChild(frag);
+}
+
+/* ---------- visibility, LOD, filters ----------------------------------- */
+let visQueued = false;
+function scheduleVis() {
+  if (visQueued) return;
+  visQueued = true;
+  requestAnimationFrame(() => { visQueued = false; updateVis(); });
+}
+
+/* The level-of-detail rule. 800 <img> tags is a stalled tab; below the
+   threshold a tile is just its average colour, which still shows the shape and
+   mass of the work. Images are fetched only when they are big enough on
+   screen to actually be read. */
+function updateVis() {
+  const cut = Date.now() / 1000 - S.days * 86400;
+  const q = S.q;
+  const vx0 = -S.tx / S.k - 300, vy0 = -S.ty / S.k - 300;
+  const vx1 = (innerWidth - S.tx) / S.k + 300, vy1 = (innerHeight - S.ty) / S.k + 300;
+  let shown = 0;
+
+  for (const it of S.items) {
+    const el = it.el;
+    const inTime = it.mtime >= cut;
+    const live = inTime && !S.hidden.has(it.project);
+    if (!live) { el.className = "tile off"; continue; }
+    shown++;
+    const hit = !q || it.hay.indexOf(q) >= 0;
+    let cls = "tile" + (hit ? "" : " dim") + (S.sel.has(it.id) ? " sel" : "");
+    if (el.className !== cls) el.className = cls;
+
+    const onScreen = it.x < vx1 && it.x + it.tw > vx0 && it.y < vy1 && it.y + it.th > vy0;
+    // 22px was tuned for a cluster dive. The landing view is fit-all, where the
+    // largest tile is ~18px, so nothing loaded and the page opened as flat
+    // colour. 11px still culls the far periphery but fills the overview.
+    if (onScreen && it.tw * S.k >= 11 && !it.img) {
+      const im = document.createElement("img");
+      im.decoding = "async";
+      im.onload = () => im.classList.add("on");
+      im.src = "/atlas/img/t/" + it.id + ".webp";
+      el.appendChild(im); it.img = im;
+    }
+  }
+
+  for (const p of S.projects) {
+    const off = S.hidden.has(p.name);
+    p.neb.style.opacity = off ? 0 : 1;
+    p.label.style.opacity = off ? .2 : 1;
+    // Labels are the navigation at low zoom and clutter at high zoom.
+    p.label.style.fontSize = (S.k < .5 ? 1.9 - S.k * 1.2 : 1) + "em";
+  }
+  for (const idea of S.ideas) idea.el.style.opacity = S.k < .12 ? 0 : 1;
+
+  $("#count").textContent = shown;
+  $("#countl").textContent = shown === S.items.length ? "pieces" : "of " + S.items.length;
+}
+
+/* ---------- selection --------------------------------------------------- */
+function setSel(ids, add) {
+  if (!add) S.sel.clear();
+  for (const id of ids) S.sel.add(id);
+  const n = S.sel.size;
+  $("#selbar").classList.toggle("on", n > 0);
+  $("#selc").textContent = n + " selected";
+  scheduleVis();
+}
+function focusProject(p) {
+  const b = { x: p.x - p.radius, y: p.y - p.radius, w: p.radius * 2, h: p.radius * 2 };
+  flyTo(b, 40);
+}
+
+/* ---------- lightbox ---------------------------------------------------- */
+let lbList = [], lbOne = -1;
+function enlarge(ids) {
+  lbList = S.items.filter((it) => ids.has(it.id)).sort((a, b) => b.mtime - a.mtime);
+  if (!lbList.length) return;
+  lbOne = lbList.length === 1 ? 0 : -1;
+  renderLb();
+  $("#lb").classList.add("on");
+}
+function renderLb() {
+  const g = $("#lbgrid");
+  g.innerHTML = "";
+  const MAXC = 30;
+  const list = lbOne >= 0 ? [lbList[lbOne]] : lbList.slice(0, MAXC);
+  const cols = Math.min(6, Math.ceil(Math.sqrt(list.length)));
+  g.style.gridTemplateColumns = "repeat(" + cols + ",1fr)";
+  g.style.gridAutoRows = "1fr";
+  list.forEach((it, i) => {
+    const f = document.createElement("figure");
+    f.className = "lbc" + (lbOne >= 0 ? " one" : "");
+    f.style.margin = 0;
+    const src = (it.large ? "/atlas/img/l/" : "/atlas/img/t/") + it.id + ".webp";
+    f.innerHTML = '<img src="' + src + '"/><figcaption><b>' +
+      esc(it.title || it.project) + "</b>" + esc(it.project) +
+      "<span>" + ago(it.mtime) + "</span></figcaption>";
+    f.onclick = () => {
+      lbOne = lbOne >= 0 ? -1 : lbList.indexOf(it);
+      renderLb();
+    };
+    g.appendChild(f);
+  });
+  const cur = lbOne >= 0 ? lbList[lbOne] : null;
+  $("#lbbar").innerHTML = cur
+    ? "<b>" + esc(cur.title || cur.project) + "</b><span>" + esc(cur.path) +
+      "</span><span class='sp'>" + (lbOne + 1) + " / " + lbList.length +
+      " · ← → to step · click to go back</span>"
+    : "<b>" + lbList.length + " pieces</b><span>" +
+      (lbList.length > 30 ? "showing the 30 newest · " : "") +
+      "click any to enlarge · Esc to close</span>";
+}
+function closeLb() { $("#lb").classList.remove("on"); }
+
+/* ---------- interaction ------------------------------------------------- */
+let drag = null, marq = null;
+stage.addEventListener("mousedown", (e) => {
+  if (e.button === 2) return;
+  const tileEl = e.target.closest(".tile");
+  if (e.shiftKey || e.altKey) {
+    marq = { x0: e.clientX, y0: e.clientY, zoom: e.altKey, add: e.shiftKey && e.metaKey };
+    $("#marquee").classList.toggle("zoom", !!marq.zoom);
+    stage.classList.add("marq");
+    e.preventDefault(); return;
+  }
+  if (tileEl) {
+    const it = S.byId.get(tileEl.dataset.id);
+    setSel([it.id], e.metaKey || e.ctrlKey);
+    drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0, onTile: true };
+    return;
+  }
+  drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0 };
+  stage.classList.add("drag");
+});
+addEventListener("mousemove", (e) => {
+  if (marq) {
+    const m = $("#marquee");
+    const x = Math.min(marq.x0, e.clientX), y = Math.min(marq.y0, e.clientY);
+    const w = Math.abs(e.clientX - marq.x0), h = Math.abs(e.clientY - marq.y0);
+    m.style.cssText = "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" +
+      h + "px;display:block";
+    m.className = marq.zoom ? "zoom" : "";
+    return;
+  }
+  if (!drag) return;
+  drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+  if (drag.onTile && drag.moved < 5) return;
+  S.tx = drag.tx + (e.clientX - drag.x);
+  S.ty = drag.ty + (e.clientY - drag.y);
+  apply();
+});
+addEventListener("mouseup", (e) => {
+  if (marq) {
+    const a = scr2world(Math.min(marq.x0, e.clientX), Math.min(marq.y0, e.clientY));
+    const b = scr2world(Math.max(marq.x0, e.clientX), Math.max(marq.y0, e.clientY));
+    const w = b.x - a.x, h = b.y - a.y;
+    if (w * S.k > 12 && h * S.k > 12) {
+      if (marq.zoom) {
+        flyTo({ x: a.x, y: a.y, w: w, h: h }, 20);
+      } else {
+        const hits = S.items.filter((it) =>
+          !S.hidden.has(it.project) && it.el.className.indexOf("off") < 0 &&
+          it.x < b.x && it.x + it.tw > a.x && it.y < b.y && it.y + it.th > a.y)
+          .map((it) => it.id);
+        setSel(hits, marq.add);
+      }
+    }
+    $("#marquee").style.display = "none";
+    stage.classList.remove("marq");
+    marq = null; return;
+  }
+  if (drag && !drag.onTile && drag.moved < 5) setSel([], false);
+  drag = null; stage.classList.remove("drag");
+});
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const f = Math.pow(0.9988, e.deltaY * (e.ctrlKey ? 4 : 1.6));
+  zoomAt(e.clientX, e.clientY, f);
+}, { passive: false });
+stage.addEventListener("dblclick", (e) => {
+  const tileEl = e.target.closest(".tile");
+  if (tileEl) { const it = S.byId.get(tileEl.dataset.id); setSel([it.id], false); enlarge(new Set([it.id])); return; }
+  // Dive into the nearest visible cluster rather than zooming into void.
+  const w = scr2world(e.clientX, e.clientY);
+  let best = null, bd = 1e9;
+  for (const p of S.projects) {
+    if (S.hidden.has(p.name)) continue;
+    const d = Math.hypot(p.x - w.x, p.y - w.y);
+    if (d < bd) { bd = d; best = p; }
+  }
+  if (best && bd < best.radius * 2.6) focusProject(best);
+  else zoomAt(e.clientX, e.clientY, 1.9);
+});
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") {
+    if (e.key === "Escape") { e.target.value = ""; S.q = ""; e.target.blur(); scheduleVis(); }
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (e.key === "Escape") { if ($("#lb").classList.contains("on")) closeLb(); else setSel([], false); }
+  else if (k === "e" || e.key === "Enter") { if (S.sel.size) enlarge(S.sel); }
+  else if (k === "f") flyTo(S.bounds, 60);
+  else if (k === "/") { e.preventDefault(); $("#find").focus(); }
+  else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && lbOne >= 0) {
+    lbOne = (lbOne + (e.key === "ArrowRight" ? 1 : lbList.length - 1)) % lbList.length;
+    renderLb();
+  }
+});
+$("#lbx").onclick = closeLb;
+$("#lb").onclick = (e) => { if (e.target.id === "lb") closeLb(); };
+$("#benl").onclick = () => enlarge(S.sel);
+$("#bclr").onclick = () => setSel([], false);
+$("#bfit").onclick = () => flyTo(S.bounds, 60);
+$("#ball").onclick = () => { S.hidden.clear(); renderChips(); scheduleVis(); };
+$("#bnone").onclick = () => { S.projects.forEach((p) => S.hidden.add(p.name)); renderChips(); scheduleVis(); };
+$("#find").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); scheduleVis(); };
+for (const b of document.querySelectorAll("#bottom .tbtn[data-d]")) {
+  b.onclick = () => {
+    document.querySelectorAll("#bottom .tbtn[data-d]").forEach((x) => x.classList.remove("on"));
+    b.classList.add("on"); S.days = +b.dataset.d; scheduleVis();
+  };
+}
+
+function renderChips() {
+  const c = $("#chips"); c.innerHTML = "";
+  for (const p of S.projects) {
+    const d = document.createElement("div");
+    const off = S.hidden.has(p.name);
+    d.className = "chip" + (off ? " out" : "");
+    d.style.setProperty("--c", p.color);
+    d.innerHTML = '<span class="dot" style="background:' + p.color + '"></span>' +
+      '<span class="nm">' + esc(p.name) + '</span>' +
+      '<span class="ct">' + p.n + '</span><span class="go">→</span>';
+    d.onclick = (e) => {
+      if (e.target.classList.contains("go")) {
+        S.hidden.delete(p.name); renderChips(); focusProject(p); scheduleVis(); return;
+      }
+      if (e.altKey) {                        // alt-click solos a project
+        S.projects.forEach((q) => S.hidden.add(q.name));
+        S.hidden.delete(p.name);
+      } else if (off) S.hidden.delete(p.name);
+      else S.hidden.add(p.name);
+      renderChips(); scheduleVis();
+    };
+    c.appendChild(d);
+  }
+}
+
+/* ---------- starfield ---------------------------------------------------- */
+(function stars() {
+  const cv = $("#stars"), g = cv.getContext("2d");
+  function draw() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    g.clearRect(0, 0, cv.width, cv.height);
+    let r = 12345;
+    const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 180; i++) {
+      const x = rnd() * cv.width, y = rnd() * cv.height, a = 0.04 + rnd() * 0.3;
+      g.fillStyle = "rgba(190,215,255," + a + ")";
+      g.fillRect(x, y, rnd() < .08 ? 2 : 1, rnd() < .08 ? 2 : 1);
+    }
+  }
+  draw(); addEventListener("resize", () => { draw(); scheduleVis(); });
+})();
+
+/* ---------- utils --------------------------------------------------------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function ago(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 3600) return Math.round(s / 60) + "m ago";
+  if (s < 86400) return Math.round(s / 3600) + "h ago";
+  if (s < 86400 * 14) return Math.round(s / 86400) + "d ago";
+  return Math.round(s / 604800) + "w ago";
+}
+
+/* ---------- boot ----------------------------------------------------------- */
+fetch("/api/atlas", { credentials: "same-origin" })
+  .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then((d) => {
+    S.items = d.items || []; S.ideas = d.ideas || [];
+    if (!S.items.length) throw new Error("the atlas cache is empty — run scripts/atlas-collect.py");
+    for (const it of S.items) {
+      it.hay = (it.project + " " + (it.title || "") + " " + (it.path || "")).toLowerCase();
+      S.byId.set(it.id, it);
+    }
+    layout(); build(); renderChips();
+    $("#title").textContent = S.projects.length + " threads of work";
+    $("#sub").textContent = S.items.length + " pieces · newest at the centre · " +
+      new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    flyTo(S.bounds, 60, 0);
+  })
+  .catch((e) => {
+    $("#err").classList.add("on");
+    $("#errm").textContent = String(e.message || e);
+    $("#title").textContent = "atlas";
+  });
+</script>
+</body>
+</html>
