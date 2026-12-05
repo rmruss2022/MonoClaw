@@ -2255,6 +2255,15 @@ DASH_SECRET_FILE = "/root/.openclaw/dash-secret"
 LOCK_READS = False
 
 
+def _safe_next(raw):
+    """Same-origin path only, or '/' -- never an open redirect."""
+    v = (raw or "").strip()
+    if (not v or not v.startswith("/") or v.startswith("//")
+            or "\\" in v or ":" in v.split("/")[0]):
+        return "/"
+    return v[:200]
+
+
 def _dash_secret():
     try:
         with open(DASH_SECRET_FILE) as f:
@@ -2795,6 +2804,9 @@ class H(BaseHTTPRequestHandler):
                         "font-weight:700;color:#fff;cursor:pointer;background:"
                         "linear-gradient(135deg,#0284c7,#06b6d4,#10b981)}</style>"
                         "</head><body><form method='get' action='/unlock'>"
+                        "<input type='hidden' name='next' value='"
+                        + _safe_next(_up.parse_qs(_up.urlparse(self.path).query)
+                                     .get('next', ['/'])[0]).replace("'", "") + "'>"
                         "<h1>Unlock Dash</h1><p>Viewing is open. Editing needs your "
                         "key. This app keeps its own cookie, so unlock it here even "
                         "if Safari is already unlocked.</p>"
@@ -2805,7 +2817,8 @@ class H(BaseHTTPRequestHandler):
                 self._send(page.encode(), 'text/html; charset=utf-8')
             elif k and _dash_secret() and _s.compare_digest(k, _dash_secret()):
                 self.send_response(303)
-                self.send_header('Location', '/')
+                nxt = _up.parse_qs(_up.urlparse(self.path).query).get('next', ['/'])[0]
+                self.send_header('Location', _safe_next(nxt))
                 # 1 year, HttpOnly so page scripts cannot read it, Secure
                 # because the site is HTTPS-only behind the tunnel.
                 self.send_header('Set-Cookie',

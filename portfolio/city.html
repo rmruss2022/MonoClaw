@@ -224,7 +224,7 @@ async function load() {
     const box = document.getElementById("err");
     box.style.display = "flex";
     box.innerHTML = e && e.message === "locked"
-      ? "This view is locked.<br><a href='/unlock'>Unlock this device</a> to watch your activity."
+      ? "This view is locked.<br><a href='/unlock?next=/city'>Unlock this device</a> to watch your activity."
       : "Could not load activity data.";
   }
 }
