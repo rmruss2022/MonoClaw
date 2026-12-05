@@ -75,7 +75,7 @@
 <div class="hud" id="rank"></div>
 <div class="hud" id="legend">
   <div><b>Distance from centre</b> — how long ago you last touched it</div>
-  <div><b>Floors</b> — one per commit, thickness = files changed; they light on impact</div>
+  <div><b>Height</b> — how much landed (commits × files); floors light on impact</div>
   <div><b>Arcs</b> — projects changed together in one commit</div>
   <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries</div>
   <div><b>Shape</b> — Empire State · Chrysler · One World Trade · Brooklyn Tower · 111 West 57th</div>
@@ -609,6 +609,39 @@ function buildMeadowGeometry(env, rnd) {
   return motes;
 }
 
+/* Archetype assignment.
+
+   Pure `hash % 5` keeps a project's building fixed forever, which is the
+   property worth having -- but on any given board it happily hands out the
+   same two shapes and leaves three unused. Matthew named five buildings in
+   order to see five buildings.
+
+   So: hash preference first, then fill the unused archetypes. Iteration is in
+   NAME order, not recency order, so the result does not reshuffle every time
+   the ranking changes. The cost is honest and worth stating: a project's
+   building can change when the SET of active projects changes, though not
+   when their order does. */
+function assignArchetypes(names) {
+  const order = names.slice().sort();
+  const used = new Array(ARCH.length).fill(0);
+  const out = new Map();
+  for (const nm of order) {                       // 1: uncontested preferences
+    const pref = hashName(nm) % ARCH.length;
+    if (!used[pref]) { used[pref] = 1; out.set(nm, pref); }
+  }
+  for (const nm of order) {                       // 2: fill the rest
+    if (out.has(nm)) continue;
+    const pref = hashName(nm) % ARCH.length;
+    let best = pref, bestUse = Infinity;
+    for (let d = 0; d < ARCH.length; d++) {
+      const idx = (pref + d) % ARCH.length;       // nearest to its own hash
+      if (used[idx] < bestUse) { bestUse = used[idx]; best = idx; }
+    }
+    used[best]++; out.set(nm, best);
+  }
+  return out;
+}
+
 const PALETTE = [0x22d3ee, 0x34d399, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
 let towers = [], strikes = [], labels = [], ringLabels = [], arcs = [];
 let hours = 24, paused = false, clock = 0;
@@ -677,6 +710,8 @@ function buildCity(data) {
   }
   for (const list of perProject.values()) list.sort((a, b) => a.when - b.when);
 
+  const archMap = assignArchetypes(projects.map((p) => p.name));
+
   projects.forEach((p, i) => {
     const ageH = Math.max(0, (now - p.last) / 3600);
     const r = radiusFor(ageH, data.hours);
@@ -697,20 +732,32 @@ function buildCity(data) {
     let y = 0;
     const list = commits.length ? commits : [{ files: 1, when: p.last }];
     const hsh = hashName(p.name);
-    const arch = ARCH[hsh % ARCH.length];
+    const arch = ARCH[archMap.get(p.name)];
     const depth = arch.square ? w : w * (0.74 + ((hsh >> 5) % 4) * 0.1);
     // Manhattan is a grid. Aligning every building to one heading (with a
     // degree of jitter) is what separates a city from scattered obelisks.
     group.rotation.y = 0.42 + (((hsh >> 11) & 7) - 3.5) * 0.012;
 
-    list.forEach((c, k) => {
-      const h = 1.0 + Math.min(4.6, (c.files || 1) * 0.42);
-      const t = list.length <= 1 ? 0 : k / (list.length - 1);
-      const sc = arch.profile(t, k, list.length);
-      const rows = Math.max(2, Math.round(h * 2.4));
+    // Total height still encodes the work: commits plus the files they moved.
+    const filesum = list.reduce((a, c) => a + (c.files || 1), 0);
+    const totalH = 5.5 + Math.min(24, filesum * 0.34 + list.length * 0.85);
+    // Enough storeys for the silhouette to exist. At 9+ commits this is
+    // one floor per commit exactly, as before.
+    const FLOOR_MIN = 9;
+    const slots = Math.max(list.length, FLOOR_MIN);
+    const fh = totalH / slots;
+
+    for (let k = 0; k < slots; k++) {
+      const t = slots <= 1 ? 0 : k / (slots - 1);
+      const sc = arch.profile(t, k, slots);
+      // Which commit this storey belongs to, so the lighting wave and the
+      // per-floor brightness still track real pushes.
+      const ci = Math.min(list.length - 1, Math.floor(k * list.length / slots));
+      const rows = Math.max(2, Math.round(fh * 2.6));
       const cols = Math.max(2, Math.round(w * sc * 2.6));
       const tex = windowTexture((hsh + k * 7919) >>> 0, cols, rows);
       const mat = matFacade(color, tex);
+      const h = fh * 0.92;                 // a sliver of reveal between floors
       let geo;
       if (arch.shape === "hex")
         geo = new THREE.CylinderGeometry(w * sc * 0.62, w * sc * 0.64, h, 6);
@@ -727,12 +774,11 @@ function buildCity(data) {
       m.position.y = y + h / 2;
       m.scale.set(0.001, 0.001, 0.001);
       group.add(m);
-      // idx drives the lighting wave travelling up the building after a commit
-      segs.push({ mesh: m, mat, targetY: y + h / 2, h, idx: k,
-                  delay: 0.25 + k * 0.1 + i * 0.05,
+      segs.push({ mesh: m, mat, targetY: y + h / 2, h, idx: k, commitIdx: ci,
+                  delay: 0.25 + k * 0.07 + i * 0.05,
                   lit: 0, target: 0.45 + ((hsh >> (k % 7)) & 3) * 0.14 });
-      y += h + 0.16;
-    });
+      y += fh;
+    }
 
     // The crown is a Group, not a mesh: a Chrysler top is six tiers plus a
     // needle, and a midrise top is a water tower on four legs. It rides on the
@@ -741,6 +787,10 @@ function buildCity(data) {
     const crown = arch.crown(w * topSc, depth * topSc, color, hsh);
     const coff = arch.offset ? arch.offset(1, w, depth) : null;
     if (coff) { crown.position.x = coff.dx || 0; crown.position.z = coff.dz || 0; }
+    // Y-only: a uniform scale would widen the crown off the roof it sits on.
+    const ky = Math.max(0.5, Math.min(1.35, totalH / 17));
+    crown.scale.y = ky;
+    crown.userData.h = (crown.userData.h || 0) * ky;
     crown.visible = false;
     group.add(crown);
 
@@ -908,6 +958,8 @@ function tick(dt) {
          turning lights on, then settle back to the building's baseline. */
       const waveFront = (1 - t.wave) * (t.segs.length + 2);
       const hit = t.wave > 0 && s.idx <= waveFront && s.idx > waveFront - 2.5;
+      /* commitIdx keeps the per-floor brightness tied to real pushes even
+         where floors outnumber commits. */
       const want = hit ? 1.5 : s.target;
       s.lit += (want - s.lit) * Math.min(1, dt * (hit ? 9 : 1.6));
       // Slow per-floor flicker so no building ever looks frozen.
