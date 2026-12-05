@@ -155,7 +155,11 @@ kbd{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:
 <script>
 const $ = (s) => document.querySelector(s);
 // Same-origin when the bridge serves this file; absolute when dash does.
-const BRIDGE = (location.port === "18811") ? "" : "http://127.0.0.1:18811";
+const LOCAL = (location.port === "18811") ? "" : "http://127.0.0.1:18811";
+// Resolved by checkBridge(): the direct loopback call when this page is
+// served by the bridge, otherwise dash's same-origin proxy, which reaches
+// the Mac over the reverse SSH forward.
+let BRIDGE = LOCAL, PROXIED = false;
 let listening = false, busy = false, rec = null, finalText = "", audioCtx = null, analyser = null, micStream = null;
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
@@ -175,10 +179,20 @@ function pill(id, ok, label) {
    If that fetch fails we say exactly that rather than showing a dead button. */
 async function checkBridge() {
   try {
-    const r = await fetch(BRIDGE + "/health", { cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const d = await r.json();
-    pill("#pBridge", true, "bridge");
+    let r, d;
+    try {
+      r = await fetch(LOCAL + "/health", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      d = await r.json();
+      BRIDGE = LOCAL; PROXIED = false;
+    } catch (_) {
+      r = await fetch("/api/agent/health", { credentials: "same-origin", cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const w = await r.json();
+      if (!w.ok) throw new Error(w.error || "bridge unreachable");
+      d = w.bridge || {}; BRIDGE = "/api/agent"; PROXIED = true;
+    }
+    pill("#pBridge", true, PROXIED ? "bridge · proxied" : "bridge");
     pill("#pVoice", !!d.voiceServer, d.voiceServer ? "speaker" : "no speaker");
     $("#skey").textContent = d.session || "";
     $("#blocked").classList.remove("on");
@@ -310,7 +324,7 @@ function addTurn(who, msg, cls, speakable) {
   const b = d.querySelector("button[data-say]");
   if (b) b.onclick = () => fetch(BRIDGE + "/speak", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: msg })
+    credentials: "same-origin", body: JSON.stringify({ text: msg })
   }).catch(() => {});
   $("#log").appendChild(d);
   $("#log").scrollTop = $("#log").scrollHeight;
@@ -327,6 +341,7 @@ async function ask(text) {
   try {
     const r = await fetch(BRIDGE + "/ask", {
       method: "POST", headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify({ text: text, speak: true })
     });
     const d = await r.json();

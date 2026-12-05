@@ -2413,6 +2413,21 @@ def _v2_payload():
     return body
 
 
+
+# Reverse SSH forward from the Mac: droplet:18861 -> mac:18811 (voice-bridge).
+AGENT_BRIDGE = 'http://127.0.0.1:18861'
+
+
+def _agent_call(path, payload, timeout):
+    req = urllib.request.Request(
+        AGENT_BRIDGE + path,
+        data=json.dumps(payload).encode() if payload is not None else None,
+        headers={'Content-Type': 'application/json'},
+        method='POST' if payload is not None else 'GET')
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode('utf-8', 'replace'))
+
+
 def _safe_next(raw):
     """Same-origin path only, or '/' -- never an open redirect."""
     v = (raw or "").strip()
@@ -2933,6 +2948,17 @@ class H(BaseHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({'error': str(e)}).encode())
+        elif p == '/api/agent/health':
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                d = _agent_call('/health', None, 5)
+                self._send(json.dumps({'ok': True, 'bridge': d}),
+                           'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'ok': False,
+                                       'error': '%s: %s' % (type(e).__name__, e)}),
+                           'application/json; charset=utf-8')
         elif p == '/api/v2':
             if not _authorised(self):
                 return _deny(self)
@@ -3114,6 +3140,47 @@ class H(BaseHTTPRequestHandler):
         # token, and blank the daily-report config.
         if not _authorised(self):
             return _deny(self)
+        if p == '/api/agent/speak':
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                body = json.loads(self.rfile.read(n).decode('utf-8', 'replace')) if n else {}
+            except Exception:
+                body = {}
+            try:
+                d = _agent_call('/speak', {'text': (body.get('text') or '')[:4000]}, 20)
+                self._send(json.dumps(d), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'ok': False, 'error': str(type(e).__name__)}),
+                           'application/json; charset=utf-8')
+            return
+        if p == '/api/agent/ask':
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                body = json.loads(self.rfile.read(n).decode('utf-8', 'replace')) if n else {}
+            except Exception:
+                body = {}
+            text = (body.get('text') or '').strip()
+            if not text:
+                self.send_response(400)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(b'{"ok":false,"error":"no text"}')
+                return
+            try:
+                d = _agent_call('/ask', {'text': text[:8000],
+                                         'speak': bool(body.get('speak'))}, 240)
+                self._send(json.dumps(d), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'ok': False,
+                    'error': 'agent bridge unreachable (%s). The Mac must be awake '
+                             'with ai.openclaw.droplet-tunnel and '
+                             'ai.openclaw.voice-bridge running.' % type(e).__name__}),
+                    'application/json; charset=utf-8')
+            return
         if p.startswith('/api/backlog/'):
             _BMAP = {
                 '/api/backlog/add': ('/api/v1/idea/add', ('title', 'description', 'project')),

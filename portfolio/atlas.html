@@ -189,6 +189,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 
 /* ---- cloud ----------------------------------------------------------- */
 #cloud{position:fixed;inset:0;z-index:150;display:none;
+  user-select:none;-webkit-user-select:none;
   background:radial-gradient(900px 700px at 50% 45%,rgba(8,13,22,.82),rgba(3,5,9,.97))}
 #cloud.on{display:block}
 body.cloudOpen .hud,body.cloudOpen #modebar{opacity:0;pointer-events:none}
@@ -196,10 +197,12 @@ body.cloudOpen .hud,body.cloudOpen #modebar{opacity:0;pointer-events:none}
 #cloud.grab{cursor:grab}
 #cloud.grabbing{cursor:grabbing}
 .ci{position:fixed;left:0;top:0;transform-origin:50% 50%;will-change:transform,opacity;
+  user-select:none;-webkit-user-select:none;
   border-radius:6px;overflow:hidden;background:#0a0e16;cursor:pointer;
   box-shadow:0 18px 50px -12px rgba(0,0,0,.85);outline:1px solid rgba(255,255,255,.1);
   outline-offset:-1px}
-.ci img{width:100%;height:100%;object-fit:cover;display:block}
+.ci img{width:100%;height:100%;object-fit:cover;display:block;
+  -webkit-user-drag:none;user-drag:none;pointer-events:none}
 .ci.focus{outline:2px solid #2fd4e8;outline-offset:0;
   box-shadow:0 0 40px -4px rgba(47,212,232,.75),0 24px 60px -14px #000}
 .ci cap{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 6px;font-size:10px;
@@ -722,6 +725,7 @@ function cloudFrame(now) {
     c.t = e;
 
     const X = c.p.x * cos - c.p.z * sin, Z = c.p.x * sin + c.p.z * cos;
+    c.curZ = Z;                      // smaller Z is nearer the camera
     const persp = FOV / (FOV + Z * R + R * 0.55);
     const near = (1 - (Z + 1) / 2);
     const spread = Math.max(0.085, Math.min(0.235, 0.30 - CL.items.length * 0.0034));
@@ -750,6 +754,17 @@ function cloudFrame(now) {
     n.classList.toggle("focus", i === CL.focus);
   }
   CL.raf = requestAnimationFrame(cloudFrame);
+}
+
+/* The foremost card is the one with the smallest projected Z. Space used to
+   jump to index 0, which is wherever the newest image happened to spin to. */
+function foremostIndex() {
+  let best = -1, bz = Infinity;
+  for (let i = 0; i < CL.items.length; i++) {
+    const z = CL.items[i].curZ;
+    if (z !== undefined && z < bz) { bz = z; best = i; }
+  }
+  return best < 0 ? 0 : best;
 }
 
 function focusItem(i) {
@@ -1091,7 +1106,8 @@ addEventListener("keydown", (e) => {
     if (k === "Escape") { closeCloud(); e.preventDefault(); }
     else if (k === "ArrowRight") { stepFocus(1); e.preventDefault(); }
     else if (k === "ArrowLeft") { stepFocus(-1); e.preventDefault(); }
-    else if (k === " ") { focusItem(CL.focus < 0 ? 0 : CL.focus); e.preventDefault(); }
+    else if (k === " ") { focusItem(CL.focus < 0 ? foremostIndex() : CL.focus); e.preventDefault(); }
+    else if (lower === "e") { focusItem(CL.focus < 0 ? foremostIndex() : CL.focus); e.preventDefault(); }
     else if (lower === "w") { wordCloud(CL.items.map((c) => c.it)); e.preventDefault(); }
     return;
   }
@@ -1211,7 +1227,7 @@ function ago(ts) {
    do, so it answers instantly and works with no network at all. Anything that
    is not a command goes to the agent -- if this browser can reach the bridge. */
 const BRIDGE = "http://127.0.0.1:18811";
-let bridgeUp = false;
+let bridgeUp = false, proxyUp = false;
 
 function botSay(text, cls) {
   const d = document.createElement("div");
@@ -1220,6 +1236,73 @@ function botSay(text, cls) {
   $("#botLog").appendChild(d);
   $("#botLog").scrollTop = $("#botLog").scrollHeight;
   return d;
+}
+
+/* Query parser. Everything here is deterministic and offline: the atlas
+   already knows every project, every timestamp and every path, so asking an
+   LLM to answer "the 5 most recent realized images" would be slower and less
+   reliable than reading the data. */
+const QSTOP = new Set(("select pick get grab show find focus zoom the a an of in on to " +
+  "me my from and then also with for most recent newest latest last oldest earliest " +
+  "first image images pic pics picture pictures piece pieces photo photos shot shots " +
+  "file files thing things them it those these all some few").split(" "));
+const NUMWORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+                  eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15,
+                  twenty: 20, thirty: 30, fifty: 50 };
+
+function projectsIn(t) {
+  const hits = [];
+  for (const p of S.projects) {
+    const n = p.name.toLowerCase();
+    const rx = new RegExp("(^|[^a-z0-9])" + n.replace(/[-_]/g, "[-_ ]") + "([^a-z0-9]|$)");
+    if (rx.test(t)) hits.push(p);
+  }
+  return hits;
+}
+
+function parseSelect(t) {
+  const projs = projectsIn(t);
+  let rest = t;
+  for (const p of projs) rest = rest.split(p.name.toLowerCase()).join(" ");
+
+  let n = null;
+  const dm = rest.match(/(^|[^0-9])(\d{1,3})([^0-9]|$)/);
+  if (dm) n = +dm[2];
+  if (n === null) {
+    for (const k in NUMWORD) {
+      if (new RegExp("(^|[^a-z])" + k + "([^a-z]|$)").test(rest)) { n = NUMWORD[k]; break; }
+    }
+  }
+  const oldest = /(oldest|earliest)/.test(rest);
+  const terms = rest.replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
+    .filter((w) => w.length > 2 && !QSTOP.has(w) && !/^\d+$/.test(w));
+
+  // Asking for a hidden project should reveal it, not return nothing.
+  if (projs.length) {
+    for (const p of projs) S.hidden.delete(p.name);
+    renderChips();
+  }
+  let pool = visibleItems();
+  if (projs.length) {
+    const names = projs.map((p) => p.name);
+    pool = pool.filter((x) => names.indexOf(x.project) >= 0);
+  }
+  for (const w of terms) pool = pool.filter((x) => x.hay.indexOf(w) >= 0);
+  pool.sort((a, b) => oldest ? a.mtime - b.mtime : b.mtime - a.mtime);
+  const total = pool.length;
+  if (n) pool = pool.slice(0, n);
+  return { ids: pool.map((x) => x.id), total: total,
+           projs: projs.map((p) => p.name), n: n, oldest: oldest, terms: terms };
+}
+
+function focusSelection() {
+  const sel = S.items.filter((x) => S.sel.has(x.id));
+  if (!sel.length) return false;
+  const x0 = Math.min(...sel.map((v) => v.x)), y0 = Math.min(...sel.map((v) => v.y));
+  const x1 = Math.max(...sel.map((v) => v.x + v.tw)), y1 = Math.max(...sel.map((v) => v.y + v.th));
+  const pad = Math.max(60, (x1 - x0) * 0.25);
+  flyTo({ x: x0 - pad, y: y0 - pad, w: (x1 - x0) + pad * 2, h: (y1 - y0) + pad * 2 }, 20, 700);
+  return true;
 }
 
 function matchProject(q) {
@@ -1234,15 +1317,53 @@ function matchProject(q) {
   return best;
 }
 
+/* "select X and focus on them" is two instructions. Splitting on and/then is
+   what makes the natural phrasing work without an LLM in the loop. */
 function runCommand(raw) {
+  const whole = raw.trim().toLowerCase();
+  if (/\b(and|then)\b/.test(whole) && !/^find\b/.test(whole)) {
+    const parts = whole.split(/\s+(?:and then|then|and)\s+/).filter((x) => x.trim());
+    if (parts.length > 1) {
+      let any = false;
+      for (const part of parts) any = runOne(part) || any;
+      return any;
+    }
+  }
+  return runOne(whole);
+}
+
+function runOne(raw) {
   const t = raw.trim().toLowerCase();
   if (!t) return true;
   let m;
+  if (/^(focus|zoom)\b.*\b(them|it|selection|these|those)\b/.test(t) ||
+      /^(focus|zoom)( in)?( on)?$/.test(t)) {
+    if (focusSelection()) { botSay("Focused on the selection."); }
+    else botSay("Nothing is selected to focus on.", "sys");
+    return true;
+  }
 
   if (/^(help|\?|what can you do)/.test(t)) {
     botSay("Try: show open-home · hide realized · all · select lumen · select all · " +
            "enlarge · word cloud · last 7 days · find icon · fit · clear. " +
            "Press ? for the keyboard sheet.");
+    return true;
+  }
+  if (/^(select|pick|grab|get|show me|find me)\b/.test(t)) {
+    const r = parseSelect(t);
+    if (!r.ids.length) {
+      botSay("Nothing matched" +
+        (r.projs.length ? " in " + r.projs.join(" or ") : "") +
+        (r.terms.length ? " for “" + r.terms.join(" ") + "”" : "") + ".", "sys");
+      return true;
+    }
+    setSel(r.ids, false);
+    const bits = [];
+    bits.push(r.n ? "the " + r.ids.length + (r.oldest ? " oldest" : " most recent") : r.ids.length + "");
+    if (r.projs.length) bits.push("from " + r.projs.join(" + "));
+    if (r.terms.length) bits.push("matching “" + r.terms.join(" ") + "”");
+    botSay("Selected " + bits.join(" ") +
+      (r.n && r.total > r.ids.length ? " (of " + r.total + ")" : "") + ".");
     return true;
   }
   if ((m = t.match(/^(?:show|only|focus|go to|open)\s+(.+)$/))) {
@@ -1270,21 +1391,6 @@ function runCommand(raw) {
   if (/^select all$/.test(t)) {
     const ids = visibleItems().map((x) => x.id);
     setSel(ids, false); botSay("Selected " + ids.length + " visible pieces.");
-    return true;
-  }
-  if ((m = t.match(/^select\s+(.+)$/))) {
-    const p = matchProject(m[1]);
-    if (p) {
-      const ids = visibleItems().filter((x) => x.project === p.name).map((x) => x.id);
-      setSel(ids, false); focusProject(p);
-      botSay("Selected " + ids.length + " from " + p.name + ". Press E to enlarge.");
-    } else {
-      const q = m[1];
-      const ids = visibleItems().filter((x) => x.hay.indexOf(q) >= 0).map((x) => x.id);
-      setSel(ids, false);
-      botSay(ids.length ? "Selected " + ids.length + " matching “" + q + "”."
-                        : "Nothing matches “" + q + "”.", ids.length ? "a" : "sys");
-    }
     return true;
   }
   if (/^(enlarge|open|cloud|blow up)/.test(t)) {
@@ -1326,14 +1432,17 @@ function runCommand(raw) {
 
 async function botAsk(raw) {
   if (runCommand(raw)) return;
-  if (!bridgeUp) {
-    botSay("I can only run atlas commands from here — the agent lives behind the " +
-           "voice bridge on the Mac (127.0.0.1:18811), and Chrome will not let this " +
-           "page reach it. Type “help” for what I can do, or open /voice on that Mac " +
-           "to ask me anything.", "sys");
+  if (!bridgeUp && !proxyUp) {
+    botSay("The agent is not reachable right now. The Mac needs to be awake with " +
+           "the droplet tunnel and voice bridge running. Atlas commands still work — " +
+           "type “help”.", "sys");
     return;
   }
   const pending = botSay("thinking…", "sys");
+  // Same-origin proxy first: dash reaches the Mac over the reverse SSH
+  // forward, so this path works from any device. The direct loopback call is
+  // only a faster route when the page is already open on the Mac.
+  const url = bridgeUp ? BRIDGE + "/ask" : "/api/agent/ask";
   try {
     const sys = "You are the assistant inside a visual atlas of Matthew's work. " +
       "Projects on screen: " + S.projects.map((p) => p.name).join(", ") + ". " +
@@ -1341,8 +1450,9 @@ async function botAsk(raw) {
       "that command on a single line: show <project> | hide <project> | all | " +
       "select <project> | select all | enlarge | word cloud | last <n> days | " +
       "find <text> | fit | clear. Otherwise answer normally in two sentences.";
-    const r = await fetch(BRIDGE + "/ask", {
+    const r = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify({ text: sys + "\n\nUser: " + raw, speak: false })
     });
     const d = await r.json();
@@ -1379,6 +1489,10 @@ $("#botForm").onsubmit = (e) => {
   if (!v) return;
   $("#botIn").value = "";
   botSay(v, "u");
+  // Hand the keyboard back. Leaving focus in the box meant E, W and the rest
+  // typed into it instead of running, right after the moment you most want
+  // them: just after the assistant selected something.
+  $("#botIn").blur();
   botAsk(v);
 };
 
@@ -1387,11 +1501,19 @@ $("#botForm").onsubmit = (e) => {
     const r = await fetch(BRIDGE + "/health", { cache: "no-store" });
     bridgeUp = r.ok;
   } catch (_) { bridgeUp = false; }
+  if (!bridgeUp) {
+    try {
+      const r = await fetch("/api/agent/health", { credentials: "same-origin", cache: "no-store" });
+      proxyUp = r.ok && (await r.json()).ok === true;
+    } catch (_) { proxyUp = false; }
+  }
+  const live = bridgeUp || proxyUp;
   const st = $("#botSt");
-  st.textContent = bridgeUp ? "agent" : "local";
-  st.className = "st" + (bridgeUp ? " ok" : "");
-  st.title = bridgeUp ? "connected to the agent through the voice bridge"
-                      : "atlas commands only — the agent is not reachable from this origin";
+  st.textContent = live ? "agent" : "local";
+  st.className = "st" + (live ? " ok" : "");
+  st.title = bridgeUp ? "agent, direct to the local bridge"
+           : proxyUp ? "agent, proxied through dash to the Mac"
+                     : "atlas commands only — the Mac is not reachable";
 })();
 
 botSay("Ask me to bring things up: “show open-home”, “select lumen”, “word cloud”, " +
