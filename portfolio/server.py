@@ -2294,6 +2294,40 @@ def _atlas_payload():
     return body
 
 
+
+# -------------------------------------------------------------- library ----
+_LIB_SIDES = {'m': 'docs-mac', 'd': 'docs-drop'}
+_lib_cache = {'at': 0, 'body': b''}
+
+
+def _library_payload():
+    """Merge both machines' document indexes.
+
+    Cached for 60s. The payload is ~1200 entries; rebuilding it per request
+    would mean parsing two multi-megabyte JSON files on every page load."""
+    now = time.time()
+    if _lib_cache['body'] and now - _lib_cache['at'] < 60:
+        return _lib_cache['body']
+    items, cats, labels = [], [], {}
+    for side in ('docs-mac', 'docs-drop'):
+        try:
+            with open(os.path.join(ATLAS_DIR, side, 'index.json')) as f:
+                d = json.load(f)
+            items.extend(d.get('items', []))
+            cats = d.get('cats') or cats
+            labels.update(d.get('labels') or {})
+        except Exception:
+            pass
+    # Newest first by the commit that touched it, falling back to mtime for
+    # documents git has never seen.
+    items.sort(key=lambda d: -((d.get('commit') or {}).get('ts') or d.get('mtime', 0)))
+    body = json.dumps({'items': items, 'cats': cats, 'labels': labels,
+                       'built': int(now), 'count': len(items)},
+                      separators=(',', ':')).encode()
+    _lib_cache.update(at=now, body=body)
+    return body
+
+
 def _safe_next(raw):
     """Same-origin path only, or '/' -- never an open redirect."""
     v = (raw or "").strip()
@@ -2800,6 +2834,35 @@ class H(BaseHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({'error': str(e)}).encode())
+        elif p == '/library':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'library.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
+        elif p == '/api/library':
+            if not _authorised(self):
+                return _deny(self)
+            self._send(_library_payload(), 'application/json; charset=utf-8')
+        elif p == '/api/library/doc':
+            if not _authorised(self):
+                return _deny(self)
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1]
+                                       if '?' in self.path else '')
+            did = (qs.get('id') or [''])[0]
+            m = _ATLAS_ID.match(did)
+            if not m or m.group(1) not in _LIB_SIDES:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            fp = os.path.join(ATLAS_DIR, _LIB_SIDES[m.group(1)], 'd', did + '.txt')
+            try:
+                with open(fp, 'rb') as f:
+                    self._send(f.read(), 'text/plain; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
         elif p == '/atlas':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),

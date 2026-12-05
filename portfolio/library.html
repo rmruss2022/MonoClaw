@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Library · dash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#070a10;--ink:#e8eefc;--dim:#78849f;--faint:#4a5570;--line:rgba(255,255,255,.09);
+  --card:#0d121c;--card2:#111726}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,
+  BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{display:grid;grid-template-columns:238px 1fr 310px;min-height:100vh}
+a{color:inherit}
+
+/* ---- rail ---- */
+#rail{border-right:1px solid var(--line);padding:22px 16px 30px;position:sticky;top:0;
+  height:100vh;overflow-y:auto}
+#kicker{font-size:10px;letter-spacing:2.4px;color:#2fd4e8;font-weight:700;text-transform:uppercase}
+#brand{font-size:21px;font-weight:800;margin:3px 0 1px;letter-spacing:-.3px}
+#meta{font-size:11px;color:var(--faint);margin-bottom:14px}
+#nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+#nav a{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;
+  color:var(--faint);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
+#nav a:hover{color:#2fd4e8;border-color:#2fd4e8}
+.rh{font-size:10px;letter-spacing:1.6px;color:var(--faint);text-transform:uppercase;
+  font-weight:700;margin:18px 0 8px;display:flex;align-items:center}
+.rh button{margin-left:auto;background:none;border:1px solid var(--line);color:var(--faint);
+  font:inherit;font-size:9px;letter-spacing:.8px;padding:2px 7px;border-radius:5px;cursor:pointer}
+.pill{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;
+  font-size:12.5px;font-weight:600;border:1px solid transparent}
+.pill:hover{background:rgba(255,255,255,.05)}
+.pill.on{background:rgba(255,255,255,.07);border-color:var(--line)}
+.pill .sw{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
+.pill .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill .ct{font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.pill.mut{opacity:.4}
+
+/* ---- main ---- */
+#main{padding:26px 28px 60px;min-width:0}
+#head{display:flex;align-items:flex-end;gap:16px;margin-bottom:18px}
+h1{margin:0;font-size:27px;font-weight:800;letter-spacing:-.5px}
+#hsub{font-size:12px;color:var(--dim);margin-top:3px}
+#q{margin-left:auto;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  border-radius:9px;color:var(--ink);font:inherit;font-size:12.5px;padding:9px 12px;width:260px}
+#q:focus{outline:none;border-color:#2fd4e8}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(282px,1fr));gap:12px}
+.doc{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:14px 15px;
+  cursor:pointer;display:flex;flex-direction:column;gap:7px;transition:border-color .15s,background .15s}
+.doc:hover{background:var(--card2);border-color:rgba(255,255,255,.2)}
+.doc .top{display:flex;align-items:center;gap:7px}
+.doc .cat{font-size:9px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;
+  padding:3px 7px;border-radius:5px}
+.doc .proj{font-size:10.5px;color:var(--dim);font-weight:600}
+.doc .w{margin-left:auto;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+.doc h3{margin:0;font-size:14px;font-weight:700;line-height:1.3}
+.doc p{margin:0;font-size:11.5px;line-height:1.55;color:var(--dim);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.doc .cm{font-size:10.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:7px;
+  display:flex;gap:6px;align-items:baseline;margin-top:auto}
+.doc .cm b{color:#8fa0c0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .cm .sha{font-family:"JetBrains Mono",monospace;font-size:9.5px;color:#2fd4e8;flex:0 0 auto}
+#more{margin:22px auto 0;display:block;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  color:var(--dim);font:inherit;font-size:12px;font-weight:600;padding:10px 22px;border-radius:9px;cursor:pointer}
+#empty{color:var(--faint);font-size:13px;padding:40px 0;text-align:center}
+
+/* ---- commit feed ---- */
+#feed{border-left:1px solid var(--line);padding:22px 16px 40px;position:sticky;top:0;
+  height:100vh;overflow-y:auto}
+.cmt{padding:9px 9px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.cmt:hover{background:rgba(255,255,255,.05);border-color:var(--line)}
+.cmt.on{background:rgba(47,212,232,.09);border-color:rgba(47,212,232,.4)}
+.cmt .s{font-size:11.5px;font-weight:600;line-height:1.4}
+.cmt .m{font-size:10px;color:var(--faint);margin-top:3px;display:flex;gap:7px}
+.cmt .m .sha{font-family:"JetBrains Mono",monospace;color:#2fd4e8}
+
+/* ---- reader ---- */
+#reader{position:fixed;inset:0 0 0 auto;width:min(760px,96vw);background:#0a0e17;
+  border-left:1px solid var(--line);z-index:100;transform:translateX(102%);
+  transition:transform .28s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;
+  box-shadow:-30px 0 70px rgba(0,0,0,.6)}
+#reader.on{transform:none}
+#rtop{padding:20px 26px 14px;border-bottom:1px solid var(--line)}
+#rtop h2{margin:6px 0 4px;font-size:19px;font-weight:800;line-height:1.25}
+#rpath{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--faint);
+  word-break:break-all}
+#rcm{margin-top:10px;font-size:11px;color:var(--dim);background:rgba(255,255,255,.04);
+  border:1px solid var(--line);border-radius:7px;padding:8px 10px;line-height:1.5}
+#rcm .sha{font-family:"JetBrains Mono",monospace;color:#2fd4e8}
+#rbody{flex:1;overflow-y:auto;padding:22px 26px 60px;font-size:13.5px;line-height:1.72;
+  color:#c9d4e8}
+#rbody h1,#rbody h2,#rbody h3{color:#fff;line-height:1.3;margin:22px 0 8px}
+#rbody h1{font-size:19px}#rbody h2{font-size:16px}#rbody h3{font-size:14px}
+#rbody code{font-family:"JetBrains Mono",monospace;font-size:11.5px;
+  background:rgba(255,255,255,.07);padding:1.5px 5px;border-radius:4px}
+#rbody pre{background:#070a11;border:1px solid var(--line);border-radius:8px;padding:12px 14px;
+  overflow-x:auto;font-family:"JetBrains Mono",monospace;font-size:11.5px;line-height:1.6}
+#rbody pre code{background:none;padding:0}
+#rbody li{margin:3px 0}
+#rbody a{color:#2fd4e8}
+#rbody blockquote{border-left:2px solid #2fd4e8;margin:12px 0;padding:2px 0 2px 14px;color:var(--dim)}
+#rx{position:absolute;right:18px;top:16px;background:none;border:1px solid var(--line);
+  color:var(--dim);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:15px}
+#rx:hover{color:#fff}
+#veil{position:fixed;inset:0;background:rgba(3,5,9,.6);z-index:99;opacity:0;
+  pointer-events:none;transition:opacity .28s}
+#veil.on{opacity:1;pointer-events:auto}
+#err{padding:60px 28px;color:var(--dim)}
+@media(max-width:1250px){body{grid-template-columns:238px 1fr}#feed{display:none}}
+@media(max-width:900px){body{grid-template-columns:1fr}#rail{position:static;height:auto}}
+</style>
+</head>
+<body>
+<div id="rail">
+  <div id="kicker">dash · library</div>
+  <div id="brand">Knowledge</div>
+  <div id="meta">—</div>
+  <div id="nav"><a href="/">dash</a><a href="/atlas">atlas</a><a href="/city">city</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
+  <div class="rh">Kinds <button id="allcat">all</button></div>
+  <div id="cats"></div>
+  <div class="rh">Projects <button id="allproj">all</button></div>
+  <div id="projs"></div>
+</div>
+
+<div id="main">
+  <div id="head">
+    <div><h1 id="h1">Library</h1><div id="hsub">loading…</div></div>
+    <input id="q" placeholder="Search titles, summaries, paths…" autocomplete="off" spellcheck="false"/>
+  </div>
+  <div id="grid"></div>
+  <div id="empty" style="display:none">Nothing matches those filters.</div>
+  <button id="more" style="display:none">Show more</button>
+</div>
+
+<div id="feed">
+  <div class="rh">Recent commits <button id="allcm">clear</button></div>
+  <div id="cmts"></div>
+</div>
+
+<div id="veil"></div>
+<div id="reader">
+  <button id="rx">×</button>
+  <div id="rtop"><div id="rcat"></div><h2 id="rtitle"></h2><div id="rpath"></div><div id="rcm"></div></div>
+  <div id="rbody"></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const COLORS = {
+  strategy: "#ffd166", marketing: "#ff6b9d", architecture: "#7c8cff",
+  "research-market": "#48e39b", "research-tech": "#64d8cb",
+  "ideas-future": "#b388ff", "ideas-past": "#ff9e6b",
+  implementation: "#2fd4e8", notes: "#7d8aa8"
+};
+const S = { items: [], labels: {}, cats: [], offCat: new Set(["notes"]),
+            offProj: new Set(), q: "", commit: null, page: 0, PER: 60 };
+
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function ago(ts) {
+  if (!ts) return "";
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 3600) return Math.round(s / 60) + "m";
+  if (s < 86400) return Math.round(s / 3600) + "h";
+  if (s < 86400 * 30) return Math.round(s / 86400) + "d";
+  if (s < 86400 * 365) return Math.round(s / 2629800) + "mo";
+  return Math.round(s / 31557600) + "y";
+}
+
+/* A deliberately small Markdown subset. Pulling in a parser for a reading
+   pane that shows headings, lists, code and links is not a trade worth making;
+   everything is escaped first, so unknown syntax degrades to plain text. */
+function md(src) {
+  const lines = esc(src).split("\n");
+  let out = "", inPre = false, inUl = false, inOl = false;
+  const closeLists = () => {
+    if (inUl) { out += "</ul>"; inUl = false; }
+    if (inOl) { out += "</ol>"; inOl = false; }
+  };
+  const inline = (t) => t
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  for (const raw of lines) {
+    const t = raw.replace(/\s+$/, "");
+    if (/^\s*```/.test(t)) {
+      closeLists();
+      out += inPre ? "</code></pre>" : "<pre><code>";
+      inPre = !inPre; continue;
+    }
+    if (inPre) { out += t + "\n"; continue; }
+    let m;
+    if ((m = t.match(/^(#{1,6})\s+(.*)$/))) {
+      closeLists();
+      const n = Math.min(3, m[1].length);
+      out += "<h" + n + ">" + inline(m[2]) + "</h" + n + ">"; continue;
+    }
+    if (/^\s*([-*+])\s+/.test(t)) {
+      if (inOl) { out += "</ol>"; inOl = false; }
+      if (!inUl) { out += "<ul>"; inUl = true; }
+      out += "<li>" + inline(t.replace(/^\s*[-*+]\s+/, "")) + "</li>"; continue;
+    }
+    if (/^\s*\d+[.)]\s+/.test(t)) {
+      if (inUl) { out += "</ul>"; inUl = false; }
+      if (!inOl) { out += "<ol>"; inOl = true; }
+      out += "<li>" + inline(t.replace(/^\s*\d+[.)]\s+/, "")) + "</li>"; continue;
+    }
+    if (/^\s*&gt;\s?/.test(t)) {
+      closeLists();
+      out += "<blockquote>" + inline(t.replace(/^\s*&gt;\s?/, "")) + "</blockquote>"; continue;
+    }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(t)) { closeLists(); out += "<hr/>"; continue; }
+    if (!t.trim()) { closeLists(); continue; }
+    closeLists();
+    out += "<p>" + inline(t) + "</p>";
+  }
+  if (inPre) out += "</code></pre>";
+  closeLists();
+  return out;
+}
+
+function filtered() {
+  const q = S.q;
+  return S.items.filter((d) => {
+    if (S.offCat.has(d.cat) || S.offProj.has(d.project)) return false;
+    if (S.commit && (!d.commit || d.commit.sha !== S.commit)) return false;
+    if (q && d.hay.indexOf(q) < 0) return false;
+    return true;
+  });
+}
+
+function render() {
+  const list = filtered();
+  const show = list.slice(0, (S.page + 1) * S.PER);
+  const g = $("#grid");
+  g.innerHTML = show.map((d) => {
+    const c = COLORS[d.cat] || "#7d8aa8";
+    const cm = d.commit
+      ? '<div class="cm"><span class="sha">' + esc(d.commit.sha) + '</span><b>' +
+        esc(d.commit.subject) + "</b><span>" + ago(d.commit.ts) + "</span></div>"
+      : '<div class="cm"><span style="opacity:.6">uncommitted · edited ' + ago(d.mtime) + "</span></div>";
+    return '<article class="doc" data-id="' + d.id + '">' +
+      '<div class="top"><span class="cat" style="color:' + c + ';background:' + c +
+      '1f">' + esc(S.labels[d.cat] || d.cat) + '</span><span class="proj">' +
+      esc(d.project) + '</span><span class="w">' + (d.words > 999 ?
+        (d.words / 1000).toFixed(1) + "k" : d.words) + " w</span></div>" +
+      "<h3>" + esc(d.title) + "</h3>" +
+      (d.summary ? "<p>" + esc(d.summary) + "</p>" : "") + cm + "</article>";
+  }).join("");
+  $("#empty").style.display = list.length ? "none" : "block";
+  $("#more").style.display = show.length < list.length ? "block" : "none";
+  $("#more").textContent = "Show more (" + (list.length - show.length) + " left)";
+  $("#hsub").textContent = list.length + " of " + S.items.length + " documents" +
+    (S.offCat.size ? " · " + [...S.offCat].map((k) => S.labels[k] || k).join(", ") + " hidden" : "");
+  for (const el of g.querySelectorAll(".doc")) el.onclick = () => open(el.dataset.id);
+}
+
+function chip(host, entries, offSet, labelFn) {
+  host.innerHTML = entries.map(([k, n]) =>
+    '<div class="pill' + (offSet.has(k) ? " mut" : " on") + '" data-k="' + esc(k) + '">' +
+    '<span class="sw" style="background:' + (COLORS[k] || "#5a6party") + '"></span>' +
+    '<span class="nm">' + esc(labelFn(k)) + '</span><span class="ct">' + n + "</span></div>"
+  ).join("").replace(/#5a6party/g, "#56627d");
+  for (const el of host.querySelectorAll(".pill")) {
+    el.onclick = (e) => {
+      const k = el.dataset.k;
+      if (e.altKey) { entries.forEach(([x]) => offSet.add(x)); offSet.delete(k); }
+      else if (offSet.has(k)) offSet.delete(k); else offSet.add(k);
+      S.page = 0; draw();
+    };
+  }
+}
+
+function draw() {
+  const byCat = {}, byProj = {};
+  for (const d of S.items) {
+    byCat[d.cat] = (byCat[d.cat] || 0) + 1;
+    byProj[d.project] = (byProj[d.project] || 0) + 1;
+  }
+  chip($("#cats"), S.cats.filter((k) => byCat[k]).map((k) => [k, byCat[k]]),
+       S.offCat, (k) => S.labels[k] || k);
+  chip($("#projs"), Object.entries(byProj).sort((a, b) => b[1] - a[1]),
+       S.offProj, (k) => k);
+  render();
+}
+
+function drawFeed() {
+  // One entry per commit that touched a document, newest first. This is the
+  // join between "what I wrote" and "why I wrote it".
+  const seen = new Map();
+  for (const d of S.items) {
+    if (!d.commit) continue;
+    const e = seen.get(d.commit.sha);
+    if (e) e.n++;
+    else seen.set(d.commit.sha, { ...d.commit, n: 1 });
+  }
+  const list = [...seen.values()].sort((a, b) => b.ts - a.ts).slice(0, 70);
+  $("#cmts").innerHTML = list.map((c) =>
+    '<div class="cmt' + (S.commit === c.sha ? " on" : "") + '" data-s="' + esc(c.sha) + '">' +
+    '<div class="s">' + esc(c.subject) + "</div>" +
+    '<div class="m"><span class="sha">' + esc(c.sha) + "</span><span>" + ago(c.ts) +
+    " ago</span><span>" + c.n + " doc" + (c.n > 1 ? "s" : "") + "</span></div></div>").join("");
+  for (const el of $("#cmts").querySelectorAll(".cmt")) {
+    el.onclick = () => {
+      S.commit = S.commit === el.dataset.s ? null : el.dataset.s;
+      // A commit's docs may sit in a hidden kind; showing nothing would read
+      // as a bug rather than as a filter interaction.
+      if (S.commit) S.offCat.clear();
+      S.page = 0; draw(); drawFeed();
+    };
+  }
+}
+
+function open(id) {
+  const d = S.items.find((x) => x.id === id);
+  if (!d) return;
+  const c = COLORS[d.cat] || "#7d8aa8";
+  $("#rcat").innerHTML = '<span class="cat" style="font-size:9px;letter-spacing:.9px;' +
+    "text-transform:uppercase;font-weight:800;padding:3px 7px;border-radius:5px;color:" +
+    c + ";background:" + c + '1f">' + esc(S.labels[d.cat] || d.cat) +
+    '</span> <span style="font-size:11px;color:var(--dim);margin-left:6px">' +
+    esc(d.project) + "</span>";
+  $("#rtitle").textContent = d.title;
+  $("#rpath").textContent = d.path;
+  $("#rcm").innerHTML = d.commit
+    ? 'Last changed by <span class="sha">' + esc(d.commit.sha) + "</span> — “" +
+      esc(d.commit.subject) + "” · " + esc(d.commit.author) + " · " + ago(d.commit.ts) + " ago"
+    : "Not tracked by a recent commit · edited " + ago(d.mtime) + " ago";
+  $("#rbody").innerHTML = '<p style="color:var(--faint)">loading…</p>';
+  $("#reader").classList.add("on"); $("#veil").classList.add("on");
+  fetch("/api/library/doc?id=" + encodeURIComponent(id), { credentials: "same-origin" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+    .then((t) => { $("#rbody").innerHTML = md(t); $("#rbody").scrollTop = 0; })
+    .catch((e) => { $("#rbody").innerHTML = '<p style="color:#ff6b9d">could not read: ' +
+      esc(e.message) + "</p>"; });
+}
+function closeReader() {
+  $("#reader").classList.remove("on"); $("#veil").classList.remove("on");
+}
+$("#rx").onclick = closeReader;
+$("#veil").onclick = closeReader;
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeReader();
+  if (e.key === "/" && e.target.tagName !== "INPUT") { e.preventDefault(); $("#q").focus(); }
+});
+$("#q").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); S.page = 0; render(); };
+$("#more").onclick = () => { S.page++; render(); };
+$("#allcat").onclick = () => { S.offCat.clear(); S.page = 0; draw(); };
+$("#allproj").onclick = () => { S.offProj.clear(); S.page = 0; draw(); };
+$("#allcm").onclick = () => { S.commit = null; S.page = 0; draw(); drawFeed(); };
+
+fetch("/api/library", { credentials: "same-origin" })
+  .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then((d) => {
+    S.items = d.items || []; S.labels = d.labels || {}; S.cats = d.cats || [];
+    for (const it of S.items) {
+      it.hay = (it.title + " " + it.project + " " + it.path + " " + (it.summary || "") +
+                " " + (it.heads || []).join(" ") + " " +
+                (it.commit ? it.commit.subject : "")).toLowerCase();
+    }
+    const projs = new Set(S.items.map((i) => i.project));
+    $("#meta").textContent = S.items.length + " docs · " + projs.size + " projects";
+    $("#h1").textContent = "Library";
+    draw(); drawFeed();
+  })
+  .catch((e) => {
+    $("#main").innerHTML = '<div id="err">Library unavailable — ' + esc(e.message) +
+      ". If this says 401, <a href='/unlock?next=/library'>unlock this device</a>.</div>";
+  });
+</script>
+</body>
+</html>
