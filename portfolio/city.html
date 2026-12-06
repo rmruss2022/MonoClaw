@@ -1134,6 +1134,7 @@ function applySky(whenHour) {
 const PALETTE = [0x22d3ee, 0x34d399, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
 let towers = [], strikes = [], labels = [], ringLabels = [], arcs = [];
 let hours = 24, paused = false, clock = 0;
+let CITY_SHOWN = 0, CITY_TOTAL = 0;
 
 function clearCity() {
   for (const t of towers) root.remove(t.group);
@@ -1330,7 +1331,13 @@ function buildCity(data) {
   addNow();
   addRings(data.hours);
 
-  const projects = (data.projects || []).slice(0, 16);
+  // Sorted by last touched, so a cap drops the quietest projects -- which is
+  // the right thing to drop, but the header was still counting all of them
+  // and claiming "20 projects moving" over sixteen towers.
+  const TOWER_CAP = 22;
+  const all = data.projects || [];
+  const projects = all.slice(0, TOWER_CAP);
+  CITY_SHOWN = projects.length; CITY_TOTAL = all.length;
   if (!projects.length) return;
   const now = Date.now() / 1000;
   const maxF = Math.max(...projects.map(p => p.files), 1);
@@ -1454,7 +1461,7 @@ function buildCity(data) {
 
     const el = document.createElement("div");
     el.className = "label";
-    el.innerHTML = '<span class="nm">' + p.name + "</span><small>" + p.commits +
+    el.innerHTML = '<span class="nm">' + escHtml(p.label || p.name) + "</span><small>" + p.commits +
       " commits · " + fmtAgo(ageH * 3600) + " · " + arch.name + "</small>" +
       '<span class="lead"></span>';
     el.style.color = "#" + color.getHexString();
@@ -1566,7 +1573,7 @@ function drawRank(data) {
     const col = "#" + new THREE.Color(PALETTE[i % PALETTE.length]).getHexString();
     return '<div class="rrow"><span class="rnum">' + (i + 1) + '</span>'
       + '<span class="rdot" style="background:' + col + '"></span>'
-      + '<span class="rname">' + p.name
+      + '<span class="rname">' + escHtml(p.label || p.name)
       + '<span class="rbar" style="background:' + col + ';width:'
       + Math.round((p.commits / maxC) * 100) + '%"></span></span>'
       + '<span class="rwhen">' + fmtAgo(now - p.last) + '</span></div>';
@@ -1605,7 +1612,8 @@ async function load() {
     document.getElementById("err").style.display = "none";
     document.getElementById("title").textContent = (d.projects || []).length + " projects moving";
     document.getElementById("sub").textContent =
-      "closest = most recent · last " + d.hours + "h · " + new Date().toLocaleTimeString();
+      "closest = most recent · last " + d.hours + "h · " + new Date().toLocaleTimeString() +
+      (CITY_TOTAL > CITY_SHOWN ? " · showing the " + CITY_SHOWN + " most recently touched" : "");
     document.getElementById("bigcount").textContent = d.total_commits;
     document.getElementById("bigsub").textContent = d.total_commits === 1 ? "commit" : "commits";
     clock = 0;
@@ -2127,13 +2135,18 @@ function restoreDrill(keep) {
             color: t ? "#" + t.color.getHexString() : keep.color };
   withdrawCity();
   document.getElementById("drillBar").classList.add("on");
-  document.getElementById("drillName").textContent = p.name || DRILL.project;
+  document.getElementById("drillName").textContent = p.label || p.name || DRILL.project;
   document.getElementById("drillName").style.color = DRILL.color;
   buildDrillTowers();
   // The project may have fallen out of the new window entirely; say so rather
   // than silently showing work that the range no longer claims to include.
   if (!t) flash(keep.project + " has no commits in this window — showing its " +
                 "features from the last 30 days");
+}
+
+function drillLabel() {
+  const p = DRILL && FEAT.projects[DRILL.project];
+  return (p && (p.label || p.name)) || (DRILL && DRILL.project) || "";
 }
 
 function setDrillMode(mode) {
@@ -2161,7 +2174,7 @@ function drillInto(t) {
   withdrawCity();
 
   document.getElementById("drillBar").classList.add("on");
-  document.getElementById("drillName").textContent = p.name || DRILL.project;
+  document.getElementById("drillName").textContent = p.label || p.name || DRILL.project;
   document.getElementById("drillName").style.color = DRILL.color;
   buildDrillTowers();
 }
@@ -2238,7 +2251,7 @@ function openCategory(c) {
   document.getElementById("featName").textContent = c.label;
   document.getElementById("featName").style.color = "#" + c.color.getHexString();
   document.getElementById("featMeta").textContent =
-    (DRILL ? DRILL.project + " · " : "") + c.feats.length +
+    (DRILL ? drillLabel() + " · " : "") + c.feats.length +
     (c.feats.length === 1 ? " feature" : " features") +
     (c.meta ? " · " + c.meta : "");
   // In topic mode the chips show the kind of work inside the topic, which is

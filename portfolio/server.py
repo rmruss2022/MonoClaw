@@ -2865,7 +2865,7 @@ def _split_features(subject):
 # signature tracks the *input*; without this the cache happily serves an answer
 # built by code that no longer exists -- which it did the moment topics were
 # added, because no commit had changed so nothing looked stale.
-FEATURES_VER = 3
+FEATURES_VER = 4
 
 
 def _repo_signature():
@@ -2923,6 +2923,7 @@ def _build_features(hours=720):
             p['cats'][f['cat']] = p['cats'].get(f['cat'], 0) + 1
         p['total'] = len(p['features'])
         p['last'] = p['features'][0]['when'] if p['features'] else 0
+        p['label'] = project_names().get(p['name'], p['name'])
     # Topics index into p['features'], so they have to be derived after the
     # dedupe and the cap or every index in them would point at the wrong line.
     if _build_topics:
@@ -3183,6 +3184,42 @@ RECENT_ROOTS = ["/root"]
 RECENT_SKIP = {"node_modules", ".venv", "venv", "dist", "build"}
 
 
+PROJECT_NAMES_PATH = '/root/atlas/project-names.json'
+# The city reads a project off the first path segment of each commit, so the
+# name on a tower is a *directory* name -- the name the work had on the day
+# the folder was created. `portfolio/` is this dashboard and `lumen/` has been
+# Realized since the rebrand, so two of the busiest towers were labelled with
+# names nobody uses out loud. Renaming the directories would rewrite the
+# attribution of every past commit, so the display name is a layer instead.
+# Kept in a file so a rebrand needs an edit, not a deploy.
+PROJECT_NAMES_DEFAULT = {
+    'portfolio': 'dash',
+    'lumen': 'Realized',
+    'open-home': 'OpenHome',
+}
+_pn_cache = {'mtime': -1, 'map': None}
+
+
+def project_names():
+    try:
+        st = os.stat(PROJECT_NAMES_PATH)
+    except OSError:
+        if _pn_cache['map'] is None:
+            _pn_cache['map'] = dict(PROJECT_NAMES_DEFAULT)
+        return _pn_cache['map']
+    if _pn_cache['mtime'] != st.st_mtime or _pn_cache['map'] is None:
+        merged = dict(PROJECT_NAMES_DEFAULT)
+        try:
+            with open(PROJECT_NAMES_PATH) as f:
+                disk = json.load(f)
+            if isinstance(disk, dict):
+                merged.update((str(k), str(v)) for k, v in disk.items() if v)
+        except Exception as e:
+            print('[projects] bad name map, using defaults:', e, flush=True)
+        _pn_cache.update(mtime=st.st_mtime, map=merged)
+    return _pn_cache['map']
+
+
 def _recent_repos(max_depth=3):
     found = []
     for root in RECENT_ROOTS:
@@ -3247,6 +3284,12 @@ def recent_work(hours=12, limit=80):
                 p["files"] += len(paths)
                 p["last"] = max(p["last"], when)
     commits.sort(key=lambda c: c["when"], reverse=True)
+    # `name` stays the directory -- it is the join key for features, imagery
+    # and documents, and changing it here would silently break all three.
+    # `label` is the only thing a reader should ever see.
+    _names = project_names()
+    for _p in projects.values():
+        _p["label"] = _names.get(_p["name"], _p["name"])
     return {"hours": int(hours), "generated": int(time.time()),
             "projects": sorted(projects.values(), key=lambda p: p["last"], reverse=True),
             "commits": commits[:limit], "total_commits": len(commits)}
