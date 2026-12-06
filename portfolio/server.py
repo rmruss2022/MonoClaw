@@ -2041,43 +2041,118 @@ def _pub_shell(title, inner):
             "</div></body></html>").encode("utf-8")
 
 
+def _pub_due_badge(due):
+    if not due:
+        return ""
+    try:
+        import datetime as _dt
+        t = _dt.date.fromisoformat(due[:10])
+        days = (t - _dt.date.today()).days
+        lab = (str(abs(days)) + "d over" if days < 0 else "today" if days == 0
+               else "tmrw" if days == 1 else "in " + str(days) + "d" if days < 7
+               else t.strftime("%b %-d"))
+        cls = "over" if days < 0 else "soon" if days <= 2 else ""
+    except Exception:
+        lab, cls = due, ""
+    color = ("#b4233a" if cls == "over" else "#b45309" if cls == "soon" else "#656f7d")
+    bg = ("#fef2f4" if cls == "over" else "#fef3c7" if cls == "soon" else "#f3f2ee")
+    return ("<span class=bk style='color:" + color + ";background:" + bg + "'>" + _html.escape(lab) + "</span>")
+
+
 def _pub_item_row(it):
     done = "done" if it.get("done") else ""
+    pr = it.get("priority") or "normal"
+    flag = ""
+    if pr == "high":
+        flag = "<span style='color:#ef4444;flex:0 0 auto'>⚑</span>"
+    elif pr == "low":
+        flag = "<span style='color:#60a5fa;flex:0 0 auto'>⚐</span>"
     return ("<div class='item " + done + "'><span class=dot></span><span>"
-            + _html.escape(it.get("text", "")) + "</span><span class=bk>"
-            + _html.escape(it.get("bucket", "")) + "</span></div>")
+            + _html.escape(it.get("text", "")) + "</span>" + flag
+            + _pub_due_badge(it.get("due"))
+            + "<span class=bk>" + _html.escape(it.get("bucket", "")) + "</span></div>")
+
+
+def _match_person(name, people):
+    """Fuzzy-match an account name/person to a people tag: exact, case-insensitive,
+    or first-token (so 'Dan test' matches the 'Dan' tag)."""
+    if not name:
+        return None
+    n = name.strip().lower()
+    toks = n.split()
+    first = toks[0] if toks else n
+    for p in people:
+        pl = (p or "").strip().lower()
+        if pl == n or pl == first or (pl.split()[0:1] == [first]):
+            return p
+    return None
+
+
+def _person_items(name):
+    """(display_tag, items) for all shared items involving this person."""
+    st = shared_state()
+    all_people = set()
+    for i in st.get("items", []):
+        for p in (i.get("people") or []):
+            all_people.add(p)
+    tag = _match_person(name, all_people) or name
+    items = [i for i in st.get("items", [])
+             if _match_person(name, i.get("people") or [])]
+    return tag, items
+
+
+# Perspective framing from the VIEWER's POV. Items are authored by Matthew:
+# "Owe them" = Matthew owes the viewer; "Waiting on them" = the viewer's own task.
+_VIEW_SECTIONS = [
+    ("Your tasks", ["Waiting on them"]),
+    ("You're owed", ["Owe them"]),
+    ("To discuss", ["Next time we talk"]),
+]
+
+
+def _person_view_inner(disp, items, viewer=True):
+    open_items = [i for i in items if not i.get("done")]
+    by_sec, other = {}, []
+    for i in open_items:
+        for label, buckets in _VIEW_SECTIONS:
+            if i.get("bucket") in buckets:
+                by_sec.setdefault(label, []).append(i)
+                break
+        else:
+            other.append(i)
+    projects = sorted({(i.get("project") or "untagged") for i in open_items})
+    sub = ("Here's what you and Matthew are tracking together." if viewer
+           else "What you and Matthew are tracking together.")
+    inner = ("<div class=kick>Dash · shared</div><h1>" + _html.escape(disp) + "</h1>"
+             "<div class=sub>" + sub + "</div>"
+             "<div><span class=stat><b>" + str(len(open_items)) + "</b> open</span>"
+             "<span class=stat><b>" + str(len(projects)) + "</b> projects</span></div>")
+    shown = False
+    for label, _b in _VIEW_SECTIONS:
+        its = by_sec.get(label) or []
+        if not its:
+            continue
+        shown = True
+        inner += ("<div class=card><div class=ptop><span class=pname>" + _html.escape(label) + "</span>"
+                  "<span class=pct>" + str(len(its)) + "</span></div>"
+                  + "".join(_pub_item_row(x) for x in its) + "</div>")
+    if other:
+        shown = True
+        inner += ("<div class=card><div class=ptop><span class=pname>Other</span>"
+                  "<span class=pct>" + str(len(other)) + "</span></div>"
+                  + "".join(_pub_item_row(x) for x in other) + "</div>")
+    if not shown:
+        inner += "<div class=empty>Nothing open right now — you're all caught up.</div>"
+    return inner
 
 
 def _person_page(name):
-    st = shared_state()
-    items = [i for i in st.get("items", []) if name.lower() in [p.lower() for p in (i.get("people") or [])]]
-    # canonical display name from data
-    disp = name
-    for i in items:
-        for p in (i.get("people") or []):
-            if p.lower() == name.lower():
-                disp = p; break
-    byproj = {}
-    for i in items:
-        byproj.setdefault(i.get("project") or "untagged", []).append(i)
-    open_n = sum(1 for i in items if not i.get("done"))
-    inner = ("<div class=kick>Dash · shared</div><h1>" + _html.escape(disp) + "</h1>"
-             "<div class=sub>What you and Matthew are tracking together.</div>"
-             "<div><span class=stat><b>" + str(open_n) + "</b> open</span>"
-             "<span class=stat><b>" + str(len(byproj)) + "</b> projects</span></div>")
-    if byproj:
-        for proj, its in sorted(byproj.items(), key=lambda kv: -len(kv[1])):
-            op = sum(1 for x in its if not x.get("done"))
-            inner += ("<div class=card><div class=ptop><a class=pname href='/proj/" + urllib.parse.quote(proj)
-                      + "' style='color:inherit;text-decoration:none'>" + _html.escape(proj) + "</a>"
-                      "<span class=pct>" + str(op) + " open</span></div>"
-                      + "".join(_pub_item_row(x) for x in its) + "</div>")
-    else:
-        inner += "<div class=empty>Nothing shared yet.</div>"
+    tag, items = _person_items(name)
+    inner = _person_view_inner(tag, items, viewer=False)
     inner += ("<div class=cta><h3>Make this yours</h3>"
               "<p>Create a free Dash account to track your own todos, organize them by project, and share progress back.</p>"
               "<a href='/signup'>Create your Dash account</a></div>")
-    return _pub_shell(disp + " · Dash", inner)
+    return _pub_shell(tag + " · Dash", inner)
 
 
 def _project_page(proj):
@@ -3680,13 +3755,13 @@ class H(BaseHTTPRequestHandler):
             acct = _current_account(self)
             if not acct:
                 self.send_response(303); self.send_header('Location', '/login'); self.end_headers(); return
-            inner = ("<div class=kick>Dash · account</div><h1>" + _html.escape(acct.get('name') or acct.get('email')) + "</h1>"
-                     "<div class=sub>" + _html.escape(acct.get('email')) + "</div>"
-                     "<div class=cta><h3>You're signed in</h3><p>Self-serve todo + project management is coming next. "
-                     "For now your shared items live on your public page.</p>"
-                     "<a href='/p/" + urllib.parse.quote(acct.get('name') or '') + "'>View my page</a></div>"
-                     "<div class=alt><a href='/api/account/logout' style='color:var(--muted)'>Sign out</a></div>")
-            self._send(_pub_shell('Account · Dash', inner), 'text/html; charset=utf-8')
+            who = acct.get('person') or acct.get('name') or acct.get('email')
+            tag, items = _person_items(who)
+            inner = _person_view_inner(acct.get('name') or tag, items, viewer=True)
+            inner += ("<div class=alt style='margin-top:26px'>Signed in as "
+                      + _html.escape(acct.get('email')) + " · "
+                      "<a href='/api/account/logout' style='color:var(--muted)'>Sign out</a></div>")
+            self._send(_pub_shell('Your Dash', inner), 'text/html; charset=utf-8')
         elif p == '/api/account/logout':
             self.send_response(303); self.send_header('Location', '/login')
             self.send_header('Set-Cookie', 'dash_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax')
@@ -4003,8 +4078,17 @@ class H(BaseHTTPRequestHandler):
                 return self._send(json.dumps({'redirect': '/account-exists?e=' + urllib.parse.quote(email)}),
                                   'application/json; charset=utf-8')
             salt = os.urandom(16).hex()
+            try:
+                _ppl = set()
+                for _it in (shared_state().get('items') or []):
+                    for _p in (_it.get('people') or []):
+                        _ppl.add(_p)
+                _person = _match_person(name, _ppl)
+            except Exception:
+                _person = None
             accts[email] = {'name': name, 'email': email, 'salt': salt,
                             'pwhash': _pw_hash(pw, salt),
+                            'person': _person,
                             'created': int(_time.time())}
             _accts_save(accts)
             self.send_response(200)
