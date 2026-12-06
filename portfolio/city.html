@@ -56,7 +56,9 @@
      and a dark pill so it stays legible against lit facades. */
   .label{position:fixed;transform:translate(-50%,-100%);pointer-events:none;z-index:4;
     white-space:nowrap;transition:opacity .3s;text-align:center}
-  .label .nm{display:inline-block;font-size:13.5px;font-weight:800;letter-spacing:-.2px;
+  /* Size is rank. The biggest thing on screen should be the biggest thing in
+     the data, and reading that off should not require reading any numbers. */
+  .label .nm{display:inline-block;font-size:var(--nm,13.5px);font-weight:800;letter-spacing:-.2px;
     padding:3px 10px;border-radius:7px;background:rgba(4,8,14,.62);
     border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(4px);
     text-shadow:0 0 14px currentColor,0 2px 10px #000}
@@ -171,7 +173,7 @@
     padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .25s ease;
     pointer-events:none;backdrop-filter:blur(8px)}
   #drillFlash.on{opacity:1}
-  .label.cat .nm{font-size:15px}
+  .label.cat .nm{font-size:var(--nm,15px)}
   .label.cat small{font-size:10px}
   .label.cat .feat{opacity:.85;font-size:11.5px}
   .label.cat .terms{display:block;margin-top:3px;font-size:9px;letter-spacing:.8px;
@@ -1463,6 +1465,15 @@ function buildCity(data) {
                   top: y, pulse: 0, wave: 0, ageH });
   });
 
+  // Title size carries rank. Square-rooted share rather than raw share: with
+  // one dominant project a linear scale collapses everything else into the
+  // same illegible minimum, and the ordering is what matters, not the ratio.
+  const maxC = Math.max(1, ...towers.map((t) => t.data.commits || 0));
+  for (const t of towers) {
+    const s = Math.max(0, Math.min(1, (t.data.commits || 0) / maxC));
+    if (t.el) t.el.style.setProperty("--nm", (12 + 15 * Math.pow(s, 0.55)).toFixed(1) + "px");
+  }
+
   addArcs(data);
   fitCamera();
   feedSet(data.commits);
@@ -1582,6 +1593,11 @@ function scheduleStrikes(data) {
 }
 
 async function load() {
+  // A reload tears the whole scene down, DRILL's towers included. Remember
+  // where we were so the drill can be put back instead of leaving a dead
+  // DRILL pointing at groups that are no longer in the scene.
+  const keep = DRILL ? { project: DRILL.project, mode: DRILL.mode, color: DRILL.color } : null;
+  if (DRILL) { clearDrillTowers(); DRILL = null; }
   try {
     const r = await fetch("/api/recent?hours=" + hours, { cache: "no-store" });
     if (r.status === 401) throw new Error("locked");
@@ -1596,7 +1612,9 @@ async function load() {
     buildCity(d);
     drawRank(d);
     scheduleStrikes(d);
+    if (keep) restoreDrill(keep);
   } catch (e) {
+    if (keep) document.body.classList.remove("drilled");
     const box = document.getElementById("err");
     box.style.display = "flex";
     box.innerHTML = e && e.message === "locked"
@@ -1959,6 +1977,7 @@ function categoryTower(key, label, colHex, feats, i, n, opt) {
       ? '<span class="terms">' + escHtml(opt.terms.slice(0, 3).join(" · ")) + "</span>" : "");
   el.style.color = colHex;
   el.style.display = "";
+  if (opt.nm) el.style.setProperty("--nm", opt.nm.toFixed(1) + "px");
   document.body.appendChild(el);
   labels.push(el);
 
@@ -2016,6 +2035,25 @@ function drillItems(p) {
   })).filter((it) => it.feats.length);
 }
 
+/* Withdraw the city: kept in the scene but hidden, so coming back is a
+   reversal rather than a rebuild. Extracted because the range buttons rebuild
+   `towers` from scratch underneath an open drill -- the old code withdrew the
+   towers that existed at drill time and the replacements arrived visible,
+   which is why switching 3d -> 7d while drilled filled the view with
+   unlabelled buildings from other projects. (Unlabelled because the label
+   loop only positions DRILL.cats while drilled and hides everything else.) */
+function withdrawCity() {
+  for (const o of towers) {
+    o.group.visible = false;
+    if (o.el) o.el.style.display = "none";
+  }
+  for (const el of labels) if (!DRILL || !DRILL.cats.some((c) => c.el === el))
+    el.style.display = "none";
+  for (const a of arcs) a.visible = false;
+  for (const pr of pulseRings) pr.mesh.visible = false;
+  document.getElementById("feed").style.display = "none";
+}
+
 function clearDrillTowers() {
   for (const c of DRILL.cats) {
     root.remove(c.group);
@@ -2025,18 +2063,26 @@ function clearDrillTowers() {
 }
 
 function buildDrillTowers() {
+  if (!DRILL) return;
   const p = FEAT.projects[DRILL.project];
   if (!p) return;
   clearDrillTowers();
+  withdrawCity();
   const items = drillItems(p);
   const n = items.length;
   if (!n) {
     flash("no " + (DRILL.mode === "topics" ? "topics" : "categories") + " for this project");
     return;
   }
+  // Same rule as the project view: the leading topic gets the biggest name.
+  // In category mode there is no importance score, so share of features is
+  // the honest stand-in.
+  const maxF = Math.max(1, ...items.map((it) => it.feats.length));
   items.forEach((it, rank) => {
+    const s = it.weight != null ? it.weight : it.feats.length / maxF;
     DRILL.cats.push(categoryTower(it.key, it.label, it.color, it.feats,
-      ringSlot(rank, n), n, { weight: it.weight, meta: it.meta, terms: it.terms }));
+      ringSlot(rank, n), n, { weight: it.weight, meta: it.meta, terms: it.terms,
+                              nm: 12.5 + 13.5 * Math.pow(Math.max(0, Math.min(1, s)), 0.5) }));
   });
   clock = 0;                                  // replay the build-up animation
 
@@ -2065,6 +2111,31 @@ function buildDrillTowers() {
   fitDrill();
 }
 
+/* Re-enter a drill after the city was rebuilt under it. The features come
+   from /api/features on a fixed window, so the contents do not depend on the
+   range -- only the tower objects had to be recreated. */
+function restoreDrill(keep) {
+  const p = FEAT.projects[keep.project];
+  if (!p || !p.features || !p.features.length) {
+    document.body.classList.remove("drilled");
+    document.getElementById("drillBar").classList.remove("on");
+    return;
+  }
+  const t = towers.find((o) => o.data && o.data.name === keep.project);
+  document.body.classList.add("drilled");
+  DRILL = { project: keep.project, cats: [], mode: keep.mode,
+            color: t ? "#" + t.color.getHexString() : keep.color };
+  withdrawCity();
+  document.getElementById("drillBar").classList.add("on");
+  document.getElementById("drillName").textContent = p.name || DRILL.project;
+  document.getElementById("drillName").style.color = DRILL.color;
+  buildDrillTowers();
+  // The project may have fallen out of the new window entirely; say so rather
+  // than silently showing work that the range no longer claims to include.
+  if (!t) flash(keep.project + " has no commits in this window — showing its " +
+                "features from the last 30 days");
+}
+
 function setDrillMode(mode) {
   if (!DRILL || DRILL.mode === mode) return;
   DRILL.mode = mode;
@@ -2087,16 +2158,7 @@ function drillInto(t) {
   if (mode === "topics" && !(p.topics && p.topics.length)) mode = "cats";
   DRILL = { project: t.data.name, color: "#" + t.color.getHexString(), cats: [], mode };
 
-  // Withdraw the city. Kept in the scene but pushed down and dimmed, so
-  // coming back is a reversal rather than a rebuild.
-  for (const o of towers) {
-    o.group.visible = false;
-    if (o.el) o.el.style.display = "none";
-  }
-  towers.forEach((o, i) => { if (labels[i]) labels[i].style.display = "none"; });
-  for (const a of arcs) a.visible = false;
-  for (const pr of pulseRings) pr.mesh.visible = false;
-  document.getElementById("feed").style.display = "none";
+  withdrawCity();
 
   document.getElementById("drillBar").classList.add("on");
   document.getElementById("drillName").textContent = p.name || DRILL.project;
