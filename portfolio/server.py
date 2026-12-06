@@ -1990,28 +1990,9 @@ _PUB_CSS = """
 --shadow-h:0 2px 8px rgba(20,23,30,.06),0 22px 50px rgba(20,23,30,.13)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--ink);font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
--webkit-font-smoothing:antialiased;background:
-radial-gradient(1100px 600px at 85% -15%,rgba(99,102,241,.14) 0,rgba(99,102,241,0) 55%),
-radial-gradient(900px 520px at 0% -5%,rgba(6,182,212,.12) 0,rgba(6,182,212,0) 50%),
-radial-gradient(800px 500px at 50% 110%,rgba(236,72,153,.08) 0,rgba(236,72,153,0) 55%),
-var(--bg);min-height:100vh}
-body:before{content:'';position:fixed;top:0;left:0;right:0;height:4px;z-index:50;
-background:linear-gradient(90deg,#6366f1,#06b6d4 45%,#10b981 75%,#ec4899)}
-/* header */
-.phead{display:flex;align-items:center;gap:11px;margin-bottom:30px}
-.phead .logo{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;
-background:linear-gradient(135deg,#6366f1,#06b6d4 55%,#10b981);box-shadow:0 8px 20px -8px rgba(79,70,229,.6);flex:0 0 auto}
-.phead .logo svg{width:22px;height:22px}
-.phead .wm{font-family:'Fraunces',Georgia,serif;font-size:23px;font-weight:600;letter-spacing:-.3px;
-background:linear-gradient(120deg,#4f46e5,#06b6d4 60%,#10b981);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.phead .wm small{display:block;font-family:'Inter';font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);-webkit-text-fill-color:var(--muted);margin-top:-1px}
-.phead .hact{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none}
-.wrap{max-width:640px;margin:0 auto;padding:30px 20px 90px}
-h1{position:relative}
-h1:after{content:'';position:absolute;left:-14px;top:-10px;width:120px;height:120px;z-index:-1;
-background:radial-gradient(circle,rgba(99,102,241,.18) 0,rgba(99,102,241,0) 70%);pointer-events:none}
-.card{transition:transform .14s,box-shadow .14s}
-.card:hover{transform:translateY(-2px);box-shadow:var(--shadow-h)}
+-webkit-font-smoothing:antialiased;background:radial-gradient(900px 500px at 80% -10%,#fff 0,rgba(255,255,255,0) 60%),
+radial-gradient(700px 400px at 0% 0%,#efeef8 0,rgba(239,238,248,0) 55%),var(--bg);min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:40px 20px 90px}
 .kick{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
 h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:38px;line-height:1.05;letter-spacing:-.5px;margin:6px 0 4px}
 .sub{color:var(--muted);font-size:16px;margin-bottom:24px;line-height:1.5}
@@ -2038,7 +2019,7 @@ box-shadow:0 1px 2px rgba(20,23,30,.04),0 18px 44px -16px rgba(2,132,199,.4)}
 .fld label{font-size:12px;color:var(--muted);display:block;margin:0 0 6px;font-weight:600}
 .fld input{width:100%;background:#faf9fc;border:1px solid var(--line);border-radius:13px;color:var(--ink);font-size:15px;padding:13px 15px;margin-bottom:16px;outline:none;transition:border-color .15s,box-shadow .15s;font-family:inherit}
 .fld input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.btn-primary{width:100%;background:linear-gradient(135deg,#6366f1,#06b6d4 55%,#10b981);color:#fff;font-weight:700;font-size:15px;border:0;border-radius:13px;padding:14px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(79,70,229,.6)}
+.btn-primary{width:100%;background:var(--accent);color:#fff;font-weight:700;font-size:15px;border:0;border-radius:13px;padding:14px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(79,70,229,.6)}
 .alt{margin-top:18px;font-size:14px;color:var(--muted)}.alt a{color:var(--accent);font-weight:600;text-decoration:none}
 .err{background:#fef2f4;border:1px solid #fbd0d9;border-radius:13px;padding:12px 14px;font-size:13.5px;color:#b4233a;margin-bottom:16px}
 .empty{color:var(--muted);font-size:14px;padding:26px 0}
@@ -2055,128 +2036,48 @@ def _pub_shell(title, inner):
             "<link rel=preconnect href=https://fonts.gstatic.com crossorigin>"
             "<link href='https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..500&family=Inter:wght@400;500;600;700;800&display=swap' rel=stylesheet>"
             "<title>" + _html.escape(title) + "</title><style>" + _PUB_CSS + "</style></head><body><div class=wrap>"
-            "<div class=phead><a href='/' class=logo title='Dash' style='text-decoration:none'>"
-            "<svg viewBox='0 0 24 24' fill='none'><path d='M4 12a8 8 0 1 1 8 8' stroke='#fff' stroke-width='2.4' stroke-linecap='round'/>"
-            "<path d='M9 12.5l2.2 2.2L15.5 10' stroke='#fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg></a>"
-            "<div class=wm>Dash<small>shared todos</small></div>"
-            "<a class=hact href='/account'>Sign in</a></div>"
             + inner +
             "<footer>Dash · shared todos by project &amp; person</footer>"
             "</div></body></html>").encode("utf-8")
 
 
-def _pub_due_badge(due):
-    if not due:
-        return ""
-    try:
-        import datetime as _dt
-        t = _dt.date.fromisoformat(due[:10])
-        days = (t - _dt.date.today()).days
-        lab = (str(abs(days)) + "d over" if days < 0 else "today" if days == 0
-               else "tmrw" if days == 1 else "in " + str(days) + "d" if days < 7
-               else t.strftime("%b %-d"))
-        cls = "over" if days < 0 else "soon" if days <= 2 else ""
-    except Exception:
-        lab, cls = due, ""
-    color = ("#b4233a" if cls == "over" else "#b45309" if cls == "soon" else "#656f7d")
-    bg = ("#fef2f4" if cls == "over" else "#fef3c7" if cls == "soon" else "#f3f2ee")
-    return ("<span class=bk style='color:" + color + ";background:" + bg + "'>" + _html.escape(lab) + "</span>")
-
-
 def _pub_item_row(it):
     done = "done" if it.get("done") else ""
-    pr = it.get("priority") or "normal"
-    flag = ""
-    if pr == "high":
-        flag = "<span style='color:#ef4444;flex:0 0 auto'>⚑</span>"
-    elif pr == "low":
-        flag = "<span style='color:#60a5fa;flex:0 0 auto'>⚐</span>"
     return ("<div class='item " + done + "'><span class=dot></span><span>"
-            + _html.escape(it.get("text", "")) + "</span>" + flag
-            + _pub_due_badge(it.get("due"))
-            + "<span class=bk>" + _html.escape(it.get("bucket", "")) + "</span></div>")
-
-
-def _match_person(name, people):
-    """Fuzzy-match an account name/person to a people tag: exact, case-insensitive,
-    or first-token (so 'Dan test' matches the 'Dan' tag)."""
-    if not name:
-        return None
-    n = name.strip().lower()
-    toks = n.split()
-    first = toks[0] if toks else n
-    for p in people:
-        pl = (p or "").strip().lower()
-        if pl == n or pl == first or (pl.split()[0:1] == [first]):
-            return p
-    return None
-
-
-def _person_items(name):
-    """(display_tag, items) for all shared items involving this person."""
-    st = shared_state()
-    all_people = set()
-    for i in st.get("items", []):
-        for p in (i.get("people") or []):
-            all_people.add(p)
-    tag = _match_person(name, all_people) or name
-    items = [i for i in st.get("items", [])
-             if _match_person(name, i.get("people") or [])]
-    return tag, items
-
-
-# Perspective framing from the VIEWER's POV. Items are authored by Matthew:
-# "Owe them" = Matthew owes the viewer; "Waiting on them" = the viewer's own task.
-_VIEW_SECTIONS = [
-    ("Your tasks", ["Waiting on them"]),
-    ("You're owed", ["Owe them"]),
-    ("To discuss", ["Next time we talk"]),
-]
-
-
-def _person_view_inner(disp, items, viewer=True):
-    open_items = [i for i in items if not i.get("done")]
-    by_sec, other = {}, []
-    for i in open_items:
-        for label, buckets in _VIEW_SECTIONS:
-            if i.get("bucket") in buckets:
-                by_sec.setdefault(label, []).append(i)
-                break
-        else:
-            other.append(i)
-    projects = sorted({(i.get("project") or "untagged") for i in open_items})
-    sub = ("Here's what you and Matthew are tracking together." if viewer
-           else "What you and Matthew are tracking together.")
-    inner = ("<div class=kick>Dash · shared</div><h1>" + _html.escape(disp) + "</h1>"
-             "<div class=sub>" + sub + "</div>"
-             "<div><span class=stat><b>" + str(len(open_items)) + "</b> open</span>"
-             "<span class=stat><b>" + str(len(projects)) + "</b> projects</span></div>")
-    shown = False
-    for label, _b in _VIEW_SECTIONS:
-        its = by_sec.get(label) or []
-        if not its:
-            continue
-        shown = True
-        inner += ("<div class=card><div class=ptop><span class=pname>" + _html.escape(label) + "</span>"
-                  "<span class=pct>" + str(len(its)) + "</span></div>"
-                  + "".join(_pub_item_row(x) for x in its) + "</div>")
-    if other:
-        shown = True
-        inner += ("<div class=card><div class=ptop><span class=pname>Other</span>"
-                  "<span class=pct>" + str(len(other)) + "</span></div>"
-                  + "".join(_pub_item_row(x) for x in other) + "</div>")
-    if not shown:
-        inner += "<div class=empty>Nothing open right now — you're all caught up.</div>"
-    return inner
+            + _html.escape(it.get("text", "")) + "</span><span class=bk>"
+            + _html.escape(it.get("bucket", "")) + "</span></div>")
 
 
 def _person_page(name):
-    tag, items = _person_items(name)
-    inner = _person_view_inner(tag, items, viewer=False)
+    st = shared_state()
+    items = [i for i in st.get("items", []) if name.lower() in [p.lower() for p in (i.get("people") or [])]]
+    # canonical display name from data
+    disp = name
+    for i in items:
+        for p in (i.get("people") or []):
+            if p.lower() == name.lower():
+                disp = p; break
+    byproj = {}
+    for i in items:
+        byproj.setdefault(i.get("project") or "untagged", []).append(i)
+    open_n = sum(1 for i in items if not i.get("done"))
+    inner = ("<div class=kick>Dash · shared</div><h1>" + _html.escape(disp) + "</h1>"
+             "<div class=sub>What you and Matthew are tracking together.</div>"
+             "<div><span class=stat><b>" + str(open_n) + "</b> open</span>"
+             "<span class=stat><b>" + str(len(byproj)) + "</b> projects</span></div>")
+    if byproj:
+        for proj, its in sorted(byproj.items(), key=lambda kv: -len(kv[1])):
+            op = sum(1 for x in its if not x.get("done"))
+            inner += ("<div class=card><div class=ptop><a class=pname href='/proj/" + urllib.parse.quote(proj)
+                      + "' style='color:inherit;text-decoration:none'>" + _html.escape(proj) + "</a>"
+                      "<span class=pct>" + str(op) + " open</span></div>"
+                      + "".join(_pub_item_row(x) for x in its) + "</div>")
+    else:
+        inner += "<div class=empty>Nothing shared yet.</div>"
     inner += ("<div class=cta><h3>Make this yours</h3>"
               "<p>Create a free Dash account to track your own todos, organize them by project, and share progress back.</p>"
               "<a href='/signup'>Create your Dash account</a></div>")
-    return _pub_shell(tag + " · Dash", inner)
+    return _pub_shell(disp + " · Dash", inner)
 
 
 def _project_page(proj):
@@ -2873,6 +2774,25 @@ except Exception as _e:                                   # pragma: no cover
     print('[features] topics unavailable:', _e, flush=True)
     _build_topics = None
 
+# The agentic layer on top. The lexical pass is the floor and always answers;
+# this reads the same features and says what they actually are. It runs on a
+# worker thread and lands in a later request, because a page that waits ninety
+# seconds for a better noun is a worse page.
+try:
+    import topics_llm as _tl
+except Exception as _e:                                   # pragma: no cover
+    print('[features] llm topics unavailable:', _e, flush=True)
+    _tl = None
+
+
+def _bridge_json(prompt, tag='task', timeout=300):
+    """One structured agent turn through the bridge, in its own session."""
+    return _agent_call('/json', {'text': prompt, 'tag': tag,
+                                 'timeout': int(timeout)}, timeout + 40)
+
+
+_llm_worker = _tl.Worker(_bridge_json) if _tl else None
+
 # Ordered most specific first: a phrase about fixing a cache is a fix, not
 # infrastructure, and the first match wins.
 FEATURE_CATS = [
@@ -2964,7 +2884,7 @@ def _split_features(subject):
 # signature tracks the *input*; without this the cache happily serves an answer
 # built by code that no longer exists -- which it did the moment topics were
 # added, because no commit had changed so nothing looked stale.
-FEATURES_VER = 4
+FEATURES_VER = 5
 
 
 def _repo_signature():
@@ -3061,9 +2981,11 @@ def features_index():
     if _feat_cache['sig'] != sig or _feat_cache['data'] is None:
         projects = _build_features()
         _feat_cache.update(sig=sig, data=projects, built=int(time.time()))
+        _enrich(projects)
         payload = {'sig': sig, 'built': _feat_cache['built'],
                    'accesses': _feat_cache['accesses'],
                    'labels': FEATURE_LABELS, 'order': FEATURE_ORDER,
+                   'enrich': _enrich_status(projects),
                    'projects': projects}
         try:                       # write-through: persist before serving
             os.makedirs(os.path.dirname(FEATURES_PATH), exist_ok=True)
@@ -3076,11 +2998,52 @@ def features_index():
         return payload
 
     # Hit: still touch the file's access counter so the cache records usage.
+    # The LLM store is re-applied on every access rather than baked into the
+    # cached object, because the worker writes to the store and must never
+    # have to reach back into a cache it does not own.
+    _enrich(_feat_cache['data'])
     payload = {'sig': sig, 'built': _feat_cache['built'],
                'accesses': _feat_cache['accesses'], 'cached': True,
                'labels': FEATURE_LABELS, 'order': FEATURE_ORDER,
+               'enrich': _enrich_status(_feat_cache['data']),
                'projects': _feat_cache['data']}
     return payload
+
+
+_enrich_state = {'mtime': -1, 'store': {}}
+
+
+def _enrich(projects):
+    """Apply stored LLM topics, then start a sweep if any are outstanding."""
+    if not _tl:
+        return
+    try:
+        try:
+            mt = os.stat(_tl.STORE_PATH).st_mtime
+        except OSError:
+            mt = 0
+        if mt != _enrich_state['mtime']:
+            _enrich_state.update(mtime=mt, store=_tl.load_store())
+        _tl.apply_store(projects, store=_enrich_state['store'])
+        if _llm_worker:
+            _llm_worker.maybe_sweep(projects)
+    except Exception as e:
+        print('[features] enrich failed:', type(e).__name__, e, flush=True)
+
+
+def _enrich_status(projects):
+    if not _tl:
+        return {'available': False}
+    done = sum(1 for p in projects.values() if p.get('topicsSource') == 'llm')
+    try:
+        todo = len(_tl.pending(projects, store=_enrich_state.get('store')))
+    except Exception:
+        todo = 0
+    st = {'available': True, 'indexed': done, 'pending': todo,
+          'running': bool(_llm_worker and _llm_worker.running)}
+    if _llm_worker:
+        st['last'] = _llm_worker.last
+    return st
 
 
 
@@ -3779,13 +3742,13 @@ class H(BaseHTTPRequestHandler):
             acct = _current_account(self)
             if not acct:
                 self.send_response(303); self.send_header('Location', '/login'); self.end_headers(); return
-            who = acct.get('person') or acct.get('name') or acct.get('email')
-            tag, items = _person_items(who)
-            inner = _person_view_inner(acct.get('name') or tag, items, viewer=True)
-            inner += ("<div class=alt style='margin-top:26px'>Signed in as "
-                      + _html.escape(acct.get('email')) + " · "
-                      "<a href='/api/account/logout' style='color:var(--muted)'>Sign out</a></div>")
-            self._send(_pub_shell('Your Dash', inner), 'text/html; charset=utf-8')
+            inner = ("<div class=kick>Dash · account</div><h1>" + _html.escape(acct.get('name') or acct.get('email')) + "</h1>"
+                     "<div class=sub>" + _html.escape(acct.get('email')) + "</div>"
+                     "<div class=cta><h3>You're signed in</h3><p>Self-serve todo + project management is coming next. "
+                     "For now your shared items live on your public page.</p>"
+                     "<a href='/p/" + urllib.parse.quote(acct.get('name') or '') + "'>View my page</a></div>"
+                     "<div class=alt><a href='/api/account/logout' style='color:var(--muted)'>Sign out</a></div>")
+            self._send(_pub_shell('Account · Dash', inner), 'text/html; charset=utf-8')
         elif p == '/api/account/logout':
             self.send_response(303); self.send_header('Location', '/login')
             self.send_header('Set-Cookie', 'dash_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax')
@@ -4102,17 +4065,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(json.dumps({'redirect': '/account-exists?e=' + urllib.parse.quote(email)}),
                                   'application/json; charset=utf-8')
             salt = os.urandom(16).hex()
-            try:
-                _ppl = set()
-                for _it in (shared_state().get('items') or []):
-                    for _p in (_it.get('people') or []):
-                        _ppl.add(_p)
-                _person = _match_person(name, _ppl)
-            except Exception:
-                _person = None
             accts[email] = {'name': name, 'email': email, 'salt': salt,
                             'pwhash': _pw_hash(pw, salt),
-                            'person': _person,
                             'created': int(_time.time())}
             _accts_save(accts)
             self.send_response(200)

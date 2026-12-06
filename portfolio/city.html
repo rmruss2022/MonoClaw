@@ -186,6 +186,22 @@
   #drillTabs button:hover{color:#cbd5e1}
   #drillTabs button.on{color:#06111f;background:#38bdf8}
   #drillTabs button kbd{font:inherit;font-size:8.5px;opacity:.55;margin-left:5px}
+  .ai{font-size:9.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;
+    padding:5px 10px;border-radius:999px;border:1px solid;white-space:nowrap}
+  .ai.done{color:#22d3ee;border-color:#22d3ee55;background:#22d3ee14}
+  .ai.wait{color:#fbbf24;border-color:#fbbf2455;background:#fbbf2414;
+    animation:aipulse 1.9s ease-in-out infinite}
+  @keyframes aipulse{0%,100%{opacity:.45}50%{opacity:1}}
+  /* Clamped on purpose. The summary is a caption on a building, not a
+     paragraph, and an unclamped third line is what made nine labels collide. */
+  .label.cat .sum{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;margin-top:4px;font-size:10.5px;line-height:1.4;
+    color:#9fb0c9;max-width:210px;margin-left:auto;margin-right:auto;
+    white-space:normal;text-shadow:0 2px 8px #000}
+  .label.cat .st{display:inline-block;margin-left:6px;font-size:8px;font-weight:800;
+    letter-spacing:1px;text-transform:uppercase;padding:2px 6px;border-radius:5px;
+    vertical-align:middle;border:1px solid currentColor;opacity:.85}
+  #featSum{padding:4px 22px 0;font-size:13px;line-height:1.5;color:#9fb0c9}
 </style>
 </head>
 <body>
@@ -219,6 +235,7 @@
     <button data-mode="topics" class="on">What we're building<kbd>T</kbd></button>
     <button data-mode="cats">Kind of work<kbd>C</kbd></button>
   </div>
+  <span id="drillAi" class="ai" style="display:none"></span>
 </div>
 <div id="drillFlash"></div>
 <div id="feat">
@@ -227,6 +244,7 @@
     <span id="featDot"></span><span id="featName">—</span>
     <div id="featMeta"></div>
   </div>
+  <div id="featSum"></div>
   <div id="featCats"></div>
   <div id="featList"></div>
 </div>
@@ -1766,20 +1784,42 @@ function tick(dt) {
     const onScreen = tmp.z < 1 && Math.abs(tmp.x) < 1.14 && Math.abs(tmp.y) < 1.14;
     if (!onScreen) { el.style.opacity = "0"; continue; }
     const scale = Math.max(0.72, Math.min(1.25, 58 / o.dist));
-    const fs = 13.5 * scale;
     const x = (tmp.x * 0.5 + 0.5) * innerWidth;
-    const y = (-tmp.y * 0.5 + 0.5) * innerHeight;
-    // Estimated box: label is centred horizontally and sits above the point.
-    const w = Math.max(120, (t.data.name.length + 18) * fs * 0.44);
-    const h = fs * (el.querySelector(".feat") ? 4.4 : 3.0);
-    const box = { x: x - w / 2, y: y - h, w: w, h: h };
-    const clash = placedLabels.some((p) => !(box.x + box.w < p.x || box.x > p.x + p.w ||
-                                             box.y + box.h < p.y || box.y > p.y + p.h));
-    if (clash) { el.style.opacity = "0"; continue; }
+    let y = (-tmp.y * 0.5 + 0.5) * innerHeight;
+    // Measure rather than estimate. The old box was `fontSize * 4.4`, which
+    // was close enough while a label was three short lines and wrong the
+    // moment topic labels grew a two-line summary -- so boxes overlapped,
+    // the clash test missed it, and two captions sat on top of each other.
+    const w = Math.max(120, el.offsetWidth || 160);
+    const h = Math.max(28, el.offsetHeight || 48);
+    let box = { x: x - w / 2, y: y - h, w: w, h: h };
+    const hits = (bx) => placedLabels.some((p) => !(bx.x + bx.w < p.x || bx.x > p.x + p.w ||
+                                                    bx.y + bx.h < p.y || bx.y > p.y + p.h));
+    if (hits(box)) {
+      // Drilled in there are at most a handful of towers and every one of
+      // them is the answer to the question on screen, so a collision is
+      // nudged upward rather than resolved by making a topic disappear.
+      // In the city proper there are twenty, and hiding the furthest is
+      // still the right call.
+      let moved = false;
+      if (DRILL) {
+        for (let step = 1; step <= 7; step++) {
+          const cand = { x: box.x, y: box.y - step * (h * 0.52), w: w, h: h };
+          if (cand.y > 4 && !hits(cand)) { box = cand; y -= step * (h * 0.52); moved = true; break; }
+        }
+      }
+      if (!moved) { el.style.opacity = "0"; continue; }
+    }
     placedLabels.push(box);
     el.style.opacity = String(Math.max(0.5, Math.min(1, 130 / o.dist)));
     const nm = el.firstElementChild;
-    if (nm) nm.style.fontSize = fs.toFixed(1) + "px";
+    // Distance SCALES the rank size; it used to replace it, which quietly
+    // undid the whole point of sizing a title by how big the thing is.
+    if (nm) {
+      const base = parseFloat(el.style.getPropertyValue("--nm")) ||
+                   (el.classList.contains("cat") ? 15 : 13.5);
+      nm.style.fontSize = (base * scale).toFixed(1) + "px";
+    }
     const lead = el.querySelector(".lead");
     // Leader reaches from the label down to the roof it belongs to.
     if (lead) lead.style.height = Math.max(6, Math.min(34, 26 * scale)) + "px";
@@ -1908,7 +1948,7 @@ function categoryTower(key, label, colHex, feats, i, n, opt) {
   opt = opt || {};
   const group = new THREE.Group();
   const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-  const ringR = 8 + n * 2.0;
+  const ringR = 9 + n * 2.35;
   group.position.set(Math.cos(a) * ringR, 0, Math.sin(a) * ringR);
   group.rotation.y = -a + Math.PI / 2;
   root.add(group);
@@ -1981,8 +2021,15 @@ function categoryTower(key, label, colHex, feats, i, n, opt) {
     "</span><small>" + feats.length + (feats.length === 1 ? " feature" : " features") +
     (opt.meta ? " · " + escHtml(opt.meta) : "") +
     "</small>" + '<span class="feat">' + escHtml(feats[0] ? feats[0].text : "") + "</span>" +
-    (opt.terms && opt.terms.length
-      ? '<span class="terms">' + escHtml(opt.terms.slice(0, 3).join(" · ")) + "</span>" : "");
+    (opt.summary
+      ? '<span class="sum">' + escHtml(opt.summary) + "</span>"
+      : (opt.terms && opt.terms.length
+         ? '<span class="terms">' + escHtml(opt.terms.slice(0, 3).join(" · ")) + "</span>" : ""));
+  if (opt.status) {
+    const st = document.createElement("span");
+    st.className = "st"; st.textContent = opt.status;
+    el.querySelector(".nm").appendChild(st);
+  }
   el.style.color = colHex;
   el.style.display = "";
   if (opt.nm) el.style.setProperty("--nm", opt.nm.toFixed(1) + "px");
@@ -1991,7 +2038,7 @@ function categoryTower(key, label, colHex, feats, i, n, opt) {
 
   return { group, segs, crown, halo, pick, color, w, key, label, feats,
            top: y, pulse: 0, wave: 0, el, isCat: true, meta: opt.meta || "",
-           terms: opt.terms || [],
+           terms: opt.terms || [], summary: opt.summary || "", status: opt.status || "",
            data: { name: label, commits: feats.length, last: feats[0] ? feats[0].when : 0 },
            arch };
 }
@@ -2027,6 +2074,8 @@ function drillItems(p) {
       weight: t.w != null ? t.w : 1,
       meta: t.shas ? t.shas + (t.shas === 1 ? " commit" : " commits") : "",
       terms: t.terms || [],
+      summary: t.summary || "",
+      status: t.status || "",
       feats: (t.idx || []).map((k) => p.features[k]).filter(Boolean),
     })).filter((it) => it.feats.length);
   }
@@ -2039,6 +2088,8 @@ function drillItems(p) {
     weight: null,
     meta: "",
     terms: [],
+    summary: "",
+    status: "",
     feats: p.features.filter((f) => f.cat === k),
   })).filter((it) => it.feats.length);
 }
@@ -2090,6 +2141,7 @@ function buildDrillTowers() {
     const s = it.weight != null ? it.weight : it.feats.length / maxF;
     DRILL.cats.push(categoryTower(it.key, it.label, it.color, it.feats,
       ringSlot(rank, n), n, { weight: it.weight, meta: it.meta, terms: it.terms,
+                              summary: it.summary, status: it.status,
                               nm: 12.5 + 13.5 * Math.pow(Math.max(0, Math.min(1, s)), 0.5) }));
   });
   clock = 0;                                  // replay the build-up animation
@@ -2103,6 +2155,7 @@ function buildDrillTowers() {
     b.classList.toggle("on", b.dataset.mode === DRILL.mode);
   document.getElementById("featList").innerHTML = "";
   document.getElementById("feat").classList.remove("on");
+  paintEnrichBadge();
   // The legend has to follow the mode or it is actively misleading: height
   // means two different things in the two tabs.
   const topics = DRILL.mode === "topics";
@@ -2113,8 +2166,11 @@ function buildDrillTowers() {
   document.getElementById("legDist").innerHTML = topics
     ? "<b>Position</b> — the leading topic faces you; the rest fan out by rank"
     : "<b>Distance from centre</b> — how long ago you last touched it";
+  const llm = p.topicsSource === "llm";
   document.getElementById("legClick").innerHTML = topics
     ? "<b>Click a tower</b> — the features inside that topic"
+      + (llm ? " · grouped and named by a model reading the work"
+             : " · grouped by shared language until the model pass lands")
     : "<b>Click a tower</b> — the features of that kind";
   fitDrill();
 }
@@ -2225,6 +2281,8 @@ function exitDrill(quiet) {
   for (const pr of pulseRings) pr.mesh.visible = true;
   document.getElementById("feed").style.display = "";
   document.getElementById("drillBar").classList.remove("on");
+  const aiEl = document.getElementById("drillAi");
+  if (aiEl) aiEl.style.display = "none";
   document.getElementById("legHeight").innerHTML =
     "<b>Height</b> — how much landed (commits × files); floors light on impact";
   document.getElementById("legDist").innerHTML =
@@ -2256,6 +2314,7 @@ function openCategory(c) {
     (c.meta ? " · " + c.meta : "");
   // In topic mode the chips show the kind of work inside the topic, which is
   // the one place the two tabs are genuinely more useful crossed than apart.
+  document.getElementById("featSum").textContent = c.summary || "";
   const mix = {};
   for (const f of c.feats) mix[f.cat] = (mix[f.cat] || 0) + 1;
   const mixKeys = Object.keys(mix).sort((a, b) => mix[b] - mix[a]);
@@ -2285,15 +2344,60 @@ const FCOL = { ui: "#38bdf8", data: "#34d399", infra: "#a78bfa", fix: "#f472b6",
                perf: "#fbbf24", ai: "#22d3ee", content: "#94a3b8" };
 let featOff = new Set();
 
+let ENRICH = { available: false, pending: 0, running: false, indexed: 0 };
+let enrichTimer = null;
+
 function loadFeatures() {
-  fetch("/api/features", { credentials: "same-origin", cache: "no-store" })
+  return fetch("/api/features", { credentials: "same-origin", cache: "no-store" })
     .then((r) => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
     .then((d) => {
+      const before = DRILL && FEAT.projects[DRILL.project]
+        ? FEAT.projects[DRILL.project].topicsSource : null;
       FEAT = { projects: d.projects || {}, labels: d.labels || {},
                order: d.order || [] };
+      ENRICH = d.enrich || { available: false };
       paintTowerFeatures();
+      paintEnrichBadge();
+      // The agentic index lands in a later response than the one that asked
+      // for it. When it arrives for the project currently open, rebuild the
+      // towers in place rather than making him click out and back in.
+      const after = DRILL && FEAT.projects[DRILL.project]
+        ? FEAT.projects[DRILL.project].topicsSource : null;
+      if (DRILL && DRILL.mode === "topics" && before !== after && after === "llm")
+        buildDrillTowers();
+      scheduleEnrichPoll();
     })
     .catch(() => {});
+}
+
+/* Poll only while there is something to wait for, and stop as soon as there
+   is not -- a dashboard that polls forever is a dashboard that keeps a laptop
+   awake for no reason. */
+function scheduleEnrichPoll() {
+  clearTimeout(enrichTimer);
+  const waiting = ENRICH.available && (ENRICH.running || ENRICH.pending > 0);
+  if (!waiting) return;
+  enrichTimer = setTimeout(loadFeatures, 15000);
+}
+
+function paintEnrichBadge() {
+  const el = document.getElementById("drillAi");
+  if (!el) return;
+  const p = DRILL && FEAT.projects[DRILL.project];
+  if (!DRILL || !p || DRILL.mode !== "topics" || !ENRICH.available) {
+    el.style.display = "none";
+    return;
+  }
+  el.style.display = "";
+  if (p.topicsSource === "llm") {
+    el.className = "ai done";
+    el.textContent = "AI-indexed";
+    el.title = "Grouped and named by a model reading the work; sized by the data.";
+  } else {
+    el.className = "ai wait";
+    el.textContent = ENRICH.running ? "indexing\u2026" : "queued \u00b7 " + ENRICH.pending;
+    el.title = "Showing the lexical index until the model pass lands.";
+  }
 }
 
 /* The newest feature rides on the tower's own label. */

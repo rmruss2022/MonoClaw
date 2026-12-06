@@ -398,48 +398,67 @@ def build_topics(projects, now=None, max_topics=MAX_TOPICS):
             topics.append({'key': '__other', 'label': 'One-offs',
                            'idx': sorted(set(spare)), 'other': True})
 
-        # --- RANK ----------------------------------------------------------
-        # Importance, not phrase strength: how much work, how recently, spread
-        # over how many commits and days. Volume alone would float a phrase
-        # someone happened to type eight times in a single commit.
-        for t in topics:
-            idx = sorted(t['idx'], key=lambda i: -(feats[i].get('when') or 0))
-            t['idx'] = idx
-            mass = hot = 0.0
-            shas, days, files, cats = set(), set(), 0, {}
-            for i in idx:
-                f = feats[i]
-                w = _recency(f.get('when'), now)
-                mass += w
-                if f.get('when') and (now - f['when']) <= HOT_DAYS * 86400:
-                    hot += w
-                if f.get('sha'):
-                    shas.add(f['sha'])
-                if f.get('when'):
-                    days.add(int(f['when'] // 86400))
-                files += min(40, f.get('files') or 0)
-                cats[f.get('cat') or 'ui'] = cats.get(f.get('cat') or 'ui', 0) + 1
-            score = (mass
-                     * (1.0 + 0.30 * math.log1p(len(shas)))
-                     * (1.0 + 0.22 * math.log1p(len(days)))
-                     * (1.0 + 0.12 * math.log1p(files / 10.0)))
-            if t.get('other'):
-                score *= 0.35        # real work, but never the headline
-            t['n'] = len(idx)
-            t['score'] = round(score, 4)
-            t['heat'] = round(hot / mass, 3) if mass else 0.0
-            t['last'] = feats[idx[0]].get('when') if idx else 0
-            t['shas'] = len(shas)
-            t['days'] = len(days)
-            t['cats'] = cats
-            t['cat'] = max(cats.items(), key=lambda kv: kv[1])[0] if cats else 'ui'
-            t['lead'] = feats[idx[0]].get('text') if idx else ''
-        topics.sort(key=lambda t: (t.get('other', False), -t['score']))
-        top = max([t['score'] for t in topics if not t.get('other')] or [1.0]) or 1.0
-        for t in topics:
-            t['w'] = round(max(0.08, min(1.0, t['score'] / top)), 3)
-        p['topics'] = topics
+        p['topics'] = rank_topics(feats, topics, now)
     return projects
+
+
+def rank_topics(feats, topics, now=None):
+    """Fill in importance, heat and the derived display fields, in place.
+
+    Kept separate and reusable because the LLM indexer produces the *grouping*
+    and the *names* and nothing else. Ordering a skyline is arithmetic over
+    timestamps and commit spread, and a model asked to also rank would produce
+    an order that changes between runs for no reason the data can explain.
+    One ranking function, two sources of clusters.
+
+    Importance is not volume: how much work, how recently, spread over how
+    many commits and days. Volume alone would float a phrase someone happened
+    to type eight times in a single commit.
+    """
+    now = now or time.time()
+    out = []
+    for t in topics:
+        idx = sorted([i for i in t.get('idx', []) if 0 <= i < len(feats)],
+                     key=lambda i: -(feats[i].get('when') or 0))
+        if not idx:
+            continue
+        t = dict(t)
+        t['idx'] = idx
+        mass = hot = 0.0
+        shas, days, files, cats = set(), set(), 0, {}
+        for i in idx:
+            f = feats[i]
+            w = _recency(f.get('when'), now)
+            mass += w
+            if f.get('when') and (now - f['when']) <= HOT_DAYS * 86400:
+                hot += w
+            if f.get('sha'):
+                shas.add(f['sha'])
+            if f.get('when'):
+                days.add(int(f['when'] // 86400))
+            files += min(40, f.get('files') or 0)
+            cats[f.get('cat') or 'ui'] = cats.get(f.get('cat') or 'ui', 0) + 1
+        score = (mass
+                 * (1.0 + 0.30 * math.log1p(len(shas)))
+                 * (1.0 + 0.22 * math.log1p(len(days)))
+                 * (1.0 + 0.12 * math.log1p(files / 10.0)))
+        if t.get('other'):
+            score *= 0.35            # real work, but never the headline
+        t['n'] = len(idx)
+        t['score'] = round(score, 4)
+        t['heat'] = round(hot / mass, 3) if mass else 0.0
+        t['last'] = feats[idx[0]].get('when') if idx else 0
+        t['shas'] = len(shas)
+        t['days'] = len(days)
+        t['cats'] = cats
+        t['cat'] = max(cats.items(), key=lambda kv: kv[1])[0] if cats else 'ui'
+        t['lead'] = feats[idx[0]].get('text') if idx else ''
+        out.append(t)
+    out.sort(key=lambda t: (t.get('other', False), -t['score']))
+    top = max([t['score'] for t in out if not t.get('other')] or [1.0]) or 1.0
+    for t in out:
+        t['w'] = round(max(0.08, min(1.0, t['score'] / top)), 3)
+    return out
 
 
 if __name__ == '__main__':
