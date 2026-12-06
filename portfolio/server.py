@@ -2010,12 +2010,55 @@ def _overlay_item(it, meta):
     pr = it.get("priority")
     if isinstance(pr, (int, float)) and int(pr) in (1, 2, 3):
         it["priority"] = int(pr)
+    elif m.get("prio_num") in (1, 2, 3):
+        it["priority"] = int(m["prio_num"])
     else:
         it["priority"] = _PRIO_STR2NUM.get(m.get("priority"), 0)
     if it.get("due"):
         it["due"] = str(it["due"])[:10]
     else:
         it["due"] = m.get("due")
+    # Local text override (Railway has no edit endpoint, so edits live in the sidecar).
+    if m.get("text"):
+        it["text"] = m["text"]
+
+
+# Group ordering (project/person) persisted server-side so it is stateful across
+# devices; new groups are appended on read, removed ones drop out.
+SHARED_ORDER_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 ".data", "shared-order.json")
+
+
+def _order_load():
+    try:
+        with open(SHARED_ORDER_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _order_save(d):
+    os.makedirs(os.path.dirname(SHARED_ORDER_FILE), exist_ok=True)
+    tmp = SHARED_ORDER_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, SHARED_ORDER_FILE)
+
+
+def _reconcile_order(view, keys_in_default_order):
+    """Return saved order filtered to present keys, with any new keys appended
+    (in default order) and removed keys dropped. Persists the reconciled order."""
+    allo = _order_load()
+    saved = allo.get(view) or []
+    present = list(keys_in_default_order)
+    ordered = [k for k in saved if k in present]
+    for k in present:
+        if k not in ordered:
+            ordered.append(k)
+    if saved and ordered != saved:
+        allo[view] = ordered
+        _order_save(allo)
+    return ordered
 
 
 def _apply_shared_meta(state):
@@ -4287,7 +4330,12 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send('{"nodes":[],"edges":[],"error":"%s"}' % e, 'application/json; charset=utf-8')
         elif p == '/api/shared':
-            self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+            _st = shared_state()
+            try:
+                _st['order'] = _order_load()
+            except Exception:
+                pass
+            self._send(json.dumps(_st), 'application/json; charset=utf-8')
         elif p == '/api/todo/history':
             self._send(json.dumps({"days": todo_history()}), 'application/json; charset=utf-8')
         elif p == '/api/todo/stats':
@@ -4812,6 +4860,20 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({'error': str(e)}).encode())
             return
+        if p == '/api/shared/order':
+            # Persist group order server-side (stateful across devices).
+            try:
+                b = self._body() or {}
+                view = (b.get('view') or 'project')
+                if view not in ('project', 'person'):
+                    view = 'project'
+                order = [str(x) for x in (b.get('order') or []) if str(x)]
+                allo = _order_load(); allo[view] = order; _order_save(allo)
+                self._send(json.dumps({'ok': True}), 'application/json; charset=utf-8')
+            except Exception as e:
+                self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({'error': str(e)}).encode())
+            return
         if p == '/api/shared/meta':
             # Priority/due for shared items live in a LOCAL sidecar (Railway drops
             # unknown fields), so this never proxies to dash-cloud.
@@ -4825,8 +4887,24 @@ class H(BaseHTTPRequestHandler):
                 pr = b.get("priority")
                 if pr in ("low", "normal", "high"):
                     row["priority"] = pr
+                elif pr is not None:
+                    # numeric 0..3 from the /todos UI -> store as the string scheme
+                    try:
+                        n = int(pr)
+                        row["priority"] = {1: "high", 2: "high", 3: "low"}.get(n)
+                        row["prio_num"] = n
+                        if n == 0:
+                            row.pop("priority", None); row.pop("prio_num", None)
+                    except Exception:
+                        pass
                 if "due" in b:
                     row["due"] = (str(b.get("due")).strip()[:10] or None) if b.get("due") else None
+                if "text" in b:
+                    t = (b.get("text") or "").strip()[:300]
+                    if t:
+                        row["text"] = t
+                    else:
+                        row.pop("text", None)
                 meta[iid] = row
                 _shared_meta_save(meta)
                 self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')

@@ -212,8 +212,15 @@ function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c
   return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
 function view(){ var r = document.querySelector("input[name=v]:checked"); return r ? r.value : "project"; }
 function orderKey(){ return "dashOrder:"+view(); }
-function getOrder(){ try{ return JSON.parse(localStorage.getItem(orderKey())||"[]"); }catch(e){ return []; } }
-function saveOrder(arr){ localStorage.setItem(orderKey(), JSON.stringify(arr)); }
+function getOrder(){
+  // backend order is authoritative (stateful across devices); fall back to localStorage
+  try{ var bo=(D && D.order && D.order[view()]); if(bo && bo.length) return bo; }catch(e){}
+  try{ return JSON.parse(localStorage.getItem(orderKey())||"[]"); }catch(e){ return []; }
+}
+function saveOrder(arr){
+  localStorage.setItem(orderKey(), JSON.stringify(arr));
+  try{ post("/api/shared/order", {view:view(), order:arr}); }catch(e){}
+}
 // Merge saved order with current keys: keep saved sequence, append NEW keys
 // (added since) by their default sort, drop keys that no longer exist.
 function applyOrder(keys, g){
@@ -271,6 +278,7 @@ function dueMeta(due){
 function draw(){
   drawStats();
   var g = view() === "project" ? D.by_project : D.by_person;
+  window._byId={}; (D.items||[]).forEach(function(i){window._byId[String(i.id)]=i;});
   var out = document.getElementById("out");
   var keys = Object.keys(g || {});
   if (!keys.length){ out.innerHTML = '<p class="empty">Nothing yet. Add the first item above.</p>'; return; }
@@ -333,6 +341,36 @@ function post(u, b){
     .then(function(r){ return r.json(); }).then(load);
 }
 
+// Long-press an item to edit it (text, priority, due).
+var _editId=null, _lpTimer=null, _lpMoved=false;
+document.addEventListener("pointerdown", function(e){
+  var it=e.target.closest(".it"); if(!it) return;
+  if(e.target.closest("[data-act]")) return; // let checkbox/delete work normally
+  var cb=it.querySelector("input[data-id]"); if(!cb) return;
+  var id=cb.dataset.id; _lpMoved=false;
+  _lpTimer=setTimeout(function(){ _lpTimer=null; openEdit(id); try{navigator.vibrate&&navigator.vibrate(12);}catch(_){} }, 500);
+});
+document.addEventListener("pointermove", function(e){ if(_lpTimer){ _lpMoved=true; clearTimeout(_lpTimer); _lpTimer=null; } });
+document.addEventListener("pointerup", function(){ if(_lpTimer){ clearTimeout(_lpTimer); _lpTimer=null; } });
+function openEdit(id){
+  var i=(window._byId||{})[String(id)]; if(!i) return;
+  _editId=id;
+  document.getElementById("t").value=i.text||"";
+  // project/bucket/people (prefill but these edit only locally via meta for text; proj/bucket stay)
+  var pj=document.getElementById("proj"); if(pj){ for(var o=0;o<pj.options.length;o++){ if(pj.options[o].value===i.project){ pj.selectedIndex=o; } } }
+  var bk=document.getElementById("bucket"); if(bk){ for(var o2=0;o2<bk.options.length;o2++){ if(bk.options[o2].value===i.bucket){ bk.selectedIndex=o2; } } }
+  document.getElementById("people").value=(i.people||[]).join(", ");
+  // priority seg
+  var pnum=(i.priority===1||i.priority==="high")?1:(i.priority===2?2:(i.priority===3||i.priority==="low")?3:0);
+  selPrio=pnum; var ps=document.getElementById("prioSeg"); if(ps){var pb=ps.querySelector('[data-prio="'+pnum+'"]'); if(pb)segPick(ps,pb);}
+  // due: set from existing date if present (approx into None/custom)
+  selDueDays=null; var ds=document.getElementById("dueSeg"); if(ds){var db=ds.querySelector('[data-days=""]'); if(db)segPick(ds,db);} refreshDueLabel&&refreshDueLabel();
+  _editDueISO = i.due || null;
+  document.querySelector("#addForm h2") && (document.querySelector("#addForm h2").textContent="Edit item");
+  var sub=document.querySelector("#addForm .primary"); if(sub)sub.textContent="Save changes";
+  openModal();
+}
+var _editDueISO=null;
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-act]");
   if (!el) return;
@@ -397,7 +435,7 @@ var modal = document.getElementById("modal");
 function openModal(){ modal.classList.add("open"); document.body.style.overflow="hidden";
   try{ refreshPeopleList(); }catch(e){}
   setTimeout(function(){ document.getElementById("t").focus(); }, 120); }
-function closeModal(){ modal.classList.remove("open"); document.body.style.overflow=""; }
+function closeModal(){ modal.classList.remove("open"); document.body.style.overflow=""; if(_editId) endEdit(); }
 // --- reorder mode: Edit button toggles drag-to-reorder of groups ---
 var _reorder=false;
 var _editBtn=document.getElementById("editOrder");
@@ -464,13 +502,24 @@ document.getElementById("proj").addEventListener("change", refreshPeopleList);
 document.getElementById("addForm").addEventListener("submit", function(e){
   e.preventDefault();
   var d = computedDue(selDueDays);
+  var dueISO = d ? d.toISOString() : (_editId ? (selDueDays===null && _editDueISO ? _editDueISO : null) : null);
+  if (_editId) {
+    // Edit via the local sidecar (text/priority/due) — Railway has no edit endpoint.
+    post("/api/shared/meta", {
+      id: _editId,
+      text: document.getElementById("t").value,
+      priority: selPrio,
+      due: dueISO
+    }).then(function(){ endEdit(); closeModal(); });
+    return;
+  }
   post("/api/shared/add", {
     text: document.getElementById("t").value,
     project: document.getElementById("proj").value,
     bucket: document.getElementById("bucket").value,
     people: document.getElementById("people").value.split(","),
     priority: selPrio,
-    due: d ? d.toISOString() : null
+    due: dueISO
   }).then(function(){
     document.getElementById("t").value = "";
     document.getElementById("people").value = "";
@@ -478,6 +527,14 @@ document.getElementById("addForm").addEventListener("submit", function(e){
     closeModal();
   });
 });
+function endEdit(){
+  _editId=null; _editDueISO=null;
+  document.getElementById("t").value="";
+  document.getElementById("people").value="";
+  var h=document.querySelector("#addForm h2"); if(h)h.textContent="New item";
+  var sub=document.querySelector("#addForm .primary"); if(sub)sub.textContent="Add item";
+  resetPickers();
+}
 
 fetch("/api/shared").then(function(r){ return r.json(); }).then(load);
 </script></body></html>
