@@ -130,6 +130,9 @@ details[open] summary:before{content:"\25BE "}
 .grp.collapsed h3 .caret{transform:rotate(-90deg)}
 .grp h3 .n{margin-left:8px}
 /* priority + due tags on items */
+
+@keyframes dashBounce{0%{transform:translateY(0)}25%{transform:translateY(-10px)}45%{transform:translateY(0)}60%{transform:translateY(-5px)}75%{transform:translateY(0)}}
+.it.bouncing{animation:dashBounce .62s ease;will-change:transform}
 .it .pdot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;margin-top:7px}
 .tag.due{background:rgba(56,189,248,.16);color:#8be4ff}
 .tag.due.over{background:rgba(244,63,94,.18);color:#fb7185}
@@ -298,7 +301,7 @@ function draw(){
         m = m.concat(i.people.map(function(p){ return '<span class="tag ppl">@' + esc(p) + '</span>'; }));
       if (view() === "person" && i.project) m.push('<span class="tag projtag"><span class="ptagimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(i.project) + ')"></span>' + esc(i.project) + '</span>');
       if (i.bucket) m.push('<span class="tag bkt">' + esc(i.bucket) + '</span>');
-      return '<div class="it"><input type="checkbox" data-act="toggle" data-id="' + esc(i.id) + '">' + dot +
+      return '<div class="it" data-prio="' + (pm?1:0) + '" data-proj="' + esc(i.project||"") + '"><input type="checkbox" data-act="toggle" data-id="' + esc(i.id) + '">' + dot +
              '<div class="tx">' + esc(i.text) + (m.length ? '<div class="meta">' + m.join("") + '</div>' : '') + '</div>' +
              '<button class="del" data-act="delete" data-id="' + esc(i.id) + '" title="Delete">&times;</button></div>';
     }).join("") : '<p class="empty" style="font-size:14px">Nothing open.</p>';
@@ -310,6 +313,42 @@ function draw(){
            '<div class="body">' + body + '</div></div>';
   }).join("");
   if(_reorder) enableDrag();
+  startBounce();
+}
+
+// --- attention bounce: cycle priority items (or first-of-each-project), 3 bounces each ---
+var _bounceTimer=null, _bounceIdx=0;
+function bounceTargets(){
+  var out=document.getElementById("out"); if(!out) return [];
+  var prio=[].slice.call(out.querySelectorAll('.it[data-prio="1"]'));
+  if(prio.length) return prio;
+  // no priority items -> first item of each project group
+  var firsts=[];
+  [].slice.call(out.querySelectorAll('.grp')).forEach(function(g){
+    var it=g.querySelector('.it'); if(it) firsts.push(it);
+  });
+  return firsts;
+}
+function startBounce(){
+  if(_bounceTimer){ clearTimeout(_bounceTimer); _bounceTimer=null; }
+  _bounceIdx=0;
+  stepBounce();
+}
+function stepBounce(){
+  var targets=bounceTargets();
+  if(!targets.length){ _bounceTimer=setTimeout(startBounce, 4000); return; }
+  if(_bounceIdx>=targets.length) _bounceIdx=0;
+  var el=targets[_bounceIdx];
+  var n=0;
+  function one(){
+    if(!document.body.contains(el)){ _bounceIdx++; _bounceTimer=setTimeout(stepBounce,100); return; }
+    el.classList.remove('bouncing'); void el.offsetWidth; el.classList.add('bouncing');
+    n++;
+    if(n<3){ _bounceTimer=setTimeout(one, 720); }
+    else { el.addEventListener('animationend',function _h(){el.classList.remove('bouncing');el.removeEventListener('animationend',_h);});
+      _bounceIdx++; _bounceTimer=setTimeout(stepBounce, 900); }
+  }
+  one();
 }
 // collapsed state persisted per view+group
 function getCollapsed(){ try{ return JSON.parse(localStorage.getItem("dashCollapsed")||"{}"); }catch(e){ return {}; } }
