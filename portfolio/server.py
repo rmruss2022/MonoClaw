@@ -974,8 +974,8 @@ PAGE = r'''<!DOCTYPE html>
 
     <div class="sh-ctl">
       <div class="sh-seg" role="radiogroup" aria-label="Group shared items by">
-        <label class="sh-opt"><input type="radio" name="shmode" value="person" checked><span>By person</span></label>
-        <label class="sh-opt"><input type="radio" name="shmode" value="project"><span>By project</span></label>
+        <label class="sh-opt"><input type="radio" name="shmode" value="project" checked><span>By project</span></label>
+        <label class="sh-opt"><input type="radio" name="shmode" value="person"><span>By person</span></label>
       </div>
       <button type="button" class="sh-plus" id="shPlus" aria-label="Add a shared item" title="Add a shared item">+</button>
     </div>
@@ -1940,21 +1940,35 @@ def _shared_meta_save(d):
     os.replace(tmp, SHARED_META_FILE)
 
 
+# Legacy local-meta priority strings map onto numeric P1..P3 so the UI has one
+# scheme. high=P1, normal=(none), low=P3.
+_PRIO_STR2NUM = {"high": 1, "low": 3}
+
+
+def _overlay_item(it, meta):
+    """Cloud values win; local meta only fills gaps so nothing gets clobbered.
+    Priority is normalized to the numeric scheme 0=none,1=P1,2=P2,3=P3."""
+    m = meta.get(str(it.get("id")), {})
+    pr = it.get("priority")
+    if isinstance(pr, (int, float)) and int(pr) in (1, 2, 3):
+        it["priority"] = int(pr)
+    else:
+        it["priority"] = _PRIO_STR2NUM.get(m.get("priority"), 0)
+    if it.get("due"):
+        it["due"] = str(it["due"])[:10]
+    else:
+        it["due"] = m.get("due")
+
+
 def _apply_shared_meta(state):
-    """Overlay local priority/due onto every shared item + re-expose in groups."""
+    """Expose priority/due on every shared item: cloud first, local meta as fallback."""
     meta = _shared_meta_load()
     for it in state.get("items", []):
-        m = meta.get(str(it.get("id")), {})
-        it["priority"] = m.get("priority") or "normal"
-        it["due"] = m.get("due")
-    # by_project / by_person hold the same dict objects in most backends; if the
-    # backend returned copies, overlay those too.
+        _overlay_item(it, meta)
     for grp in (state.get("by_project") or {}, state.get("by_person") or {}):
         for lst in grp.values():
             for it in lst:
-                m = meta.get(str(it.get("id")), {})
-                it["priority"] = m.get("priority") or "normal"
-                it["due"] = m.get("due")
+                _overlay_item(it, meta)
     return state
 
 
@@ -2239,40 +2253,77 @@ TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shared todos &middot; Dash</title><style>
 *{box-sizing:border-box}
-body{margin:0;background:#f6f6f9;color:#1a1a24;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
-.wrap{max-width:780px;margin:0 auto;padding:26px 18px 80px}
-h1{font-size:26px;margin:0 0 2px}
-.sub{color:#7a7a8c;font-size:14px;margin-bottom:20px}
-a{color:#6d28d9}
-.views{display:flex;gap:8px;margin:0 0 18px}
-.views label{flex:1;text-align:center;padding:10px;border-radius:10px;border:1px solid #e3e3ec;
- background:#fff;cursor:pointer;font-size:14.5px;font-weight:600;color:#55556a}
+:root{--g1:#6d28d9;--g2:#7c3aed;--g3:#2563eb;--g4:#06b6d4}
+body{margin:0;color:#e8e9f2;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+ -webkit-font-smoothing:antialiased;
+ background:
+  radial-gradient(1100px 620px at 85% -8%,rgba(124,58,237,.30),transparent 60%),
+  radial-gradient(900px 560px at -5% 8%,rgba(6,182,212,.22),transparent 55%),
+  radial-gradient(800px 700px at 50% 120%,rgba(37,99,235,.20),transparent 60%),
+  linear-gradient(170deg,#0c0d1a 0%,#10122a 45%,#0a0b16 100%);
+ background-attachment:fixed;min-height:100vh}
+.wrap{max-width:820px;margin:0 auto;padding:26px 18px 90px}
+.hdr{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:4px 0 6px}
+h1{font-size:30px;margin:0;font-weight:800;letter-spacing:-.02em;
+ background:linear-gradient(100deg,#fff,#c6b7ff 40%,#8be4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#9aa0c0;font-size:13.5px;margin:0 0 18px}
+.sub a{color:#b79bff;text-decoration:none;font-weight:600}
+a{color:#b79bff}
+/* summary stat chips */
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.stat{flex:1;min-width:120px;border-radius:16px;padding:13px 15px;position:relative;overflow:hidden;
+ background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
+ border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(10px);box-shadow:0 10px 30px -14px rgba(0,0,0,.6)}
+.stat b{display:block;font-size:26px;font-weight:800;line-height:1;
+ background:linear-gradient(120deg,#fff,#c9bbff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9aa0c0;font-weight:700}
+.views{display:flex;gap:9px;margin:0 0 18px}
+.views label{flex:1;text-align:center;padding:11px;border-radius:13px;cursor:pointer;font-size:14.5px;font-weight:700;
+ color:#b9bfe0;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);transition:.18s}
 .views input{display:none}
-.views input:checked+span{color:#6d28d9}
-.views label:has(input:checked){border-color:#6d28d9;background:#f4f0ff}
-.grp{background:#fff;border:1px solid #e9e9f0;border-radius:14px;padding:14px 16px;margin:0 0 12px}
-.grp h3{margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:#6d28d9}
-.it{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f0f0f5}
+.views label:has(input:checked){color:#fff;border-color:transparent;
+ background:linear-gradient(120deg,var(--g1),var(--g3));box-shadow:0 10px 26px -10px rgba(124,58,237,.7)}
+.grp{border-radius:18px;padding:0;margin:0 0 14px;overflow:hidden;
+ background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.02));
+ border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(10px);box-shadow:0 18px 44px -24px rgba(0,0,0,.7)}
+.grp h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:#fff;font-weight:800;
+ padding:13px 18px;display:flex;align-items:center;justify-content:space-between;
+ background:linear-gradient(100deg,var(--c1,#6d28d9),var(--c2,#2563eb))}
+.grp h3 .n{font-size:12px;font-weight:800;background:rgba(255,255,255,.22);border-radius:999px;padding:2px 10px}
+.grp .body{padding:6px 18px 10px}
+.it{display:flex;gap:11px;align-items:flex-start;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.07)}
 .it:last-child{border-bottom:0}
-.it input[type=checkbox]{margin-top:5px;width:17px;height:17px;accent-color:#6d28d9}
-.it .tx{flex:1}
-.it .meta{color:#7a7a8c;font-size:12.5px;margin-top:2px}
-.it .del{border:0;background:none;color:#c0c0cc;cursor:pointer;font-size:16px}
-.it .del:hover{color:#dc2626}
-form.add{background:#fff;border:1px solid #e9e9f0;border-radius:14px;padding:14px 16px;margin:0 0 18px;
- display:grid;gap:9px}
-form.add input,form.add select{padding:10px;border:1px solid #e3e3ec;border-radius:9px;font:inherit}
-form.add button{padding:11px;border:0;border-radius:9px;background:#6d28d9;color:#fff;font-weight:700;cursor:pointer}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.empty{color:#7a7a8c}
-.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style></head><body><div class="wrap">
-<h1>Shared todos</h1>
-<div class="sub"><a href="/">&larr; Dash</a> &middot; work owed to or from a person, tagged by project</div>
+.it input[type=checkbox]{margin-top:3px;width:19px;height:19px;accent-color:#a78bfa;flex:0 0 auto;cursor:pointer}
+.it .tx{flex:1;color:#ecebff;font-size:15px}
+.it .meta{color:#9aa0c0;font-size:12px;margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.it .tag{background:rgba(167,139,250,.16);color:#c9bbff;border-radius:999px;padding:1px 9px;font-weight:600;font-size:11px}
+.it .tag.ppl{background:rgba(6,182,212,.16);color:#8be4ff}
+.it .tag.bkt{background:rgba(255,255,255,.08);color:#aab}
+.it .del{border:0;background:none;color:#6b6f8c;cursor:pointer;font-size:17px;flex:0 0 auto}
+.it .del:hover{color:#f87171}
+form.add{border-radius:18px;padding:16px 18px;margin:0 0 20px;display:grid;gap:10px;
+ background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.025));
+ border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(10px);box-shadow:0 18px 44px -24px rgba(0,0,0,.7)}
+form.add .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9aa0c0;font-weight:800;margin:-2px 0 0}
+form.add input,form.add select{padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:11px;font:inherit;
+ background:rgba(10,11,22,.55);color:#ecebff}
+form.add input::placeholder{color:#6b6f8c}
+form.add select option{background:#14152a;color:#ecebff}
+form.add>button[type=submit]{padding:13px;border:0;border-radius:12px;color:#fff;font-weight:800;cursor:pointer;font-size:15px;
+ background:linear-gradient(120deg,var(--g1),var(--g2) 45%,var(--g3));box-shadow:0 12px 28px -10px rgba(124,58,237,.7)}
+#newProjBtn{flex:0 0 auto;padding:0 14px;border-radius:11px;cursor:pointer;font-weight:700;
+ background:rgba(167,139,250,.18);color:#c9bbff;border:1px solid rgba(167,139,250,.3)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty{color:#9aa0c0;text-align:center;padding:30px 0}
+.xnav{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#9aa0c0;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#8be4ff;border-color:#8be4ff}</style></head><body><div class="wrap">
+<div class="hdr"><h1>Dashboard</h1></div>
+<div class="sub"><a href="/">&larr; Dash</a> &middot; all your projects &amp; the work owed to or from people</div>
+<div class="stats" id="stats"></div>
 
 <form class="add" id="addForm">
   <input id="t" placeholder="What needs to happen?" required>
   <div class="row2">
-    <div style="display:flex;gap:6px"><select id="proj" style="flex:1"></select><button type="button" id="newProjBtn" title="New project" style="flex:0 0 auto;padding:0 12px;background:#f4f0ff;color:#6d28d9;border:1px solid #e3e3ec">+ New</button></div>
+    <div style="display:flex;gap:6px"><select id="proj" style="flex:1"></select><button type="button" id="newProjBtn" title="New project">+ New</button></div>
     <select id="bucket"></select>
   </div>
   <input id="people" placeholder="People, comma separated (e.g. dana, sam)">
@@ -2288,21 +2339,40 @@ form.add button{padding:11px;border:0;border-radius:9px;background:#6d28d9;color
 var D={};
 function esc(x){return (x||'').replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 function view(){return document.querySelector('input[name=v]:checked').value}
+// Deterministic gradient per group name, so each project/person keeps a stable color.
+var GRADS=[['#6d28d9','#2563eb'],['#db2777','#9333ea'],['#0891b2','#2563eb'],['#ea580c','#db2777'],
+ ['#059669','#0891b2'],['#7c3aed','#db2777'],['#2563eb','#06b6d4'],['#9333ea','#6366f1'],
+ ['#e11d48','#f97316'],['#0d9488','#4f46e5'],['#c026d3','#4338ca'],['#16a34a','#65a30d']];
+function gradFor(k){var h=0;for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;return GRADS[h%GRADS.length];}
+function drawStats(){
+  var el=document.getElementById('stats'); if(!el)return;
+  var items=D.items||[]; var projs=Object.keys(D.by_project||{}).length; var ppl=Object.keys(D.by_person||{}).length;
+  el.innerHTML=
+    '<div class="stat"><b>'+items.length+'</b><span>Open tasks</span></div>'+
+    '<div class="stat"><b>'+projs+'</b><span>Projects</span></div>'+
+    '<div class="stat"><b>'+ppl+'</b><span>People</span></div>';
+}
 function draw(){
+  drawStats();
   var g = view()==='project' ? D.by_project : D.by_person;
   var keys=Object.keys(g||{});
   var out=document.getElementById('out');
   if(!keys.length){out.innerHTML='<p class="empty">Nothing yet. Add the first item above.</p>';return}
-  keys.sort();
+  // Busiest groups first, then alpha.
+  keys.sort(function(a,b){return (g[b].length-g[a].length)||a.localeCompare(b);});
   out.innerHTML=keys.map(function(k){
-    return '<div class="grp"><h3>'+esc(k)+' &middot; '+g[k].length+'</h3>'+g[k].map(function(i){
-      var m=[]; if(view()==='project'&&(i.people||[]).length) m.push('@'+i.people.join(' @'));
-      if(view()==='person') m.push(esc(i.project));
-      if(i.bucket) m.push(esc(i.bucket));
+    var gr=gradFor(k);
+    var head='<h3 style="--c1:'+gr[0]+';--c2:'+gr[1]+'">'+esc(k)+'<span class="n">'+g[k].length+'</span></h3>';
+    var rows=g[k].map(function(i){
+      var m=[];
+      if(view()==='project'&&(i.people||[]).length) m=m.concat(i.people.map(function(p){return '<span class="tag ppl">@'+esc(p)+'</span>';}));
+      if(view()==='person'&&i.project) m.push('<span class="tag">'+esc(i.project)+'</span>');
+      if(i.bucket) m.push('<span class="tag bkt">'+esc(i.bucket)+'</span>');
       return '<div class="it"><input type="checkbox" onchange="tog(\''+i.id+'\')">'
-        +'<div class="tx">'+esc(i.text)+'<div class="meta">'+m.join(' &middot; ')+'</div></div>'
+        +'<div class="tx">'+esc(i.text)+(m.length?'<div class="meta">'+m.join('')+'</div>':'')+'</div>'
         +'<button class="del" onclick="del(\''+i.id+'\')" title="Delete">&times;</button></div>';
-    }).join('')+'</div>';
+    }).join('');
+    return '<div class="grp">'+head+'<div class="body">'+rows+'</div></div>';
   }).join('');
 }
 function load(d){D=d;draw()}
@@ -2748,6 +2818,84 @@ def _v2_payload():
 
 # Reverse SSH forward from the Mac: droplet:18861 -> mac:18811 (voice-bridge).
 AGENT_BRIDGE = 'http://127.0.0.1:18861'
+
+# ------------------------------------------------ backlog idea images ----
+IDEA_IMG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.data', 'idea-img')
+IDEA_IMG_MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.data', 'idea-images.json')
+_idea_img_lock = threading.Lock()
+
+
+def _idea_img_load():
+    try:
+        with open(IDEA_IMG_MAP, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _idea_img_save(d):
+    os.makedirs(os.path.dirname(IDEA_IMG_MAP), exist_ok=True)
+    tmp = IDEA_IMG_MAP + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, IDEA_IMG_MAP)
+
+
+def _idea_img_prompt(title):
+    return ("Minimalist abstract concept art illustrating the idea: \"" + (title or '')[:160]
+            + "\". Modern startup tech aesthetic, soft teal-indigo gradient, clean, "
+            "no text, no words, cinematic, 16:9.")
+
+
+def _gen_idea_image(idea_id, title):
+    """Blocking: generate an image for an idea, save it locally, record the map.
+    Runs in a background thread so backlog-add stays fast."""
+    idea_id = str(idea_id)
+    try:
+        with _idea_img_lock:
+            cur = _idea_img_load()
+            if cur.get(idea_id) and cur[idea_id] != 'pending':
+                return  # already have one
+            cur[idea_id] = 'pending'
+            _idea_img_save(cur)
+        start = _agent_call('/gen', {'text': _idea_img_prompt(title), 'kind': 'image', 'image': ''}, 60)
+        jid = start.get('id')
+        if not jid:
+            raise RuntimeError('no job id')
+        fname = None
+        for _ in range(40):  # ~4 min max
+            st = _agent_call('/genstatus?id=' + urllib.parse.quote(jid), None, 15)
+            if st.get('state') == 'done' and st.get('file'):
+                fname = st['file']; break
+            if st.get('state') in ('error', 'failed'):
+                raise RuntimeError(st.get('error') or 'gen failed')
+            time.sleep(6)
+        if not fname:
+            raise RuntimeError('gen timed out')
+        # fetch the bytes from the bridge and store locally keyed by idea id
+        req = urllib.request.Request(AGENT_BRIDGE + '/genfile?name=' + urllib.parse.quote(fname))
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = r.read()
+        os.makedirs(IDEA_IMG_DIR, exist_ok=True)
+        local = idea_id + '.jpg'
+        with open(os.path.join(IDEA_IMG_DIR, local), 'wb') as f:
+            f.write(data)
+        with _idea_img_lock:
+            cur = _idea_img_load()
+            cur[idea_id] = local
+            _idea_img_save(cur)
+        print('[backlog-img] generated for idea', idea_id, flush=True)
+    except Exception as e:
+        print('[backlog-img] failed for idea', idea_id, e, flush=True)
+        with _idea_img_lock:
+            cur = _idea_img_load()
+            if cur.get(idea_id) == 'pending':
+                cur.pop(idea_id, None)
+                _idea_img_save(cur)
+
+
+def _trigger_idea_image(idea_id, title):
+    threading.Thread(target=_gen_idea_image, args=(idea_id, title), daemon=True).start()
 
 
 def _agent_call(path, payload, timeout):
@@ -3579,8 +3727,14 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 .btn.danger{background:none;color:#b91c1c;border:1px solid #f0d5d5}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .idea{border:1px solid var(--line);border-radius:14px;background:var(--soft);
- padding:12px 14px;margin-bottom:9px;cursor:pointer}
+ padding:12px 14px;margin-bottom:9px;cursor:pointer;overflow:hidden}
 .idea.open{background:#fff;border-color:#bfe6f0}
+.ithumb{height:120px;margin:-12px -14px 11px;background-size:cover;background-position:center;
+ background-color:#0b1220;border-bottom:1px solid var(--line)}
+.ithumb.pending{display:flex;align-items:center;justify-content:center;
+ background:linear-gradient(120deg,#e8eef7,#f3eef9);color:#8a93a8;font-size:12px;font-weight:600}
+.ithumb.pending span{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
 .ihead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .ititle{font-weight:700;font-size:14.5px}
 .imeta{font-size:11.5px;color:var(--muted);white-space:nowrap}
@@ -3632,7 +3786,14 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
       '<option value="">(no project)</option>' +
       projects.map(function(p){return '<option value="'+esc(p)+'">'+esc(p)+'</option>';}).join('');
     document.getElementById('list').innerHTML = ideas.length ? ideas.map(function(i){
+      var ist=(window._imgmap||{})[String(i.id)];
+      var thumb = ist==='ready'
+        ? '<div class="ithumb" style="background-image:url(/api/backlog/img?id='+esc(i.id)+'&v='+Date.now()+')"></div>'
+        : ist==='pending'
+          ? '<div class="ithumb pending"><span>generating…</span></div>'
+          : '';
       return '<div class="idea'+(openId===i.id?' open':'')+'" data-id="'+esc(i.id)+'">'
+        + thumb
         + '<div class="ihead"><span class="ititle">'+esc(i.title)
         + (i.project?'<span class="tag">'+esc(i.project)+'</span>':'')
         + (i.promoted?'<span class="tag">promoted</span>':'')
@@ -3658,7 +3819,12 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
     ]).then(function(res){
       ideas = (res[0] && res[0].ideas) || [];
       projects = (res[1] && res[1].projects) || [];
-      render();
+      fetch('/api/backlog/imgmap',{cache:'no-store'}).then(function(r){return r.json();})
+        .then(function(m){window._imgmap=(m&&m.images)||{};render();
+          // if anything is still generating, poll again shortly
+          var pend=Object.values(window._imgmap).indexOf('pending')>=0;
+          if(pend)setTimeout(load,8000);
+        }).catch(render);
     }).catch(function(){
       document.getElementById('list').innerHTML =
         '<p class="muted">Locked. <a href="/unlock">Unlock this device</a> to see your backlog.</p>';
@@ -3857,6 +4023,27 @@ class H(BaseHTTPRequestHandler):
                 hrs = 12
             self._send(json.dumps(recent_work(hrs)),
                        'application/json; charset=utf-8')
+        elif p == '/api/backlog/imgmap':
+            # id -> 'ready'|'pending' so the page can render thumbnails/spinners.
+            m = _idea_img_load()
+            out = {k: ('pending' if v == 'pending' else 'ready') for k, v in m.items()}
+            self._send(json.dumps({'images': out}), 'application/json; charset=utf-8')
+        elif p.startswith('/api/backlog/img'):
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            iid = str((qs.get('id') or [''])[0])
+            fn = _idea_img_load().get(iid)
+            if not fn or fn == 'pending':
+                self.send_response(404); self.end_headers(); self.wfile.write(b'no image'); return
+            try:
+                with open(os.path.join(IDEA_IMG_DIR, os.path.basename(fn)), 'rb') as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header('Content-Type', 'image/jpeg')
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('Cache-Control', 'private, max-age=86400')
+                self.end_headers(); self.wfile.write(body)
+            except OSError:
+                self.send_response(404); self.end_headers(); self.wfile.write(b'no image')
         elif p == '/api/backlog':
             if not _authorised(self):
                 return _deny(self)
@@ -4229,6 +4416,26 @@ class H(BaseHTTPRequestHandler):
                              'ai.openclaw.voice-bridge running.' % type(e).__name__}),
                     'application/json; charset=utf-8')
             return
+        if p == '/api/backlog/gen':
+            try:
+                b = self._body() or {}
+                iid = str(b.get('id') or '')
+                title = (b.get('title') or '').strip()
+                if not title:
+                    for it in (dash_api('/api/v1/ideas').get('ideas') or []):
+                        if str(it.get('id')) == iid:
+                            title = it.get('title') or ''; break
+                if not iid or not title:
+                    raise RuntimeError('need id + title')
+                if b.get('force'):
+                    with _idea_img_lock:
+                        cur = _idea_img_load(); cur.pop(iid, None); _idea_img_save(cur)
+                _trigger_idea_image(iid, title)
+                self._send(json.dumps({'ok': True, 'id': iid}), 'application/json; charset=utf-8')
+            except Exception as e:
+                self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({'error': str(e)}).encode())
+            return
         if p.startswith('/api/backlog/'):
             _BMAP = {
                 '/api/backlog/add': ('/api/v1/idea/add', ('title', 'description', 'project')),
@@ -4243,8 +4450,36 @@ class H(BaseHTTPRequestHandler):
                 b = self._body() or {}
                 path_, keys = tgt
                 dash_api(path_, {k: b.get(k) for k in keys if k in b})
-                self._send(json.dumps(dash_api('/api/v1/ideas')),
-                           'application/json; charset=utf-8')
+                ideas = dash_api('/api/v1/ideas')
+                # On add: kick off an AI image for the new idea (async).
+                if p == '/api/backlog/add':
+                    try:
+                        title = (b.get('title') or '').strip()
+                        lst = ideas.get('ideas') if isinstance(ideas, dict) else ideas
+                        match = None
+                        for it in (lst or []):
+                            if (it.get('title') or '').strip() == title:
+                                if match is None or int(it.get('id', 0)) > int(match.get('id', 0)):
+                                    match = it
+                        if match:
+                            _trigger_idea_image(match.get('id'), title)
+                    except Exception as _e:
+                        print('[backlog-img] trigger skip:', _e, flush=True)
+                elif p == '/api/backlog/delete':
+                    try:
+                        did = str(b.get('id'))
+                        with _idea_img_lock:
+                            cur = _idea_img_load()
+                            fn = cur.pop(did, None)
+                            _idea_img_save(cur)
+                        if fn and fn != 'pending':
+                            try:
+                                os.remove(os.path.join(IDEA_IMG_DIR, fn))
+                            except OSError:
+                                pass
+                    except Exception:
+                        pass
+                self._send(json.dumps(ideas), 'application/json; charset=utf-8')
             except Exception as e:
                 print('[backlog] proxy failed:', p, e, flush=True)
                 self.send_response(502)
@@ -4278,7 +4513,7 @@ class H(BaseHTTPRequestHandler):
             # Proxied to dash-cloud so the local JSON file is never written
             # again; the two stores cannot drift if only one is ever authoritative.
             _MAP = {
-                '/api/shared/add': ('/api/v1/todo/add', ('text', 'project', 'people', 'bucket')),
+                '/api/shared/add': ('/api/v1/todo/add', ('text', 'project', 'people', 'bucket', 'priority', 'due')),
                 '/api/shared/toggle': ('/api/v1/todo/toggle', ('id',)),
                 '/api/shared/delete': ('/api/v1/todo/delete', ('id',)),
                 '/api/shared/project/add': ('/api/v1/project/add', ('name',)),
