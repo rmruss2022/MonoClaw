@@ -154,6 +154,26 @@
     text-shadow:0 2px 10px #000,0 0 16px rgba(0,0,0,.85);line-height:1.3}
   .label .feat span{font-size:8.5px;letter-spacing:1px;text-transform:uppercase;
     font-weight:800;opacity:.85;display:block;margin-bottom:1px}
+
+  /* ---- drill mode ---- */
+  #drillBar{position:fixed;left:24px;top:20px;z-index:12;display:none;align-items:center;gap:14px}
+  #drillBar.on{display:flex}
+  #drillBack{background:#0b1220cc;border:1px solid #1e293b;color:#94a3b8;font:inherit;
+    font-size:12px;font-weight:700;padding:9px 15px;border-radius:10px;cursor:pointer;
+    backdrop-filter:blur(8px)}
+  #drillBack:hover{color:#fff;border-color:#38bdf8}
+  #drillName{font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1}
+  #drillMeta{font-size:11.5px;color:#64748b;margin-top:3px}
+  body.drilled #topleft,body.drilled #rank{opacity:0;pointer-events:none}
+  #topleft,#rank{transition:opacity .3s ease}
+  #drillFlash{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:14;
+    background:#0b1220ee;border:1px solid #1e293b;color:#cbd5e1;font-size:12.5px;
+    padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .25s ease;
+    pointer-events:none;backdrop-filter:blur(8px)}
+  #drillFlash.on{opacity:1}
+  .label.cat .nm{font-size:15px}
+  .label.cat small{font-size:10px}
+  .label.cat .feat{opacity:.85;font-size:11.5px}
 </style>
 </head>
 <body>
@@ -180,6 +200,11 @@
   <div><b>Click a tower</b> — what that project is working on, by category</div>
   <div><b>Shape</b> — Empire State · Chrysler · One World Trade · Brooklyn Tower · 40 Wall Street · 111 West 57th</div>
 </div>
+<div id="drillBar">
+  <button id="drillBack">← all projects</button>
+  <div><div id="drillName">—</div><div id="drillMeta"></div></div>
+</div>
+<div id="drillFlash"></div>
 <div id="feat">
   <div id="featTop">
     <button id="featX">×</button>
@@ -1388,6 +1413,19 @@ function buildCity(data) {
     crown.visible = false;
     group.add(crown);
 
+    /* An invisible, generously sized cylinder purely for hit testing. The
+       buildings are thin and a raycast against their real geometry has almost
+       nothing to hit at overview zoom, which is why clicks were missing. Not
+       `visible:false` -- the raycaster skips invisible objects -- but fully
+       transparent and depth-write free. */
+    const pick = new THREE.Mesh(
+      new THREE.CylinderGeometry(Math.max(w, depth) * 1.5, Math.max(w, depth) * 1.9, 1, 8),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    pick.userData.pick = true;
+    pick.renderOrder = -1;
+    group.add(pick);
+
     // Glow pooled on the ground instead of a cylinder around the tower: a
     // full-height cylinder reads as glass casing and flattens the facade.
     const halo = new THREE.Mesh(
@@ -1407,7 +1445,8 @@ function buildCity(data) {
     document.body.appendChild(el);
     labels.push(el);
 
-    towers.push({ group, segs, halo, crown, arch, data: p, color, w, top: y, pulse: 0, wave: 0, ageH });
+    towers.push({ group, segs, halo, crown, arch, pick, el, data: p, color, w, depth,
+                  top: y, pulse: 0, wave: 0, ageH });
   });
 
   addArcs(data);
@@ -1421,6 +1460,41 @@ function buildCity(data) {
   // matter of opinion.
   window.__city = { towers };
   window.__cityCam = CAM;
+  // Testable click path: project a tower to screen space, and run the same
+  // raycast the click handler uses. Guessing screen coordinates from outside
+  // the page is how the last two verification runs went wrong.
+  window.__cityDebug = {
+    screenOf(name) {
+      const t = towers.find((x) => x.data.name === name) || towers[0];
+      if (!t) return null;
+      const h = (t.curTop || 6) * 0.45;
+      const v = new THREE.Vector3(t.group.position.x, h, t.group.position.z).project(camera);
+      return { name: t.data.name,
+               x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight,
+               onScreen: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+    },
+    pickAt(x, y) {
+      featPtr.x = (x / innerWidth) * 2 - 1;
+      featPtr.y = -(y / innerHeight) * 2 + 1;
+      featRay.setFromCamera(featPtr, camera);
+      const pool = DRILL ? DRILL.cats : towers;
+      const hits = featRay.intersectObjects(pool.map((t) => t.group), true);
+      if (!hits.length) return null;
+      let node = hits[0].object;
+      while (node && !pool.some((t) => t.group === node)) node = node.parent;
+      const hit = pool.find((x2) => x2.group === node);
+      return hit ? (hit.label || hit.data.name) : null;
+    },
+    drilled() { return !!DRILL; },
+    drill(name) {
+      const t = towers.find((x) => x.data.name === name);
+      if (!t) return false;
+      drillInto(t);
+      return !!DRILL;
+    },
+    exit() { exitDrill(); },
+    cats() { return DRILL ? DRILL.cats.map((c) => ({ label: c.label, n: c.feats.length })) : []; }
+  };
 }
 
 /* Commits that touched more than one project are the genuinely non-obvious
@@ -1544,7 +1618,8 @@ function tick(dt) {
     p.needsUpdate = true;
   }
 
-  for (const t of towers) {
+  for (const t of (DRILL ? towers.concat(DRILL.cats) : towers)) {
+    if (DRILL && !t.isCat && !t.group.visible) continue;
     t.pulse = Math.max(0, t.pulse - dt * 1.5);
     let top = 0;
     for (const s of t.segs) {
@@ -1582,6 +1657,10 @@ function tick(dt) {
     t.halo.scale.setScalar(0.6 + t.pulse * 0.5);
     t.halo.material.opacity = 0.07 + t.pulse * 0.35;
     if (top > 0.5) { t.crown.visible = true; t.crown.position.y = top; }
+    if (t.pick) {
+      const hh = Math.max(2, top + (t.crown.userData.h || 0));
+      t.pick.scale.y = hh; t.pick.position.y = hh / 2;
+    }
     t.curTop = top + (t.crown.visible ? (t.crown.userData.h || 0) : 0);
   }
 
@@ -1626,14 +1705,18 @@ function tick(dt) {
      the buildings closest to you keep their names and the ones behind give
      theirs up, which is the same priority your eye already uses. */
   const placedLabels = [];
-  const order = towers.map((t, i) => {
+  const labelled = (DRILL ? DRILL.cats : towers);
+  const order = labelled.map((t, i) => {
     tmp.set(t.group.position.x, (t.curTop || 1) + 1.4, t.group.position.z);
     return { i: i, t: t, dist: camera.position.distanceTo(tmp) };
   }).sort((a, b) => a.dist - b.dist);
+  // Anything not in the active set must not linger on screen.
+  if (DRILL) for (const el of labels) if (el && !DRILL.cats.some((c) => c.el === el))
+    el.style.opacity = "0";
 
   for (const o of order) {
-    const el = labels[o.i]; if (!el) continue;
     const t = o.t;
+    const el = t.el || labels[o.i]; if (!el) continue;
     tmp.set(t.group.position.x, (t.curTop || 1) + 1.4, t.group.position.z).project(camera);
     const onScreen = tmp.z < 1 && Math.abs(tmp.x) < 1.14 && Math.abs(tmp.y) < 1.14;
     if (!onScreen) { el.style.opacity = "0"; continue; }
@@ -1767,6 +1850,201 @@ document.getElementById("feedPause").onclick = () => {
 };
 
 
+
+/* ---- drill: a project's categories, as towers --------------------------- */
+/* Clicking a project does not open a panel beside the city; it turns the city
+   INTO that project. The other towers withdraw and each category rises as its
+   own building, floors made of the individual features. Staying inside the
+   metaphor is the whole point -- a drawer would have been information parked
+   next to it. */
+let DRILL = null;
+
+function categoryTower(key, label, colHex, feats, i, n) {
+  const group = new THREE.Group();
+  const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+  const ringR = 7 + n * 1.6;
+  group.position.set(Math.cos(a) * ringR, 0, Math.sin(a) * ringR);
+  group.rotation.y = -a + Math.PI / 2;
+  root.add(group);
+
+  const color = new THREE.Color(colHex);
+  const hsh = hashName(key + label);
+  const arch = ARCH[hsh % ARCH.length];
+  const w = 1.5 + Math.min(1.5, feats.length * 0.09);
+  const depth = arch.square ? w : w * 0.86;
+
+  // One floor per feature, so the building IS the work in that category.
+  const slots = Math.max(feats.length, 7);
+  const totalH = 5 + Math.min(22, feats.length * 1.5 + 3);
+  const fh = totalH / slots;
+  const segs = [];
+  let y = 0;
+  for (let k = 0; k < slots; k++) {
+    const t = slots <= 1 ? 0 : k / (slots - 1);
+    const sc = arch.profile(t, k, slots);
+    const h = fh * 0.92;
+    const tex = windowTexture((hsh + k * 7919) >>> 0,
+      Math.max(2, Math.round(w * sc * 2.6)), Math.max(2, Math.round(fh * 2.6)));
+    const mat = matFacade(color, tex);
+    let geo;
+    if (arch.shape === "hex") geo = new THREE.CylinderGeometry(w * sc * .62, w * sc * .64, h, 6);
+    else if (arch.shape === "oct") geo = new THREE.CylinderGeometry(w * sc * .6, w * sc * .62, h, 8);
+    else geo = new THREE.BoxGeometry(w * sc, h, depth * sc);
+    const m = new THREE.Mesh(geo, mat);
+    if (arch.twist) m.rotation.y = arch.twist(t);
+    const off = arch.offset ? arch.offset(t, w, depth) : null;
+    if (off) { m.position.x = off.dx || 0; m.position.z = off.dz || 0; }
+    m.position.y = y + h / 2;
+    m.scale.set(0.001, 0.001, 0.001);
+    group.add(m);
+    segs.push({ mesh: m, mat, targetY: y + h / 2, h, idx: k,
+                delay: 0.1 + k * 0.05 + i * 0.07,
+                lit: 0, target: k < feats.length ? 0.85 : 0.14 });
+    y += fh;
+  }
+  const topSc = arch.profile(1, slots - 1, slots);
+  const crown = arch.crown(w * topSc, depth * topSc, color, hsh);
+  const ky = Math.max(0.5, Math.min(1.35, totalH / 17));
+  crown.scale.y = ky;
+  crown.userData.h = (crown.userData.h || 0) * ky;
+  crown.visible = false;
+  group.add(crown);
+
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(w * 1.8, 28),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.14, depthWrite: false }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.02;
+  group.add(halo);
+
+  const pick = new THREE.Mesh(
+    new THREE.CylinderGeometry(w * 2.1, w * 2.4, 1, 8),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  pick.userData.pick = true; group.add(pick);
+
+  const el = document.createElement("div");
+  el.className = "label cat";
+  el.innerHTML = '<span class="nm" style="color:' + colHex + '">' + escHtml(label) +
+    "</span><small>" + feats.length + (feats.length === 1 ? " feature" : " features") +
+    "</small>" + '<span class="feat">' + escHtml(feats[0] ? feats[0].text : "") + "</span>";
+  el.style.color = colHex;
+  el.style.display = "";
+  document.body.appendChild(el);
+  labels.push(el);
+
+  return { group, segs, crown, halo, pick, color, w, key, label, feats,
+           top: y, pulse: 0, wave: 0, el, isCat: true,
+           data: { name: label, commits: feats.length, last: feats[0] ? feats[0].when : 0 },
+           arch };
+}
+
+function drillInto(t) {
+  if (DRILL) exitDrill(true);
+  document.body.classList.add("drilled");
+  const p = FEAT.projects[t.data.name];
+  if (!p || !p.features || !p.features.length) {
+    flash(t.data.name + " has no described features — its commits in this " +
+          "window are automated sweeps or snapshots, which are filtered out.");
+    t.pulse = 1;
+    return;
+  }
+  DRILL = { project: t.data.name, color: "#" + t.color.getHexString(), cats: [] };
+
+  // Withdraw the city. Kept in the scene but pushed down and dimmed, so
+  // coming back is a reversal rather than a rebuild.
+  for (const o of towers) {
+    o.group.visible = false;
+    if (o.el) o.el.style.display = "none";
+  }
+  towers.forEach((o, i) => { if (labels[i]) labels[i].style.display = "none"; });
+  for (const a of arcs) a.visible = false;
+  for (const pr of pulseRings) pr.mesh.visible = false;
+  document.getElementById("feed").style.display = "none";
+
+  const order = (FEAT.order.length ? FEAT.order : Object.keys(p.cats)).filter((k) => p.cats[k]);
+  const n = order.length;
+  order.forEach((k, i) => {
+    const feats = p.features.filter((f) => f.cat === k);
+    DRILL.cats.push(categoryTower(k, FEAT.labels[k] || k, FCOL[k] || "#94a3b8", feats, i, n));
+  });
+  clock = 0;                                  // replay the build-up animation
+
+  document.getElementById("drillBar").classList.add("on");
+  document.getElementById("drillName").textContent = p.name || DRILL.project;
+  document.getElementById("drillName").style.color = DRILL.color;
+  document.getElementById("drillMeta").textContent =
+    p.total + " features · " + n + " categories · last " +
+    fmtAgo(Math.max(0, Date.now() / 1000 - (p.last || 0)));
+  fitDrill();
+}
+
+function fitDrill() {
+  if (!DRILL) return;
+  let maxR = 8, maxTop = 14;
+  for (const c of DRILL.cats) {
+    maxR = Math.max(maxR, Math.hypot(c.group.position.x, c.group.position.z) + c.w * 2);
+    maxTop = Math.max(maxTop, (c.top || 0) + (c.crown.userData.h || 0));
+  }
+  CAM.target.set(0, maxTop * 0.46, 0);
+  let lo = 8, hi = 600;
+  const pts = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * maxR, 0, Math.sin(a) * maxR));
+    pts.push(new THREE.Vector3(Math.cos(a) * maxR, maxTop, Math.sin(a) * maxR));
+  }
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (worstNdc(mid, pts) > FIT_FILL) lo = mid; else hi = mid;
+  }
+  CAM.fit = hi; CAM.dist = CAM.fit * CAM.zoom;
+}
+
+function exitDrill(quiet) {
+  if (!DRILL) return;
+  for (const c of DRILL.cats) {
+    root.remove(c.group);
+    if (c.el) { c.el.remove(); const i = labels.indexOf(c.el); if (i >= 0) labels.splice(i, 1); }
+  }
+  DRILL = null;
+  document.body.classList.remove("drilled");
+  for (const o of towers) o.group.visible = true;
+  labels.forEach((el) => { el.style.display = ""; });
+  for (const a of arcs) a.visible = true;
+  for (const pr of pulseRings) pr.mesh.visible = true;
+  document.getElementById("feed").style.display = "";
+  document.getElementById("drillBar").classList.remove("on");
+  document.getElementById("featList").innerHTML = "";
+  document.getElementById("feat").classList.remove("on");
+  if (!quiet) { clock = 0; fitCamera(); }
+}
+
+function flash(msg) {
+  const el = document.getElementById("drillFlash");
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("on"), 2600);
+}
+
+/* Clicking a category tower lists its features. */
+function openCategory(c) {
+  const feat = document.getElementById("feat");
+  document.getElementById("featDot").style.background = "#" + c.color.getHexString();
+  document.getElementById("featName").textContent = c.label;
+  document.getElementById("featName").style.color = "#" + c.color.getHexString();
+  document.getElementById("featMeta").textContent =
+    (DRILL ? DRILL.project + " · " : "") + c.feats.length +
+    (c.feats.length === 1 ? " feature" : " features");
+  document.getElementById("featCats").innerHTML = "";
+  document.getElementById("featList").innerHTML = c.feats.map((f) =>
+    '<div class="fitem"><div class="ft">' + escHtml(f.text) + "</div>" +
+    '<div class="fm"><span class="sha">' + escHtml(f.sha) + "</span><span>" +
+    fmtAgo(Math.max(0, Date.now() / 1000 - (f.when || 0))) + " ago</span>" +
+    (f.files ? "<span>" + f.files + " file" + (f.files === 1 ? "" : "s") + "</span>" : "") +
+    "</div></div>").join("");
+  feat.classList.add("on");
+  c.pulse = 1; c.wave = 1;
+}
+
 /* ---- features ----------------------------------------------------------- */
 /* Loaded alongside the city data. Every load is an access, and the endpoint is
    a write-through cache: it validates its signature against the repos and
@@ -1869,6 +2147,13 @@ function renderFeatures(name) {
 
 document.getElementById("featX").onclick =
   () => document.getElementById("feat").classList.remove("on");
+document.getElementById("drillBack").onclick = () => exitDrill();
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (document.getElementById("feat").classList.contains("on"))
+    document.getElementById("feat").classList.remove("on");
+  else if (DRILL) exitDrill();
+});
 
 /* Click a tower. Raycast against the tower groups only, so the meadow, rings
    and backdrop never swallow the click. */
@@ -1879,12 +2164,19 @@ renderer.domElement.addEventListener("click", (e) => {
   featPtr.x = (e.clientX / innerWidth) * 2 - 1;
   featPtr.y = -(e.clientY / innerHeight) * 2 + 1;
   featRay.setFromCamera(featPtr, camera);
-  const hits = featRay.intersectObjects(towers.map((t) => t.group), true);
-  if (!hits.length) return;
+  const pool = DRILL ? DRILL.cats : towers;
+  const hits = featRay.intersectObjects(pool.map((t) => t.group), true);
+  if (!hits.length) {
+    // Clicking the ground while drilled in is the way back out.
+    if (DRILL) exitDrill();
+    return;
+  }
   let node = hits[0].object;
-  while (node && !towers.some((t) => t.group === node)) node = node.parent;
-  const t = towers.find((x) => x.group === node);
-  if (t) { openFeatures(t); t.pulse = 1; t.wave = 1; }
+  while (node && !pool.some((t) => t.group === node)) node = node.parent;
+  const hit = pool.find((x) => x.group === node);
+  if (!hit) return;
+  if (DRILL) openCategory(hit);
+  else drillInto(hit);
 });
 
 let last = performance.now();
