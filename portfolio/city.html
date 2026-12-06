@@ -929,7 +929,17 @@ function assignArchetypes(names) {
    builds towers to ~37 units while 24h barely reaches 15, so a fixed distance
    either crops the tall view or strands the short one in the middle of the
    frame. */
-const CAM = { az: 0.6, el: 0.46, dist: 60, fit: 60, target: new THREE.Vector3(0, 6, 0),
+/* Two elevations, because the two views answer different questions. Over the
+   city you are reading a skyline and want to see across it. Inside a project
+   there are a handful of buildings and the point is to stand among them, so
+   the camera drops toward the street -- far enough down to feel like looking
+   up at something, not so far that the ring turns into a row of facades with
+   no plan behind it. `el` is the destination and `elShown` is what renders,
+   so the framing maths solves for where the camera is going while the move
+   itself glides. */
+const CITY_EL = 0.46, DRILL_EL = 0.26;
+const CAM = { az: 0.6, el: 0.46, elShown: 0.46, dist: 60, fit: 60,
+              target: new THREE.Vector3(0, 6, 0),
               auto: true, idle: 0, drag: null, zoom: 1,
               // spin is the CURRENT rate; it eases toward the target rate so
               // the turn resumes rather than snapping back on.
@@ -1015,9 +1025,10 @@ function updateCamera(dt) {
   const want = (CAM.auto && !CAM.drag) ? AUTO_SPIN : 0;
   CAM.spin += (want - CAM.spin) * Math.min(1, dt * 4.5);
   CAM.az += CAM.spin * dt;
+  CAM.elShown += (CAM.el - CAM.elShown) * Math.min(1, dt * 2.6);
   const breathe = Math.sin(clock * 0.19) * 0.012;
   const d = CAM.dist * (1 + breathe);
-  const ce = Math.cos(CAM.el), se = Math.sin(CAM.el);
+  const ce = Math.cos(CAM.elShown), se = Math.sin(CAM.elShown);
   camera.position.set(Math.cos(CAM.az) * ce * d,
                       CAM.target.y + se * d,
                       Math.sin(CAM.az) * ce * d);
@@ -1040,6 +1051,7 @@ function updateCamera(dt) {
     CAM.dragMoved = Math.abs(e.clientX - CAM.drag.x) + Math.abs(e.clientY - CAM.drag.y);
     CAM.az = CAM.drag.az - (e.clientX - CAM.drag.x) * 0.006;
     CAM.el = Math.max(0.1, Math.min(1.35, CAM.drag.el + (e.clientY - CAM.drag.y) * 0.004));
+    CAM.elShown = CAM.el;                   // dragging is direct, not eased
     CAM.flick = -(e.movementX || 0) * 0.00035;
   });
   const end = () => {
@@ -1792,6 +1804,9 @@ function tick(dt) {
     // the clash test missed it, and two captions sat on top of each other.
     const w = Math.max(120, el.offsetWidth || 160);
     const h = Math.max(28, el.offsetHeight || 48);
+    // The drill bar owns the top of the screen. A label that slides under it
+    // is not a smaller label, it is an unreadable one -- clamp instead.
+    if (DRILL && y - h < SAFE_TOP) y = SAFE_TOP + h;
     let box = { x: x - w / 2, y: y - h, w: w, h: h };
     const hits = (bx) => placedLabels.some((p) => !(bx.x + bx.w < p.x || bx.x > p.x + p.w ||
                                                     bx.y + bx.h < p.y || bx.y > p.y + p.h));
@@ -1805,7 +1820,9 @@ function tick(dt) {
       if (DRILL) {
         for (let step = 1; step <= 7; step++) {
           const cand = { x: box.x, y: box.y - step * (h * 0.52), w: w, h: h };
-          if (cand.y > 4 && !hits(cand)) { box = cand; y -= step * (h * 0.52); moved = true; break; }
+          if (cand.y > SAFE_TOP && !hits(cand)) {
+            box = cand; y -= step * (h * 0.52); moved = true; break;
+          }
         }
       }
       if (!moved) { el.style.opacity = "0"; continue; }
@@ -2243,10 +2260,12 @@ function drillInto(t) {
    fell out of the bottom of the frame -- the exact complaint the exact-fit
    work was supposed to have closed. Sampling each tower's own box fixes it by
    construction, and the label headroom is explicit rather than hoped for. */
-const FIT_FILL_DRILL = 0.86;
+const SAFE_TOP = 76;                        // the drill bar's strip
+const FIT_FILL_DRILL = 0.95;
 
 function fitDrill() {
   if (!DRILL || !DRILL.cats.length) return;
+  CAM.el = DRILL_EL;                        // solve the framing for the low angle
   const pts = [];
   let maxTop = 12;
   for (const c of DRILL.cats) {
@@ -2261,7 +2280,10 @@ function fitDrill() {
       pts.push(new THREE.Vector3(px, top, pz));
     }
   }
-  CAM.target.set(0, maxTop * 0.42, 0);
+  // Aim lower up the buildings than the city does. From a low angle, framing
+  // on the mid-height points the lens at sky; two fifths keeps the ground
+  // plane in shot so the towers are standing on something.
+  CAM.target.set(0, maxTop * 0.38, 0);
   let lo = 8, hi = 900;
   for (let i = 0; i < 26; i++) {
     const mid = (lo + hi) / 2;
@@ -2280,6 +2302,7 @@ function exitDrill(quiet) {
   for (const a of arcs) a.visible = true;
   for (const pr of pulseRings) pr.mesh.visible = true;
   document.getElementById("feed").style.display = "";
+  CAM.el = CITY_EL;
   document.getElementById("drillBar").classList.remove("on");
   const aiEl = document.getElementById("drillAi");
   if (aiEl) aiEl.style.display = "none";
