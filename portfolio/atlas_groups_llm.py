@@ -25,6 +25,28 @@ MAX_IMAGES = 400          # cap the prompt size
 MAX_GROUPS = 14
 CALL_TIMEOUT = 180
 
+# Normalize messy source-folder names into real top-level PROJECTS. Features
+# (from the LLM) nest under these.
+_PROJECT_NORM = {
+    "realized": "Realized", "realized-shots": "Realized",
+    "realized-threshold": "Realized", "lumen": "Realized", "lumen-ios": "Realized",
+    "dash": "Dash", "dash-app": "Dash", "portfolio": "Dash",
+    "open-home": "Open Home", "belt-designs": "Atelier", "atelier": "Atelier",
+    "costar": "Costar", "favorly": "Favorly", "recilia": "Recilia",
+    "travelog-ios": "Travelog", "rolodex-ios": "Rolodex", "foreman": "Foreman",
+    "diagrams": "Diagrams",
+    # catch-all storage dirs -> Inbox (unsorted)
+    "generated": "Inbox", "inbox": "Inbox", "tmp": "Inbox", "atlas-gen": "Inbox",
+    "media": "Inbox", "content": "Inbox", "_preview": "Inbox", "build2": "Inbox",
+}
+
+
+def _project_top(src):
+    s = (src or "other").strip().lower()
+    if s in _PROJECT_NORM:
+        return _PROJECT_NORM[s]
+    return s.replace("-", " ").title()
+
 
 def _img_label(it):
     t = (it.get("title") or "").strip()
@@ -149,20 +171,21 @@ def index_items(items, call, checkpoint=None):
     mapping = {}
     errs = []
     for proj, lst in byproj.items():
+        top = _project_top(proj)
         if len(lst) < 4:
-            # too few to regroup -> keep them under the project label (title-cased)
             for it in lst:
-                mapping[str(it.get("id"))] = (proj or "Other").replace("-", " ").title()
+                mapping[str(it.get("id"))] = {"project": top, "feature": top}
             continue
         for i in range(0, len(lst), CHUNK):
             chunk = lst[i:i + CHUNK]
             part, err = _group_chunk(chunk, call)
             if part:
-                mapping.update(part)
+                for iid, feat in part.items():
+                    mapping[iid] = {"project": top, "feature": feat}
             else:
                 errs.append("%s[%d]: %s" % (proj, i, err))
                 for it in chunk:
-                    mapping.setdefault(str(it.get("id")), (proj or "Other").replace("-", " ").title())
+                    mapping.setdefault(str(it.get("id")), {"project": top, "feature": top})
             time.sleep(1)
         if checkpoint:
             try: checkpoint(dict(mapping))
@@ -178,9 +201,14 @@ def apply_store(items, store=None, path=STORE_PATH):
     rec = store.get("current") or {}
     mp = rec.get("map") or {}
     for it in items:
-        gn = mp.get(str(it.get("id")))
-        if gn:
-            it["group"] = gn
+        # Deterministic top-level project for EVERY image (even un-swept ones),
+        # so the atlas always clusters by real project.
+        it["group"] = _project_top(it.get("project"))
+        v = mp.get(str(it.get("id")))
+        if isinstance(v, dict):
+            if v.get("project"):
+                it["group"] = v["project"]
+            it["feature"] = v.get("feature")     # LLM sub-category within the project
     return items
 
 
