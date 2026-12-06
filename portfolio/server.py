@@ -2539,6 +2539,7 @@ def _repo_signature():
     """Signature of every tracked repo's HEAD, so the cache invalidates exactly
     when commits change rather than on a clock."""
     import subprocess
+    import hashlib
     sig = []
     for repo in _recent_repos():
         try:
@@ -2546,7 +2547,7 @@ def _repo_signature():
                                capture_output=True, text=True, timeout=10).stdout
         except Exception:
             h = ''
-        sig.append(os.path.basename(repo) + ':' + str(hash(h)))
+        sig.append(os.path.basename(repo) + ':' + hashlib.sha1(h.encode('utf-8', 'replace')).hexdigest()[:16])
     return '|'.join(sig)
 
 
