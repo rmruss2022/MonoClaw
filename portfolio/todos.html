@@ -130,9 +130,15 @@ details[open] summary:before{content:"\25BE "}
 </style></head><body><div class="wrap">
 
 <h1>Dashboard</h1>
-<div class="sub"><a href="/">&larr; Dash</a> &middot; all your projects &amp; the work owed to or from people</div>
+<div class="sub">All your projects &amp; the work owed to or from people</div>
 
 <div class="stats" id="stats"></div>
+
+<div class="views" id="views">
+  <label class="on"><input type="radio" name="v" value="project" checked>By project</label>
+  <label><input type="radio" name="v" value="person">By person</label>
+</div>
+<div id="out"></div>
 
 <details class="card">
   <summary>Manage projects &amp; people</summary>
@@ -149,12 +155,6 @@ details[open] summary:before{content:"\25BE "}
   </form>
   <div class="chips" id="peopleChips"></div>
 </details>
-
-<div class="views" id="views">
-  <label class="on"><input type="radio" name="v" value="project" checked>By project</label>
-  <label><input type="radio" name="v" value="person">By person</label>
-</div>
-<div id="out"></div>
 
 </div>
 
