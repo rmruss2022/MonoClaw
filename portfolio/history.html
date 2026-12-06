@@ -66,6 +66,16 @@ h1{margin:5px 0 3px;font-size:34px;font-weight:900;letter-spacing:-.9px}
 .dbar{display:flex;height:4px;border-radius:3px;overflow:hidden;margin-top:11px;gap:1px}
 .dbar i{display:block}
 .dprojs{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+/* What the day was spent building. Sits above the project chips because
+   "what" is a better first question than "where". */
+.dtopics{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.tchip{font-size:11px;font-weight:800;letter-spacing:-.1px;color:#0b1220;
+  background:#22d3ee;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.tchip.q{background:rgba(34,211,238,.16);color:#67e8f9}
+.tchip b{font-weight:800;opacity:.65;margin-left:5px}
+.frow .tg{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:5px;
+  font-size:9px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+  color:#67e8f9;background:rgba(34,211,238,.13)}
 .pchip{font-size:10px;font-weight:700;color:#8fa0c0;background:rgba(255,255,255,.05);
   border:1px solid var(--line);border-radius:6px;padding:3px 8px}
 .dbody{display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
@@ -163,9 +173,18 @@ fetch("/api/world", { credentials: "same-origin" })
         .map(([k, n]) => '<i style="width:' + ((n / catTotal) * 100).toFixed(1) +
              "%;background:" + (CAT[k] || "#94a3b8") + '"></i>').join("");
       const feats = (x.features || []).map((f) =>
-        '<div class="frow"><div class="ft">' + esc(f.text) + "</div>" +
+        '<div class="frow"><div class="ft">' + esc(f.text) +
+        (f.topic ? '<span class="tg">' + esc(f.topic) + "</span>" : "") + "</div>" +
         '<div class="fm" style="color:' + (CAT[f.cat] || "#94a3b8") + '">' +
         esc(f.sha) + " · " + esc((f.projects || []).join(", ")) + "</div></div>").join("");
+      // Topics come from the same index the city reads, so a day here and a
+      // tower there can never disagree. Days older than that window have
+      // none, which is why this renders nothing rather than a placeholder.
+      const tops = (x.topicList || []);
+      const topMax = tops.length ? tops[0][1] : 1;
+      const topics = tops.map(([lab, n], i) =>
+        '<span class="tchip' + (n < topMax ? " q" : "") + '">' + esc(lab) +
+        "<b>" + n + "</b></span>").join("");
       const thumbs = (x.imageIds || []).map((id) =>
         '<img loading="lazy" src="/atlas/img/s/' + encodeURIComponent(id) + '.webp" alt=""/>').join("");
       const docs = (x.docTitles || []).map((dd) =>
@@ -189,6 +208,7 @@ fetch("/api/world", { credentials: "same-origin" })
                "</span>" + esc(h.text) + "</div>"
              : '<div id="quiet">A quiet day — imagery and documents only.</div>') +
           (bar ? '<div class="dbar">' + bar + "</div>" : "") +
+          (topics ? '<div class="dtopics">' + topics + "</div>" : "") +
           '<div class="dprojs">' + (x.projectList || []).map((p) =>
             '<span class="pchip">' + esc(p[0]) + " " + p[1] + "</span>").join("") + "</div>" +
           '<div class="dbody">' +

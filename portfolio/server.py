@@ -3052,8 +3052,20 @@ WORLD_PATH = '/root/atlas/world.json'
 _world_cache = {'sig': None, 'body': None, 'built': 0, 'accesses': 0}
 
 
+# Bump when the shape or derivation of a world day changes. Same lesson as
+# FEATURES_VER: the signature tracks the inputs, so new code producing a new
+# shape looks perfectly fresh to a cache that has never heard of it.
+WORLD_VER = 2
+
+
 def _world_signature():
-    sig = [_repo_signature()]
+    # The topic layer is an input to a day now, and it moves on its own --
+    # an agentic re-index changes the labels without a single commit landing.
+    try:
+        tsig = _topic_index()[1][:16]
+    except Exception:
+        tsig = ''
+    sig = ['v%d' % WORLD_VER, _repo_signature(), 'topics:' + tsig]
     for side in ('mac', 'drop', 'docs-mac', 'docs-drop'):
         fp = os.path.join(ATLAS_DIR, side, 'index.json')
         try:
@@ -3067,6 +3079,50 @@ def _day(ts):
     return time.strftime('%Y-%m-%d', time.localtime(ts))
 
 
+def _topic_index():
+    """(project, lowercased feature text) -> topic label.
+
+    Built from the same features_index the city reads, so the history and the
+    skyline can never disagree about what a line of work belongs to. Rebuilt
+    only when that index's signature moves.
+    """
+    try:
+        fi = features_index()
+    except Exception:
+        return {}, ''
+    sig = fi.get('sig') or ''
+    if _topic_idx['sig'] == sig and _topic_idx['map'] is not None:
+        return _topic_idx['map'], sig
+    m = {}
+    for name, p in (fi.get('projects') or {}).items():
+        feats = p.get('features') or []
+        for t in (p.get('topics') or []):
+            if t.get('other'):
+                continue
+            for i in t.get('idx') or []:
+                if 0 <= i < len(feats):
+                    key = (feats[i].get('text') or '').strip().lower()
+                    if key:
+                        m[(name, key)] = t.get('label') or ''
+    _topic_idx.update(sig=sig, map=m)
+    return m, sig
+
+
+_topic_idx = {'sig': None, 'map': None}
+
+
+def _topic_of(text, projects):
+    m, _ = _topic_index()
+    if not m:
+        return ''
+    key = (text or '').strip().lower()
+    for nm in projects:
+        lab = m.get((nm, key))
+        if lab:
+            return lab
+    return ''
+
+
 def _build_world(days=75):
     days_map = {}
 
@@ -3074,6 +3130,7 @@ def _build_world(days=75):
         d = _day(ts)
         return days_map.setdefault(d, {
             'day': d, 'commits': [], 'features': [], 'cats': {},
+            'topics': {},
             'projects': {}, 'images': 0, 'docs': 0, 'imageIds': [],
             'docTitles': []})
 
@@ -3101,9 +3158,19 @@ def _build_world(days=75):
         scope, feats = _split_features(c.get('subject') or '')
         for f in feats:
             cat = _feature_category(f + ' ' + (scope or ''))
-            d['features'].append({'text': f, 'cat': cat,
-                                  'sha': (c.get('sha') or '')[:8],
-                                  'projects': c.get('projects') or []})
+            # The same feature line is indexed into a topic over in
+            # features_index; look it up so a day in the history reads as the
+            # things being built that day rather than only as a colour bar of
+            # work types. Only the last 30 days are indexed, so older days
+            # legitimately come back without one.
+            topic = _topic_of(f, c.get('projects') or [])
+            item = {'text': f, 'cat': cat,
+                    'sha': (c.get('sha') or '')[:8],
+                    'projects': c.get('projects') or []}
+            if topic:
+                item['topic'] = topic
+                d['topics'][topic] = d['topics'].get(topic, 0) + 1
+            d['features'].append(item)
             d['cats'][cat] = d['cats'].get(cat, 0) + 1
 
     # 2. imagery and documents, which carry their own timestamps
@@ -3158,6 +3225,10 @@ def _build_world(days=75):
         d['features'] = d['features'][:40]
         d['commits'] = sorted(real, key=lambda c: -c['when'])[:14]
         d['projectList'] = sorted(d['projects'].items(), key=lambda kv: -kv[1])[:8]
+        # What the day was spent building, biggest first. Empty for days
+        # older than the feature index window rather than guessed at.
+        d['topicList'] = sorted(d['topics'].items(), key=lambda kv: -kv[1])[:6]
+        d.pop('topics', None)
         d.pop('projects', None)
         out.append(d)
     out.sort(key=lambda d: d['day'], reverse=True)
