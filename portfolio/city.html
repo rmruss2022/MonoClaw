@@ -174,6 +174,16 @@
   .label.cat .nm{font-size:15px}
   .label.cat small{font-size:10px}
   .label.cat .feat{opacity:.85;font-size:11.5px}
+  .label.cat .terms{display:block;margin-top:3px;font-size:9px;letter-spacing:.8px;
+    text-transform:uppercase;color:#64748b;font-weight:700}
+  #drillTabs{display:flex;gap:0;margin-left:4px;border:1px solid #1e293b;
+    border-radius:999px;overflow:hidden;background:#0b1220cc;backdrop-filter:blur(6px)}
+  #drillTabs button{background:none;border:0;color:#64748b;font:inherit;font-size:10.5px;
+    font-weight:800;letter-spacing:1.3px;text-transform:uppercase;padding:7px 15px;
+    cursor:pointer;transition:color .15s,background .15s}
+  #drillTabs button:hover{color:#cbd5e1}
+  #drillTabs button.on{color:#06111f;background:#38bdf8}
+  #drillTabs button kbd{font:inherit;font-size:8.5px;opacity:.55;margin-left:5px}
 </style>
 </head>
 <body>
@@ -192,17 +202,21 @@
 </div>
 <div class="hud" id="rank"></div>
 <div class="hud" id="legend">
-  <div><b>Distance from centre</b> — how long ago you last touched it</div>
-  <div><b>Height</b> — how much landed (commits × files); floors light on impact</div>
+  <div id="legDist"><b>Distance from centre</b> — how long ago you last touched it</div>
+  <div id="legHeight"><b>Height</b> — how much landed (commits × files); floors light on impact</div>
   <div><b>Arcs</b> — projects changed together in one commit</div>
   <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries, lit as the grid pulses</div>
   <div><b>Sky</b> — <span id="tod">—</span>, following your clock</div>
-  <div><b>Click a tower</b> — what that project is working on, by category</div>
+  <div id="legClick"><b>Click a tower</b> — what that project is working on</div>
   <div><b>Shape</b> — Empire State · Chrysler · One World Trade · Brooklyn Tower · 40 Wall Street · 111 West 57th</div>
 </div>
 <div id="drillBar">
   <button id="drillBack">← all projects</button>
   <div><div id="drillName">—</div><div id="drillMeta"></div></div>
+  <div id="drillTabs">
+    <button data-mode="topics" class="on">What we're building<kbd>T</kbd></button>
+    <button data-mode="cats">Kind of work<kbd>C</kbd></button>
+  </div>
 </div>
 <div id="drillFlash"></div>
 <div id="feat">
@@ -1493,7 +1507,12 @@ function buildCity(data) {
       return !!DRILL;
     },
     exit() { exitDrill(); },
-    cats() { return DRILL ? DRILL.cats.map((c) => ({ label: c.label, n: c.feats.length })) : []; }
+    mode(m) { if (m) setDrillMode(m); return DRILL ? DRILL.mode : null; },
+    cats() { return DRILL ? DRILL.cats.map((c) => ({ label: c.label, n: c.feats.length,
+      meta: c.meta, terms: c.terms, top: Math.round((c.top || 0) * 10) / 10 })) : []; },
+    topics(name) { const p = FEAT.projects[name || (DRILL && DRILL.project)];
+      return p ? (p.topics || []).map((t) => ({ label: t.label, n: t.n, w: t.w,
+        heat: t.heat, cat: t.cat, terms: t.terms })) : []; }
   };
 }
 
@@ -1859,10 +1878,11 @@ document.getElementById("feedPause").onclick = () => {
    next to it. */
 let DRILL = null;
 
-function categoryTower(key, label, colHex, feats, i, n) {
+function categoryTower(key, label, colHex, feats, i, n, opt) {
+  opt = opt || {};
   const group = new THREE.Group();
   const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-  const ringR = 7 + n * 1.6;
+  const ringR = 8 + n * 2.0;
   group.position.set(Math.cos(a) * ringR, 0, Math.sin(a) * ringR);
   group.rotation.y = -a + Math.PI / 2;
   root.add(group);
@@ -1874,8 +1894,16 @@ function categoryTower(key, label, colHex, feats, i, n) {
   const depth = arch.square ? w : w * 0.86;
 
   // One floor per feature, so the building IS the work in that category.
-  const slots = Math.max(feats.length, 7);
-  const totalH = 5 + Math.min(22, feats.length * 1.5 + 3);
+  // Topics cap the floors: a 24-feature topic drawn as 24 storeys gives each
+  // one a sliver too thin to read, and the height is already carrying the
+  // importance score rather than the raw count.
+  const slots = Math.max(Math.min(feats.length, 18), 7);
+  // In topic mode height is importance, not volume -- that is the whole point
+  // of ranking them, and two topics with the same feature count should not
+  // look identical when one of them is this week's work and one is March's.
+  const totalH = opt.weight != null
+    ? 6 + 23 * Math.pow(Math.max(0.06, opt.weight), 0.62)
+    : 5 + Math.min(22, feats.length * 1.5 + 3);
   const fh = totalH / slots;
   const segs = [];
   let y = 0;
@@ -1883,6 +1911,7 @@ function categoryTower(key, label, colHex, feats, i, n) {
     const t = slots <= 1 ? 0 : k / (slots - 1);
     const sc = arch.profile(t, k, slots);
     const h = fh * 0.92;
+    const litCount = Math.min(feats.length, slots);
     const tex = windowTexture((hsh + k * 7919) >>> 0,
       Math.max(2, Math.round(w * sc * 2.6)), Math.max(2, Math.round(fh * 2.6)));
     const mat = matFacade(color, tex);
@@ -1899,7 +1928,7 @@ function categoryTower(key, label, colHex, feats, i, n) {
     group.add(m);
     segs.push({ mesh: m, mat, targetY: y + h / 2, h, idx: k,
                 delay: 0.1 + k * 0.05 + i * 0.07,
-                lit: 0, target: k < feats.length ? 0.85 : 0.14 });
+                lit: 0, target: k < litCount ? 0.85 : 0.14 });
     y += fh;
   }
   const topSc = arch.profile(1, slots - 1, slots);
@@ -1924,16 +1953,123 @@ function categoryTower(key, label, colHex, feats, i, n) {
   el.className = "label cat";
   el.innerHTML = '<span class="nm" style="color:' + colHex + '">' + escHtml(label) +
     "</span><small>" + feats.length + (feats.length === 1 ? " feature" : " features") +
-    "</small>" + '<span class="feat">' + escHtml(feats[0] ? feats[0].text : "") + "</span>";
+    (opt.meta ? " · " + escHtml(opt.meta) : "") +
+    "</small>" + '<span class="feat">' + escHtml(feats[0] ? feats[0].text : "") + "</span>" +
+    (opt.terms && opt.terms.length
+      ? '<span class="terms">' + escHtml(opt.terms.slice(0, 3).join(" · ")) + "</span>" : "");
   el.style.color = colHex;
   el.style.display = "";
   document.body.appendChild(el);
   labels.push(el);
 
   return { group, segs, crown, halo, pick, color, w, key, label, feats,
-           top: y, pulse: 0, wave: 0, el, isCat: true,
+           top: y, pulse: 0, wave: 0, el, isCat: true, meta: opt.meta || "",
+           terms: opt.terms || [],
            data: { name: label, commits: feats.length, last: feats[0] ? feats[0].when : 0 },
            arch };
+}
+
+/* Two readings of the same project, as two tabs rather than two pages.
+
+   TOPICS answers "what are we building" -- clusters mined out of the feature
+   text itself, ranked by how much recent work they hold. CATS answers "what
+   kind of work is it" against the fixed taxonomy. The first is the one worth
+   looking at most mornings, so it leads; the second stays because it is the
+   better question when you want to know whether a week went into fixes.
+
+   Both render as the same towers in the same city. Switching tabs rebuilds
+   the buildings in place -- the mode is a different way of cutting the work,
+   not a different screen. */
+const TCOL = ["#38bdf8", "#f472b6", "#34d399", "#fbbf24", "#a78bfa",
+              "#22d3ee", "#fb923c", "#4ade80", "#e879f9", "#94a3b8"];
+
+/* Rank 0 takes the front of the ring and the rest alternate outward from it,
+   so importance reads as distance from centre-front instead of as a clockwise
+   sweep nobody can decode. */
+function ringSlot(rank, n) {
+  return rank % 2 === 0 ? rank / 2 : n - (rank + 1) / 2;
+}
+
+function drillItems(p) {
+  if (DRILL.mode === "topics") {
+    const ts = p.topics || [];
+    return ts.map((t, i) => ({
+      key: "topic:" + t.key,
+      label: t.label,
+      color: t.other ? "#64748b" : TCOL[i % TCOL.length],
+      weight: t.w != null ? t.w : 1,
+      meta: t.shas ? t.shas + (t.shas === 1 ? " commit" : " commits") : "",
+      terms: t.terms || [],
+      feats: (t.idx || []).map((k) => p.features[k]).filter(Boolean),
+    })).filter((it) => it.feats.length);
+  }
+  const order = (FEAT.order.length ? FEAT.order : Object.keys(p.cats))
+    .filter((k) => p.cats[k]);
+  return order.map((k) => ({
+    key: "cat:" + k,
+    label: FEAT.labels[k] || k,
+    color: FCOL[k] || "#94a3b8",
+    weight: null,
+    meta: "",
+    terms: [],
+    feats: p.features.filter((f) => f.cat === k),
+  })).filter((it) => it.feats.length);
+}
+
+function clearDrillTowers() {
+  for (const c of DRILL.cats) {
+    root.remove(c.group);
+    if (c.el) { c.el.remove(); const i = labels.indexOf(c.el); if (i >= 0) labels.splice(i, 1); }
+  }
+  DRILL.cats = [];
+}
+
+function buildDrillTowers() {
+  const p = FEAT.projects[DRILL.project];
+  if (!p) return;
+  clearDrillTowers();
+  const items = drillItems(p);
+  const n = items.length;
+  if (!n) {
+    flash("no " + (DRILL.mode === "topics" ? "topics" : "categories") + " for this project");
+    return;
+  }
+  items.forEach((it, rank) => {
+    DRILL.cats.push(categoryTower(it.key, it.label, it.color, it.feats,
+      ringSlot(rank, n), n, { weight: it.weight, meta: it.meta, terms: it.terms }));
+  });
+  clock = 0;                                  // replay the build-up animation
+
+  document.getElementById("drillMeta").textContent =
+    p.total + " features · " + n + " " +
+    (DRILL.mode === "topics" ? (n === 1 ? "topic" : "topics")
+                             : (n === 1 ? "category" : "categories")) +
+    " · last " + fmtAgo(Math.max(0, Date.now() / 1000 - (p.last || 0)));
+  for (const b of document.querySelectorAll("#drillTabs button"))
+    b.classList.toggle("on", b.dataset.mode === DRILL.mode);
+  document.getElementById("featList").innerHTML = "";
+  document.getElementById("feat").classList.remove("on");
+  // The legend has to follow the mode or it is actively misleading: height
+  // means two different things in the two tabs.
+  const topics = DRILL.mode === "topics";
+  document.getElementById("legHeight").innerHTML = topics
+    ? "<b>Height</b> — how important the topic is right now (recent work, " +
+      "spread over commits and days)"
+    : "<b>Height</b> — how much landed (commits × files); floors light on impact";
+  document.getElementById("legDist").innerHTML = topics
+    ? "<b>Position</b> — the leading topic faces you; the rest fan out by rank"
+    : "<b>Distance from centre</b> — how long ago you last touched it";
+  document.getElementById("legClick").innerHTML = topics
+    ? "<b>Click a tower</b> — the features inside that topic"
+    : "<b>Click a tower</b> — the features of that kind";
+  fitDrill();
+}
+
+function setDrillMode(mode) {
+  if (!DRILL || DRILL.mode === mode) return;
+  DRILL.mode = mode;
+  try { localStorage.setItem("cityDrillMode", mode); } catch (e) {}
+  buildDrillTowers();
 }
 
 function drillInto(t) {
@@ -1946,7 +2082,10 @@ function drillInto(t) {
     t.pulse = 1;
     return;
   }
-  DRILL = { project: t.data.name, color: "#" + t.color.getHexString(), cats: [] };
+  let mode = "topics";
+  try { mode = localStorage.getItem("cityDrillMode") || "topics"; } catch (e) {}
+  if (mode === "topics" && !(p.topics && p.topics.length)) mode = "cats";
+  DRILL = { project: t.data.name, color: "#" + t.color.getHexString(), cats: [], mode };
 
   // Withdraw the city. Kept in the scene but pushed down and dimmed, so
   // coming back is a reversal rather than a rebuild.
@@ -1959,51 +2098,50 @@ function drillInto(t) {
   for (const pr of pulseRings) pr.mesh.visible = false;
   document.getElementById("feed").style.display = "none";
 
-  const order = (FEAT.order.length ? FEAT.order : Object.keys(p.cats)).filter((k) => p.cats[k]);
-  const n = order.length;
-  order.forEach((k, i) => {
-    const feats = p.features.filter((f) => f.cat === k);
-    DRILL.cats.push(categoryTower(k, FEAT.labels[k] || k, FCOL[k] || "#94a3b8", feats, i, n));
-  });
-  clock = 0;                                  // replay the build-up animation
-
   document.getElementById("drillBar").classList.add("on");
   document.getElementById("drillName").textContent = p.name || DRILL.project;
   document.getElementById("drillName").style.color = DRILL.color;
-  document.getElementById("drillMeta").textContent =
-    p.total + " features · " + n + " categories · last " +
-    fmtAgo(Math.max(0, Date.now() / 1000 - (p.last || 0)));
-  fitDrill();
+  buildDrillTowers();
 }
 
+/* Frame the actual buildings, not a ring they are assumed to sit on.
+
+   The old version sampled a circle at the outermost radius, which is correct
+   only when every tower is the same height. Once height became the importance
+   score the tall ones stopped being at the edge, and towers in the foreground
+   fell out of the bottom of the frame -- the exact complaint the exact-fit
+   work was supposed to have closed. Sampling each tower's own box fixes it by
+   construction, and the label headroom is explicit rather than hoped for. */
+const FIT_FILL_DRILL = 0.86;
+
 function fitDrill() {
-  if (!DRILL) return;
-  let maxR = 8, maxTop = 14;
-  for (const c of DRILL.cats) {
-    maxR = Math.max(maxR, Math.hypot(c.group.position.x, c.group.position.z) + c.w * 2);
-    maxTop = Math.max(maxTop, (c.top || 0) + (c.crown.userData.h || 0));
-  }
-  CAM.target.set(0, maxTop * 0.46, 0);
-  let lo = 8, hi = 600;
+  if (!DRILL || !DRILL.cats.length) return;
   const pts = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * maxR, 0, Math.sin(a) * maxR));
-    pts.push(new THREE.Vector3(Math.cos(a) * maxR, maxTop, Math.sin(a) * maxR));
+  let maxTop = 12;
+  for (const c of DRILL.cats) {
+    const x = c.group.position.x, z = c.group.position.z;
+    const r = Math.max(c.w, 1) * 2.2;
+    const top = (c.top || 0) + (c.crown.userData.h || 0);
+    maxTop = Math.max(maxTop, top);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      pts.push(new THREE.Vector3(px, 0, pz));
+      pts.push(new THREE.Vector3(px, top, pz));
+    }
   }
-  for (let i = 0; i < 24; i++) {
+  CAM.target.set(0, maxTop * 0.42, 0);
+  let lo = 8, hi = 900;
+  for (let i = 0; i < 26; i++) {
     const mid = (lo + hi) / 2;
-    if (worstNdc(mid, pts) > FIT_FILL) lo = mid; else hi = mid;
+    if (worstNdc(mid, pts) > FIT_FILL_DRILL) lo = mid; else hi = mid;
   }
   CAM.fit = hi; CAM.dist = CAM.fit * CAM.zoom;
 }
 
 function exitDrill(quiet) {
   if (!DRILL) return;
-  for (const c of DRILL.cats) {
-    root.remove(c.group);
-    if (c.el) { c.el.remove(); const i = labels.indexOf(c.el); if (i >= 0) labels.splice(i, 1); }
-  }
+  clearDrillTowers();
   DRILL = null;
   document.body.classList.remove("drilled");
   for (const o of towers) o.group.visible = true;
@@ -2012,6 +2150,12 @@ function exitDrill(quiet) {
   for (const pr of pulseRings) pr.mesh.visible = true;
   document.getElementById("feed").style.display = "";
   document.getElementById("drillBar").classList.remove("on");
+  document.getElementById("legHeight").innerHTML =
+    "<b>Height</b> — how much landed (commits × files); floors light on impact";
+  document.getElementById("legDist").innerHTML =
+    "<b>Distance from centre</b> — how long ago you last touched it";
+  document.getElementById("legClick").innerHTML =
+    "<b>Click a tower</b> — what that project is working on";
   document.getElementById("featList").innerHTML = "";
   document.getElementById("feat").classList.remove("on");
   if (!quiet) { clock = 0; fitCamera(); }
@@ -2033,8 +2177,19 @@ function openCategory(c) {
   document.getElementById("featName").style.color = "#" + c.color.getHexString();
   document.getElementById("featMeta").textContent =
     (DRILL ? DRILL.project + " · " : "") + c.feats.length +
-    (c.feats.length === 1 ? " feature" : " features");
-  document.getElementById("featCats").innerHTML = "";
+    (c.feats.length === 1 ? " feature" : " features") +
+    (c.meta ? " · " + c.meta : "");
+  // In topic mode the chips show the kind of work inside the topic, which is
+  // the one place the two tabs are genuinely more useful crossed than apart.
+  const mix = {};
+  for (const f of c.feats) mix[f.cat] = (mix[f.cat] || 0) + 1;
+  const mixKeys = Object.keys(mix).sort((a, b) => mix[b] - mix[a]);
+  document.getElementById("featCats").innerHTML =
+    (DRILL && DRILL.mode === "topics" && mixKeys.length > 1)
+      ? mixKeys.map((k) => '<span class="fcat" style="color:' +
+          (FCOL[k] || "#94a3b8") + ";background:" + (FCOL[k] || "#94a3b8") + '22">' +
+          escHtml(FEAT.labels[k] || k) + " " + mix[k] + "</span>").join("")
+      : "";
   document.getElementById("featList").innerHTML = c.feats.map((f) =>
     '<div class="fitem"><div class="ft">' + escHtml(f.text) + "</div>" +
     '<div class="fm"><span class="sha">' + escHtml(f.sha) + "</span><span>" +
@@ -2147,8 +2302,16 @@ function renderFeatures(name) {
 
 document.getElementById("featX").onclick =
   () => document.getElementById("feat").classList.remove("on");
+for (const b of document.querySelectorAll("#drillTabs button"))
+  b.onclick = () => setDrillMode(b.dataset.mode);
+
 document.getElementById("drillBack").onclick = () => exitDrill();
 addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || (e.target && e.target.isContentEditable)) return;
+  if (DRILL && (e.key === "t" || e.key === "T")) { setDrillMode("topics"); return; }
+  if (DRILL && (e.key === "c" || e.key === "C")) { setDrillMode("cats"); return; }
   if (e.key !== "Escape") return;
   if (document.getElementById("feat").classList.contains("on"))
     document.getElementById("feat").classList.remove("on");

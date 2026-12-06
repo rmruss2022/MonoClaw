@@ -1918,11 +1918,51 @@ def dash_api(path, body=None, timeout=8):
     return json.loads(raw) if raw else {}
 
 
+# Priority/due for shared items are kept in a LOCAL sidecar keyed by item id,
+# because the dash-cloud (Railway) todo API silently drops unknown fields.
+SHARED_META_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                ".data", "shared-meta.json")
+
+
+def _shared_meta_load():
+    try:
+        with open(SHARED_META_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _shared_meta_save(d):
+    os.makedirs(os.path.dirname(SHARED_META_FILE), exist_ok=True)
+    tmp = SHARED_META_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, SHARED_META_FILE)
+
+
+def _apply_shared_meta(state):
+    """Overlay local priority/due onto every shared item + re-expose in groups."""
+    meta = _shared_meta_load()
+    for it in state.get("items", []):
+        m = meta.get(str(it.get("id")), {})
+        it["priority"] = m.get("priority") or "normal"
+        it["due"] = m.get("due")
+    # by_project / by_person hold the same dict objects in most backends; if the
+    # backend returned copies, overlay those too.
+    for grp in (state.get("by_project") or {}, state.get("by_person") or {}):
+        for lst in grp.values():
+            for it in lst:
+                m = meta.get(str(it.get("id")), {})
+                it["priority"] = m.get("priority") or "normal"
+                it["due"] = m.get("due")
+    return state
+
+
 def shared_state():
     # dash-cloud is the source of truth. The local file is now only a cache of
     # last resort so the dashboard still renders if Railway is unreachable.
     try:
-        return dash_api("/api/v1/state")
+        return _apply_shared_meta(dash_api("/api/v1/state"))
     except Exception as e:
         print("[dash] API unavailable, serving local cache:", e, flush=True)
     items = [i for i in _shared_load() if not i.get("done")]
@@ -1933,55 +1973,68 @@ def shared_state():
             by_person.setdefault(p, []).append(i)
     for p in shared_people():
         by_person.setdefault(p, [])
-    return {"items": items, "projects": shared_projects(),
+    return _apply_shared_meta({"items": items, "projects": shared_projects(),
             "people_roster": shared_people(),
             "buckets": SHARED_BUCKETS,
             "by_project": by_project, "by_person": by_person,
-            "open_count": len(items)}
+            "open_count": len(items)})
 
 
 # ----------------------------------------------------- public share pages ----
 import html as _html
 
 _PUB_CSS = """
-*{box-sizing:border-box}html,body{margin:0;background:#070a10;color:#e8eefc;
-font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
-.wrap{max-width:720px;margin:0 auto;padding:34px 20px 80px}
-.kick{font-size:10px;letter-spacing:2.4px;color:#2fd4e8;font-weight:700;text-transform:uppercase}
-h1{font-size:30px;font-weight:800;margin:4px 0 2px;letter-spacing:-.5px}
-.sub{font-size:13px;color:#78849f;margin-bottom:22px}
-.stat{display:inline-block;font-size:11px;color:#78849f;margin-right:14px}
-.stat b{color:#e8eefc;font-weight:700}
-.sec{margin:26px 0 10px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#4a5570;font-weight:700}
-.card{background:#0d121c;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:14px 16px;margin-bottom:10px}
-.card .ptop{display:flex;align-items:center;gap:8px;margin-bottom:9px}
-.card .pname{font-size:14px;font-weight:700}
-.card .pct{margin-left:auto;font-size:10.5px;color:#4a5570}
-.item{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px;line-height:1.45}
-.item:first-of-type{border-top:0}
-.dot{width:7px;height:7px;border-radius:50%;background:#ff5c8a;margin-top:6px;flex:0 0 auto}
-.item.done .dot{background:#8ee08a}
-.item.done span{color:#4a5570;text-decoration:line-through}
-.bk{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:#4a5570;background:rgba(255,255,255,.05);border-radius:5px;padding:2px 7px;margin-left:auto;flex:0 0 auto;align-self:center}
-.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
-.chip{font-size:12px;font-weight:600;color:#cdd6ea;background:#0d121c;border:1px solid rgba(255,255,255,.09);border-radius:999px;padding:6px 12px;text-decoration:none}
-.chip:hover{border-color:#2fd4e8;color:#2fd4e8}
-.chip .n{color:#4a5570;font-weight:500;margin-left:5px}
-.cta{margin-top:34px;background:linear-gradient(135deg,rgba(47,212,232,.1),rgba(255,92,138,.08));border:1px solid rgba(47,212,232,.3);border-radius:14px;padding:20px}
-.cta h3{margin:0 0 5px;font-size:16px;font-weight:800}
-.cta p{margin:0 0 13px;font-size:12.5px;color:#9aa6bf;line-height:1.55}
-.cta a{display:inline-block;background:#2fd4e8;color:#05121a;font-weight:700;font-size:13px;text-decoration:none;padding:10px 20px;border-radius:9px}
-.empty{color:#4a5570;font-size:13px;padding:30px 0}
-a.back{color:#4a5570;font-size:11px;text-decoration:none}a.back:hover{color:#2fd4e8}
-footer{margin-top:40px;font-size:10.5px;color:#2b3346;text-align:center}
+:root{--bg:#f5f4f1;--ink:#15171c;--muted:#656f7d;--card:#ffffff;--line:#e9e8e3;
+--accent:#4f46e5;--accent-soft:#eef0fd;--sh1:#0284c7;--sh2:#06b6d4;--sh3:#10b981;
+--shadow:0 1px 2px rgba(20,23,30,.04),0 10px 28px rgba(20,23,30,.06);
+--shadow-h:0 2px 8px rgba(20,23,30,.06),0 22px 50px rgba(20,23,30,.13)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+-webkit-font-smoothing:antialiased;background:radial-gradient(900px 500px at 80% -10%,#fff 0,rgba(255,255,255,0) 60%),
+radial-gradient(700px 400px at 0% 0%,#efeef8 0,rgba(239,238,248,0) 55%),var(--bg);min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:40px 20px 90px}
+.kick{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:38px;line-height:1.05;letter-spacing:-.5px;margin:6px 0 4px}
+.sub{color:var(--muted);font-size:16px;margin-bottom:24px;line-height:1.5}
+.sub b{color:var(--ink);font-weight:600}
+.stat{display:inline-block;font-size:13px;color:var(--muted);margin-right:16px}
+.stat b{color:var(--ink);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card .ptop{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+.card .pname{font-size:16px;font-weight:700;color:var(--ink)}
+.card .pct{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600}
+.item{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.45}
+.item:first-of-type{border-top:0;padding-top:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:#f43f5e;margin-top:6px;flex:0 0 auto}
+.item.done .dot{background:#10b981}
+.item.done span{color:var(--muted);text-decoration:line-through}
+.bk{font-size:10px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;color:var(--muted);background:#f3f2ee;border:1px solid var(--line);border-radius:7px;padding:3px 8px;margin-left:auto;flex:0 0 auto;align-self:center;white-space:nowrap}
+.cta{margin-top:30px;background:var(--card);border:1.5px solid transparent;border-radius:20px;padding:22px 24px;
+background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,var(--sh1),var(--sh2),var(--sh3)) border-box;
+box-shadow:0 1px 2px rgba(20,23,30,.04),0 18px 44px -16px rgba(2,132,199,.4)}
+.cta h3{margin:0 0 6px;font-family:'Fraunces',Georgia,serif;font-size:21px;font-weight:600;color:var(--ink)}
+.cta p{margin:0 0 16px;font-size:14px;color:var(--muted);line-height:1.55}
+.cta a,button.cta-btn{display:inline-block;background:linear-gradient(135deg,var(--sh1),var(--sh3));color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;padding:12px 22px;border-radius:13px;border:0;cursor:pointer;box-shadow:0 10px 24px -10px rgba(2,132,199,.6)}
+.cta a:active,button.cta-btn:active{transform:translateY(1px)}
+.fld label{font-size:12px;color:var(--muted);display:block;margin:0 0 6px;font-weight:600}
+.fld input{width:100%;background:#faf9fc;border:1px solid var(--line);border-radius:13px;color:var(--ink);font-size:15px;padding:13px 15px;margin-bottom:16px;outline:none;transition:border-color .15s,box-shadow .15s;font-family:inherit}
+.fld input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.btn-primary{width:100%;background:var(--accent);color:#fff;font-weight:700;font-size:15px;border:0;border-radius:13px;padding:14px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(79,70,229,.6)}
+.alt{margin-top:18px;font-size:14px;color:var(--muted)}.alt a{color:var(--accent);font-weight:600;text-decoration:none}
+.err{background:#fef2f4;border:1px solid #fbd0d9;border-radius:13px;padding:12px 14px;font-size:13.5px;color:#b4233a;margin-bottom:16px}
+.empty{color:var(--muted);font-size:14px;padding:26px 0}
+a.back{color:var(--muted);font-size:13px;text-decoration:none;font-weight:500}a.back:hover{color:var(--accent)}
+footer{margin-top:48px;font-size:13px;color:var(--muted);text-align:center}
 """
 
 
 def _pub_shell(title, inner):
     return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
+            "<meta name=theme-color content='#f5f4f1'>"
             "<link rel=preconnect href=https://fonts.googleapis.com>"
-            "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap' rel=stylesheet>"
+            "<link rel=preconnect href=https://fonts.gstatic.com crossorigin>"
+            "<link href='https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..500&family=Inter:wght@400;500;600;700;800&display=swap' rel=stylesheet>"
             "<title>" + _html.escape(title) + "</title><style>" + _PUB_CSS + "</style></head><body><div class=wrap>"
             + inner +
             "<footer>Dash · shared todos by project &amp; person</footer>"
@@ -2057,6 +2110,129 @@ def _project_page(proj):
               "<p>Create a free Dash account to manage your own projects and shared todos.</p>"
               "<a href='/signup'>Create your Dash account</a></div>")
     return _pub_shell(disp + " · Dash", inner)
+
+
+# ----------------------------------------------------------- accounts ----
+import hashlib as _hashlib
+import hmac as _hmac
+import time as _time
+
+ACCOUNTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             ".data", "accounts.json")
+MATTHEW_TG = "https://t.me/corecadet99"
+
+
+def _accts_load():
+    try:
+        with open(ACCOUNTS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _accts_save(d):
+    os.makedirs(os.path.dirname(ACCOUNTS_FILE), exist_ok=True)
+    tmp = ACCOUNTS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, ACCOUNTS_FILE)
+
+
+def _pw_hash(pw, salt):
+    return _hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"),
+                                bytes.fromhex(salt), 200000).hex()
+
+
+def _session_secret():
+    # Reuse the dash shared-secret as the HMAC key for session signing; if it
+    # is unset, fall back to a file-persisted random key so sessions survive.
+    s = _dash_secret()
+    if s:
+        return s.encode("utf-8")
+    kp = os.path.join(os.path.dirname(ACCOUNTS_FILE), ".session-key")
+    try:
+        with open(kp, "rb") as f:
+            return f.read()
+    except Exception:
+        k = os.urandom(32)
+        os.makedirs(os.path.dirname(kp), exist_ok=True)
+        with open(kp, "wb") as f:
+            f.write(k)
+        return k
+
+
+def _mint_session(email):
+    sig = _hmac.new(_session_secret(), email.encode("utf-8"),
+                    _hashlib.sha256).hexdigest()[:32]
+    return email + "|" + sig
+
+
+def _verify_session(tok):
+    if not tok or "|" not in tok:
+        return None
+    email, _, sig = tok.rpartition("|")
+    want = _hmac.new(_session_secret(), email.encode("utf-8"),
+                     _hashlib.sha256).hexdigest()[:32]
+    if _hmac.compare_digest(sig, want):
+        return email
+    return None
+
+
+def _current_account(handler):
+    raw = handler.headers.get("Cookie", "") or ""
+    tok = ""
+    for part in raw.split(";"):
+        k, _, v = part.strip().partition("=")
+        if k == "dash_session":
+            tok = v
+            break
+    email = _verify_session(tok)
+    if not email:
+        return None
+    return _accts_load().get(email)
+
+
+def _auth_page(mode, msg="", email=""):
+    # mode: 'signup' | 'login'
+    is_su = (mode == "signup")
+    title = "Create your Dash account" if is_su else "Sign in to Dash"
+    action = "/api/account/signup" if is_su else "/api/account/login"
+    alt = ("Already have an account? <a href='/login' style='color:var(--accent);font-weight:600'>Sign in</a>"
+           if is_su else
+           "New here? <a href='/signup' style='color:var(--accent);font-weight:600'>Create an account</a>")
+    err = ("<div class=err>" + _html.escape(msg) + "</div>") if msg else ""
+    name_field = ("<div class=fld><label>Your name</label>"
+                  "<input name=name autocomplete=name placeholder='Your name' required></div>") if is_su else ""
+    inner = ("<div class=kick>Dash</div><h1>" + _html.escape(title) + "</h1>"
+             "<div class=sub>" + ("Track your own todos and projects." if is_su else "Welcome back.") + "</div>"
+             + err +
+             "<form method=post action='" + action + "' "
+             "onsubmit=\"event.preventDefault();_submit(this)\" style='max-width:440px'>"
+             + name_field +
+             "<div class=fld><label>Email</label>"
+             "<input name=email type=email autocomplete=email required value='" + _html.escape(email) + "'></div>"
+             "<div class=fld><label>Password</label>"
+             "<input name=password type=password autocomplete=" + ("new-password" if is_su else "current-password")
+             + " required minlength=8></div>"
+             "<button class=btn-primary>" + ("Create account" if is_su else "Sign in") + "</button>"
+             "</form>"
+             "<div class=alt>" + alt + "</div>"
+             "<script>function _submit(f){var b={};for(var el of f.elements){if(el.name)b[el.name]=el.value;}"
+             "fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})"
+             ".then(r=>r.json()).then(d=>{if(d.redirect){location.href=d.redirect;}"
+             "else if(d.error){alert(d.error);}});}</script>")
+    return _pub_shell(title, inner)
+
+
+def _reach_out_page(email):
+    inner = ("<div class=kick>Dash</div><h1>This account already exists</h1>"
+             "<div class=sub>An account for <b style='color:var(--ink)'>" + _html.escape(email) + "</b> is already set up.</div>"
+             "<div class=cta><h3>Reach out to Matthew</h3>"
+             "<p>To get access to this account, message Matthew directly and he'll sort you out.</p>"
+             "<a href='" + MATTHEW_TG + "' target=_blank>Message Matthew</a></div>"
+             "<div class=alt>"
+             "Already have the password? <a href='/login' style='color:var(--accent);font-weight:600'>Sign in</a></div>")
+    return _pub_shell("Account exists · Dash", inner)
 
 
 TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -2281,18 +2457,38 @@ def _is_active(t):
 
 def active_todos():
     return [{"id": t.get("id"), "text": t.get("text", ""), "done": bool(t.get("done")),
-             "created": t.get("created"), "done_at": t.get("done_at")}
+             "created": t.get("created"), "done_at": t.get("done_at"),
+             "priority": t.get("priority") or "normal", "due": t.get("due")}
             for t in load_todos() if _is_active(t)]
 
 
-def todo_add(text):
+def todo_add(text, priority="normal", due=None):
     text = str(text or "").strip()[:400]
     if not text:
         return active_todos()
+    if priority not in ("low", "normal", "high"):
+        priority = "normal"
+    due = (str(due).strip()[:10] or None) if due else None
     items = load_todos()
     items.append({"id": str(int(time.time() * 1000)), "text": text,
-                  "done": False, "created": _now_et().isoformat(), "done_at": None})
+                  "done": False, "created": _now_et().isoformat(), "done_at": None,
+                  "priority": priority, "due": due})
     _save_todos_raw(items[-1000:])
+    return active_todos()
+
+
+def todo_update(tid, priority=None, due=None, text=None):
+    items = load_todos()
+    for t in items:
+        if str(t.get("id")) == str(tid):
+            if priority in ("low", "normal", "high"):
+                t["priority"] = priority
+            if due is not None:
+                t["due"] = (str(due).strip()[:10] or None)
+            if text is not None and str(text).strip():
+                t["text"] = str(text).strip()[:400]
+            break
+    _save_todos_raw(items)
     return active_todos()
 
 
@@ -2568,6 +2764,16 @@ def _agent_call(path, payload, timeout):
 # ------------------------------------------------------------- features ----
 FEATURES_PATH = '/root/atlas/features.json'
 
+# Topics live in their own module because they are a different question with a
+# different method: categories classify the activity against a fixed list,
+# topics mine the subject out of the text. Import failure must not take the
+# feature index down with it -- the category view is still useful on its own.
+try:
+    from topics import build_topics as _build_topics
+except Exception as _e:                                   # pragma: no cover
+    print('[features] topics unavailable:', _e, flush=True)
+    _build_topics = None
+
 # Ordered most specific first: a phrase about fixing a cache is a fix, not
 # infrastructure, and the first match wins.
 FEATURE_CATS = [
@@ -2655,6 +2861,13 @@ def _split_features(subject):
     return scope, out
 
 
+# Bump when the shape or the derivation of the feature index changes. The repo
+# signature tracks the *input*; without this the cache happily serves an answer
+# built by code that no longer exists -- which it did the moment topics were
+# added, because no commit had changed so nothing looked stale.
+FEATURES_VER = 3
+
+
 def _repo_signature():
     """Signature of every tracked repo's HEAD, so the cache invalidates exactly
     when commits change rather than on a clock."""
@@ -2668,7 +2881,7 @@ def _repo_signature():
         except Exception:
             h = ''
         sig.append(os.path.basename(repo) + ':' + hashlib.sha1(h.encode('utf-8', 'replace')).hexdigest()[:16])
-    return '|'.join(sig)
+    return 'v%d|' % FEATURES_VER + '|'.join(sig)
 
 
 def _build_features(hours=720):
@@ -2710,6 +2923,18 @@ def _build_features(hours=720):
             p['cats'][f['cat']] = p['cats'].get(f['cat'], 0) + 1
         p['total'] = len(p['features'])
         p['last'] = p['features'][0]['when'] if p['features'] else 0
+    # Topics index into p['features'], so they have to be derived after the
+    # dedupe and the cap or every index in them would point at the wrong line.
+    if _build_topics:
+        try:
+            _build_topics(projects)
+        except Exception as e:
+            print('[features] topic build failed:', e, flush=True)
+            for p in projects.values():
+                p.setdefault('topics', [])
+    else:
+        for p in projects.values():
+            p.setdefault('topics', [])
     return projects
 
 
@@ -3401,14 +3626,28 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send('unavailable: %s' % e, 'text/plain; charset=utf-8')
         elif p == '/signup':
-            # Placeholder: account creation is not wired on this host yet.
-            body = _pub_shell('Create your Dash account',
-                "<div class=kick>Dash</div><h1>Create your account</h1>"
-                "<div class=sub>Dash accounts are coming soon — you'll be able to track your "
-                "own todos and projects and share progress back.</div>"
-                "<div class=cta><h3>Want in early?</h3><p>Ask Matthew to add you, or check back shortly.</p>"
-                "<a href='/'>Back to Dash</a></div>")
-            self._send(body, 'text/html; charset=utf-8')
+            self._send(_auth_page('signup'), 'text/html; charset=utf-8')
+        elif p == '/login':
+            self._send(_auth_page('login'), 'text/html; charset=utf-8')
+        elif p == '/account-exists':
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            em = (qs.get('e') or [''])[0]
+            self._send(_reach_out_page(em), 'text/html; charset=utf-8')
+        elif p == '/account':
+            acct = _current_account(self)
+            if not acct:
+                self.send_response(303); self.send_header('Location', '/login'); self.end_headers(); return
+            inner = ("<div class=kick>Dash · account</div><h1>" + _html.escape(acct.get('name') or acct.get('email')) + "</h1>"
+                     "<div class=sub>" + _html.escape(acct.get('email')) + "</div>"
+                     "<div class=cta><h3>You're signed in</h3><p>Self-serve todo + project management is coming next. "
+                     "For now your shared items live on your public page.</p>"
+                     "<a href='/p/" + urllib.parse.quote(acct.get('name') or '') + "'>View my page</a></div>"
+                     "<div class=alt><a href='/api/account/logout' style='color:var(--muted)'>Sign out</a></div>")
+            self._send(_pub_shell('Account · Dash', inner), 'text/html; charset=utf-8')
+        elif p == '/api/account/logout':
+            self.send_response(303); self.send_header('Location', '/login')
+            self.send_header('Set-Cookie', 'dash_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax')
+            self.end_headers()
         elif p == '/brain':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -3706,6 +3945,49 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = self._route()
+        # ---- PUBLIC account routes (before the key gate) ----
+        if p == '/api/account/signup':
+            b = self._body() or {}
+            name = (b.get('name') or '').strip()[:80]
+            email = (b.get('email') or '').strip().lower()[:160]
+            pw = b.get('password') or ''
+            if not name or '@' not in email or len(pw) < 8:
+                return self._send(json.dumps({'error': 'Name, a valid email, and an 8+ char password are required.'}),
+                                  'application/json; charset=utf-8')
+            accts = _accts_load()
+            if email in accts:
+                # Account already exists -> do NOT let them claim it; point to Matthew.
+                return self._send(json.dumps({'redirect': '/account-exists?e=' + urllib.parse.quote(email)}),
+                                  'application/json; charset=utf-8')
+            salt = os.urandom(16).hex()
+            accts[email] = {'name': name, 'email': email, 'salt': salt,
+                            'pwhash': _pw_hash(pw, salt),
+                            'created': int(_time.time())}
+            _accts_save(accts)
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Set-Cookie', 'dash_session=' + _mint_session(email)
+                             + '; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax')
+            body = json.dumps({'redirect': '/account'}).encode('utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers(); self.wfile.write(body); return
+        if p == '/api/account/login':
+            b = self._body() or {}
+            email = (b.get('email') or '').strip().lower()[:160]
+            pw = b.get('password') or ''
+            accts = _accts_load()
+            acct = accts.get(email)
+            if not acct or _pw_hash(pw, acct.get('salt', '')) != acct.get('pwhash'):
+                return self._send(json.dumps({'error': 'Wrong email or password.'}),
+                                  'application/json; charset=utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Set-Cookie', 'dash_session=' + _mint_session(email)
+                             + '; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax')
+            body = json.dumps({'redirect': '/account'}).encode('utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers(); self.wfile.write(body); return
+        # ---- end public account routes ----
         # Every state change needs the key. Before this, an anonymous POST
         # could rewrite todos, write into dash-cloud with Matthew's own API
         # token, and blank the daily-report config.
@@ -3794,6 +4076,28 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({'error': str(e)}).encode())
             return
+        if p == '/api/shared/meta':
+            # Priority/due for shared items live in a LOCAL sidecar (Railway drops
+            # unknown fields), so this never proxies to dash-cloud.
+            try:
+                b = self._body() or {}
+                iid = str(b.get("id") or "")
+                if not iid:
+                    raise RuntimeError("missing id")
+                meta = _shared_meta_load()
+                row = meta.get(iid, {})
+                pr = b.get("priority")
+                if pr in ("low", "normal", "high"):
+                    row["priority"] = pr
+                if "due" in b:
+                    row["due"] = (str(b.get("due")).strip()[:10] or None) if b.get("due") else None
+                meta[iid] = row
+                _shared_meta_save(meta)
+                self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+            except Exception as e:
+                self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode())
+            return
         if p.startswith('/api/shared/'):
             # Proxied to dash-cloud so the local JSON file is never written
             # again; the two stores cannot drift if only one is ever authoritative.
@@ -3828,7 +4132,7 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
                 self.wfile.write(json.dumps({"error": str(e)}).encode())
-        elif p in ('/api/todo', '/api/todo/add', '/api/todo/toggle', '/api/todo/delete', '/api/todo/reorder',
+        elif p in ('/api/todo', '/api/todo/add', '/api/todo/update', '/api/todo/toggle', '/api/todo/delete', '/api/todo/reorder',
                    '/api/shared/add', '/api/shared/toggle', '/api/shared/delete',
                    '/api/shared/project/add', '/api/shared/project/delete',
                    '/api/shared/person/add', '/api/shared/person/delete'):
@@ -3877,7 +4181,9 @@ class H(BaseHTTPRequestHandler):
                     self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
                     return
                 if p == '/api/todo/add':
-                    todos = todo_add(b.get("text"))
+                    todos = todo_add(b.get("text"), b.get("priority") or "normal", b.get("due"))
+                elif p == '/api/todo/update':
+                    todos = todo_update(b.get("id"), b.get("priority"), b.get("due"), b.get("text"))
                 elif p == '/api/todo/toggle':
                     todos = todo_toggle(b.get("id"))
                 elif p == '/api/todo/delete':
