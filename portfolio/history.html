@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>History · dash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#06080e;--ink:#e9eefc;--dim:#7a8599;--faint:#4a5570;--line:rgba(255,255,255,.085);
+  --card:#0b1018;--hot:#2fd4e8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 26px 90px}
+
+header{margin-bottom:22px}
+#kicker{font-size:10px;letter-spacing:2.6px;color:var(--hot);font-weight:700;text-transform:uppercase}
+h1{margin:5px 0 3px;font-size:34px;font-weight:900;letter-spacing:-.9px}
+#sub{font-size:12.5px;color:var(--dim)}
+#nav{margin-top:12px;display:flex;gap:9px;flex-wrap:wrap}
+#nav a{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:700;
+  color:var(--faint);border:1px solid var(--line);border-radius:7px;padding:6px 11px}
+#nav a:hover{color:var(--hot);border-color:var(--hot)}
+#nav a.cur{color:var(--hot);border-color:var(--hot)}
+
+#totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;
+  margin:18px 0 14px}
+.tot{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tot b{display:block;font-size:25px;font-weight:800;letter-spacing:-.9px;line-height:1.1}
+.tot span{font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint);
+  font-weight:700}
+
+/* density strip: the shape of the whole period at a glance */
+#strip{display:flex;align-items:flex-end;gap:2px;height:68px;margin:6px 0 26px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+#strip i{flex:1;min-width:2px;border-radius:2px 2px 0 0;cursor:pointer;position:relative;
+  transition:filter .15s}
+#strip i:hover{filter:brightness(1.7)}
+
+/* timeline */
+#days{position:relative;padding-left:26px}
+#days:before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:1px;
+  background:linear-gradient(var(--line),rgba(47,212,232,.25),var(--line))}
+.day{position:relative;margin-bottom:12px}
+.day:before{content:"";position:absolute;left:-23px;top:20px;width:9px;height:9px;
+  border-radius:50%;background:#1b2436;border:2px solid #0a0f17;box-shadow:0 0 0 1px var(--line)}
+.day.big:before{background:var(--hot);box-shadow:0 0 12px -1px var(--hot)}
+.dcard{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:15px 17px;cursor:pointer;transition:border-color .15s,background .15s}
+.dcard:hover{border-color:rgba(255,255,255,.2)}
+.dtop{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}
+.ddate{font-size:15px;font-weight:800;letter-spacing:-.2px}
+.dwd{font-size:10.5px;color:var(--faint);font-weight:600;text-transform:uppercase;
+  letter-spacing:1.1px}
+.dstats{margin-left:auto;display:flex;gap:8px;font-size:10.5px;color:var(--faint);
+  font-variant-numeric:tabular-nums}
+.dstats b{color:#9fb0cd;font-weight:700}
+/* the headline is the point of the row */
+.dhead{font-size:17.5px;font-weight:700;line-height:1.35;margin-top:9px;letter-spacing:-.25px}
+.dhead .cat{font-size:9px;letter-spacing:1px;text-transform:uppercase;font-weight:800;
+  padding:2px 7px;border-radius:5px;margin-right:9px;vertical-align:middle}
+.dbar{display:flex;height:4px;border-radius:3px;overflow:hidden;margin-top:11px;gap:1px}
+.dbar i{display:block}
+.dprojs{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.pchip{font-size:10px;font-weight:700;color:#8fa0c0;background:rgba(255,255,255,.05);
+  border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.dbody{display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.day.open .dbody{display:block}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(252px,1fr));gap:3px 22px}
+.frow{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.045)}
+.frow .ft{font-size:13.5px;font-weight:600;line-height:1.35}
+.frow .fm{font-size:9.5px;color:var(--faint);margin-top:2px;font-family:"JetBrains Mono",monospace}
+.thumbs{display:flex;gap:5px;flex-wrap:wrap;margin-top:13px}
+.thumbs img{width:54px;height:54px;object-fit:cover;border-radius:6px;
+  border:1px solid var(--line);opacity:0;transition:opacity .4s}
+.thumbs img.on{opacity:1}
+.docs{margin-top:12px;display:flex;flex-direction:column;gap:4px}
+.docrow{font-size:11.5px;color:#9fb0cd}
+.docrow span{font-size:8.5px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;
+  padding:1px 5px;border-radius:4px;margin-right:7px}
+#err{padding:50px 0;color:var(--dim)}
+#err a{color:var(--hot)}
+#quiet{font-size:11.5px;color:var(--faint);margin-top:9px;font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div id="kicker">dash · world history</div>
+  <h1>The history of this world</h1>
+  <div id="sub">loading…</div>
+  <nav id="nav">
+    <a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a>
+    <a href="/library">library</a><a href="/voice">voice</a>
+    <a href="/history" class="cur">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a>
+  </nav>
+</header>
+
+<div id="totals"></div>
+<div id="strip" title="Activity per day — click to jump"></div>
+<div id="days"></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const CAT = { ui:"#38bdf8", data:"#34d399", infra:"#a78bfa", fix:"#f472b6",
+              perf:"#fbbf24", ai:"#22d3ee", content:"#94a3b8" };
+const esc = (s) => String(s==null?"":s).replace(/[&<>"']/g,
+  (c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function wd(day) {
+  const d = new Date(day + "T12:00:00");
+  return d.toLocaleDateString(undefined, { weekday: "short" });
+}
+function pretty(day) {
+  const d = new Date(day + "T12:00:00");
+  return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+}
+
+fetch("/api/world", { credentials: "same-origin" })
+  .then((r) => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+  .then((d) => {
+    if (d.error) throw new Error(d.error);
+    const days = d.days || [], t = d.totals || {};
+    $("#sub").textContent = t.days + " days of history · " +
+      (d.since ? pretty(d.since) + " to today" : "");
+
+    $("#totals").innerHTML = [
+      [t.commits, "commits"], [t.features, "features shipped"],
+      [t.images, "pieces of imagery"], [t.docs, "documents"], [t.days, "active days"]
+    ].map((x) => '<div class="tot"><b>' + (x[0]||0) + "</b><span>" + x[1] + "</span></div>").join("");
+
+    /* Density strip. Height is total activity, colour is the day's dominant
+       category, so the shape of the period and its character read together. */
+    const score = (x) => x.realCommits * 3 + x.images * 0.12 + x.docs * 0.25;
+    const max = Math.max(1, ...days.map(score));
+    const chron = days.slice().reverse();
+    $("#strip").innerHTML = chron.map((x) => {
+      const h = Math.max(3, Math.round((score(x) / max) * 46));
+      let top = "ui", best = -1;
+      for (const k in (x.cats || {})) if (x.cats[k] > best) { best = x.cats[k]; top = k; }
+      const col = x.realCommits ? (CAT[top] || "#38bdf8") : "#1b2436";
+      return '<i data-d="' + x.day + '" style="height:' + h + "px;background:" + col +
+        ';opacity:' + (x.realCommits ? 0.85 : 0.4) + '" title="' + x.day + " · " +
+        x.realCommits + " commits, " + x.images + " images"+'"></i>';
+    }).join("");
+    for (const el of $("#strip").children) {
+      el.onclick = () => {
+        const n = document.getElementById("d-" + el.dataset.d);
+        if (n) { n.scrollIntoView({ behavior: "smooth", block: "center" });
+                 n.classList.add("open"); }
+      };
+    }
+
+    $("#days").innerHTML = days.map((x) => {
+      const h = x.headline;
+      const catTotal = Object.values(x.cats || {}).reduce((a, b) => a + b, 0) || 1;
+      const bar = Object.entries(x.cats || {}).sort((a, b) => b[1] - a[1])
+        .map(([k, n]) => '<i style="width:' + ((n / catTotal) * 100).toFixed(1) +
+             "%;background:" + (CAT[k] || "#94a3b8") + '"></i>').join("");
+      const feats = (x.features || []).map((f) =>
+        '<div class="frow"><div class="ft">' + esc(f.text) + "</div>" +
+        '<div class="fm" style="color:' + (CAT[f.cat] || "#94a3b8") + '">' +
+        esc(f.sha) + " · " + esc((f.projects || []).join(", ")) + "</div></div>").join("");
+      const thumbs = (x.imageIds || []).map((id) =>
+        '<img loading="lazy" src="/atlas/img/s/' + encodeURIComponent(id) + '.webp" alt=""/>').join("");
+      const docs = (x.docTitles || []).map((dd) =>
+        '<div class="docrow"><span style="color:' + (CAT[dd.cat] || "#94a3b8") +
+        ";background:" + (CAT[dd.cat] || "#94a3b8") + '1f">' + esc(dd.cat) + "</span>" +
+        esc(dd.title) + ' <span style="background:none;color:#4a5570;font-weight:600">' +
+        esc(dd.project) + "</span></div>").join("");
+
+      return '<div class="day' + (x.realCommits >= 8 ? " big" : "") + '" id="d-' + x.day + '">' +
+        '<div class="dcard">' +
+          '<div class="dtop"><span class="ddate">' + pretty(x.day) + "</span>" +
+            '<span class="dwd">' + wd(x.day) + "</span>" +
+            '<span class="dstats">' +
+              (x.realCommits ? "<span><b>" + x.realCommits + "</b> commits</span>" : "") +
+              (x.features.length ? "<span><b>" + x.features.length + "</b> features</span>" : "") +
+              (x.images ? "<span><b>" + x.images + "</b> images</span>" : "") +
+              (x.docs ? "<span><b>" + x.docs + "</b> docs</span>" : "") +
+            "</span></div>" +
+          (h ? '<div class="dhead"><span class="cat" style="color:' + (CAT[h.cat] || "#94a3b8") +
+               ";background:" + (CAT[h.cat] || "#94a3b8") + '22">' + esc(d.labels[h.cat] || h.cat) +
+               "</span>" + esc(h.text) + "</div>"
+             : '<div id="quiet">A quiet day — imagery and documents only.</div>') +
+          (bar ? '<div class="dbar">' + bar + "</div>" : "") +
+          '<div class="dprojs">' + (x.projectList || []).map((p) =>
+            '<span class="pchip">' + esc(p[0]) + " " + p[1] + "</span>").join("") + "</div>" +
+          '<div class="dbody">' +
+            (feats ? '<div class="fgrid">' + feats + "</div>" : "") +
+            (docs ? '<div class="docs">' + docs + "</div>" : "") +
+            (thumbs ? '<div class="thumbs">' + thumbs + "</div>" : "") +
+          "</div>" +
+        "</div></div>";
+    }).join("");
+
+    for (const el of document.querySelectorAll(".dcard")) {
+      el.onclick = () => {
+        const d2 = el.parentElement;
+        d2.classList.toggle("open");
+        if (d2.classList.contains("open"))
+          for (const im of d2.querySelectorAll(".thumbs img")) im.onload = () => im.classList.add("on");
+      };
+    }
+  })
+  .catch((e) => {
+    $("#days").innerHTML = '<div id="err">Could not load the history — ' + esc(e.message) +
+      ". If that says 401, <a href='/unlock?next=/history'>unlock this device</a>.</div>";
+  });
+</script>
+</body>
+</html>

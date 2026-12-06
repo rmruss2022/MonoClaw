@@ -937,7 +937,7 @@ PAGE = r'''<!DOCTYPE html>
     <div class="v2nav">
       <a class="v2cta" href="/v2">Open Dash v2 &rarr;</a>
       <a href="/city">City</a><a href="/atlas">Atlas</a><a href="/library">Library</a>
-      <a href="/voice">Voice</a><a href="/recent">Recent</a><a href="/backlog">Backlog</a>
+      <a href="/voice">Voice</a><a href="/history">History</a><a href="/recent">Recent</a><a href="/backlog">Backlog</a>
     </div>
   </div>
 </header>
@@ -1070,8 +1070,9 @@ PAGE = r'''<!DOCTYPE html>
           +(meta.length?'<span class="sh-meta">'+meta.join(' &middot; ')+'</span>':'')
           +'</span></li>';
       }).join('');
+      var _href=(byPerson?'/p/':'/proj/')+encodeURIComponent(g.key);
       return '<div class="sh-col"><div class="sh-col-h">'
-        +'<span class="sh-col-n">'+(byPerson?'@':'')+esc(g.key)+'</span>'
+        +'<a class="sh-col-n" href="'+_href+'" target="_blank" rel="noopener" title="Open public page" style="text-decoration:none;color:inherit;cursor:pointer">'+(byPerson?'@':'')+esc(g.key)+' ↗</a>'
         +'<span class="sh-col-c">'+g.items.length+'</span></div>'
         +'<ul class="sh-items">'+body+'</ul></div>';
     }).join('');
@@ -1939,6 +1940,125 @@ def shared_state():
             "open_count": len(items)}
 
 
+# ----------------------------------------------------- public share pages ----
+import html as _html
+
+_PUB_CSS = """
+*{box-sizing:border-box}html,body{margin:0;background:#070a10;color:#e8eefc;
+font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:720px;margin:0 auto;padding:34px 20px 80px}
+.kick{font-size:10px;letter-spacing:2.4px;color:#2fd4e8;font-weight:700;text-transform:uppercase}
+h1{font-size:30px;font-weight:800;margin:4px 0 2px;letter-spacing:-.5px}
+.sub{font-size:13px;color:#78849f;margin-bottom:22px}
+.stat{display:inline-block;font-size:11px;color:#78849f;margin-right:14px}
+.stat b{color:#e8eefc;font-weight:700}
+.sec{margin:26px 0 10px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#4a5570;font-weight:700}
+.card{background:#0d121c;border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.card .ptop{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.card .pname{font-size:14px;font-weight:700}
+.card .pct{margin-left:auto;font-size:10.5px;color:#4a5570}
+.item{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px;line-height:1.45}
+.item:first-of-type{border-top:0}
+.dot{width:7px;height:7px;border-radius:50%;background:#ff5c8a;margin-top:6px;flex:0 0 auto}
+.item.done .dot{background:#8ee08a}
+.item.done span{color:#4a5570;text-decoration:line-through}
+.bk{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:#4a5570;background:rgba(255,255,255,.05);border-radius:5px;padding:2px 7px;margin-left:auto;flex:0 0 auto;align-self:center}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.chip{font-size:12px;font-weight:600;color:#cdd6ea;background:#0d121c;border:1px solid rgba(255,255,255,.09);border-radius:999px;padding:6px 12px;text-decoration:none}
+.chip:hover{border-color:#2fd4e8;color:#2fd4e8}
+.chip .n{color:#4a5570;font-weight:500;margin-left:5px}
+.cta{margin-top:34px;background:linear-gradient(135deg,rgba(47,212,232,.1),rgba(255,92,138,.08));border:1px solid rgba(47,212,232,.3);border-radius:14px;padding:20px}
+.cta h3{margin:0 0 5px;font-size:16px;font-weight:800}
+.cta p{margin:0 0 13px;font-size:12.5px;color:#9aa6bf;line-height:1.55}
+.cta a{display:inline-block;background:#2fd4e8;color:#05121a;font-weight:700;font-size:13px;text-decoration:none;padding:10px 20px;border-radius:9px}
+.empty{color:#4a5570;font-size:13px;padding:30px 0}
+a.back{color:#4a5570;font-size:11px;text-decoration:none}a.back:hover{color:#2fd4e8}
+footer{margin-top:40px;font-size:10.5px;color:#2b3346;text-align:center}
+"""
+
+
+def _pub_shell(title, inner):
+    return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
+            "<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
+            "<link rel=preconnect href=https://fonts.googleapis.com>"
+            "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap' rel=stylesheet>"
+            "<title>" + _html.escape(title) + "</title><style>" + _PUB_CSS + "</style></head><body><div class=wrap>"
+            + inner +
+            "<footer>Dash · shared todos by project &amp; person</footer>"
+            "</div></body></html>").encode("utf-8")
+
+
+def _pub_item_row(it):
+    done = "done" if it.get("done") else ""
+    return ("<div class='item " + done + "'><span class=dot></span><span>"
+            + _html.escape(it.get("text", "")) + "</span><span class=bk>"
+            + _html.escape(it.get("bucket", "")) + "</span></div>")
+
+
+def _person_page(name):
+    st = shared_state()
+    items = [i for i in st.get("items", []) if name.lower() in [p.lower() for p in (i.get("people") or [])]]
+    # canonical display name from data
+    disp = name
+    for i in items:
+        for p in (i.get("people") or []):
+            if p.lower() == name.lower():
+                disp = p; break
+    byproj = {}
+    for i in items:
+        byproj.setdefault(i.get("project") or "untagged", []).append(i)
+    open_n = sum(1 for i in items if not i.get("done"))
+    inner = ("<div class=kick>Dash · shared</div><h1>" + _html.escape(disp) + "</h1>"
+             "<div class=sub>What you and Matthew are tracking together.</div>"
+             "<div><span class=stat><b>" + str(open_n) + "</b> open</span>"
+             "<span class=stat><b>" + str(len(byproj)) + "</b> projects</span></div>")
+    if byproj:
+        for proj, its in sorted(byproj.items(), key=lambda kv: -len(kv[1])):
+            op = sum(1 for x in its if not x.get("done"))
+            inner += ("<div class=card><div class=ptop><a class=pname href='/proj/" + urllib.parse.quote(proj)
+                      + "' style='color:inherit;text-decoration:none'>" + _html.escape(proj) + "</a>"
+                      "<span class=pct>" + str(op) + " open</span></div>"
+                      + "".join(_pub_item_row(x) for x in its) + "</div>")
+    else:
+        inner += "<div class=empty>Nothing shared yet.</div>"
+    inner += ("<div class=cta><h3>Make this yours</h3>"
+              "<p>Create a free Dash account to track your own todos, organize them by project, and share progress back.</p>"
+              "<a href='/signup'>Create your Dash account</a></div>")
+    return _pub_shell(disp + " · Dash", inner)
+
+
+def _project_page(proj):
+    st = shared_state()
+    items = [i for i in st.get("items", []) if (i.get("project") or "").lower() == proj.lower()]
+    disp = proj
+    for i in items:
+        if (i.get("project") or "").lower() == proj.lower():
+            disp = i.get("project"); break
+    byperson = {}
+    for i in items:
+        for p in (i.get("people") or ["unassigned"]):
+            byperson.setdefault(p, []).append(i)
+    open_n = sum(1 for i in items if not i.get("done"))
+    inner = ("<a class=back href='javascript:history.back()'>← back</a>"
+             "<div class=kick style='margin-top:10px'>Dash · project</div><h1>" + _html.escape(disp) + "</h1>"
+             "<div class=sub>Everyone and everything moving on this project.</div>"
+             "<div><span class=stat><b>" + str(open_n) + "</b> open</span>"
+             "<span class=stat><b>" + str(len(byperson)) + "</b> people</span></div>")
+    if byperson:
+        for person, its in sorted(byperson.items(), key=lambda kv: -len(kv[1])):
+            op = sum(1 for x in its if not x.get("done"))
+            inner += ("<div class=card><div class=ptop><a class=pname href='/p/" + urllib.parse.quote(person)
+                      + "' style='color:inherit;text-decoration:none'>" + _html.escape(person) + "</a>"
+                      "<span class=pct>" + str(op) + " open</span></div>"
+                      + "".join(_pub_item_row(x) for x in its) + "</div>")
+    else:
+        inner += "<div class=empty>No items on this project yet.</div>"
+    inner += ("<div class=cta><h3>Track projects like this</h3>"
+              "<p>Create a free Dash account to manage your own projects and shared todos.</p>"
+              "<a href='/signup'>Create your Dash account</a></div>")
+    return _pub_shell(disp + " · Dash", inner)
+
+
 TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shared todos &middot; Dash</title><style>
@@ -2638,6 +2758,156 @@ def features_index():
     return payload
 
 
+
+# ---------------------------------------------------------------- world ----
+WORLD_PATH = '/root/atlas/world.json'
+_world_cache = {'sig': None, 'body': None, 'built': 0, 'accesses': 0}
+
+
+def _world_signature():
+    sig = [_repo_signature()]
+    for side in ('mac', 'drop', 'docs-mac', 'docs-drop'):
+        fp = os.path.join(ATLAS_DIR, side, 'index.json')
+        try:
+            sig.append('%s:%d' % (side, int(os.path.getmtime(fp))))
+        except Exception:
+            sig.append(side + ':0')
+    return '|'.join(sig)
+
+
+def _day(ts):
+    return time.strftime('%Y-%m-%d', time.localtime(ts))
+
+
+def _build_world(days=75):
+    days_map = {}
+
+    def slot(ts):
+        d = _day(ts)
+        return days_map.setdefault(d, {
+            'day': d, 'commits': [], 'features': [], 'cats': {},
+            'projects': {}, 'images': 0, 'docs': 0, 'imageIds': [],
+            'docTitles': []})
+
+    cutoff = time.time() - days * 86400
+
+    # 1. commits -> the spine of the chronology
+    data = recent_work(days * 24, limit=6000)
+    for c in (data.get('commits') or []):
+        when = c.get('when') or 0
+        if when < cutoff:
+            continue
+        low = (c.get('subject') or '').lower()
+        automated = (low.startswith('night sweep') or low.startswith('index on ')
+                     or low.startswith('wip on ') or low.startswith('untracked files on ')
+                     or 'automated changes' in low or low.startswith('merge '))
+        d = slot(when)
+        d['commits'].append({
+            'sha': (c.get('sha') or '')[:8], 'subject': c.get('subject') or '',
+            'when': when, 'files': c.get('files', 0),
+            'projects': c.get('projects') or [], 'auto': automated})
+        for nm in (c.get('projects') or []):
+            d['projects'][nm] = d['projects'].get(nm, 0) + 1
+        if automated:
+            continue
+        scope, feats = _split_features(c.get('subject') or '')
+        for f in feats:
+            cat = _feature_category(f + ' ' + (scope or ''))
+            d['features'].append({'text': f, 'cat': cat,
+                                  'sha': (c.get('sha') or '')[:8],
+                                  'projects': c.get('projects') or []})
+            d['cats'][cat] = d['cats'].get(cat, 0) + 1
+
+    # 2. imagery and documents, which carry their own timestamps
+    for side in ('mac', 'drop'):
+        try:
+            with open(os.path.join(ATLAS_DIR, side, 'index.json')) as f:
+                items = json.load(f).get('items', [])
+        except Exception:
+            items = []
+        for it in items:
+            ts = it.get('mtime') or 0
+            if ts < cutoff:
+                continue
+            d = slot(ts)
+            d['images'] += 1
+            if len(d['imageIds']) < 14:
+                d['imageIds'].append(it['id'])
+
+    for side in ('docs-mac', 'docs-drop'):
+        try:
+            with open(os.path.join(ATLAS_DIR, side, 'index.json')) as f:
+                items = json.load(f).get('items', [])
+        except Exception:
+            items = []
+        for it in items:
+            ts = (it.get('commit') or {}).get('ts') or it.get('mtime') or 0
+            if ts < cutoff:
+                continue
+            d = slot(ts)
+            d['docs'] += 1
+            if len(d['docTitles']) < 6 and it.get('cat') != 'notes':
+                d['docTitles'].append({'title': it.get('title', ''),
+                                       'cat': it.get('cat', ''),
+                                       'project': it.get('project', '')})
+
+    out = []
+    for d in days_map.values():
+        real = [c for c in d['commits'] if not c['auto']]
+        d['commitCount'] = len(d['commits'])
+        d['realCommits'] = len(real)
+        # The headline is the feature from the commit that touched most files:
+        # the largest change of the day is the best one-line answer to
+        # "what happened".
+        head = None
+        if d['features']:
+            by_sha = {}
+            for c in real:
+                by_sha[c['sha']] = c.get('files', 0)
+            head = sorted(d['features'],
+                          key=lambda f: -by_sha.get(f['sha'], 0))[0]
+        d['headline'] = head
+        d['features'] = d['features'][:40]
+        d['commits'] = sorted(real, key=lambda c: -c['when'])[:14]
+        d['projectList'] = sorted(d['projects'].items(), key=lambda kv: -kv[1])[:8]
+        d.pop('projects', None)
+        out.append(d)
+    out.sort(key=lambda d: d['day'], reverse=True)
+
+    totals = {
+        'days': len(out),
+        'commits': sum(d['realCommits'] for d in out),
+        'features': sum(len(d['features']) for d in out),
+        'images': sum(d['images'] for d in out),
+        'docs': sum(d['docs'] for d in out),
+    }
+    first = out[-1]['day'] if out else None
+    return {'days': out, 'totals': totals, 'since': first,
+            'labels': FEATURE_LABELS, 'order': FEATURE_ORDER}
+
+
+def world_history():
+    """Write-through: validate, rebuild and persist before serving."""
+    sig = _world_signature()
+    _world_cache['accesses'] += 1
+    if _world_cache['body'] is not None and _world_cache['sig'] == sig:
+        return _world_cache['body'], True
+    payload = _build_world()
+    payload['built'] = int(time.time())
+    payload['accesses'] = _world_cache['accesses']
+    body = json.dumps(payload, separators=(',', ':')).encode()
+    _world_cache.update(sig=sig, body=body, built=payload['built'])
+    try:
+        os.makedirs(os.path.dirname(WORLD_PATH), exist_ok=True)
+        tmp = WORLD_PATH + '.tmp'
+        with open(tmp, 'wb') as f:
+            f.write(body)
+        os.replace(tmp, WORLD_PATH)
+    except Exception as e:
+        print('[world] could not persist:', e, flush=True)
+    return body, False
+
+
 def _safe_next(raw):
     """Same-origin path only, or '/' -- never an open redirect."""
     v = (raw or "").strip()
@@ -2802,7 +3072,7 @@ h2{font-size:17px;margin:0 0 10px}
 <div class="card">
   <div class="eyebrow">Recently worked on</div>
   <h1>What has been moving</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
   <div class="rowbtns" id="ranges"></div>
   <div id="projects"><p class="muted">Loading&hellip;</p></div>
 </div>
@@ -2926,7 +3196,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 <div class="card">
   <div class="eyebrow">Backlog</div>
   <h1>Ideas you have not gotten to yet</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
   <p class="lede">Parking something here costs nothing. Tap an idea to add detail,
   or promote it when it becomes real work.</p>
   <div class="row">
@@ -3116,6 +3386,29 @@ class H(BaseHTTPRequestHandler):
                     self._send(f.read(), 'text/html; charset=utf-8')
             except Exception as e:
                 self._send('todos.html missing: %s' % e, 'text/plain; charset=utf-8')
+        elif p.startswith('/p/') and len(p) > 3:
+            # PUBLIC person page (no auth) — shareable link for a collaborator.
+            who = urllib.parse.unquote(p[3:]).strip('/')
+            try:
+                self._send(_person_page(who), 'text/html; charset=utf-8')
+            except Exception as e:
+                self._send('unavailable: %s' % e, 'text/plain; charset=utf-8')
+        elif p.startswith('/proj/') and len(p) > 6:
+            # PUBLIC project page (no auth).
+            pr = urllib.parse.unquote(p[6:]).strip('/')
+            try:
+                self._send(_project_page(pr), 'text/html; charset=utf-8')
+            except Exception as e:
+                self._send('unavailable: %s' % e, 'text/plain; charset=utf-8')
+        elif p == '/signup':
+            # Placeholder: account creation is not wired on this host yet.
+            body = _pub_shell('Create your Dash account',
+                "<div class=kick>Dash</div><h1>Create your account</h1>"
+                "<div class=sub>Dash accounts are coming soon — you'll be able to track your "
+                "own todos and projects and share progress back.</div>"
+                "<div class=cta><h3>Want in early?</h3><p>Ask Matthew to add you, or check back shortly.</p>"
+                "<a href='/'>Back to Dash</a></div>")
+            self._send(body, 'text/html; charset=utf-8')
         elif p == '/brain':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -3203,6 +3496,23 @@ class H(BaseHTTPRequestHandler):
                 self._send(json.dumps({'ok': False,
                                        'error': '%s: %s' % (type(e).__name__, e)}),
                            'application/json; charset=utf-8')
+        elif p == '/api/world':
+            if LOCK_READS and not _authorised(self):
+                return _deny(self)
+            try:
+                body, cached = world_history()
+                self._send(body, 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'error': str(e)[:200], 'days': []}),
+                           'application/json; charset=utf-8')
+        elif p == '/history':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'history.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
         elif p == '/api/features':
             if LOCK_READS and not _authorised(self):
                 return _deny(self)
