@@ -571,6 +571,17 @@ PAGE = r'''<!DOCTYPE html>
   .todo-item.done .box{border-color:transparent;background:linear-gradient(135deg,#6366f1,#ec4899)}
   .todo-item .txt{flex:1;font-size:15px;color:var(--ink);cursor:pointer}
   .todo-item.done .txt{color:var(--muted);text-decoration:line-through}
+  .todo-pimg{width:24px;height:24px;border-radius:7px;flex:0 0 auto;background-size:cover;background-position:center;background-color:#eef2f8;border:1px solid var(--line)}
+  .todo-flag{flex:0 0 auto;border:none;background:none;cursor:pointer;font-size:13px;width:20px;line-height:1;padding:2px;border-radius:5px;color:#cfd2dc}
+  .todo-flag:hover{transform:scale(1.15)}
+  .todo-flag.p-high{color:#ef4444}.todo-flag.p-low{color:#60a5fa}.todo-flag.p-normal{color:#cfd2dc}
+  .todo-due{flex:0 0 auto;font-size:11px;font-weight:600;color:var(--muted);background:#f3f2ee;border:1px solid var(--line);border-radius:7px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+  .todo-due.soon{color:#b45309;background:#fef3c7;border-color:#fde68a}
+  .todo-due.over{color:#b4233a;background:#fef2f4;border-color:#fbd0d9}
+  .todo-due.none{opacity:0;transition:opacity .12s}.todo-item:hover .todo-due.none{opacity:.5}
+  .todo-add .pf{border:1px solid var(--line);background:#faf9fc;border-radius:12px;width:38px;flex:0 0 auto;cursor:pointer;font-size:15px;color:#cfd2dc}
+  .todo-add .pf.on.p-high{color:#ef4444;border-color:#ef4444}.todo-add .pf.on.p-low{color:#60a5fa;border-color:#60a5fa}
+  .todo-add input[type=date]{width:44px;flex:0 0 auto;padding:0 6px;color:var(--muted);font-size:12px}
   .todo-item .del{border:none;background:none;color:#c6cad4;font-size:17px;cursor:pointer;opacity:0;transition:opacity .12s,color .12s}
   .todo-item:hover .del{opacity:1} .todo-item .del:hover{color:#ec4899}
   .todo-item .grip{flex:0 0 auto;width:22px;display:flex;align-items:center;justify-content:center;color:#c6cad4;
@@ -634,6 +645,8 @@ PAGE = r'''<!DOCTYPE html>
   .sh-col-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
     margin-bottom:9px;padding-bottom:8px;border-bottom:1px solid var(--sh-line)}
   .sh-col-n{font-size:14.5px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sh-pimg{width:26px;height:26px;border-radius:7px;flex:0 0 auto;background-size:cover;background-position:center;
+    background-color:#e8eef7;border:1px solid var(--line);margin-right:2px}
   .sh-col-c{font-size:11px;font-weight:800;color:var(--sh-acc);background:var(--sh-chip);
     border-radius:20px;padding:3px 8px;flex:0 0 auto}
   .sh-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
@@ -1041,8 +1054,14 @@ PAGE = r'''<!DOCTYPE html>
     return out;
   }
 
+  var _projImgKicked=false;
   function render(keepLeft){
     if(!D) return;
+    // Prefetch project images once (icon for shipped apps, AI gen for the rest).
+    if(!_projImgKicked && D.projects && D.projects.length){
+      _projImgKicked=true;
+      try{fetch('/api/proj/imgmap?names='+encodeURIComponent(D.projects.join(',')),{cache:'no-store'});}catch(_){}
+    }
     var left = keepLeft ? rail.scrollLeft : 0;
     countEl.textContent = D.open_count ? D.open_count+' open' : '';
     var gs=groups();
@@ -1071,7 +1090,9 @@ PAGE = r'''<!DOCTYPE html>
           +'</span></li>';
       }).join('');
       var _href=(byPerson?'/p/':'/proj/')+encodeURIComponent(g.key);
+      var _pimg=(!byPerson)?'<span class="sh-pimg" style="background-image:url(/api/proj/img?name='+encodeURIComponent(g.key)+')"></span>':'';
       return '<div class="sh-col"><div class="sh-col-h">'
+        +_pimg
         +'<a class="sh-col-n" href="'+_href+'" target="_blank" rel="noopener" title="Open public page" style="text-decoration:none;color:inherit;cursor:pointer">'+(byPerson?'@':'')+esc(g.key)+' ↗</a>'
         +'<span class="sh-col-c">'+g.items.length+'</span></div>'
         +'<ul class="sh-items">'+body+'</ul></div>';
@@ -1354,20 +1375,57 @@ PAGE = r'''<!DOCTYPE html>
       var grip=document.createElement('span');grip.className='grip';grip.textContent='☰';grip.title='Hold & drag to reorder';
       var box=document.createElement('span');box.className='box';box.textContent=t.done?'✓':'';
       var txt=document.createElement('span');txt.className='txt';txt.textContent=t.text;
+      // project link: show the project's App Store icon or AI image if the task mentions one
+      var _proj=_matchProj(t.text);
+      var pim=null;
+      if(_proj){pim=document.createElement('span');pim.className='todo-pimg';
+        pim.style.backgroundImage='url(/api/proj/img?name='+encodeURIComponent(_proj)+')';pim.title=_proj;}
+      // priority flag — click cycles normal -> high -> low
+      var pr=t.priority||'normal';
+      var flag=document.createElement('button');flag.className='todo-flag p-'+pr;
+      flag.textContent=(pr==='low'?'⚐':'⚑');flag.title='Priority: '+pr;
+      flag.onclick=function(ev){ev.stopPropagation();var nx=pr==='normal'?'high':pr==='high'?'low':'normal';act('/update',{id:t.id,priority:nx});};
+      var due=document.createElement('span');var di=dueInfo(t.due);
+      due.className='todo-due '+(t.due?di.cls:'none');due.textContent=t.due?di.label:'+ date';due.title='Set due date';
+      due.onclick=function(ev){ev.stopPropagation();var v=prompt('Due date (YYYY-MM-DD), blank to clear:',t.due||'');if(v!==null)act('/update',{id:t.id,due:v.trim()});};
       var del=document.createElement('button');del.className='del';del.innerHTML='✕';del.title='Delete';
       del.onclick=function(ev){ev.stopPropagation();act('/delete',{id:t.id});};
       li.addEventListener('pointerdown',function(ev){
-        if(ev.target.closest('.box')||ev.target.closest('.del'))return;
+        if(ev.target.closest('.box')||ev.target.closest('.del')||ev.target.closest('.todo-flag')||ev.target.closest('.todo-due'))return;
         startDrag(li,ev,!!ev.target.closest('.grip'));
       });
-      li.appendChild(grip);li.appendChild(box);li.appendChild(txt);li.appendChild(del);
+      li.appendChild(grip);li.appendChild(box);if(pim)li.appendChild(pim);li.appendChild(txt);li.appendChild(flag);li.appendChild(due);li.appendChild(del);
       list.appendChild(li);
     });
     var done=todos.filter(function(t){return t.done;}).length;
     count.textContent=todos.length?(done+' of '+todos.length+' done'):'';
     bar.style.width=(todos.length?Math.round(100*done/todos.length):0)+'%';
   }
-  form.onsubmit=function(ev){ev.preventDefault();var v=input.value.trim();if(!v)return;input.value='';act('/add',{text:v});};
+  // dueInfo: relative label + urgency class for a YYYY-MM-DD string
+  function dueInfo(d){
+    if(!d)return{label:'',cls:'none'};
+    var t=new Date(d+'T00:00:00'),now=new Date();now.setHours(0,0,0,0);
+    var days=Math.round((t-now)/86400000);
+    var lab=days<0?Math.abs(days)+'d over':days===0?'today':days===1?'tmrw':days<7?'in '+days+'d':t.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return{label:lab,cls:days<0?'over':days<=2?'soon':''};
+  }
+  // project matching for my-todos (fetch the shared project list once)
+  var _projList=[];
+  fetch('/api/shared',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+    _projList=(d&&d.projects)||[];
+    if(_projList.length){try{fetch('/api/proj/imgmap?names='+encodeURIComponent(_projList.join(',')),{cache:'no-store'});}catch(_){}}
+    render();
+  }).catch(function(){});
+  function _matchProj(text){
+    var low=(text||'').toLowerCase();
+    for(var i=0;i<_projList.length;i++){var p=_projList[i];if(!p||p.length<3)continue;if(low.indexOf(p.toLowerCase())>=0)return p;}
+    return null;
+  }
+  // add-form priority + due
+  var _addPrio='normal';
+  var pfBtn=document.getElementById('todoPrioF'),dueInp=document.getElementById('todoDueInp');
+  if(pfBtn)pfBtn.onclick=function(){_addPrio=_addPrio==='normal'?'high':_addPrio==='high'?'low':'normal';pfBtn.className='pf on p-'+_addPrio;pfBtn.textContent=_addPrio==='low'?'⚐':'⚑';};
+  form.onsubmit=function(ev){ev.preventDefault();var v=input.value.trim();if(!v)return;input.value='';var due=dueInp?dueInp.value:'';act('/add',{text:v,priority:_addPrio,due:due}).then(function(){_addPrio='normal';if(pfBtn){pfBtn.className='pf';pfBtn.textContent='⚑';}if(dueInp)dueInp.value='';});};
   // Weekly frequency chart — completions per day, last 7 days.
   var weekEl=document.getElementById('todoWeek'),weekTot=document.getElementById('weekTotal');
   function loadWeek(){fetch('api/todo/stats',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
@@ -2898,6 +2956,116 @@ def _trigger_idea_image(idea_id, title):
     threading.Thread(target=_gen_idea_image, args=(idea_id, title), daemon=True).start()
 
 
+# ------------------------------------------------ project images ----
+PROJ_IMG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.data', 'proj-img')
+PROJ_IMG_MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.data', 'proj-images.json')
+_proj_img_lock = threading.Lock()
+
+# Shipped apps -> their App Store / app icon (served from avatars/). Keys are
+# normalized project names.
+_PROJ_ICON = {
+    'realized': 'lumen.png', 'lumen': 'lumen.png',
+    'recilia': 'recilia.png', 'favorly': 'favorly.png',
+    'openhome': 'open-home.png', 'open-home': 'open-home.png',
+    'inkling': 'inkling.png', 'travelog': 'travelog.png',
+}
+
+
+def _proj_norm(name):
+    return (name or '').strip().lower()
+
+
+def _proj_img_load():
+    try:
+        with open(PROJ_IMG_MAP, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _proj_img_save(d):
+    os.makedirs(os.path.dirname(PROJ_IMG_MAP), exist_ok=True)
+    tmp = PROJ_IMG_MAP + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, indent=1)
+    os.replace(tmp, PROJ_IMG_MAP)
+
+
+def _proj_icon_file(name):
+    """Return the avatars/ icon filename for a shipped-app project, else None."""
+    return _PROJ_ICON.get(_proj_norm(name))
+
+
+def _proj_image_state(name):
+    """'icon' | 'ready' | 'pending' | None for a project."""
+    if _proj_icon_file(name):
+        return 'icon'
+    v = _proj_img_load().get(_proj_norm(name))
+    if v == 'pending':
+        return 'pending'
+    if v:
+        return 'ready'
+    return None
+
+
+def _proj_img_prompt(name):
+    return ("Minimalist app-icon-style concept art for a project called \"" + (name or '')[:80]
+            + "\". Modern startup tech aesthetic, bold simple symbol, soft teal-indigo gradient, "
+            "centered, no text, no words, square.")
+
+
+def _gen_proj_image(name):
+    key = _proj_norm(name)
+    try:
+        with _proj_img_lock:
+            cur = _proj_img_load()
+            if cur.get(key) and cur[key] != 'pending':
+                return
+            cur[key] = 'pending'; _proj_img_save(cur)
+        start = _agent_call('/gen', {'text': _proj_img_prompt(name), 'kind': 'image', 'image': ''}, 60)
+        jid = start.get('id')
+        if not jid:
+            raise RuntimeError('no job id')
+        fname = None
+        for _ in range(40):
+            st = _agent_call('/genstatus?id=' + urllib.parse.quote(jid), None, 15)
+            if st.get('state') == 'done' and st.get('file'):
+                fname = st['file']; break
+            if st.get('state') in ('error', 'failed'):
+                raise RuntimeError(st.get('error') or 'gen failed')
+            time.sleep(6)
+        if not fname:
+            raise RuntimeError('timeout')
+        req = urllib.request.Request(AGENT_BRIDGE + '/genfile?name=' + urllib.parse.quote(fname))
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = r.read()
+        os.makedirs(PROJ_IMG_DIR, exist_ok=True)
+        local = re.sub(r'[^a-z0-9_-]', '_', key) + '.jpg'
+        with open(os.path.join(PROJ_IMG_DIR, local), 'wb') as f:
+            f.write(data)
+        with _proj_img_lock:
+            cur = _proj_img_load(); cur[key] = local; _proj_img_save(cur)
+        print('[proj-img] generated for', key, flush=True)
+    except Exception as e:
+        print('[proj-img] failed for', key, e, flush=True)
+        with _proj_img_lock:
+            cur = _proj_img_load()
+            if cur.get(key) == 'pending':
+                cur.pop(key, None); _proj_img_save(cur)
+
+
+def _ensure_proj_image(name):
+    """Shipped app -> has icon already. Else kick off AI gen if not present."""
+    if _proj_icon_file(name):
+        return
+    key = _proj_norm(name)
+    if not key:
+        return
+    if _proj_img_load().get(key):
+        return
+    threading.Thread(target=_gen_proj_image, args=(name,), daemon=True).start()
+
+
 def _agent_call(path, payload, timeout):
     req = urllib.request.Request(
         AGENT_BRIDGE + path,
@@ -4028,6 +4196,40 @@ class H(BaseHTTPRequestHandler):
             m = _idea_img_load()
             out = {k: ('pending' if v == 'pending' else 'ready') for k, v in m.items()}
             self._send(json.dumps({'images': out}), 'application/json; charset=utf-8')
+        elif p == '/api/proj/imgmap':
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            names = (qs.get('names') or [''])[0]
+            out = {}
+            for nm in [x for x in names.split(',') if x.strip()]:
+                stt = _proj_image_state(nm)
+                if stt:
+                    out[nm] = stt
+                else:
+                    _ensure_proj_image(nm)
+                    out[nm] = _proj_image_state(nm) or 'pending'
+            self._send(json.dumps({'images': out}), 'application/json; charset=utf-8')
+        elif p.startswith('/api/proj/img'):
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            nm = (qs.get('name') or [''])[0]
+            icon = _proj_icon_file(nm)
+            try:
+                if icon:
+                    with open(os.path.join(_AVATAR_DIR, icon), 'rb') as f:
+                        body = f.read(); ct = 'image/png'
+                else:
+                    fn = _proj_img_load().get(_proj_norm(nm))
+                    if not fn or fn == 'pending':
+                        _ensure_proj_image(nm)
+                        self.send_response(404); self.end_headers(); self.wfile.write(b'no image'); return
+                    with open(os.path.join(PROJ_IMG_DIR, os.path.basename(fn)), 'rb') as f:
+                        body = f.read(); ct = 'image/jpeg'
+                self.send_response(200)
+                self.send_header('Content-Type', ct)
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('Cache-Control', 'private, max-age=86400')
+                self.end_headers(); self.wfile.write(body)
+            except OSError:
+                self.send_response(404); self.end_headers(); self.wfile.write(b'no image')
         elif p.startswith('/api/backlog/img'):
             qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
             iid = str((qs.get('id') or [''])[0])
