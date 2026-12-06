@@ -2444,6 +2444,199 @@ def _agent_call(path, payload, timeout):
         return json.loads(r.read().decode('utf-8', 'replace'))
 
 
+
+# ------------------------------------------------------------- features ----
+FEATURES_PATH = '/root/atlas/features.json'
+
+# Ordered most specific first: a phrase about fixing a cache is a fix, not
+# infrastructure, and the first match wins.
+FEATURE_CATS = [
+    ('fix', 'Fixes', (
+        'fix', 'bug', 'regression', 'broken', 'repair', 'correct', 'wrong',
+        'crash', 'fail', 'stale', 'clobber', 'leak', 'patch', 'restore',
+        'no longer', 'stop ', 'stops ', 'prevent')),
+    ('perf', 'Performance', (
+        'perf', 'faster', 'speed', 'memory', 'lod', 'evict', 'optimi', 'fps',
+        'tier', 'cache', 'lazy', 'cheap', 'cost', 'throttle', 'downscale')),
+    ('ai', 'AI & agent', (
+        'agent', 'assistant', 'voice', 'generate', 'generation', 'model',
+        'llm', 'prompt', 'hands', 'gesture', 'speech', 'tts', 'image_generate',
+        'sketch-to-image', 'word cloud', 'chat')),
+    ('data', 'Data & search', (
+        'index', 'query', 'search', 'schema', 'api', 'parse', 'classif',
+        'metadata', 'attribute', 'predicate', 'filter', 'rank', 'sort',
+        'provenance', 'collector', 'ingest', 'import')),
+    ('infra', 'Infrastructure', (
+        'deploy', 'server', 'cron', 'tunnel', 'proxy', 'route', 'build',
+        'nav', 'auth', 'token', 'security', 'key', 'permission', 'unlock',
+        'backup', 'migrat', 'config', 'rotat', 'automation')),
+    ('content', 'Content & copy', (
+        'copy', 'blog', 'publish', 'docs', 'documentation', 'post', 'text',
+        'wording', 'rename', 'legend', 'readme')),
+    ('ui', 'Interface & visuals', (
+        'ui', 'layout', 'label', 'sidebar', 'panel', 'button', 'colour',
+        'color', 'theme', 'anim', 'cloud', 'tile', 'camera', 'render',
+        'visual', 'brand', 'icon', 'crown', 'sky', 'meadow', 'texture',
+        'tower', 'skyline', 'board', 'page', 'view', 'screen', 'collapse',
+        'pan', 'zoom', 'spin', 'grid', 'pulse', 'facade', 'light')),
+]
+FEATURE_LABELS = dict((k, lab) for k, lab, _ in FEATURE_CATS)
+FEATURE_ORDER = [k for k, _, _ in FEATURE_CATS]
+
+# Commas and semicolons always separate. " and " only does when a comma is
+# also present -- the classic "a, b and c" list. Without that guard a sentence
+# like "rebuild the meadow so detail and extent stop fighting" gets torn in
+# half, which is the same mistake the atlas query parser made with
+# "black and white".
+_FEAT_SPLIT_LIST = re.compile(r'\s*(?:;|,|\s+and\s+(?=\w))\s*')
+_FEAT_SPLIT_PLAIN = re.compile(r'\s*[;,]\s*')
+_FEAT_SCOPE = re.compile(r'^([a-z0-9_\-/+]+)(?:\(([^)]*)\))?:\s*(.+)$', re.I)
+
+
+def _feature_category(text):
+    t = text.lower()
+    for key, _label, words in FEATURE_CATS:
+        for w in words:
+            if w in t:
+                return key
+    return 'ui'
+
+
+def _split_features(subject):
+    """One commit subject -> the separate things it says were worked on.
+
+    Splits on commas and semicolons, and on " and " only when the subject has
+    no comma -- otherwise "black and white" style phrases get torn in half, a
+    mistake already made once in the atlas query parser.
+    """
+    m = _FEAT_SCOPE.match(subject)
+    scope, rest = None, subject
+    if m:
+        scope = (m.group(1) or '').strip().lower()
+        if m.group(2):
+            scope = scope + '/' + m.group(2).strip().lower()
+        rest = m.group(3).strip()
+    splitter = _FEAT_SPLIT_LIST if ',' in rest else _FEAT_SPLIT_PLAIN
+    parts = [p.strip(' .-—') for p in splitter.split(rest) if p and p.strip(' .-—')]
+    if not parts:
+        parts = [rest.strip()]
+    out = []
+    for p in parts:
+        if len(p) < 4:
+            continue
+        # A part can carry its own scope ("...; city: time-of-day sky"); strip
+        # it so the feature name is the feature, not the area it belongs to.
+        inner = _FEAT_SCOPE.match(p)
+        if inner:
+            p = inner.group(3).strip()
+        # A dash usually introduces an explanation, not a second feature.
+        head = re.split(r'\s+[-—]\s+', p)[0].strip()
+        out.append(head[:90] if len(head) >= 4 else p[:90])
+    return scope, out
+
+
+def _repo_signature():
+    """Signature of every tracked repo's HEAD, so the cache invalidates exactly
+    when commits change rather than on a clock."""
+    import subprocess
+    sig = []
+    for repo in _recent_repos():
+        try:
+            h = subprocess.run(['git', '-C', repo, 'rev-parse', '--all'],
+                               capture_output=True, text=True, timeout=10).stdout
+        except Exception:
+            h = ''
+        sig.append(os.path.basename(repo) + ':' + str(hash(h)))
+    return '|'.join(sig)
+
+
+def _build_features(hours=720):
+    data = recent_work(hours, limit=4000)
+    projects = {}
+    for c in (data.get('commits') or []):
+        subject = c.get('subject') or ''
+        # `git stash create` snapshots pushed as backup refs describe a working
+        # tree, not work that happened. They were leaking in as features like
+        # "untracked files on codex-audit-fixes: ... automated changes".
+        low = subject.lower()
+        if (low.startswith('night sweep') or low.startswith('index on ')
+                or low.startswith('wip on ') or low.startswith('untracked files on ')
+                or 'automated changes' in low
+                or low.startswith('merge ')):
+            continue
+        scope, feats = _split_features(subject)
+        for nm in (c.get('projects') or ['misc']):
+            p = projects.setdefault(nm, {'name': nm, 'features': [], 'cats': {}})
+            for f in feats:
+                cat = _feature_category(f + ' ' + (scope or ''))
+                p['features'].append({
+                    'text': f, 'cat': cat, 'sha': (c.get('sha') or '')[:8],
+                    'when': c.get('when'), 'files': c.get('files', 0),
+                    'scope': scope or ''})
+    for p in projects.values():
+        # Newest first, and de-duplicated: the same phrase repeated across
+        # commits is one feature worked on repeatedly, not several.
+        p['features'].sort(key=lambda f: -(f.get('when') or 0))
+        seen, uniq = set(), []
+        for f in p['features']:
+            k = f['text'].lower()
+            if k in seen:
+                continue
+            seen.add(k)
+            uniq.append(f)
+        p['features'] = uniq[:60]
+        for f in p['features']:
+            p['cats'][f['cat']] = p['cats'].get(f['cat'], 0) + 1
+        p['total'] = len(p['features'])
+        p['last'] = p['features'][0]['when'] if p['features'] else 0
+    return projects
+
+
+_feat_cache = {'sig': None, 'data': None, 'built': 0, 'accesses': 0}
+
+
+def features_index():
+    """Write-through cache. Every access validates the repo signature; a miss
+    recomputes and persists before returning, so the file is never behind the
+    answer a caller was given."""
+    sig = _repo_signature()
+    _feat_cache['accesses'] += 1
+
+    if _feat_cache['data'] is None:
+        try:
+            with open(FEATURES_PATH) as f:
+                disk = json.load(f)
+            if disk.get('sig'):
+                _feat_cache.update(sig=disk['sig'], data=disk.get('projects'),
+                                   built=disk.get('built', 0))
+        except Exception:
+            pass
+
+    if _feat_cache['sig'] != sig or _feat_cache['data'] is None:
+        projects = _build_features()
+        _feat_cache.update(sig=sig, data=projects, built=int(time.time()))
+        payload = {'sig': sig, 'built': _feat_cache['built'],
+                   'accesses': _feat_cache['accesses'],
+                   'labels': FEATURE_LABELS, 'order': FEATURE_ORDER,
+                   'projects': projects}
+        try:                       # write-through: persist before serving
+            os.makedirs(os.path.dirname(FEATURES_PATH), exist_ok=True)
+            tmp = FEATURES_PATH + '.tmp'
+            with open(tmp, 'w') as f:
+                json.dump(payload, f, separators=(',', ':'))
+            os.replace(tmp, FEATURES_PATH)
+        except Exception as e:
+            print('[features] could not persist:', e, flush=True)
+        return payload
+
+    # Hit: still touch the file's access counter so the cache records usage.
+    payload = {'sig': sig, 'built': _feat_cache['built'],
+               'accesses': _feat_cache['accesses'], 'cached': True,
+               'labels': FEATURE_LABELS, 'order': FEATURE_ORDER,
+               'projects': _feat_cache['data']}
+    return payload
+
+
 def _safe_next(raw):
     """Same-origin path only, or '/' -- never an open redirect."""
     v = (raw or "").strip()
@@ -3008,6 +3201,15 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send(json.dumps({'ok': False,
                                        'error': '%s: %s' % (type(e).__name__, e)}),
+                           'application/json; charset=utf-8')
+        elif p == '/api/features':
+            if LOCK_READS and not _authorised(self):
+                return _deny(self)
+            try:
+                self._send(json.dumps(features_index()),
+                           'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'error': str(e)[:200], 'projects': {}}),
                            'application/json; charset=utf-8')
         elif p == '/api/v2':
             if not _authorised(self):

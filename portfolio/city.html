@@ -109,6 +109,51 @@
   #feedProg i{display:block;height:100%;width:0;background:#38bdf8;border-radius:2px}
   @media(max-width:1240px){#feed{display:none}}
 #nav a.cur{color:#2fd4e8;border-color:#2fd4e8}
+
+  /* ---- feature panel ---- */
+  #feat{position:fixed;left:0;top:0;bottom:0;width:430px;z-index:40;
+    background:rgba(5,9,15,.96);border-right:1px solid #16263b;backdrop-filter:blur(22px);
+    transform:translateX(-102%);transition:transform .32s cubic-bezier(.3,0,.2,1);
+    display:flex;flex-direction:column;box-shadow:30px 0 70px -28px rgba(0,0,0,.95)}
+  #feat.on{transform:none}
+  #featTop{padding:20px 22px 14px;border-bottom:1px solid #16263b;position:relative}
+  #featDot{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:8px;
+    vertical-align:middle}
+  #featName{font-size:23px;font-weight:800;letter-spacing:-.4px;display:inline-block;
+    vertical-align:middle}
+  #featMeta{font-size:11.5px;color:#64748b;margin-top:5px}
+  #featX{position:absolute;right:16px;top:16px;background:none;border:1px solid #1e293b;
+    color:#64748b;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:15px;
+    line-height:1}
+  #featX:hover{color:#fff}
+  #featCats{display:flex;flex-wrap:wrap;gap:5px;padding:12px 22px 0}
+  .fcat{font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;
+    padding:4px 9px;border-radius:999px;cursor:pointer;border:1px solid transparent}
+  .fcat.off{opacity:.32}
+  #featList{flex:1;overflow-y:auto;padding:14px 22px 30px}
+  #featList::-webkit-scrollbar{width:5px}
+  #featList::-webkit-scrollbar-thumb{background:#1e293b;border-radius:3px}
+  .fgroup{margin-bottom:20px}
+  .fgroup h4{margin:0 0 9px;font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;
+    font-weight:800;display:flex;align-items:center;gap:7px}
+  .fgroup h4 b{font-weight:800;color:#334155;font-size:9.5px}
+  /* The feature NAME is the thing you came here to read. */
+  .fitem{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .fitem:last-child{border-bottom:none}
+  .fitem .ft{font-size:16.5px;font-weight:700;line-height:1.32;color:#eef4ff;
+    letter-spacing:-.2px}
+  .fitem .fm{display:flex;gap:9px;margin-top:4px;font-size:10px;color:#475569;
+    align-items:baseline}
+  .fitem .fm .sha{font-family:ui-monospace,Menlo,monospace;color:#38bdf8}
+  #featEmpty{color:#475569;font-size:12.5px;padding:20px 0;line-height:1.7}
+
+  /* the newest feature, shown on the tower itself */
+  .label .feat{display:block;margin-top:4px;font-size:12.5px;font-weight:700;
+    letter-spacing:-.1px;color:#eaf2ff;max-width:210px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;margin-left:auto;margin-right:auto;
+    text-shadow:0 2px 10px #000,0 0 16px rgba(0,0,0,.85);line-height:1.3}
+  .label .feat span{font-size:8.5px;letter-spacing:1px;text-transform:uppercase;
+    font-weight:800;opacity:.85;display:block;margin-bottom:1px}
 </style>
 </head>
 <body>
@@ -119,7 +164,7 @@
   <div class="eyebrow">Dash · Activity City</div>
   <h1 id="title">Loading…</h1>
   <div class="sub" id="sub"></div>
-  <div id="nav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city" class="cur">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/studio">studio</a><a href="/voice">voice</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
+  <div id="nav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city" class="cur">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
 </div>
 <div class="hud" id="topright">
   <div class="big" id="bigcount">—</div>
@@ -132,7 +177,17 @@
   <div><b>Arcs</b> — projects changed together in one commit</div>
   <div><b>Rings</b> — 1h · 6h · 24h · 3d boundaries, lit as the grid pulses</div>
   <div><b>Sky</b> — <span id="tod">—</span>, following your clock</div>
+  <div><b>Click a tower</b> — what that project is working on, by category</div>
   <div><b>Shape</b> — Empire State · Chrysler · One World Trade · Brooklyn Tower · 40 Wall Street · 111 West 57th</div>
+</div>
+<div id="feat">
+  <div id="featTop">
+    <button id="featX">×</button>
+    <span id="featDot"></span><span id="featName">—</span>
+    <div id="featMeta"></div>
+  </div>
+  <div id="featCats"></div>
+  <div id="featList"></div>
 </div>
 <div class="hud" id="feed">
   <div id="feedHd"><span class="live"></span><b>Latest commits</b>
@@ -915,6 +970,7 @@ function updateCamera(dt) {
   const el = renderer.domElement;
   el.style.touchAction = "none";
   el.addEventListener("pointerdown", (e) => {
+    CAM.dragMoved = 0;
     CAM.drag = { x: e.clientX, y: e.clientY, az: CAM.az, el: CAM.el };
     CAM.auto = false; CAM.idle = 0;
     el.setPointerCapture(e.pointerId);
@@ -922,6 +978,7 @@ function updateCamera(dt) {
   });
   el.addEventListener("pointermove", (e) => {
     if (!CAM.drag) return;
+    CAM.dragMoved = Math.abs(e.clientX - CAM.drag.x) + Math.abs(e.clientY - CAM.drag.y);
     CAM.az = CAM.drag.az - (e.clientX - CAM.drag.x) * 0.006;
     CAM.el = Math.max(0.1, Math.min(1.35, CAM.drag.el + (e.clientY - CAM.drag.y) * 0.004));
     CAM.flick = -(e.movementX || 0) * 0.00035;
@@ -1356,6 +1413,7 @@ function buildCity(data) {
   addArcs(data);
   fitCamera();
   feedSet(data.commits);
+  loadFeatures();
   // Debug handle: lets a headless check drive the lighting wave without
   // waiting for a real commit to land.
   // Debug handles: the camera is module-scoped, and being able to pin the
@@ -1584,8 +1642,8 @@ function tick(dt) {
     const x = (tmp.x * 0.5 + 0.5) * innerWidth;
     const y = (-tmp.y * 0.5 + 0.5) * innerHeight;
     // Estimated box: label is centred horizontally and sits above the point.
-    const w = Math.max(90, (t.data.name.length + 16) * fs * 0.44);
-    const h = fs * 3.0;
+    const w = Math.max(120, (t.data.name.length + 18) * fs * 0.44);
+    const h = fs * (el.querySelector(".feat") ? 4.4 : 3.0);
     const box = { x: x - w / 2, y: y - h, w: w, h: h };
     const clash = placedLabels.some((p) => !(box.x + box.w < p.x || box.x > p.x + p.w ||
                                              box.y + box.h < p.y || box.y > p.y + p.h));
@@ -1707,6 +1765,127 @@ document.getElementById("feedPause").onclick = () => {
   FEED.paused = !FEED.paused; FEED.t0 = performance.now();
   document.getElementById("feedPause").textContent = FEED.paused ? "▶" : "‖";
 };
+
+
+/* ---- features ----------------------------------------------------------- */
+/* Loaded alongside the city data. Every load is an access, and the endpoint is
+   a write-through cache: it validates its signature against the repos and
+   rewrites itself before answering, so what is drawn here and what is on disk
+   can never disagree. */
+let FEAT = { projects: {}, labels: {}, order: [] };
+const FCOL = { ui: "#38bdf8", data: "#34d399", infra: "#a78bfa", fix: "#f472b6",
+               perf: "#fbbf24", ai: "#22d3ee", content: "#94a3b8" };
+let featOff = new Set();
+
+function loadFeatures() {
+  fetch("/api/features", { credentials: "same-origin", cache: "no-store" })
+    .then((r) => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+    .then((d) => {
+      FEAT = { projects: d.projects || {}, labels: d.labels || {},
+               order: d.order || [] };
+      paintTowerFeatures();
+    })
+    .catch(() => {});
+}
+
+/* The newest feature rides on the tower's own label. */
+function paintTowerFeatures() {
+  towers.forEach((t, i) => {
+    const el = labels[i]; if (!el) return;
+    const p = FEAT.projects[t.data.name];
+    const top = p && p.features && p.features[0];
+    let slot = el.querySelector(".feat");
+    if (!top) { if (slot) slot.remove(); return; }
+    if (!slot) {
+      slot = document.createElement("span");
+      slot.className = "feat";
+      el.appendChild(slot);
+    }
+    slot.innerHTML = '<span style="color:' + (FCOL[top.cat] || "#38bdf8") + '">' +
+      (FEAT.labels[top.cat] || top.cat) + "</span>" + escHtml(top.text);
+  });
+}
+
+function escHtml(x) {
+  return String(x == null ? "" : x).replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function openFeatures(t) {
+  const name = t.data.name;
+  const p = FEAT.projects[name];
+  const col = "#" + t.color.getHexString();
+  document.getElementById("featDot").style.background = col;
+  document.getElementById("featName").textContent = name;
+  document.getElementById("featName").style.color = col;
+  document.getElementById("featMeta").textContent =
+    (t.data.commits || 0) + " commits · " + fmtAgo(Math.max(0, Date.now() / 1000 - t.data.last)) +
+    " · " + (t.arch ? t.arch.name : "");   // fmtAgo already says "ago" 
+  featOff = new Set();
+  renderFeatures(name);
+  document.getElementById("feat").classList.add("on");
+}
+
+function renderFeatures(name) {
+  const p = FEAT.projects[name];
+  const cats = document.getElementById("featCats");
+  const list = document.getElementById("featList");
+  if (!p || !p.features || !p.features.length) {
+    cats.innerHTML = "";
+    list.innerHTML = '<div id="featEmpty">No feature history for this project yet. ' +
+      'Features are read from commit subjects, so a project shows up here once ' +
+      'its commits describe what changed.</div>';
+    return;
+  }
+  const order = (FEAT.order.length ? FEAT.order : Object.keys(p.cats))
+    .filter((k) => p.cats[k]);
+  cats.innerHTML = order.map((k) =>
+    '<span class="fcat' + (featOff.has(k) ? " off" : "") + '" data-k="' + k +
+    '" style="color:' + (FCOL[k] || "#94a3b8") + ';background:' + (FCOL[k] || "#94a3b8") +
+    '22">' + escHtml(FEAT.labels[k] || k) + " " + p.cats[k] + "</span>").join("");
+  for (const el of cats.querySelectorAll(".fcat")) {
+    el.onclick = () => {
+      const k = el.dataset.k;
+      if (featOff.has(k)) featOff.delete(k); else featOff.add(k);
+      renderFeatures(name);
+    };
+  }
+  const groups = {};
+  for (const f of p.features) {
+    if (featOff.has(f.cat)) continue;
+    (groups[f.cat] = groups[f.cat] || []).push(f);
+  }
+  list.innerHTML = order.filter((k) => groups[k]).map((k) =>
+    '<div class="fgroup"><h4 style="color:' + (FCOL[k] || "#94a3b8") + '">' +
+    escHtml(FEAT.labels[k] || k) + ' <b>' + groups[k].length + "</b></h4>" +
+    groups[k].map((f) =>
+      '<div class="fitem"><div class="ft">' + escHtml(f.text) + "</div>" +
+      '<div class="fm"><span class="sha">' + escHtml(f.sha) + "</span><span>" +
+      fmtAgo(Math.max(0, Date.now() / 1000 - (f.when || 0))) + " ago</span>" +
+      (f.files ? "<span>" + f.files + " file" + (f.files === 1 ? "" : "s") + "</span>" : "") +
+      "</div></div>").join("") + "</div>").join("")
+    || '<div id="featEmpty">Every category is hidden. Tap a chip above to bring one back.</div>';
+}
+
+document.getElementById("featX").onclick =
+  () => document.getElementById("feat").classList.remove("on");
+
+/* Click a tower. Raycast against the tower groups only, so the meadow, rings
+   and backdrop never swallow the click. */
+const featRay = new THREE.Raycaster();
+const featPtr = new THREE.Vector2();
+renderer.domElement.addEventListener("click", (e) => {
+  if (CAM.dragMoved > 5) return;            // that was an orbit, not a click
+  featPtr.x = (e.clientX / innerWidth) * 2 - 1;
+  featPtr.y = -(e.clientY / innerHeight) * 2 + 1;
+  featRay.setFromCamera(featPtr, camera);
+  const hits = featRay.intersectObjects(towers.map((t) => t.group), true);
+  if (!hits.length) return;
+  let node = hits[0].object;
+  while (node && !towers.some((t) => t.group === node)) node = node.parent;
+  const t = towers.find((x) => x.group === node);
+  if (t) { openFeatures(t); t.pulse = 1; t.wave = 1; }
+});
 
 let last = performance.now();
 function frame(now) {
