@@ -1990,9 +1990,28 @@ _PUB_CSS = """
 --shadow-h:0 2px 8px rgba(20,23,30,.06),0 22px 50px rgba(20,23,30,.13)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--ink);font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
--webkit-font-smoothing:antialiased;background:radial-gradient(900px 500px at 80% -10%,#fff 0,rgba(255,255,255,0) 60%),
-radial-gradient(700px 400px at 0% 0%,#efeef8 0,rgba(239,238,248,0) 55%),var(--bg);min-height:100vh}
-.wrap{max-width:640px;margin:0 auto;padding:40px 20px 90px}
+-webkit-font-smoothing:antialiased;background:
+radial-gradient(1100px 600px at 85% -15%,rgba(99,102,241,.14) 0,rgba(99,102,241,0) 55%),
+radial-gradient(900px 520px at 0% -5%,rgba(6,182,212,.12) 0,rgba(6,182,212,0) 50%),
+radial-gradient(800px 500px at 50% 110%,rgba(236,72,153,.08) 0,rgba(236,72,153,0) 55%),
+var(--bg);min-height:100vh}
+body:before{content:'';position:fixed;top:0;left:0;right:0;height:4px;z-index:50;
+background:linear-gradient(90deg,#6366f1,#06b6d4 45%,#10b981 75%,#ec4899)}
+/* header */
+.phead{display:flex;align-items:center;gap:11px;margin-bottom:30px}
+.phead .logo{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+background:linear-gradient(135deg,#6366f1,#06b6d4 55%,#10b981);box-shadow:0 8px 20px -8px rgba(79,70,229,.6);flex:0 0 auto}
+.phead .logo svg{width:22px;height:22px}
+.phead .wm{font-family:'Fraunces',Georgia,serif;font-size:23px;font-weight:600;letter-spacing:-.3px;
+background:linear-gradient(120deg,#4f46e5,#06b6d4 60%,#10b981);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.phead .wm small{display:block;font-family:'Inter';font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);-webkit-text-fill-color:var(--muted);margin-top:-1px}
+.phead .hact{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none}
+.wrap{max-width:640px;margin:0 auto;padding:30px 20px 90px}
+h1{position:relative}
+h1:after{content:'';position:absolute;left:-14px;top:-10px;width:120px;height:120px;z-index:-1;
+background:radial-gradient(circle,rgba(99,102,241,.18) 0,rgba(99,102,241,0) 70%);pointer-events:none}
+.card{transition:transform .14s,box-shadow .14s}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow-h)}
 .kick{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
 h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:38px;line-height:1.05;letter-spacing:-.5px;margin:6px 0 4px}
 .sub{color:var(--muted);font-size:16px;margin-bottom:24px;line-height:1.5}
@@ -2019,7 +2038,7 @@ box-shadow:0 1px 2px rgba(20,23,30,.04),0 18px 44px -16px rgba(2,132,199,.4)}
 .fld label{font-size:12px;color:var(--muted);display:block;margin:0 0 6px;font-weight:600}
 .fld input{width:100%;background:#faf9fc;border:1px solid var(--line);border-radius:13px;color:var(--ink);font-size:15px;padding:13px 15px;margin-bottom:16px;outline:none;transition:border-color .15s,box-shadow .15s;font-family:inherit}
 .fld input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.btn-primary{width:100%;background:var(--accent);color:#fff;font-weight:700;font-size:15px;border:0;border-radius:13px;padding:14px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(79,70,229,.6)}
+.btn-primary{width:100%;background:linear-gradient(135deg,#6366f1,#06b6d4 55%,#10b981);color:#fff;font-weight:700;font-size:15px;border:0;border-radius:13px;padding:14px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(79,70,229,.6)}
 .alt{margin-top:18px;font-size:14px;color:var(--muted)}.alt a{color:var(--accent);font-weight:600;text-decoration:none}
 .err{background:#fef2f4;border:1px solid #fbd0d9;border-radius:13px;padding:12px 14px;font-size:13.5px;color:#b4233a;margin-bottom:16px}
 .empty{color:var(--muted);font-size:14px;padding:26px 0}
@@ -2036,6 +2055,11 @@ def _pub_shell(title, inner):
             "<link rel=preconnect href=https://fonts.gstatic.com crossorigin>"
             "<link href='https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..500&family=Inter:wght@400;500;600;700;800&display=swap' rel=stylesheet>"
             "<title>" + _html.escape(title) + "</title><style>" + _PUB_CSS + "</style></head><body><div class=wrap>"
+            "<div class=phead><a href='/' class=logo title='Dash' style='text-decoration:none'>"
+            "<svg viewBox='0 0 24 24' fill='none'><path d='M4 12a8 8 0 1 1 8 8' stroke='#fff' stroke-width='2.4' stroke-linecap='round'/>"
+            "<path d='M9 12.5l2.2 2.2L15.5 10' stroke='#fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg></a>"
+            "<div class=wm>Dash<small>shared todos</small></div>"
+            "<a class=hact href='/account'>Sign in</a></div>"
             + inner +
             "<footer>Dash · shared todos by project &amp; person</footer>"
             "</div></body></html>").encode("utf-8")
