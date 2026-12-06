@@ -600,6 +600,7 @@ const PALETTE = ["#2fd4e8","#7c8cff","#48e39b","#ffd166","#ff6b9d","#b388ff",
 
 const S = {
   items: [], projects: [], ideas: [], byId: new Map(),
+  groupBy: "feature",
   sel: new Set(), hidden: new Set(), days: 75, q: "",
   tx: 0, ty: 0, k: 1, bounds: null
 };
@@ -643,10 +644,16 @@ const scr2world = (x, y) => ({ x: (x - S.tx) / S.k, y: (y - S.ty) / S.k });
    inside each project, so "near the middle and large" means "you touched this
    lately" at both scales. That single rule is the whole reading of the page. */
 function layout() {
+  // Group by the AI feature grouping when available (and not forced to project),
+  // otherwise by the source project folder.
+  const useFeature = (S.groupBy !== "project") && S.items.some(it => it.group);
+  const keyOf = (it) => (useFeature && it.group) ? it.group : (it.project || "other");
+  S._usingFeatureGroups = useFeature;
   const groups = new Map();
   for (const it of S.items) {
-    if (!groups.has(it.project)) groups.set(it.project, []);
-    groups.get(it.project).push(it);
+    const k = keyOf(it);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(it);
   }
   const projects = [];
   for (const [name, list] of groups) {

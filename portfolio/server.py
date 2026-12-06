@@ -2919,6 +2919,15 @@ def _atlas_payload():
     except Exception:
         pass            # backlog is a nice-to-have; the atlas still works
     items.sort(key=lambda d: -d.get('mtime', 0))
+    # Overlay the AI feature-grouping (instant, from cache) and kick a background
+    # regroup if the image set changed (write-through: serve now, update later).
+    if _agl is not None:
+        try:
+            _agl.apply_store(items)
+            if _atlas_group_worker is not None:
+                _atlas_group_worker.maybe_sweep(items)
+        except Exception as _e3:
+            print('[atlas] group overlay failed:', _e3, flush=True)
     body = json.dumps({'items': items, 'ideas': ideas,
                        'built': int(now), 'count': len(items)},
                       separators=(',', ':')).encode()
@@ -3265,6 +3274,42 @@ def _bridge_json(prompt, tag='task', timeout=300):
 
 
 _llm_worker = _tl.Worker(_bridge_json) if _tl else None
+
+# Atlas image regrouping by feature/idea (same non-blocking write-through pattern).
+try:
+    import atlas_groups_llm as _agl
+except Exception as _e2:                                   # pragma: no cover
+    print('[atlas] group llm unavailable:', _e2, flush=True)
+    _agl = None
+
+
+_CCUT_URL = 'http://127.0.0.1:18850/v1/claude'
+_CCUT_TOKEN = ''
+try:
+    for _ln in open('/root/MonoClaw/ccut-gateway/ccut-gateway.env'):
+        if _ln.startswith('CCUT_GATEWAY_TOKEN='):
+            _CCUT_TOKEN = _ln.split('=', 1)[1].strip()
+except Exception:
+    pass
+
+
+def _atlas_llm_call(prompt, tag='atlas-groups', timeout=180):
+    """Keyless Claude via the ccut gateway (loopback). Returns {'result': text}."""
+    data = json.dumps({'prompt': prompt, 'model': 'sonnet'}).encode()
+    req = urllib.request.Request(_CCUT_URL, data=data, method='POST',
+                                 headers={'Content-Type': 'application/json',
+                                          'Authorization': 'Bearer ' + _CCUT_TOKEN})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        outer = json.loads(r.read().decode('utf-8', 'replace'))
+    inner = outer.get('stdout', '')
+    try:
+        env = json.loads(inner)
+        return {'result': env.get('result') or inner, 'ok': True}
+    except Exception:
+        return {'result': inner, 'ok': True}
+
+
+_atlas_group_worker = _agl.Worker(_atlas_llm_call) if _agl else None
 
 # Ordered most specific first: a phrase about fixing a cache is a fix, not
 # infrastructure, and the first match wins.

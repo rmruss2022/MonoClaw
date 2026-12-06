@@ -62,3 +62,4 @@ nightsweep/logs/sweep-*.log
 *.bak
 *.bak-*
 portfolio/.data/
+portfolio/.data/
