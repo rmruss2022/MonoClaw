@@ -350,6 +350,8 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 #bObjs{position:absolute;inset:0;pointer-events:none}   /* the ink canvas sits under this */
 .bobj{pointer-events:auto}
 .bobj{position:absolute;cursor:move;user-select:none;pointer-events:auto}
+.tile,.tile *{user-select:none!important;-webkit-user-select:none!important;-webkit-user-drag:none!important}
+.tile img{pointer-events:none;-webkit-user-drag:none;user-drag:none;draggable:false}
 .bobj img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;
   box-shadow:0 10px 26px -8px rgba(0,0,0,.9);pointer-events:none}
 .bobj.sel{outline:2px solid #2fd4e8;outline-offset:3px;border-radius:8px}
@@ -1283,18 +1285,21 @@ stage.addEventListener("mousedown", (e) => {
   if (tileEl) {
     const it = S.byId.get(tileEl.dataset.id);
     const additive = e.metaKey || e.ctrlKey || e.shiftKey;
-    // In pan mode, the first click on a cluster you are not inside yet dives
-    // into it; modifier-clicks always select, so nothing is lost.
+    // Plain single-click never selects (looked bad + accidental selections).
+    // Selection is: modifier-click, marquee/lasso, or DOUBLE-CLICK a tile.
     if (MODE === "pan" && !additive && !CL.on && S.zoomed !== it.project) {
       drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0,
                onTile: true, dive: it.project };
       return;
     }
-    if (CL.on && document.body.classList.contains("cloudHalf") && !additive) {
-      if (S.sel.has(it.id)) { S.sel.delete(it.id); setSel([...S.sel], false); }
-      else setSel([it.id], true);
-    } else setSel([it.id], additive);
-    drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0, onTile: true };
+    if (additive) {
+      if (CL.on && document.body.classList.contains("cloudHalf")) {
+        if (S.sel.has(it.id)) { S.sel.delete(it.id); setSel([...S.sel], false); }
+        else setSel([...S.sel, it.id], false);
+      } else setSel([it.id], true);
+    }
+    // plain click: just allow pan/drag, no selection change
+    drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0, onTile: true, noSelect: !additive };
     return;
   }
   drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty, moved: 0 };
@@ -1387,16 +1392,17 @@ stage.addEventListener("wheel", (e) => {
 
 stage.addEventListener("dblclick", (e) => {
   const tileEl = e.target.closest(".tile");
-  if (tileEl) { const it = S.byId.get(tileEl.dataset.id); setSel([it.id], false); openCloud(new Set([it.id])); return; }
-  const w = scr2world(e.clientX, e.clientY);
-  let best = null, bd = 1e9;
-  for (const p of S.projects) {
-    if (S.hidden.has(p.name)) continue;
-    const d = Math.hypot(p.x - w.x, p.y - w.y);
-    if (d < bd) { bd = d; best = p; }
+  if (tileEl) {
+    // Double-click a tile = select it (toggle). This is the ONLY single-image
+    // select gesture now.
+    const it = S.byId.get(tileEl.dataset.id);
+    if (S.sel.has(it.id) && S.sel.size === 1) setSel([], false);
+    else setSel([it.id], false);
+    e.preventDefault(); return;
   }
-  if (best && bd < best.radius * 2.6) toggleCluster(best);
-  else zoomAt(e.clientX, e.clientY, 1.9);
+  // Double-click empty space = RESET the view (fit everything).
+  if (S.zoomed) { try{ toggleCluster(S.projects.find(p=>p.name===S.zoomed)); }catch(_){} }
+  flyTo(S.bounds, 60);
 });
 
 /* ---- cloud gestures ---- */
