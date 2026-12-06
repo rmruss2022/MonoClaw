@@ -126,6 +126,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
     <div id="sub">loading…</div>
   </div>
   <nav id="nav">
+    <button type="button" id="mirrorBtn" class="mirrorbtn" title="Mirror multiple tabs">▦ Mirror</button>
     <a href="/">dash v1</a><a href="/city">city</a><a href="/atlas">atlas</a>
     <a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a>
     <a href="/recent">recent</a><a href="/backlog">backlog</a>
@@ -285,6 +286,72 @@ fetch("/api/v2",{credentials:"same-origin"})
 
 voice();
 setInterval(voice,25000);
+</script>
+
+<style>
+.mirrorbtn{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:800;
+  border:1px solid var(--hot,#8be4ff);background:linear-gradient(120deg,#6366f1,#06b6d4);color:#fff;
+  border-radius:10px;padding:6px 12px;cursor:pointer}
+#mirror{position:fixed;inset:0;z-index:200;background:#07080f;display:none;flex-direction:column}
+#mirror.on{display:flex}
+#mirrorBar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0d0f1c;border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto}
+#mirrorBar .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8a90b0;font-weight:800}
+#mirrorBar .seg{display:flex;background:rgba(255,255,255,.06);border-radius:10px;padding:3px}
+#mirrorBar .seg button{border:0;background:none;color:#aeb4d6;font-weight:800;font-size:13px;padding:6px 14px;border-radius:8px;cursor:pointer}
+#mirrorBar .seg button.on{background:linear-gradient(120deg,#6366f1,#a855f7);color:#fff}
+#mirrorBar .close{margin-left:auto;border:0;background:rgba(255,255,255,.08);color:#fff;font-size:18px;width:34px;height:34px;border-radius:9px;cursor:pointer}
+#mirrorGrid{flex:1;display:grid;gap:3px;background:rgba(255,255,255,.06);min-height:0}
+#mirrorGrid.g2{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
+#mirrorGrid.g4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.mpane{display:flex;flex-direction:column;background:#07080f;min-width:0;min-height:0}
+.mpane .ph{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#0d0f1c;border-bottom:1px solid rgba(255,255,255,.07);flex:0 0 auto}
+.mpane select{background:#14152a;color:#ecebff;border:1px solid rgba(255,255,255,.12);border-radius:7px;font-size:12px;padding:4px 6px;font-weight:700}
+.mpane .pop{margin-left:auto;color:#8be4ff;font-size:11px;text-decoration:none;font-weight:700}
+.mpane iframe{flex:1;border:0;width:100%;background:#07080f}
+@media(max-width:700px){#mirrorGrid.g4{grid-template-columns:1fr;grid-template-rows:repeat(4,1fr)}#mirrorGrid.g2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+</style>
+<div id="mirror">
+  <div id="mirrorBar">
+    <span class="lbl">Mirror</span>
+    <div class="seg" id="mirrorSeg">
+      <button type="button" data-n="2" class="on">2 tabs</button>
+      <button type="button" data-n="4">4 tabs</button>
+    </div>
+    <button type="button" class="close" id="mirrorClose" title="Close">&times;</button>
+  </div>
+  <div id="mirrorGrid" class="g2"></div>
+</div>
+<script>
+(function(){
+  var TAB_OPTS="<option value=\"/\">Dash v1</option><option value=\"/todos\">Todos</option><option value=\"/city\">City</option><option value=\"/atlas\">Atlas</option><option value=\"/library\">Library</option><option value=\"/studio\">Studio</option><option value=\"/backlog\">Backlog</option><option value=\"/recent\">Recent</option>";
+  var DEFAULTS=["/","/todos","/city","/library"];
+  var grid=document.getElementById("mirrorGrid");
+  function pane(i){
+    var def=DEFAULTS[i]||"/";
+    var saved=localStorage.getItem("mirrorPane"+i)||def;
+    return '<div class="mpane"><div class="ph"><select data-i="'+i+'">'+TAB_OPTS+'</select>'+
+      '<a class="pop" data-pop="'+i+'" href="#">open \u2197</a></div>'+
+      '<iframe data-frame="'+i+'" src="'+saved+'"></iframe></div>';
+  }
+  function build(n){
+    grid.className=(n===4?"g4":"g2");
+    var html="";for(var i=0;i<n;i++)html+=pane(i);
+    grid.innerHTML=html;
+    grid.querySelectorAll("select").forEach(function(sel){
+      var i=sel.dataset.i; sel.value=localStorage.getItem("mirrorPane"+i)||DEFAULTS[i]||"/";
+      sel.onchange=function(){var fr=grid.querySelector('iframe[data-frame="'+i+'"]');fr.src=sel.value;localStorage.setItem("mirrorPane"+i,sel.value);};
+    });
+    grid.querySelectorAll(".pop").forEach(function(a){a.onclick=function(e){e.preventDefault();var i=a.dataset.pop;window.open(grid.querySelector('iframe[data-frame="'+i+'"]').src,"_blank");};});
+  }
+  document.getElementById("mirrorBtn").addEventListener("click",function(){
+    document.getElementById("mirror").classList.add("on");
+    var n=parseInt(localStorage.getItem("mirrorN")||"2",10); setSeg(n); build(n);
+  });
+  document.getElementById("mirrorClose").addEventListener("click",function(){document.getElementById("mirror").classList.remove("on");});
+  function setSeg(n){document.querySelectorAll("#mirrorSeg button").forEach(function(b){b.classList.toggle("on",parseInt(b.dataset.n,10)===n);});}
+  document.querySelectorAll("#mirrorSeg button").forEach(function(b){b.addEventListener("click",function(){var n=parseInt(b.dataset.n,10);localStorage.setItem("mirrorN",n);setSeg(n);build(n);});});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")document.getElementById("mirror").classList.remove("on");});
+})();
 </script>
 </body>
 </html>
