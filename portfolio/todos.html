@@ -37,6 +37,7 @@ button{font:inherit;cursor:pointer}
  background:linear-gradient(120deg,var(--g1),var(--g2) 45%,var(--g3));box-shadow:0 12px 28px -10px rgba(124,58,237,.7)}
 .grid{display:grid;gap:10px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:10px}
 .inline{display:flex;gap:8px}
 .inline input{flex:1}
 .inline button{padding:0 16px;border-radius:11px;background:rgba(167,139,250,.18);color:#c9bbff;
@@ -46,6 +47,15 @@ button{font:inherit;cursor:pointer}
  background:rgba(167,139,250,.16);color:#c9bbff;font-size:13px;font-weight:600}
 .chip button{border:0;background:none;color:#8b86b8;font-size:15px;line-height:1;padding:0}
 .chip button:hover{color:#f87171}
+.viewsrow{display:flex;gap:10px;align-items:stretch;margin:0 0 14px}
+.viewsrow .views{flex:1;margin:0}
+.editbtn{flex:0 0 auto;padding:0 16px;border-radius:13px;border:1px solid rgba(167,139,250,.35);background:rgba(167,139,250,.12);color:#c9bbff;font-weight:700;font-size:13.5px;cursor:pointer}
+.editbtn.on{background:linear-gradient(120deg,#6366f1,#a855f7);color:#fff;border-color:transparent}
+body.reorder .grp h3{cursor:grab}
+body.reorder .grp{outline:1px dashed rgba(167,139,250,.5)}
+.grp.dragging{opacity:.6}
+.grphandle{display:none}
+body.reorder .grphandle{display:inline-block;margin-right:7px;color:#c9bbff;cursor:grab}
 .views{display:flex;gap:9px;margin:18px 0}
 .views label{flex:1;text-align:center;padding:12px;border-radius:13px;font-size:14.5px;font-weight:700;color:#b9bfe0;
  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);cursor:pointer;transition:.18s}
@@ -134,9 +144,12 @@ details[open] summary:before{content:"\25BE "}
 
 <div class="stats" id="stats"></div>
 
-<div class="views" id="views">
-  <label class="on"><input type="radio" name="v" value="project" checked>By project</label>
-  <label><input type="radio" name="v" value="person">By person</label>
+<div class="viewsrow">
+  <div class="views" id="views">
+    <label class="on"><input type="radio" name="v" value="project" checked>By project</label>
+    <label><input type="radio" name="v" value="person">By person</label>
+  </div>
+  <button type="button" id="editOrder" class="editbtn" title="Reorder">Edit</button>
 </div>
 <div id="out"></div>
 
@@ -165,11 +178,11 @@ details[open] summary:before{content:"\25BE "}
     <div class="bar"></div>
     <div class="mh"><h2>New item</h2><button type="button" class="x" id="modalClose" aria-label="Close">&times;</button></div>
     <input id="t" placeholder="What needs to happen?" required>
-    <div class="row2">
+    <div class="row3">
       <select id="proj"></select>
       <select id="bucket"></select>
+      <input id="people" placeholder="People" list="peopleList">
     </div>
-    <input id="people" placeholder="People, comma separated (e.g. dana, sam)" list="peopleList">
     <datalist id="peopleList"></datalist>
     <div class="segwrap">
       <div class="seglbl">Priority</div>
@@ -198,6 +211,23 @@ var D = {};
 function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
 function view(){ var r = document.querySelector("input[name=v]:checked"); return r ? r.value : "project"; }
+function orderKey(){ return "dashOrder:"+view(); }
+function getOrder(){ try{ return JSON.parse(localStorage.getItem(orderKey())||"[]"); }catch(e){ return []; } }
+function saveOrder(arr){ localStorage.setItem(orderKey(), JSON.stringify(arr)); }
+// Merge saved order with current keys: keep saved sequence, append NEW keys
+// (added since) by their default sort, drop keys that no longer exist.
+function applyOrder(keys, g){
+  var saved=getOrder();
+  var present=keys.slice();
+  var def=present.slice().sort(function(a,b){ return ((g[b]||[]).length-(g[a]||[]).length) || a.localeCompare(b); });
+  var ordered=[];
+  saved.forEach(function(k){ if(present.indexOf(k)>=0){ ordered.push(k); } });
+  // append any key not already placed, in default order (new items go to the end)
+  def.forEach(function(k){ if(ordered.indexOf(k)<0) ordered.push(k); });
+  // persist the reconciled order so new items stick next time
+  if(saved.length) saveOrder(ordered);
+  return ordered;
+}
 
 // Stable gradient per group name.
 var GRADS=[["#6d28d9","#2563eb"],["#db2777","#9333ea"],["#0891b2","#2563eb"],["#ea580c","#db2777"],
@@ -244,7 +274,7 @@ function draw(){
   var out = document.getElementById("out");
   var keys = Object.keys(g || {});
   if (!keys.length){ out.innerHTML = '<p class="empty">Nothing yet. Add the first item above.</p>'; return; }
-  keys.sort(function(a,b){ return ((g[b]||[]).length - (g[a]||[]).length) || a.localeCompare(b); });
+  keys = applyOrder(keys, g);
   var collapsed = getCollapsed();
   out.innerHTML = keys.map(function(k){
     var items = g[k] || [];
@@ -268,9 +298,10 @@ function draw(){
       ? '<span class="grpimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(k) + ')"></span>' : '';
     return '<div class="grp' + (isC?' collapsed':'') + '" data-grp="' + esc(k) + '">' +
            '<h3 data-act="collapse" data-grp="' + esc(k) + '" style="--c1:' + gr[0] + ';--c2:' + gr[1] + '">' +
-           hdrImg + esc(k) + '<span class="n">' + items.length + '</span><span class="caret">&#9660;</span></h3>' +
+           '<span class="grphandle">\u2630</span>' + hdrImg + esc(k) + '<span class="n">' + items.length + '</span><span class="caret">&#9660;</span></h3>' +
            '<div class="body">' + body + '</div></div>';
   }).join("");
+  if(_reorder) enableDrag();
 }
 // collapsed state persisted per view+group
 function getCollapsed(){ try{ return JSON.parse(localStorage.getItem("dashCollapsed")||"{}"); }catch(e){ return {}; } }
@@ -367,6 +398,43 @@ function openModal(){ modal.classList.add("open"); document.body.style.overflow=
   try{ refreshPeopleList(); }catch(e){}
   setTimeout(function(){ document.getElementById("t").focus(); }, 120); }
 function closeModal(){ modal.classList.remove("open"); document.body.style.overflow=""; }
+// --- reorder mode: Edit button toggles drag-to-reorder of groups ---
+var _reorder=false;
+var _editBtn=document.getElementById("editOrder");
+if(_editBtn) _editBtn.addEventListener("click", function(){
+  _reorder=!_reorder;
+  document.body.classList.toggle("reorder", _reorder);
+  _editBtn.classList.toggle("on", _reorder);
+  _editBtn.textContent=_reorder?"Done":"Edit";
+  if(_reorder) enableDrag(); 
+});
+function currentOrderFromDOM(){
+  return [].slice.call(document.querySelectorAll("#out .grp")).map(function(g){return g.dataset.grp;});
+}
+function enableDrag(){
+  var out=document.getElementById("out");
+  [].slice.call(out.querySelectorAll(".grp")).forEach(function(g){
+    var h=g.querySelector("h3");
+    h.setAttribute("draggable","false");
+    g.onpointerdown=function(ev){
+      if(!_reorder) return;
+      if(!ev.target.closest(".grphandle") && !ev.target.closest("h3")) return;
+      ev.preventDefault();
+      var startY=ev.clientY; g.classList.add("dragging");
+      function move(e){
+        var sibs=[].slice.call(out.querySelectorAll(".grp:not(.dragging)"));
+        var after=null;
+        for(var i=0;i<sibs.length;i++){var r=sibs[i].getBoundingClientRect();if(e.clientY<r.top+r.height/2){after=sibs[i];break;}}
+        if(after){ if(after!==g.nextElementSibling) out.insertBefore(g, after); }
+        else if(g!==out.lastElementChild) out.appendChild(g);
+      }
+      function up(){ document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",up);
+        g.classList.remove("dragging"); saveOrder(currentOrderFromDOM()); }
+      document.addEventListener("pointermove",move);
+      document.addEventListener("pointerup",up);
+    };
+  });
+}
 document.getElementById("fab").addEventListener("click", openModal);
 document.getElementById("modalClose").addEventListener("click", closeModal);
 modal.addEventListener("click", function(e){ if(e.target === modal) closeModal(); });
