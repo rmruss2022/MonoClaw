@@ -4992,7 +4992,10 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 /* The single-tree wrapper must leave room for the fixed bottom nav (~70px +
    safe-area) so the card's bottom edge sits above the tab bar and is fully
    visible; the tree scrolls inside the card. */
-.sktree-single.sktree-card{padding:0 0 calc(82px + env(safe-area-inset-bottom,0px));min-height:0}
+.sktree-single.sktree-card{padding:0 0 calc(82px + env(safe-area-inset-bottom,0px));min-height:0;display:flex;flex-direction:column}
+.sktree-single.sktree-card .sk-cardfoot{flex:0 0 auto;width:100%;max-width:560px;margin:8px auto 0}
+.sktree-single.sktree-card .sk-cardfoot .sk-footprog{padding:0 2px;background:none}
+.sktree-single.sktree-card .sk-cardfoot .sk-footprog .sk-progress{margin-top:0}
 .sk-treecard{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;margin:6px auto 0;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
 .sk-treecard .sk-tc-hero{flex:0 0 auto;position:relative;height:118px;overflow:hidden}
 .sk-treecard .sk-tc-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
@@ -5003,6 +5006,7 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:#15151c}
 .sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
 .sk-treecard .sk-footprog{flex:0 0 auto}
+.sk-treecard{will-change:transform,opacity;transform-origin:50% 60%}
 /* Deep pillar chip: tap to open the ring picker */
 .sk-pillchip{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:rgba(18,18,24,.82);border:1px solid rgba(230,227,219,.16);color:#e6e3db;font-size:12px;letter-spacing:.02em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px rgba(0,0,0,.45);cursor:pointer}
 .sk-pillchip .i{width:14px;height:14px}
@@ -9455,6 +9459,7 @@ let _skPillar=null;       // currently-selected pillar in the Deep circular menu
 let _skDeepTrees=null;    // cached Deep pillar trees so carousel neighbours are instant
 let _skSkipPicker=false;  // when true, land directly on the tree (skip the picker modal once)
 let _skDeckOpen=true;     // Paths screen: true = coverflow card deck, false = single tree open
+let _skEnterDir=0;        // Paths tree: swipe direction (-1/+1) for the entrance animation after a committed swipe
 let _sealReturnTree=null; // {pillar} set when compose is opened from a skill-tree node; the
                           // seal finale returns here instead of the journal home
 function _skClearScroll(){if(_skScrollH){const t=document.querySelector('.sktree-track');if(t)t.removeEventListener('scroll',_skScrollH);_skScrollH=null;}}
@@ -9718,31 +9723,58 @@ async function renderPillarTrees(){
     const tcHero=(m)=>`<div class="sk-tc-hero"><div class="sk-tc-art" style="background-image:url('/art/${SK_ART0[m]}.jpg?v=113')"></div><div class="sk-tc-scrim"></div>`
       +`<div class="sk-tc-txt"><span class="sk-tc-eye">${esc(SK_SUB[m]||'')}</span><span class="sk-tc-t">${esc(SK_LABEL[m]||'')}</span></div></div>`;
     const info=panelBody(_skPathMode);
-    $('#app').innerHTML=head(SK_LABEL[_skPathMode]||'Paths')
+    // Split the trailing progress bar (.sk-footprog) out of the card body so it
+    // can sit BELOW the card instead of inside it.
+    const splitFoot=(html)=>{const i=html.indexOf('<div class="sk-footprog">');return i<0?{body:html,foot:''}:{body:html.slice(0,i),foot:html.slice(i)};};
+    const sp0=splitFoot(info.html);
+    $('#app').innerHTML=head('Paths')
       +`<div class="sktree sktree-single sktree-card"><div class="sk-treecard" id="skPanel" style="--skacc:${SK_ACC[_skPathMode]||'#9aa7c4'}">`
         +tcHero(_skPathMode)
-        +info.html
-      +`</div></div>`;
+        +sp0.body
+      +`</div>`
+      +`<div class="sk-cardfoot" id="skCardFoot">${sp0.foot}</div>`
+      +`</div>`;
     // Back goes to the card deck, not out of the Paths screen.
     $('#skback').onclick=()=>{_skDeckOpen=true;try{Sound.pop&&Sound.pop();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}renderPillarTrees();};
     const panel=$('#skPanel');
     bindPanelNodes(panel,info);
-    // Horizontal swipe on the card switches to the neighbouring path's tree
-    // (vertical scroll inside the tree stays native). Swipe past ~60px.
-    {let sx=0,sy=0,sw=false,ax=0;
-     const dn=(e)=>{const t=e.touches?e.touches[0]:e;sx=t.clientX;sy=t.clientY;sw=true;ax=0;};
-     const mv=(e)=>{if(!sw)return;const t=e.touches?e.touches[0]:e;const dx=t.clientX-sx,dy=t.clientY-sy;if(ax===0&&(Math.abs(dx)>8||Math.abs(dy)>8))ax=Math.abs(dx)>Math.abs(dy)?1:-1;if(ax===1&&e.cancelable)e.preventDefault();};
-     const up=(e)=>{if(!sw)return;sw=false;if(ax!==1)return;const t=e.changedTouches?e.changedTouches[0]:e;const dx=t.clientX-sx;if(Math.abs(dx)<60)return;const dir=dx<0?1:-1;const next=pathAt(dir);if(!next||next===_skPathMode)return;_skPathMode=next;journalMode=next;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(_){}renderPillarTrees();};
+    // Horizontal Tinder-style swipe: the card follows the finger (translate +
+    // tilt + fade) during the drag, matching the paths coverflow feel. On a
+    // committed swipe the card animates off-screen and the next path slides in.
+    {let sx=0,sy=0,sw=false,ax=0,busy=false;
+     const W=()=>panel.clientWidth||340;
+     const reset=()=>{panel.style.transition='';panel.style.transform='';panel.style.opacity='';};
+     const follow=(dx)=>{const w=W();const r=Math.max(-1,Math.min(1,dx/w));panel.style.transition='none';panel.style.transform=`translateX(${dx}px) rotate(${r*7}deg)`;panel.style.opacity=String(1-Math.abs(r)*0.4);};
+     const dn=(e)=>{if(busy)return;const t=e.touches?e.touches[0]:e;sx=t.clientX;sy=t.clientY;sw=true;ax=0;};
+     const mv=(e)=>{if(!sw)return;const t=e.touches?e.touches[0]:e;const dx=t.clientX-sx,dy=t.clientY-sy;if(ax===0&&(Math.abs(dx)>8||Math.abs(dy)>8))ax=Math.abs(dx)>Math.abs(dy)?1:-1;if(ax===1){if(e.cancelable)e.preventDefault();follow(dx);}};
+     const up=(e)=>{if(!sw)return;sw=false;if(ax!==1){reset();return;}const t=e.changedTouches?e.changedTouches[0]:e;const dx=t.clientX-sx;const dir=dx<0?1:-1;const next=pathAt(dir);const commit=Math.abs(dx)>=60&&next&&next!==_skPathMode;
+       if(!commit){panel.style.transition='transform .28s cubic-bezier(.22,1,.36,1),opacity .28s';panel.style.transform='';panel.style.opacity='';return;}
+       busy=true;const w=W();
+       // Fling the current card off-screen, then render the neighbour sliding in.
+       panel.style.transition='transform .26s cubic-bezier(.4,0,.6,1),opacity .26s';
+       panel.style.transform=`translateX(${dir<0?-(w*1.3):(w*1.3)}px) rotate(${dir<0?-16:16}deg)`;
+       panel.style.opacity='0';
+       _skPathMode=next;journalMode=next;
+       try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(_){}
+       setTimeout(()=>{ _skEnterDir=dir; renderPillarTrees(); },240);
+     };
      panel.addEventListener('touchstart',dn,{passive:true});
      panel.addEventListener('touchmove',mv,{passive:false});
      panel.addEventListener('touchend',up);
      panel.addEventListener('pointerdown',dn);
      panel.addEventListener('pointermove',mv);
      panel.addEventListener('pointerup',up);
+     panel.addEventListener('pointercancel',()=>{if(sw){sw=false;reset();}});
+    }
+    // Entrance animation: when we arrived here via a swipe, slide/fade the new
+    // card in from the side the finger pulled toward.
+    if(_skEnterDir){const d=_skEnterDir;_skEnterDir=0;const w=panel.clientWidth||340;
+      panel.style.transition='none';panel.style.transform=`translateX(${d<0?(w*0.9):-(w*0.9)}px) rotate(${d<0?10:-10}deg)`;panel.style.opacity='0';
+      requestAnimationFrame(()=>{requestAnimationFrame(()=>{panel.style.transition='transform .34s cubic-bezier(.22,1,.36,1),opacity .3s';panel.style.transform='';panel.style.opacity='';});});
     }
     // Deep may still be cold-loading its trees.
     if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){
-      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');panel.innerHTML=tcHero('deep')+i2.html;bindPanelNodes(panel,i2);}});
+      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');const sp=splitFoot(i2.html);panel.innerHTML=tcHero('deep')+sp.body;const f=$('#skCardFoot');if(f)f.innerHTML=sp.foot;bindPanelNodes(panel,i2);}});
     }
     return;
   }
@@ -12869,7 +12901,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v151';
+const CACHE = 'lumen-v152';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
