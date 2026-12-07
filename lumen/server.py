@@ -5199,7 +5199,7 @@ const Sound=(function(){
   // Real recorded UI sounds — RCP Tones "dev_tones" free examples (royalty-free,
   // credited in Settings). Decoded once into the shared context; the synth
   // droplet above is the instant fallback until a sample is loaded / if one fails.
-  const SFX_SRC={tap:'digi_plink',tick:'click_04',pop:'pop_drip',chime:'music_marimba_chord',unlock:'chime_bell_ding'};
+  const SFX_SRC={tap:'digi_plink',tick:'click_04',pop:'pop_drip',chime:'music_marimba_chord',unlock:'chime_bell_ding',book:'book_open',ambient:'nature_spa'};
   const _sfxBuf={}; let _sfxKicked=false;
   function loadSfx(){ if(_sfxKicked)return; _sfxKicked=true; try{const a=ctx();
     Object.keys(SFX_SRC).forEach(k=>{ fetch('/assets/sfx/'+SFX_SRC[k]+'.mp3').then(r=>r.arrayBuffer())
@@ -5215,6 +5215,18 @@ const Sound=(function(){
   function chime(){ if(playSfx('chime',0.55))return; if(!_sfxOn)return; [880,1174.66,1567.98].forEach((f,i)=>drop({f0:f,dip:f*0.8,peak:f*1.4,dur:0.3,vol:0.075,delay:i*0.09})); } // reward
   function unlock(){ if(playSfx('unlock',0.5))return; if(!_sfxOn)return; [659.25,880,1046.5,1318.5,1760].forEach((f,i)=>drop({f0:f,dip:f*0.82,peak:f*1.45,dur:0.34,vol:0.07,delay:i*0.075})); } // achievement
   function blip(freq,dur,vol){ drop({f0:freq||1000,dur:dur||0.14,vol:vol||0.07}); } // back-compat alias
+  // Real recorded book/page open (Public Domain). Plays when a journal path/stage opens.
+  function book(){ if(!_sfxOn)return false; if(playSfx('book',0.85))return true; loadSfx(); return false; }
+  // Soft nature+spa ambient swell (real recordings). A gentle 6s wash on journal open;
+  // self-contained fade in/out is baked into the file. Quiet by design so it never intrudes.
+  let _ambPlaying=false;
+  function ambient(vol){ if(!_sfxOn)return false; const buf=_sfxBuf['ambient'];
+    if(!buf){ loadSfx(); return false; }
+    if(_ambPlaying)return true;
+    try{const a=ctx(); if(a.state==='suspended')a.resume();
+      const s=a.createBufferSource(); s.buffer=buf; const g=a.createGain(); g.gain.value=(vol==null?0.5:vol);
+      s.connect(g); g.connect(a.destination); _ambPlaying=true; s.onended=()=>{_ambPlaying=false;}; s.start(); return true;
+    }catch(e){ _ambPlaying=false; return false; } }
   // Play a narration clip THROUGH the same context as the soundscape so iOS keeps one
   // audio session (fixes the music cutting out) and duck the music under the voice.
   let curVoice=null;
@@ -5231,7 +5243,7 @@ const Sound=(function(){
     }catch(e){fin(true);}
     return {stop:()=>{try{curVoice&&curVoice.stop();}catch(e){}curVoice=null;duck(0.5,0.4);}};
   }
-  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock};
+  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,ambient,loadSfx};
 })();
 // Haptics bridge: native expo-haptics via the WebView postMessage bridge
 // (window.__lumenHaptic set by the native shell); falls back to the Vibration
@@ -8226,7 +8238,7 @@ function renderSeasonIntro(){
   const next=$('#siNext');if(next)next.onclick=()=>{
     if(!last){siStep++;renderJournal();return;}
     // Final step: drop straight into the first season sitting (the actual lesson).
-    try{window._playBookCreak&&window._playBookCreak();}catch(e){}
+    try{Sound.book();}catch(e){}
     journalMode='season';jSeason='';seasonBeginToStage();
   };
 }
@@ -8755,6 +8767,26 @@ async function renderJournalHome(){
   {const ab=$('#jarchBtn');if(ab)ab.onclick=(e)=>{e.stopPropagation();jScreen='allentries';renderJournal();};}
   // Full-screen 4-path carousel: Season / Deep / Becoming / Daily. Wire swipe + dots.
   mountModeCarousel();
+  // Prefetch real SFX buffers (book open + nature/spa ambient) so they're ready to play.
+  try{Sound.loadSfx();}catch(e){}
+  // Nature/spa ambient on journal open. iOS suspends AudioContext until a user gesture,
+  // so if it doesn't start immediately, start it on the first touch/click/keypress.
+  (function(){
+    let _ambStarted=false;
+    const tryAmb=()=>{ if(_ambStarted)return; if(Sound.ambient(0.4)){_ambStarted=true;detach();} };
+    const detach=()=>{
+      document.removeEventListener('pointerdown',onGesture,true);
+      document.removeEventListener('touchstart',onGesture,true);
+      document.removeEventListener('keydown',onGesture,true);
+    };
+    const onGesture=()=>{ tryAmb(); if(!_ambStarted){ setTimeout(tryAmb,60);} };
+    tryAmb();
+    if(!_ambStarted){
+      document.addEventListener('pointerdown',onGesture,true);
+      document.addEventListener('touchstart',onGesture,true);
+      document.addEventListener('keydown',onGesture,true);
+    }
+  })();
   // --- Book-opening sound (synthesized via Web Audio: low creak + soft paper settle) ---
   if(!window._jAudioCtx){try{window._jAudioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){window._jAudioCtx=null;}}
   window._playBookCreak=()=>{
@@ -8847,7 +8879,7 @@ async function renderJournalHome(){
     ov.addEventListener('click',(e)=>{if(e.target===ov)close();});
     ov.querySelector('.jpm-x').addEventListener('click',close);
     ov.querySelector('.jpm-go').addEventListener('click',()=>{
-      try{window._playBookCreak();}catch(e){}
+      try{Sound.book();}catch(e){}
       close();try{window._playOpenAnim(route);}catch(e){route();}
     });
     // The full path details page is the pillar skill-tree carousel. Deep opens on
