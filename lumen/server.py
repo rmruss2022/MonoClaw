@@ -1624,28 +1624,92 @@ def _gemini_key():
 GEMINI_KEY = _gemini_key()
 
 # RevenueCat (server-side secret; verifies App Store purchases + webhook sync)
-RC_SECRET = os.environ.get("REVENUECAT_SECRET_KEY")
+RC_SECRET = os.environ.get("REVENUECAT_SECRET_KEY")          # may be a V1 or V2 (sk_) key
+RC_V1_SECRET = os.environ.get("REVENUECAT_V1_SECRET")        # optional dedicated legacy V1 key
 RC_WEBHOOK_AUTH = os.environ.get("REVENUECAT_WEBHOOK_AUTH")
+RC_PROJECT_ID = os.environ.get("REVENUECAT_PROJECT_ID", "proj0ccf8cd0")
+RC_ENTITLEMENT = os.environ.get("REVENUECAT_ENTITLEMENT", "premium")
 
-def rc_premium_active(app_user_id):
-    """True if the RevenueCat subscriber has the 'premium' entitlement active."""
-    if not RC_SECRET or not app_user_id:
-        return False
+
+def _rc_premium_v1(app_user_id, secret):
+    """Check the legacy V1 subscribers API. Returns True/False, or None if the
+    key is incompatible with V1 (so the caller can fall back to V2)."""
+    url = "https://api.revenuecat.com/v1/subscribers/" + urllib.parse.quote(str(app_user_id), safe="")
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + secret})
     try:
-        url = "https://api.revenuecat.com/v1/subscribers/" + urllib.parse.quote(str(app_user_id), safe="")
-        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + RC_SECRET})
         with urllib.request.urlopen(req, timeout=15) as r:
             d = json.loads(r.read().decode("utf-8", "replace"))
-        pe = (((d.get("subscriber") or {}).get("entitlements") or {}).get("premium"))
-        if not pe:
-            return False
-        exp = pe.get("expires_date")
-        if not exp:
-            return True
+    except urllib.error.HTTPError as e:
+        body = ""
         try:
-            return datetime.fromisoformat(exp.replace("Z", "+00:00")) > datetime.now(timezone.utc)
+            body = e.read().decode("utf-8", "replace")
         except Exception:
-            return True
+            pass
+        # 7723 = "secret API key incompatible with RevenueCat API V1" (a V2 sk_ key)
+        if e.code == 403 and "7723" in body:
+            return None
+        if e.code == 404:          # subscriber simply doesn't exist yet
+            return False
+        raise
+    pe = (((d.get("subscriber") or {}).get("entitlements") or {}).get(RC_ENTITLEMENT))
+    if not pe:
+        return False
+    exp = pe.get("expires_date")
+    if not exp:
+        return True
+    try:
+        return datetime.fromisoformat(exp.replace("Z", "+00:00")) > datetime.now(timezone.utc)
+    except Exception:
+        return True
+
+
+def _rc_premium_v2(app_user_id, secret):
+    """Check the V2 project customers active_entitlements endpoint (works with an
+    sk_ V2 secret key)."""
+    url = ("https://api.revenuecat.com/v2/projects/" + urllib.parse.quote(RC_PROJECT_ID, safe="")
+           + "/customers/" + urllib.parse.quote(str(app_user_id), safe="") + "/active_entitlements")
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + secret,
+                                               "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:          # customer / entitlement not found => not premium
+            return False
+        raise
+    for it in (d.get("items") or []):
+        ident = it.get("entitlement_id") or it.get("identifier") or it.get("id")
+        if ident == RC_ENTITLEMENT:
+            exp = it.get("expires_at") or it.get("expires_date")
+            if not exp:
+                return True
+            try:
+                # V2 returns ms epoch for expires_at; fall back to ISO parse
+                if isinstance(exp, (int, float)):
+                    return (exp / 1000.0) > time.time()
+                return datetime.fromisoformat(str(exp).replace("Z", "+00:00")) > datetime.now(timezone.utc)
+            except Exception:
+                return True
+    return False
+
+
+def rc_premium_active(app_user_id):
+    """True if the RevenueCat subscriber has the premium entitlement active.
+    Works with either a legacy V1 key or a V2 (sk_) key: tries V1 first (using a
+    dedicated V1 key if provided), and falls back to the V2 endpoint when the
+    configured key is V2-only."""
+    if not app_user_id:
+        return False
+    v1_key = RC_V1_SECRET or RC_SECRET
+    try:
+        if v1_key:
+            res = _rc_premium_v1(app_user_id, v1_key)
+            if res is not None:
+                return res
+        # key is V2-only (or no V1 key) -> use the V2 project endpoint
+        if RC_SECRET:
+            return _rc_premium_v2(app_user_id, RC_SECRET)
+        return False
     except Exception as e:
         print("[rc] subscriber check failed:", e, flush=True)
         return False
