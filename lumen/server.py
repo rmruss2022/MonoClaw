@@ -6631,7 +6631,7 @@ function jnyProg(code){try{const v=localStorage.getItem(jnyKey(code));return v==
 function jnySave(code,si){try{localStorage.setItem(jnyKey(code),String(si));}catch(e){}}
 function jnyClear(code){try{localStorage.removeItem(jnyKey(code));}catch(e){}}
 function lessonResumeSi(l){const rs=jnyProg(l.code);return (rs!=null&&rs>0&&rs<l.segments.length)?rs:0;}
-const SERIES_ART={Vishnu:'art/lesson_vishnu.png?v=2',Shiva:'art/lesson_shiva.png?v=2',Lakshmi:'art/lesson_lakshmi.png?v=2',Breath:'art/lesson_breath.png?v=2',Stoic:'art/lesson_stoic.png?v=2'};
+const SERIES_ART={Vishnu:'art/lesson_vishnu.png?v=2',Shiva:'art/lesson_shiva.png?v=2',Lakshmi:'art/lesson_lakshmi.png?v=2',Breath:'art/lesson_breath.png?v=2',Stoic:'art/lesson_stoic.png?v=2',Introduction:'art/lesson_breath.png?v=2'};
 function deityEmblem(l,cls){const art=SERIES_ART[l.series]||l.img;
   return `<div class="deity-emblem ${cls||''}"><span class="deity-glyph">${ic('lotus','grad-gold')}</span>${art?`<img src="${art}" alt="" onerror="this.remove()">`:''}</div>`;}
 // A distinct emblem per lesson — each lesson gets its own themed glyph so every
@@ -6642,6 +6642,7 @@ const LESSON_ICON={
   lakshmi:'lotus', lakshmi_forms:'coin', lakshmi_breath:'enso', lakshmi_flow:'flare', lakshmi_reflect:'bell',
   breath:'meditate', breath_sigh:'bolt', breath_vagus:'ocean', breath_box:'target', breath_carry:'flag',
   stoic:'compass', stoic_fate:'flame', stoic_view:'globe', stoic_handbook:'book', stoic_reflect:'candle',
+  intro:'compass', intro_anchor:'target', intro_traditions:'globe', intro_faculties:'enso', intro_practice:'meditate',
 };
 function lessonIcon(l){return LESSON_ICON[l.code]||'lotus';}
 function lessonEmblem(l,cls){
@@ -7079,14 +7080,91 @@ const LESSONS=[{
     {title:'Review & gratitude', cue:'Gently deepen the breath; let gratitude arise.', secs:190,
      teach:"Let us gather the whole journey. We sat down on the porch and sorted the world into what is ours and what is not. We met a slave, an exile and an emperor, and the willingness they shared — to meet what came without arguing with it. We practised three things: widening the view, rehearsing the loss, and reviewing the day without cruelty. And we took a few short phrases to keep ready to hand. Now, before you rise, offer some gratitude. Seneca wrote to a friend that no one values the present enough, and that the greatest obstacle to living is expectancy, which depends on tomorrow and wastes today. So name one thing from this day that was good and is already finished. Say it quietly. Carry the sorting with you: your effort, your judgement, your next small action. The rest, let be. Rest here a moment, in that gratitude."},
   ]
+},{
+  code:'intro', title:'Introduction · I', subtitle:'What Is Meditation?',
+  track:'meditation', level:'Beginner', focus:'Orientation · the question', part:1, series:'Introduction',
+  technique:'Sitting · noticing',
+  tradition:'Universal · the shared ground', img:'', soundscape:'rain', accent:'#c4c4c4',
+  prompt:'Before anyone told you what it was — what did you imagine meditation to be?',
+  blurb:'Part 1 of the Introduction. Before technique, the question itself. We ask what meditation actually is — setting aside the clichés — and discover it is less a thing you do than a way of being present that every tradition has found its own road to.',
+  segments:[
+    {title:'Setting down what you were told', cue:'Sit comfortably. Let the eyes soften or close.', secs:140,
+     teach:"Before we practise anything, let us ask the honest question: what is meditation? You have probably been handed answers already — that it is emptying the mind, or feeling blissful, or stopping your thoughts. Set those down for a moment, gently, the way you would set down a bag you have carried too long. Most of them are half-truths that leave people feeling they are doing it wrong. So begin not with an answer but with a posture: upright but not stiff, settled but awake. That alone — choosing to sit, and to pay attention on purpose — is already the whole thing in miniature."},
+    {title:'A way of being present', cue:'Rest attention lightly on the fact of sitting here.', secs:160,
+     teach:"Here is a working definition, plain enough to build a life on: meditation is the practice of paying attention, on purpose, to your own experience — without immediately grabbing it or shoving it away. That is all. It is not a trance, not a performance, not a special state you must manufacture. The mind will wander; that is not failure, that is the mind. Noticing it has wandered and returning — that return is the repetition that trains the whole thing, the way lifting is the repetition that trains a muscle. For these breaths, let yourself simply be here, in the plain fact of sitting and breathing, and let that be enough."},
+    {title:'Why it is worth the question', cue:'Let the breath move on its own; stay curious.', secs:130,
+     teach:"Every lasting tradition — the contemplatives of India, the Stoics of Rome, the monks of the desert, the scientists of the nervous system — arrived, by different roads, at the same discovery: that attention can be trained, and that a trained attention changes everything downstream of it. How you suffer, how you love, how you meet a hard day. So we are not learning a trick. We are recovering a human birthright that most of us were simply never shown. For now, rest. In the lessons ahead we will choose an anchor, learn from those who walked before us, and grow the real faculties of a practice. Today you only had to begin — and you have."},
+  ]
+},{
+  code:'intro_anchor', title:'Introduction · II', subtitle:'Choosing an Anchor',
+  track:'meditation', level:'Beginner', focus:'The anchor · returning', part:2, series:'Introduction',
+  technique:'Anchoring attention',
+  tradition:'Universal · the shared ground', img:'', soundscape:'ocean', accent:'#c4c4c4',
+  prompt:'When your attention drifts, what is the one thing you could always come home to?',
+  blurb:'Part 2 of the Introduction. Every practice needs a home base — an anchor. We explore what an anchor is, why choosing one matters more than which one you choose, and settle attention on the breath as our first and most faithful anchor.',
+  segments:[
+    {title:'Why a practice needs an anchor', cue:'Breathe naturally. Notice where you can feel the breath most clearly.', secs:150,
+     teach:"Attention is like water — it goes wherever the ground slopes, and left alone it scatters into a thousand streams of thought. An anchor is the single place you agree, in advance, to return to whenever you notice you have drifted. It is not a cage for the mind; it is a home for it. Without one, meditation becomes just sitting and thinking with your eyes closed. With one, you have a reference point — something to come back to again and again — and it is that coming-back, not the staying, that is the actual practice. The anchor gives the wandering somewhere to return from."},
+    {title:'The breath as first anchor', cue:'Let the breath be the anchor now. Feel one full cycle.', secs:170,
+     teach:"Traditions have used many anchors — a word, a candle flame, the body, a sacred name, the soles of the feet. Any of them can work; what matters is that you choose, and keep returning. We will begin with the breath, because it is the most faithful anchor there is: it is always with you, it is happening right now, and it ties attention to the living body instead of the chattering mind. So let the breath be your anchor for these breaths. You do not need to control it — only to feel it. When the mind leaves, and it will, simply notice, and bring it home to the next breath. No scolding. Just the return."},
+    {title:'Why the choice itself matters', cue:'Keep returning, gently, each time you notice drift.', secs:120,
+     teach:"Here is the quiet secret: which anchor you pick matters far less than that you commit to one and return to it without drama. A person who faithfully returns to the breath goes further than one who keeps switching techniques looking for a better one. The switching is often just the restless mind in disguise. So we are planting a stake: the breath, for now, is home. Later you may add others — a feeling, an image, a word — but you will always have this one. Rest here a moment longer, feeling the breath hold you the way it has your whole life, and let returning to it become the most natural motion in the world."},
+  ]
+},{
+  code:'intro_traditions', title:'Introduction · III', subtitle:'Learning From the Traditions',
+  track:'meditation', level:'Beginner', focus:'Humility · recovery', part:3, series:'Introduction',
+  technique:'Open awareness',
+  tradition:'Universal · the shared ground', img:'', soundscape:'rain', accent:'#c4c4c4',
+  prompt:'What might the people who gave their whole lives to this know that you have not yet been taught?',
+  blurb:'Part 3 of the Introduction. We are not inventing meditation — we are inheriting it. This lesson is about approaching the great spiritual traditions with humility and discernment, recovering the real techniques they refined over millennia without having to adopt any single creed.',
+  segments:[
+    {title:'We are inheritors, not inventors', cue:'Sit easily. Let the breath settle in the background.', secs:150,
+     teach:"It would be a strange arrogance to think we must figure this out alone. For thousands of years, in nearly every culture, people devoted entire lives to the training of attention and the quieting of the heart — and they wrote down what they found. The Buddhist traditions mapped the mind with a precision modern psychology is only now catching up to. The Christian and Sufi mystics knew the prayer that becomes silence. The Vedic seers refined breath and sound into exact instruments. The Stoics made philosophy itself a daily meditation. We are not here to borrow their robes — only to recover their techniques, the way you might learn woodworking from a master without taking their religion."},
+    {title:'Humility and discernment together', cue:'Hold the attention open — wide, receptive, unhurried.', secs:160,
+     teach:"Two things must travel together here. First, humility: the willingness to assume these traditions knew something real, and to approach them as a student, not a shopper. And second, discernment: the clear eye that can separate the living technique from the cultural wrapping, keeping what is true and universal and setting the rest down respectfully. Done well, this is neither credulous nor cynical. You can learn the Buddha's attention, the desert monk's steadiness, the yogi's breath — and let each one teach your own practice — without pretending to be something you are not. The traditions are not rivals. They are witnesses, from different windows, to the same inner country."},
+    {title:'Techniques we can recover', cue:'Let the mind rest open and grateful.', secs:130,
+     teach:"So what can we actually recover? Breathing, trained and understood, from the yogic schools. Mental focus and single-pointedness, from concentration practices East and West. The art of clearing — of letting thoughts settle like silt in still water — from the contemplatives. Visualization, from the devotional and tantric arts. Open feeling, from the heart practices of loving-kindness. And understanding — insight into how the mind actually works — which every serious tradition prized above calm itself. These are the faculties we will grow in the lessons ahead. For now, simply rest in gratitude for the long line of people who kept this knowledge alive so that you, here, today, could sit and receive it."},
+  ]
+},{
+  code:'intro_faculties', title:'Introduction · IV', subtitle:'The Faculties We Grow',
+  track:'meditation', level:'Beginner', focus:'Breath · focus · clearing · image · feeling', part:4, series:'Introduction',
+  technique:'Sampler · the five faculties',
+  tradition:'Universal · the shared ground', img:'', soundscape:'ocean', accent:'#c4c4c4',
+  prompt:'Which of these — breath, focus, stillness, image, feeling — feels most alive in you, and which most asks to be grown?',
+  blurb:'Part 4 of the Introduction. A guided tour of the real faculties a practice develops: breathing, mental focus, clearing the mind, visualization, and feeling. We taste each one briefly, so the road ahead has a map.',
+  segments:[
+    {title:'Breathing & mental focus', cue:'Deepen the breath slightly, then let it steady.', secs:150,
+     teach:"Meditation is not one skill but several, each of which can be grown. Taste the first two now. Breathing: deliberately lengthen the out-breath a little, and feel the body answer by settling — this is the oldest lever we have on our own nervous system. Now mental focus: pick one small point — the sensation at the nostrils, the rise of the belly — and hold attention there, narrow and bright, like a lens gathering light. When it slips, bring it back. Breath to steady the body; focus to gather the scattered mind. These two alone, grown over months, would change your life."},
+    {title:'Clearing & visualization', cue:'Let thoughts come and go without chasing them.', secs:160,
+     teach:"Now two more. Clearing the mind — which does not mean forcing it blank, but letting the water go still so the silt of thought settles on its own. Stop stirring. Let each thought arise and pass like a cloud you are not required to follow. Notice the small gaps of quiet between them, and let those gaps widen. And visualization: gently picture a single point of warm light at the center of the chest, steady and soft. See it, or simply sense it. The mind that can hold an image on purpose can also release one on purpose — both are the same muscle, learning to obey a kind intention. Rest a moment in that soft light."},
+    {title:'Feeling & understanding', cue:'Open to whatever is present, with a warm and even attention.', secs:150,
+     teach:"The last two faculties are the deepest. Feeling: let the heart soften and simply feel — not analysing, just allowing whatever sensation or emotion is here to be fully met, with the warmth you would offer a friend. And understanding: the quiet insight that grows when you watch the mind long enough to see how it actually works — how thoughts arise uninvited, how feelings pass if you let them, how little of the storm is truly you. Calm is the doorway; understanding is the room. These five — breath, focus, clearing, image, feeling — ripening into understanding, are the whole curriculum. One more lesson, and you will be ready to begin a practice of your own."},
+  ]
+},{
+  code:'intro_practice', title:'Introduction · V', subtitle:'Becoming a Meditator',
+  track:'meditation', level:'Beginner', focus:'Practice · integration', part:5, series:'Introduction',
+  technique:'Building the daily sit',
+  tradition:'Universal · the shared ground', img:'', soundscape:'rain', accent:'#c4c4c4',
+  prompt:'What is the smallest daily practice you could actually keep — and when, tomorrow, will you sit?',
+  blurb:'Part 5, the close of the Introduction. We turn orientation into a life. How to build a real daily practice, keep it small enough to survive, and let meditation leave the cushion and become the way you meet your ordinary days.',
+  segments:[
+    {title:'Small enough to keep', cue:'Sit settled. Let the breath be slow and easy.', secs:160,
+     teach:"Everything we have gathered — the question, the anchor, the traditions, the faculties — means nothing without the one thing that makes a meditator: returning to the cushion tomorrow, and the day after. And the secret of returning is to start absurdly small. Five minutes you actually do beats thirty you dread and skip. Pick a time anchored to something you already do — the first coffee, the lights-out — so the habit has a hook to hang on. Choose your anchor, usually the breath. Sit. And when the mind wanders, return — that return is the practice, not a sign you are failing at it. Consistency, not duration, is what quietly rewires a life."},
+    {title:'Carrying it off the cushion', cue:'Let the awareness widen to include the whole body, the room, the sounds.', secs:140,
+     teach:"The point of the sit was never the sit. It is to seed a quality of attention that begins to show up uninvited — in a conversation, in traffic, in a hard moment — where you catch yourself, feel the breath, and meet what is happening instead of merely reacting to it. So let the practice leak. Take three conscious breaths before a meeting. Feel your feet on the ground while the kettle boils. Notice one full breath when the phone buzzes. These micro-returns, scattered through an ordinary day, are where meditation stops being a thing you do and becomes a way you are."},
+    {title:'You are already a meditator', cue:'Rest. Let the breath breathe itself. Let everything be enough.', secs:150,
+     teach:"Here, at the close, is the quiet truth: you do not become a meditator by achieving some special state. You become one the moment you decide to sit, pay attention, and return — and then keep deciding it. By that measure, you already are one. The practice ahead is not a mountain to summit but a well you return to, and it gives more the longer you keep coming. So before you rise, make it real: choose when you will sit tomorrow, and how long. Say it to yourself plainly. Then rest here a last moment, in the simple dignity of a person who has chosen to tend their own mind. The traditions call that the beginning of everything. Welcome."},
+  ]
 }];
 // --- curriculum: tracks group the lessons; roadmap shows the program is growing ---
 const TRACKS=[
+  {key:'meditation', name:'Realized Meditations', sub:'Introduction to Meditation — what it is, choosing an anchor, learning from the traditions, and growing a real practice you can live by.', accent:'#c4c4c4'},
   {key:'philosophy', name:'Philosophy & the Stoics', sub:'Practical philosophy as meditation — the Greeks and Romans on what is ours to control, and what is not.', accent:'#969696'},
   {key:'devotion', name:'Deities & Devotion', sub:'Contemplative journeys through the great figures of the Hindu tradition — myth as a mirror for the mind.', accent:'#e9e9e9'},
   {key:'foundations', name:'Foundations', sub:'The practice itself — start here. Universal, secular, science-grounded.', accent:'#b7b7b7'},
 ];
 const ROADMAP={
+  meditation:[{title:'Posture & Stillness', sub:'The body as the first teacher'},{title:'Working With Thoughts', sub:'Noting, releasing, returning'},{title:'From Practice to Life', sub:'Carrying it off the cushion'}],
   philosophy:[{title:'Seneca on Time', sub:'Why the days feel stolen'},{title:'Marcus · The Obstacle', sub:'What blocks the way becomes the way'},{title:'The Four Virtues', sub:'Wisdom, justice, courage, temperance'}],
   foundations:[{title:'The Body Scan', sub:'Somatic awareness, head to toe'},{title:'Loving-Kindness (Metta)', sub:'Warmth for self and others'},{title:'Noting the Mind', sub:'Labeling thought and feeling'}],
   devotion:[{title:'Ganesha', sub:'Removing inner obstacles'},{title:'Saraswati', sub:'Clarity, learning, and flow'},{title:'Durga', sub:'Courage and protective strength'}],
