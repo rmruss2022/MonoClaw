@@ -5006,6 +5006,9 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree-single.sktree-card .sk-cardfoot .sk-footprog .sk-progress{margin-top:0}
 .sk-treecard{min-height:0;position:relative;display:flex;flex-direction:column;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
 .sk-treering .sk-ringcenter.sk-treecard{height:100%}
+/* The card hero already shows the path name + eyebrow, so hide the slide's own
+   duplicate header inside the open tree card. */
+.sk-treecard .sktree-slide .sktree-head{display:none}
 .sk-treecard .sk-tc-hero{flex:0 0 auto;position:relative;height:118px;overflow:hidden}
 .sk-treecard .sk-tc-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
 .sk-treecard .sk-tc-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.12) 0%,rgba(10,10,14,.5) 55%,rgba(21,21,28,1) 100%)}
@@ -9630,7 +9633,7 @@ async function renderPillarTrees(){
     // deep
     const trees=_skDeepTrees;
     if(trees&&trees.length){let si=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(si<0)si=0;
-      const d=trees[si];return {html:`<div class="sk-treewrap sk-scroll">${_skSlide(d)}</div><button class="sk-pillchip" type="button">${ic(picon(d.pillar))}<span>${esc(d.pillar)}</span><span class="sk-pillchip-x">⌨</span></button><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d,deepSel:si};}
+      const d=trees[si];return {html:`<div class="sk-treewrap sk-scroll">${_skSlide(d,true)}</div><button class="sk-pillchip" type="button">${ic(picon(d.pillar))}<span>${esc(d.pillar)}</span><span class="sk-pillchip-x">⌨</span></button><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d,deepSel:si};}
     return {html:`<div class="sk-scroll" style="display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</span></div>`,mode,d:null};
   };
   // Wire tap handlers for the nodes inside whichever panel is centred.
@@ -9759,16 +9762,19 @@ async function renderPillarTrees(){
     const panel=$('#skPanel');
     bindPanelNodes(panel,info);
     // ── COVERFLOW ENGINE (copied from mountSkDeck) ────────────────────────────
-    // Centre card (index 1) = tree; neighbours (0,2) = ghost path cards.
+    // Centre card (index 1) = tree; neighbours (0,2) = ghost path cards. On a
+    // committed swipe the ring slides the neighbour to centre, THEN we swap the
+    // centre card's content in place (no full re-render) and snap pos back to
+    // centre — so the motion stays continuous like the deck, never snapping.
     {const car=$('#skRing');
-     const cards=[car.children[0],panel,car.children[2]];
+     const ghostHTML=(m)=>`<span class="jpcard-art" style="background-image:url('/art/${SK_ART0[m]}.jpg?v=113')"></span><span class="jpcard-scrim"></span><span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[m]||'')}</span><span class="jpcard-t">${esc(SK_LABEL[m]||'')}</span></span>`;
      const N=3, CENTER=1;
      let pos=CENTER, base=CENTER, prog=0, dragging=false, startX=0, startY=0, moved=false, raf=0, committed=false, axis=0;
      const STEP=Math.max(150,(car.clientWidth||340)*0.6);
      const offOf=(j,p)=>j-p;
-     const place=(p,g)=>{
-       const W=car.clientWidth||340; const fanX=Math.min(W*0.72,300); const gg=g||0;
-       for(let j=0;j<N;j++){const c=cards[j];if(!c)continue;const o=offOf(j,p);const a=Math.abs(o);
+     const place=(p)=>{
+       const W=car.clientWidth||340; const fanX=Math.min(W*0.72,300);
+       for(let j=0;j<N;j++){const c=car.children[j];if(!c)continue;const o=offOf(j,p);const a=Math.abs(o);
          const x=o*fanX; const scale=Math.max(0.78,1-a*0.14); const ry=-o*20; const depth=-a*90;
          const op=a>=1.6?Math.max(0,1-(a-1)*1.2):1;
          c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
@@ -9777,15 +9783,31 @@ async function renderPillarTrees(){
          c.style.pointerEvents=a<0.5?'auto':'none';
        }
      };
-     const tick=()=>{if(dragging){raf=0;return;}const diff=base-pos;pos+=diff*0.2;if(Math.abs(diff)<0.0015){pos=base;place(pos);raf=0;if(committed)finishSwap();return;}place(pos);raf=requestAnimationFrame(tick);};
-     const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
      let pendingDir=0;
-     const finishSwap=()=>{if(!pendingDir)return;const dir=pendingDir;pendingDir=0;committed=false;const next=pathAt(dir);if(!next||next===_skPathMode)return;_skPathMode=next;journalMode=next;renderPillarTrees();};
+     // Rebuild the three cards' content around the NEW centre path, keeping the
+     // ring mounted. Called after the slide settles on a neighbour.
+     const swapContent=()=>{
+       const dir=pendingDir;pendingDir=0;committed=false;
+       const next=pathAt(dir);if(!next||next===_skPathMode){base=CENTER;pos=CENTER;place(pos);return;}
+       _skPathMode=next;journalMode=next;
+       const nInfo=panelBody(next);const nsp=splitFoot(nInfo.html);
+       const p2=$('#skPanel');
+       p2.dataset.m=next;p2.style.setProperty('--skacc',SK_ACC[next]||'#9aa7c4');
+       p2.innerHTML=tcHero(next)+nsp.body;
+       const f=$('#skCardFoot');if(f)f.innerHTML=nsp.foot;
+       car.children[0].dataset.m=pathAt(-1);car.children[0].style.setProperty('--jacc',SK_ACC[pathAt(-1)]||'#9aa7c4');car.children[0].innerHTML=ghostHTML(pathAt(-1));
+       car.children[2].dataset.m=pathAt(1);car.children[2].style.setProperty('--jacc',SK_ACC[pathAt(1)]||'#9aa7c4');car.children[2].innerHTML=ghostHTML(pathAt(1));
+       bindPanelNodes(p2,nInfo);
+       base=CENTER;pos=CENTER;place(pos);
+       const sc=p2.querySelector('.sk-scroll');if(sc)sc.scrollTop=0;
+     };
+     const tick=()=>{if(dragging){raf=0;return;}const diff=base-pos;pos+=diff*0.2;if(Math.abs(diff)<0.0015){pos=base;place(pos);raf=0;if(committed)swapContent();return;}place(pos);raf=requestAnimationFrame(tick);};
+     const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
      const onDown=(e)=>{if(committed)return;dragging=true;moved=false;axis=0;startX=e.clientX;startY=e.clientY;prog=0;base=CENTER;pos=CENTER;if(raf){cancelAnimationFrame(raf);raf=0;}};
      const onMove=(e)=>{if(!dragging)return;const dxTot=e.clientX-startX,dyTot=e.clientY-startY;
        if(axis===0){if(Math.abs(dxTot)>8||Math.abs(dyTot)>8){axis=Math.abs(dxTot)>Math.abs(dyTot)?1:-1;if(axis===1){car.setPointerCapture?.(e.pointerId);}}}
        if(axis!==1)return; // vertical: let the tree scroll natively
-       moved=true;if(e.cancelable)e.preventDefault();prog=Math.max(-1,Math.min(1,dxTot/STEP));pos=CENTER-prog;place(pos,prog);};
+       moved=true;if(e.cancelable)e.preventDefault();prog=Math.max(-1,Math.min(1,dxTot/STEP));pos=CENTER-prog;place(pos);};
      const onUp=(e)=>{if(!dragging)return;dragging=false;if(axis!==1){base=CENTER;return;}const thresh=0.28;
        if(prog<=-thresh){base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
        else if(prog>=thresh){base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
@@ -9796,13 +9818,13 @@ async function renderPillarTrees(){
      car.addEventListener('pointerup',onUp);
      car.addEventListener('pointercancel',()=>{if(dragging){dragging=false;base=CENTER;kick();}});
      // Ghost card tap = jump to that path.
-     cards[0].addEventListener('click',()=>{if(moved)return;base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
-     cards[2].addEventListener('click',()=>{if(moved)return;base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
+     car.children[0].addEventListener('click',()=>{if(moved||committed)return;base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
+     car.children[2].addEventListener('click',()=>{if(moved||committed)return;base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
      place(pos);
     }
-    // Deep may still be cold-loading its trees.
+    // Deep may be cold on first open — fill the centre card once trees arrive.
     if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){
-      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');const sp=splitFoot(i2.html);panel.innerHTML=tcHero('deep')+sp.body;const f=$('#skCardFoot');if(f)f.innerHTML=sp.foot;bindPanelNodes(panel,i2);}});
+      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');const sp=splitFoot(i2.html);const pp=$('#skPanel');if(pp){pp.innerHTML=tcHero('deep')+sp.body;const f2=$('#skCardFoot');if(f2)f2.innerHTML=sp.foot;bindPanelNodes(pp,i2);}}});
     }
     return;
   }
@@ -12929,7 +12951,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v154';
+const CACHE = 'lumen-v155';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
