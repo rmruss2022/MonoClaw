@@ -4945,6 +4945,14 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-pickgo:active{transform:scale(.97)}
 .sk-ringmenu{position:relative;width:min(88vw,340px);height:min(88vw,340px);margin:6px auto 2px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .sk-ringmenu.dragging{cursor:grabbing}
+.sk-ringwrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.sk-ringarrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid rgba(236,233,226,.28);background:rgba(10,10,14,.55);color:#ece9e2;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .15s}
+.sk-ringarrow:active{transform:translateY(-50%) scale(.9)}
+.sk-ringprev{left:max(2px,calc(50% - min(44vw,176px)))}
+.sk-ringnext{right:max(2px,calc(50% - min(44vw,176px)))}
+.sk-ringdots{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:8px 0 2px;max-width:220px}
+.sk-rdot{width:7px;height:7px;border-radius:50%;background:rgba(236,233,226,.22);transition:background .18s,transform .18s;cursor:pointer}
+.sk-rdot.on{background:var(--gold,#cbb79a);transform:scale(1.3)}
 .sk-ringcore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(circle at 50% 42%,#17171b,#0b0b0e);border:1px solid rgba(236,233,226,.5);box-shadow:0 0 0 1px rgba(236,233,226,.14),0 0 34px -6px rgba(255,255,255,.4),inset 0 0 22px -8px rgba(255,255,255,.25);z-index:2;pointer-events:none;text-align:center;padding:0 8px}
 .sk-ringcoreic .i{width:26px;height:26px;color:#f2efe8}
 .sk-ringcorelbl{font-family:var(--display)!important;font-weight:360;font-size:14px;color:#f2efe8;line-height:1.1;max-width:92px}
@@ -9476,8 +9484,6 @@ async function renderPillarTrees(){
     let ni=cur+dir;if(ni<0)ni=SK_PATHS.length-1;if(ni>=SK_PATHS.length)ni=0;
     const next=SK_PATHS[ni];if(next===_skPathMode)return;
     _skPathMode=next;journalMode=next;
-    // swiping into Deep should land on the tree, not force the ring picker open
-    if(next==='deep'){_skSkipPicker=true;}
     try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}
     renderPillarTrees();
   };
@@ -9545,13 +9551,16 @@ async function renderPillarTrees(){
       +`<span class="sk-ringlbl">${esc(t.pillar)}</span></button>`;
   }).join('');
   const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
-  // The tree sits underneath; the pillar picker is a full-cover modal on top that
-  // stays up until you pick a pillar to walk. Opening the ring again reopens it.
+  // Deep is a two-level screen: a circle selector (ring picker) and, once a pillar
+  // is chosen, that pillar's tree. Back from the tree returns to the ring; back
+  // from the ring exits to the journal home.
+  let _treeShown=false;
   $('#app').innerHTML=head('Skill tree')
     +`<div class="sktree">`
       +`<div class="sk-treewrap" id="skTreeWrap">${drawTree(sel)}</div>`
     +`</div>`;
-  $('#skback').onclick=back;
+  const deepBack=()=>{ if(_treeShown){ openPicker(); return; } back(); };
+  $('#skback').onclick=deepBack;
   const wrap=$('#skTreeWrap');
   bindPathSwipe(wrap);
   const bindNodes=()=>{
@@ -9562,31 +9571,43 @@ async function renderPillarTrees(){
   };
   // ── Full-cover pillar picker modal ──────────────────────────────────────
   const openPicker=()=>{
+    _treeShown=false;
     const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
       +`<div class="sk-picktitle">Choose a pillar to walk</div>`
-      +`<div class="sk-ringmenu" id="skRing">`
-        +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
-        +ringNodes
+      +`<div class="sk-ringwrap">`
+        +`<button class="sk-ringarrow sk-ringprev" id="skRingPrev" aria-label="Previous pillar">‹</button>`
+        +`<div class="sk-ringmenu" id="skRing">`
+          +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
+          +ringNodes
+        +`</div>`
+        +`<button class="sk-ringarrow sk-ringnext" id="skRingNext" aria-label="Next pillar">›</button>`
       +`</div>`
-      +`<div class="sk-swipehint">Tap or swipe a pillar · then begin</div>`
+      +`<div class="sk-ringdots" id="skRingDots">${trees.map((t,i)=>`<span class="sk-rdot${i===sel?' on':''}" data-i="${i}"></span>`).join('')}</div>`
+      +`<div class="sk-swipehint">Swipe or tap ‹ › to browse · tap a pillar to walk it</div>`
       +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
       +`</div>`);
     const paint=(i)=>{
       pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
+      pv.querySelectorAll('.sk-rdot').forEach((n,j)=>n.classList.toggle('on',j===i));
       const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
       const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
     };
     // pick(i) just highlights; confirm() commits the selection and closes.
     const pick=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;paint(i);
       try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}};
-    const confirm=()=>{if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();
+    const confirm=()=>{_treeShown=true;if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();
       try{Haptics.light&&Haptics.light();}catch(e){}
       pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
-    const closeOnly=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
+    // Closing the ring with no pillar chosen: if a tree was already open keep it,
+    // otherwise step back out to the journal home.
+    const closeOnly=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);if(!_treeShown)back();};
     pv.querySelectorAll('.sk-ringnode').forEach(n=>n.addEventListener('click',(ev)=>{
       if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
     pv.querySelector('#skPickGo').onclick=confirm;
     pv.querySelector('.sk-pickex').onclick=closeOnly;
+    const pbtn=pv.querySelector('#skRingPrev');if(pbtn)pbtn.onclick=()=>pick(sel-1);
+    const nbtn=pv.querySelector('#skRingNext');if(nbtn)nbtn.onclick=()=>pick(sel+1);
+    pv.querySelectorAll('.sk-rdot').forEach(d=>d.addEventListener('click',()=>pick(+d.dataset.i)));
     // Robust pointer-drag swipe: horizontal drag rotates the selection. Works on
     // mouse + touch; a real drag suppresses the node click that follows.
     const ring=pv.querySelector('#skRing');
@@ -9615,7 +9636,7 @@ async function renderPillarTrees(){
   bindNodes();
   // open the picker modal over the tree on entry (covers until a pillar is chosen),
   // unless we were sent straight to a specific pillar's tree (e.g. after sealing).
-  if(_skSkipPicker){_skSkipPicker=false;}else{openPicker();}
+  if(_skSkipPicker){_skSkipPicker=false;_treeShown=true;}else{openPicker();}
 }
 
 // ── Your 5-Year Plan ─────────────────────────────────────────────────────────
@@ -12568,7 +12589,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v135';
+const CACHE = 'lumen-v136';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
