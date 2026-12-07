@@ -4929,8 +4929,11 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
 .sk-treewrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-top:4px;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .sk-treewrap::-webkit-scrollbar{display:none}
-.sktree-single .sk-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.sktree-single .sk-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:12px}
 .sktree-single{display:flex;flex-direction:column;min-height:0;flex:1}
+/* Progress bar pinned above the fixed bottom nav (not scrolling with the tree) */
+.sktree-single .sk-footprog{flex:0 0 auto;padding:8px 2px calc(64px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--bg) 22%);position:relative;z-index:3}
+.sktree-single .sk-footprog .sk-progress{margin-top:0}
 .sktree-single .sk-scroll::-webkit-scrollbar{display:none}
 /* ── Circular pillar menu (Deep) ─ tap or swipe to choose; nodes glow on hover ─ */
 /* Full-cover picker modal: the ring takes the whole screen until a pillar is chosen. */
@@ -9398,7 +9401,15 @@ function _skLayout(name,count){
   }
   return {cols,parent};
 }
-function _skSlide(d){
+// _skProgressHTML(d): the chapter progress bar for a tree, used both inline (Deep)
+// and as a pinned footer (Season/Becoming).
+function _skProgressHTML(d){
+  const chs=d.chapters||[];const n=chs.length;
+  const done=Math.min(d.sittings||chs.filter(c=>c.done).length,n), pct=n?Math.round(100*done/n):0;
+  return `<div class="sk-progress"><span class="pp-bar"><i style="width:${pct}%"></i></span>`
+    +`<span class="sk-pcount">${done} / ${n}${d.rounds>0?' · ×'+d.rounds:''}</span></div>`;
+}
+function _skSlide(d, noProgress){
   const name=d.pillar, chs=d.chapters||[], n=chs.length;
   const lay=_skLayout(name,n);
   const VSP=116, PAD=70, NODE=52;
@@ -9441,8 +9452,7 @@ function _skSlide(d){
     +`<div class="sk-canvas" style="height:${H}px">`
       +`<svg class="sk-vines" viewBox="0 0 100 ${H}" preserveAspectRatio="none">${paths}</svg>`
       +nodes+`</div>`
-    +`<div class="sk-progress"><span class="pp-bar"><i style="width:${pct}%"></i></span>`
-      +`<span class="sk-pcount">${done} / ${n}${d.rounds>0?' · ×'+d.rounds:''}</span></div>`
+    +(noProgress?'':_skProgressHTML(d))
     +`</div>`;
 }
 // Skill-tree screen. Dispatches on _skPathMode: 'deep' shows a circular pillar
@@ -9467,7 +9477,8 @@ async function renderPillarTrees(){
     const d=(_skPathMode==='season')?_skSeasonTree():_skBecomingTree();
     $('#app').innerHTML=head(d._label+' · path')
       +`<div class="sktree sktree-single">`
-        +`<div class="sk-scroll">${_skSlide(d)}</div>`
+        +`<div class="sk-scroll">${_skSlide(d, true)}</div>`
+        +`<div class="sk-footprog">${_skProgressHTML(d)}</div>`
       +`</div>`;
     $('#skback').onclick=back;
     const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
@@ -12525,7 +12536,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v131';
+const CACHE = 'lumen-v132';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
