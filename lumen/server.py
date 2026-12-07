@@ -8668,7 +8668,7 @@ function renderSeasonStage(){
       +`<div class="si-step sa-step"><div class="sa-ic">${ic('spark','si-step-ic')}</div><div class="sa-sub">${promptIntro}</div><h2 class="si-step-t sa-area">${saStep+1}. ${esc(area)}</h2><div class="sa-hint">What does progress here look like this season? What would “working toward it” actually involve?</div><textarea class="ss-ta sa-ta" id="ssptx" placeholder="Take your time…">${esc(_saPer[area]||'')}</textarea></div>`
       +`<div class="si-foot"><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
     const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;renderSeasonStage();};
-    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:back});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
+    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:()=>{_skPathMode='season';journalMode='season';_pathStageFromTree=null;jScreen='trees';renderJournal();}});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
     const x=$('#ssX');if(x)x.onclick=()=>{_saStageKey=null;saStep=0;_saPer={};back();};
     return;
   } else if(s.kind==='quote'){
@@ -12713,7 +12713,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v144';
+const CACHE = 'lumen-v145';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
