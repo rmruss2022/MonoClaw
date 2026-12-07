@@ -3621,7 +3621,7 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .sa-sub{font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);margin-bottom:10px}
 .sa-area{font-size:clamp(23px,6vw,31px);line-height:1.16;color:#f3efe6;margin:0 0 10px}
 .sa-hint{color:rgba(255,255,255,.6);font-size:14px;line-height:1.5;margin-bottom:18px;max-width:30ch}
-.sa-ta{width:100%;min-height:150px;flex:0 0 auto;background:rgba(248,248,248,.92)!important;color:#1b1a16!important;border-radius:14px;font-size:16px;line-height:1.5;padding:14px}
+.sa-ta{width:100%;min-height:150px;flex:1 1 auto;margin-bottom:18px;background:rgba(248,248,248,.92)!important;color:#1b1a16!important;border-radius:14px;font-size:16px;line-height:1.5;padding:14px}
 .bc-q{font-size:clamp(24px,6.6vw,34px);line-height:1.14}
 .bc-q-hint{color:rgba(255,255,255,.62);font-size:14.5px;margin-top:4px}
 .bc-write{overflow-y:auto;-webkit-overflow-scrolling:touch}
