@@ -4986,6 +4986,19 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-carodots{flex:0 0 auto;display:flex;justify-content:center;gap:7px;padding:8px 0 calc(10px + env(safe-area-inset-bottom,0px))}
 .sk-carodot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
 .sk-carodot.on{background:#fff;transform:scale(1.25)}
+/* ── Open path tree, presented INSIDE a card that matches the coverflow .jpcard
+   (rounded, bordered, art header band + scrim + title) so the tree reads as the
+   expanded version of the deck card you tapped, not a bare full-bleed screen. */
+.sk-treecard{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;margin:6px auto 0;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
+.sk-treecard .sk-tc-hero{flex:0 0 auto;position:relative;height:118px;overflow:hidden}
+.sk-treecard .sk-tc-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
+.sk-treecard .sk-tc-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.12) 0%,rgba(10,10,14,.5) 55%,rgba(21,21,28,1) 100%)}
+.sk-treecard .sk-tc-txt{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:3px;padding:0 20px 12px}
+.sk-treecard .sk-tc-eye{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--skacc,#9aa7c4)}
+.sk-treecard .sk-tc-t{font-family:'Fraunces',Georgia,serif;font-size:30px;font-weight:700;color:#fff;letter-spacing:-.015em;line-height:1}
+.sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:#15151c}
+.sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
+.sk-treecard .sk-footprog{flex:0 0 auto}
 /* Deep pillar chip: tap to open the ring picker */
 .sk-pillchip{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:rgba(18,18,24,.82);border:1px solid rgba(230,227,219,.16);color:#e6e3db;font-size:12px;letter-spacing:.02em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px rgba(0,0,0,.45);cursor:pointer}
 .sk-pillchip .i{width:14px;height:14px}
@@ -9697,10 +9710,13 @@ async function renderPillarTrees(){
 
   // ── TREE VIEW: one path's full-screen skill tree ─────────────────────────
   if(!_skDeckOpen){
+    const SK_ART0={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
+    const tcHero=(m)=>`<div class="sk-tc-hero"><div class="sk-tc-art" style="background-image:url('/art/${SK_ART0[m]}.jpg?v=113')"></div><div class="sk-tc-scrim"></div>`
+      +`<div class="sk-tc-txt"><span class="sk-tc-eye">${esc(SK_SUB[m]||'')}</span><span class="sk-tc-t">${esc(SK_LABEL[m]||'')}</span></div></div>`;
     const info=panelBody(_skPathMode);
     $('#app').innerHTML=head(SK_LABEL[_skPathMode]||'Paths')
-      +`<div class="sktree sktree-single"><div class="sk-caropanel is-cur" id="skPanel" style="--skacc:${SK_ACC[_skPathMode]||'#9aa7c4'}">`
-        +`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL[_skPathMode]||'')}</span><span class="sk-cardeye">${esc(SK_SUB[_skPathMode]||'')}</span></div>`
+      +`<div class="sktree sktree-single"><div class="sk-treecard" id="skPanel" style="--skacc:${SK_ACC[_skPathMode]||'#9aa7c4'}">`
+        +tcHero(_skPathMode)
         +info.html
       +`</div></div>`;
     // Back goes to the card deck, not out of the Paths screen.
@@ -9709,7 +9725,7 @@ async function renderPillarTrees(){
     bindPanelNodes(panel,info);
     // Deep may still be cold-loading its trees.
     if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){
-      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');panel.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL['deep'])}</span><span class="sk-cardeye">${esc(SK_SUB['deep'])}</span></div>`+i2.html;bindPanelNodes(panel,i2);}});
+      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');panel.innerHTML=tcHero('deep')+i2.html;bindPanelNodes(panel,i2);}});
     }
     return;
   }
@@ -12836,7 +12852,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v149';
+const CACHE = 'lumen-v150';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
