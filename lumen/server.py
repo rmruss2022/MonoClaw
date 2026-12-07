@@ -10491,7 +10491,24 @@ function openCompanionCard(code){
 }
 async function openCompanionCardFresh(code){try{window._COMP=await api('companions');}catch(e){}openCompanionCard(code);}
 
-if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+if('serviceWorker' in navigator){
+  var _swReloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(_swReloaded)return;_swReloaded=true;try{location.reload();}catch(e){}
+  });
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      try{reg.update();}catch(e){}
+      function _activate(w){if(!w)return;w.addEventListener('statechange',function(){if(w.state==='installed'&&navigator.serviceWorker.controller){try{w.postMessage('skipWaiting');}catch(e){}}});}
+      if(reg.waiting&&navigator.serviceWorker.controller){try{reg.waiting.postMessage('skipWaiting');}catch(e){}}
+      reg.addEventListener('updatefound',function(){_activate(reg.installing);});
+    }).catch(function(){});
+    // Re-check for a new version whenever the app is brought back to the foreground
+    document.addEventListener('visibilitychange',function(){
+      if(document.visibilityState==='visible'){navigator.serviceWorker.getRegistration().then(function(r){if(r){try{r.update();}catch(e){}}});}
+    });
+  });
+}
 boot();
 </script>
 </body>
@@ -12503,7 +12520,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v129';
+const CACHE = 'lumen-v130';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -12516,6 +12533,7 @@ self.addEventListener('activate', e => {
     await self.clients.claim();
   })());
 });
+self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
