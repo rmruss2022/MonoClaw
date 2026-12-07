@@ -3756,6 +3756,36 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jdeck-eye .i{width:13px;height:13px}
 .jdeck-hint{font-size:11.5px;color:var(--muted);margin:2px 2px 12px}
 .jdeck{position:relative;width:100%;height:432px;touch-action:pan-y;perspective:1200px}
+/* ---- Full-screen journal deck (the deck IS the journal screen) ---- */
+.jfull{position:relative;display:flex;flex-direction:column;min-height:100svh;min-height:100vh;padding:0 18px calc(14px + env(safe-area-inset-bottom)) 18px}
+.jfull .jfull-hdr{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 2px 4px}
+.jfull-brand{display:flex;align-items:center;gap:9px}
+.jfull-mark{width:26px;height:26px;display:grid;place-items:center;color:#f2f2f2}
+.jfull-mark svg,.jfull-mark .i{width:22px;height:22px}
+.jfull-name{font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:18px;letter-spacing:.01em;color:#f3f3f3}
+.jfull-talk{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#e9e9e9;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 13px;cursor:pointer;font-family:inherit}
+.jfull-talk .i{width:13px;height:13px}
+.jfull-modes{display:flex;gap:8px;margin:12px 0 4px}
+.jfull-mode{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);cursor:pointer;font-family:inherit;text-align:left;transition:.18s}
+.jfull-mode:active{transform:scale(.97)}
+.jfull-mode.rec{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.08)}
+.jfull-mode-eye{font-size:8.5px;font-weight:800;text-transform:uppercase;letter-spacing:.11em;color:#9a9a9a}
+.jfull-mode-t{font-size:13.5px;font-weight:700;color:#efefef}
+.jfull-title{font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:21px;color:#fff;margin:16px 2px 1px;letter-spacing:-.01em}
+.jfull-sub{font-size:11.5px;color:var(--muted);margin:0 2px 2px}
+.jfull-deckzone{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:0;margin:8px 0 0}
+.jfull .jdeck{flex:1 1 auto;height:auto;min-height:340px;max-height:60vh}
+.jfull .jddots{margin:14px 0 2px}
+.jfull .jdnav{margin-top:12px}
+.jfull-foot{display:flex;justify-content:center;margin:12px 0 2px}
+@media(min-height:860px){.jfull .jdeck{max-height:58vh}}
+/* ---- Snappy entrance: cards bounce/cascade into place ---- */
+.jdcard.enter{opacity:0}
+@keyframes jdBounceIn{0%{opacity:0;transform:translateY(42px) scale(.86) rotate(-3deg)}55%{opacity:1;transform:translateY(-10px) scale(1.03) rotate(.6deg)}72%{transform:translateY(4px) scale(.995) rotate(0deg)}86%{transform:translateY(-2px) scale(1.004)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0deg)}}
+@keyframes jdUnderIn{0%{opacity:0;transform:translateY(34px) scale(.82)}60%{opacity:1}100%{opacity:1}}
+.jdcard.animenter{animation:jdBounceIn .66s cubic-bezier(.16,.84,.3,1) both}
+.jdcard.animunder{animation:jdUnderIn .6s cubic-bezier(.16,.84,.3,1) both}
+@media(prefers-reduced-motion:reduce){.jdcard.animenter,.jdcard.animunder{animation:none!important}.jdcard.enter{opacity:1}}
 .jdcard{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:#101013;border:1px solid #242428;box-shadow:0 22px 50px -24px rgba(0,0,0,.85);will-change:transform;transform-origin:50% 120%;cursor:grab;-webkit-user-select:none;user-select:none}
 .jdcard.dragging{cursor:grabbing;transition:none!important}
 .jdcard.snap{transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .3s}
@@ -8095,25 +8125,26 @@ async function renderJournalHome(){
     +`<span class="pil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.chapters||0}" aria-valuenow="${Math.min(p.sittings||0,p.chapters||0)}" aria-label="${esc(p.name)}: ${Math.min(p.sittings||0,p.chapters||0)} of ${p.chapters||0} chapters"><i style="width:${p.chapters?Math.min(100,Math.round(100*(p.sittings||0)/p.chapters)):0}%"></i></span></button>`;
   const jung=[['The Shadow','Meet what you suppress','jg_shadow'],['The Persona','The mask you wear','jg_persona'],['Anima &amp; Animus','Your inner opposite','jg_anima'],['The Self','Wholeness &amp; integration','jg_self']];
   const jcard=(j,i)=>`<div class="jcard"><span class="jcard-top"><span class="jcard-med">${ic(j[2])}</span><span class="jcard-n">${i+1}</span></span><span class="jcard-t">${j[0]}</span><span class="jcard-d">${j[1]}</span><span class="jcard-lk">${ic('lock')}</span></div>`;
-  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="jnlHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="talkbtn">${ic('chat')} Talk</button></header><div class="nh-hero-txt"><h1 class="nh-greet">${(ME&&ME.name)?esc(ME.name.split(' ')[0])+'’s Journal':'The Journal'}</h1><p class="nh-sub">A letter to yourself \u2014 one honest line at a time.</p></div></div></section>`
-    +`<div class="jbigs">`+DOORS.map(door).join('')+`</div>`
-    +(()=>{const pd=(plan&&plan.done)||0,pt=(plan&&plan.total)||8,ppct=pt?Math.round(100*pd/pt):0;
-       return `<button class="planband" id="planband"><span class="planband-glow"></span>`
-        +`<span class="planband-l"><span class="planband-eye">${ic('compass')} Your 5-Year Plan</span>`
-        +`<span class="planband-sub">${pd?`${pd} of ${pt} pillars authored`:'Built from your own words, one pillar at a time'}</span>`
-        +`<span class="planband-bar"><i style="width:${ppct}%"></i></span></span>`
-        +`<span class="planband-go">›</span></button>`;})()
-    +`<div class="jdeck-wrap" id="jdeckWrap">`
-      +`<div class="jdeck-eye">${ic('compass')} Your journal paths</div>`
-      +`<div class="jdeck-hint">Swipe through your eight pillars — tap a card to open its next sitting.</div>`
-      +`<div class="jdeck" id="jdeck"></div>`
-      +`<div class="jddots" id="jddots"></div>`
-      +`<div class="jdnav" id="jdnav"></div>`
+  const firstName=(ME&&ME.name)?esc(ME.name.split(' ')[0])+'’s Journal':'The Journal';
+  const modeBtn=([k,lbl])=>{const isRec=recMode===k;
+    return `<button class="jfull-mode${isRec?' rec':''}" data-m="${k}">`
+      +`<span class="jfull-mode-eye">${JMODE_EYE[k]||''}${isRec?' · Today':''}</span>`
+      +`<span class="jfull-mode-t">${lbl}</span></button>`;};
+  $('#app').innerHTML=`<div class="jfull" id="jfull">`
+    +`<div class="jfull-hdr"><div class="jfull-brand"><span class="jfull-mark">${COMM_LOTUS}</span><span class="jfull-name">${firstName}</span></div>`
+      +`<button class="jfull-talk" id="talkbtn">${ic('chat')} Talk</button></div>`
+    +`<div class="jfull-modes">`+DOORS.map(modeBtn).join('')+`</div>`
+    +`<div class="jfull-deckzone">`
+      +`<div class="jfull-title">Your journal paths</div>`
+      +`<div class="jfull-sub">Swipe through your eight pillars — tap a card to open its next sitting.</div>`
+      +`<div class="jdeck-wrap" id="jdeckWrap">`
+        +`<div class="jdeck" id="jdeck"></div>`
+        +`<div class="jddots" id="jddots"></div>`
+        +`<div class="jdnav" id="jdnav"></div>`
+      +`</div>`
     +`</div>`
-    +`<div class="pcase-editrow"><button class="pcase-edit" id="loedit">${ic('compass')} Edit focus pillars</button></div>`
-    +`<div class="jpath"><div class="jpath-h"><span class="jpath-eyebrow">${ic('lock')} The Jungian Journal</span><span class="jpath-soon">Coming soon</span></div>`
-      +`<p class="jpath-sub">A guided descent through the archetypes — meeting the shadow, the persona, the anima, and the Self.</p>`
-      +`<div class="jgrid">${jung.map(jcard).join('')}</div></div>`;
+    +`<div class="jfull-foot"><button class="pcase-edit" id="loedit">${ic('compass')} Edit focus pillars</button></div>`
+  +`</div>`;
   // The pillar to drop straight into when Deep is tapped: the server's deep
   // recommendation, else a focus pillar with the fewest sittings, else the least-
   // worked pillar overall. So "Deep" takes you right to the next suggested sitting.
@@ -8137,8 +8168,7 @@ async function renderJournalHome(){
     else if(k==='season'){jSeason='';jScreen='seasonintro';}   // explainer first, then compose
     else{jScreen='compose';}
     renderJournal();};
-  document.querySelectorAll('.jmodecard').forEach(b=>b.onclick=()=>openMode(b.dataset.m));
-  {const h=$('#jnlHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/journal-hero.jpg?v=123')";};im.src="/art/journal-hero.jpg?v=123";}}
+  document.querySelectorAll('.jfull-mode').forEach(b=>b.onclick=()=>openMode(b.dataset.m));
 }
 
 // Tinder-style swipe deck of journal paths (pillars). Swipe/drag or tap the nav to
@@ -8185,8 +8215,9 @@ function mountJournalDeck(items){
     nav.querySelector('[data-a=open]').onclick=()=>openPath(items[idx].name);
   };
   // keep up to 3 stacked cards, idx on top
-  function build(){
+  function build(animate){
     deck.innerHTML='';
+    const built=[];
     for(let d=Math.min(2,items.length-1);d>=0;d--){
       const p=items[(idx+d)%items.length];
       const el=cardFor(p,d);
@@ -8195,6 +8226,26 @@ function mountJournalDeck(items){
       el.style.opacity=d>1?'0':'1';
       if(d===0)attachDrag(el);
       deck.appendChild(el);
+      built.push({el:el,d:d});
+    }
+    if(animate){
+      // Snappy cascade: top card bounces in first, under-cards follow in a tight,
+      // staggered rhythm — a top-tier motion feel without any animation library.
+      built.forEach(({el,d})=>{
+        const base=1-d*0.05, ty=d*12;
+        el.classList.add('enter');
+        const delay=d*78;         // ms stagger, deepest card is drawn first in the DOM
+        el.style.animationDelay=delay+'ms';
+        // deepest (d2) uses a softer fade-up; the top card gets the full bounce.
+        el.classList.add(d===0?'animenter':'animunder');
+        const settle=()=>{
+          el.classList.remove('enter','animenter','animunder');
+          el.style.animationDelay='';
+          el.style.transform=`translateY(${ty}px) scale(${base})`;
+          el.style.opacity=d>1?'0':'1';
+        };
+        el.addEventListener('animationend',settle,{once:true});
+      });
     }
     renderDots();
   }
@@ -8236,7 +8287,9 @@ function mountJournalDeck(items){
     window.addEventListener('mouseup',up);el.addEventListener('touchend',up);
     el.addEventListener('click',()=>{if(!moved)openPath(el.dataset.p);});
   }
-  renderNav();build();
+  renderNav();
+  // Defer one frame so layout settles, then play the entrance cascade.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>build(true)));
 }
 
 // Expanded detail for one journal path: its NEXT sitting — chapter title,
