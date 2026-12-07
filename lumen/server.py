@@ -4906,6 +4906,9 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-node.locked .sk-orb{opacity:.6}
 .sk-node.locked .sk-orb .i{color:#56544e!important}
 .sk-node:not(.locked):active .sk-orb{transform:scale(.93)}
+/* While the path carousel is being scrolled, a finger landing on an orb to swipe
+   must NOT flash the tap-press scale. */
+.sk-caroport.sk-scrolling .sk-node:not(.locked):active .sk-orb{transform:none!important}
 .sk-node .sk-lbl{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);width:98px;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.08em!important;font-size:8px!important;color:var(--muted)!important;text-align:center;line-height:1.35;pointer-events:none;background:radial-gradient(ellipse at center,#08080a 55%,rgba(8,8,10,0) 100%);padding:2px 0}
 .sk-node.sk-left .sk-lbl{left:auto;right:calc(100% + 7px);top:50%;transform:translateY(-50%);width:68px;text-align:right}
 .sk-node.sk-right .sk-lbl{left:calc(100% + 7px);right:auto;top:50%;transform:translateY(-50%);width:68px;text-align:left}
@@ -9661,21 +9664,22 @@ async function renderPillarTrees(){
       let dir=0;
       if(mid<pCur.offsetLeft+pCur.clientWidth*0.25)dir=-1;        // landed on prev
       else if(mid>pCur.offsetLeft+pCur.clientWidth*0.75)dir=1;     // landed on next
+      host.classList.remove('sk-scrolling');
       if(dir===0){liveActive();return;}
       _skPathMode=pathAt(dir);journalMode=_skPathMode;
-      try{Sound.pop&&Sound.pop();}catch(e){}
-      try{Haptics.light?Haptics.light():(Haptics.select&&Haptics.select());}catch(e){}
+      try{Sound.pageturn&&Sound.pageturn();}catch(e){}
+      try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(e){}
       build();
     };
     host.addEventListener('scroll',()=>{
-      if(snapping)return;liveActive();
+      if(snapping)return;host.classList.add('sk-scrolling');liveActive();
       if('onscrollend' in host)return; // prefer the precise scrollend event
       if(settleT)clearTimeout(settleT);
       settleT=setTimeout(onSettle,120);
     },{passive:true});
     if('onscrollend' in host)host.addEventListener('scrollend',onSettle,{passive:true});
     // Tap a dot to jump to that path.
-    dots.forEach(d=>d.addEventListener('click',()=>{const m=d.dataset.m;if(m===_skPathMode)return;_skPathMode=m;journalMode=m;try{Sound.pop&&Sound.pop();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}build();}));
+    dots.forEach(d=>d.addEventListener('click',()=>{const m=d.dataset.m;if(m===_skPathMode)return;_skPathMode=m;journalMode=m;try{Sound.pageturn&&Sound.pageturn();}catch(e){}try{Haptics.medium&&Haptics.medium();}catch(e){}build();}));
   };
 
   // Make sure the per-path docs are loaded so done-state is accurate, and
@@ -12712,7 +12716,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v147';
+const CACHE = 'lumen-v148';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
