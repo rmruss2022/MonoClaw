@@ -3708,6 +3708,12 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .sr-per{margin:0 0 2px;padding:0;list-style:none;display:flex;flex-direction:column;gap:11px}
 .sr-per li{font-size:14px;line-height:1.55;color:#d4d4d4}
 .sr-per .k{display:block;font-weight:700;color:#e3e3e3;font-size:12.5px;letter-spacing:.02em;margin-bottom:3px}
+.sr-pa-list{display:flex;flex-direction:column;gap:12px}
+.sr-pa{background:linear-gradient(180deg,rgba(201,164,92,.07),rgba(201,164,92,.02));border:1px solid rgba(201,164,92,.22);border-radius:16px;padding:14px 15px}
+.sr-pa-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sr-pa-n{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(201,164,92,.16);color:var(--gold);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.sr-pa-t{font-weight:700;color:var(--gold);font-size:14px;letter-spacing:.01em}
+.sr-pa-b{font-size:14px;line-height:1.6;color:#d4d4d4;white-space:pre-wrap}
 .sr-quote{font-family:var(--serif);font-style:italic;font-size:17px;color:#e4e4e4;line-height:1.5}
 .sr-aff{margin-top:10px;font-size:14px;color:#dcdcdc}
 .sr-wk{padding:10px 0;border-top:1px solid var(--line)}
@@ -8346,8 +8352,12 @@ function _seasonReviewBody(k){
   const st=_sstage(k);
   if(k==='areas'){const a=((seasonDoc.areas)||[]).slice().sort((x,y)=>(x.rank||99)-(y.rank||99));if(!a.length)return '';
     return `<div class="sr-areas">`+a.map((it,i)=>`<div class="sr-area"><span class="sr-area-n">${it.rank||i+1}</span><span><b>${esc(it.t)}</b></span></div>`).join('')+`</div>`;}
-  if(k==='working'||k==='actions'){const per=st.per||{};const ks=Object.keys(per);if(!ks.length)return '';
-    return `<ul class="sr-per">`+ks.map(a=>`<li><span class="k">${esc(a)}</span>${esc(per[a])}</li>`).join('')+`</ul>`;}
+  if(k==='working'||k==='actions'){const per=st.per||{};
+    // Order by the ranked focus areas so the read-back mirrors the stepper order.
+    const ranked=((seasonDoc.areas)||[]).slice().sort((x,y)=>(x.rank||99)-(y.rank||99)).map(x=>x.t);
+    const seen={};const ks=[];ranked.forEach(a=>{if(per[a]!=null&&per[a]!==''){ks.push(a);seen[a]=1;}});Object.keys(per).forEach(a=>{if(!seen[a]&&per[a]!=null&&per[a]!==''){ks.push(a);}});
+    if(!ks.length)return '';
+    return `<div class="sr-pa-list">`+ks.map((a,i)=>`<div class="sr-pa"><div class="sr-pa-h"><span class="sr-pa-n">${i+1}</span><span class="sr-pa-t">${esc(a)}</span></div><div class="sr-pa-b">${esc(per[a])}</div></div>`).join('')+`</div>`;}
   if(k==='name'){const t=st.text||'';if(!seasonDoc.name&&!t)return '';return (seasonDoc.name?`<div class="sr-quote">“${esc(seasonDoc.name)}”</div>`:'')+(t?`<div class="sr-txt" style="margin-top:9px">${esc(t)}</div>`:'');}
   if(k==='quote'){if(!st.quote&&!st.affirmation)return '';return (st.quote?`<div class="sr-quote">“${esc(st.quote)}”</div>`:'')+(st.affirmation?`<div class="sr-aff">✦ ${esc(st.affirmation)}</div>`:'');}
   if(k==='retro'){return [['What went well',st.well],['What didn’t',st.bad],['Next time, better',st.better]].filter(x=>x[1]).map(x=>`<ul class="sr-per"><li><span class="k">${x[0]}</span>${esc(x[1])}</li></ul>`).join('');}
@@ -8455,12 +8465,12 @@ function renderSeasonStage(){
     const dots=areas.map((a,i)=>`<span class="si-dot${i===saStep?' on':''}${i<saStep?' done':''}"></span>`).join('');
     const isLast=saStep===nA-1;
     const saveInFlight=()=>{const v=(($('#ssptx')||{}).value||'').trim();if(v){_saPer[area]=v;}else{delete _saPer[area];}};
-    const commit=async()=>{let n=0;const per={};areas.forEach(a=>{const v=(_saPer[a]||'').trim();if(v){per[a]=v;n++;}});seasonDoc.stages[s.key]={done:n>0,per};await seasonSave();};
+    const commit=async()=>{let n=0,words=0;const per={};areas.forEach(a=>{const v=(_saPer[a]||'').trim();if(v){per[a]=v;n++;words+=v.split(/\s+/).filter(Boolean).length;}});seasonDoc.stages[s.key]={done:n>0,per};await seasonSave();return {n,words};};
     $('#app').innerHTML=`<div class="si-screen si-screen-gold"><div class="si-top"><button class="ss-x" id="ssX">${ic('close')}</button><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)} · ${saStep+1} of ${nA}</div><div class="si-dots sa-dots">${dots}</div></div></div>`
       +`<div class="si-step sa-step"><div class="sa-ic">${ic('spark','si-step-ic')}</div><div class="sa-sub">${promptIntro}</div><h2 class="si-step-t sa-area">${saStep+1}. ${esc(area)}</h2><div class="sa-hint">What does progress here look like this season? What would “working toward it” actually involve?</div><textarea class="ss-ta sa-ta" id="ssptx" placeholder="Take your time…">${esc(_saPer[area]||'')}</textarea></div>`
       +`<div class="si-foot"><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
     const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;renderSeasonStage();};
-    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};back();}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
+    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:back});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
     const x=$('#ssX');if(x)x.onclick=()=>{_saStageKey=null;saStep=0;_saPer={};back();};
     return;
   } else if(s.kind==='quote'){
@@ -8596,8 +8606,8 @@ function renderBecomingStage(){
   const total=nQ+1;                 // prompt pages + the write page
   if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
   const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
-  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}"></span>`).join('');
-  const top=`<div class="si-top"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="bsX">${ic('close')} Close</button></div>`;
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}${i<bcStep?' done':''}"></span>`).join('');
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="bsX">${ic('close')}</button></div>`;
 
   if(bcStep<nQ){
     // ---- A single full-screen prompt page ----
@@ -8609,7 +8619,7 @@ function renderBecomingStage(){
         +`<h2 class="si-step-t bc-q">${esc(q)}</h2>`
         +`<p class="si-step-d bc-q-hint">Sit with it. When you're ready, keep going — you'll write at the end.</p>`
       +`</div>`
-      +`<div class="si-foot"><div class="si-dots">${dots}</div>`
+      +`<div class="si-foot">`
         +`<div class="si-nav">`
           +(bcStep>0?`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Back</button>`:`<span class="si-prev-sp"></span>`)
           +`<button class="btn gold si-next" id="bcNext">${bcStep===nQ-1?'Begin writing':'Next prompt'} ›</button>`
@@ -8640,8 +8650,9 @@ function renderBecomingStage(){
     // Seal a real journal entry for this stage (first time through), so it shows in the archive.
     if(!wasDone){ try{await api('journal','POST',{text:tx,prompt:s.title,kind:'becoming',place:s.title});}catch(e){} }
     try{Haptics.medium();}catch(e){}
-    toast(wasDone?'Stage updated ✦':'Stage sealed ✦');
-    back();
+    const words=tx.split(/\s+/).filter(Boolean).length;
+    const idx=BECOMING_STAGES.findIndex(x=>x.key===s.key);
+    showPathSealed({eyebrow:'A stage of becoming',title:wasDone?'Kept':'Sealed',poem:wasDone?'You returned, and said it truer.':'One more stage of who you’re becoming is named.',lines:[{n:words,l:'words'},{n:(idx>=0?idx+1:'★'),l:'of '+BECOMING_STAGES.length},{n:'✦',l:'sealed'}],cta:'Done',onDone:back});
   };
 }
 async function renderJournal(){
@@ -9496,6 +9507,31 @@ function showJournalSealed(res,words,shared){
   // Seal celebration cue: achievement arpeggio if a badge unlocked, else a soft
   // chime — with a success haptic to mark the moment the letter is kept.
   try{ if(res&&res.new_achievements&&res.new_achievements.length){Sound.unlock();}else{Sound.chime();} try{Haptics.success();}catch(_){}}catch(e){}
+  document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add('show'));
+}
+
+// A lighter sealed-celebration for the guided paths (Season / Becoming / any
+// multi-step stage). Reuses the same gold seal-finale aesthetic as the daily
+// letter, but takes a plain title + lines instead of a server reflection.
+// opts: {eyebrow,title,poem,lines:[{n,l}],cta,onDone}
+function showPathSealed(opts){
+  opts=opts||{};
+  const spk=[...Array(10)].map(()=>`<span class="fspark" style="left:${Math.round(Math.random()*100)}%;animation-delay:${(Math.random()*3).toFixed(2)}s;animation-duration:${(3+Math.random()*2.5).toFixed(2)}s"></span>`).join('');
+  const lines=(opts.lines||[]).slice(0,3);
+  const stats=lines.length?`<div class="finale-stats">`+lines.map(t=>`<div class="fstat"><div class="fsn">${t.n}</div><div class="fsl">${esc(t.l||'')}</div></div>`).join('')+`</div>`:'';
+  const ov=el(`<div class="jny-finale seal-finale"><div class="fspk">${spk}</div>
+    <div class="finale-card">
+      <div class="seal-stamp">${ic('seal','grad-gold')}</div>
+      <div class="finale-sub">${esc(opts.eyebrow||'Your work is kept')}</div>
+      <h1 class="finale-h" style="font-size:42px">${esc(opts.title||'Sealed')}</h1>
+      <p class="finale-poem">${esc(opts.poem||'What you named, you carry with intention now.')}</p>
+      ${stats}
+      <button class="btn gold" id="pdone">${esc(opts.cta||'Done')}</button>
+    </div></div>`);
+  const close=()=>{ov.remove();try{if(typeof opts.onDone==='function')opts.onDone();}catch(e){}};
+  ov.querySelector('#pdone').onclick=close;
+  ov.addEventListener('click',e=>{if(e.target===ov)close();});
+  try{Sound.chime();}catch(e){} try{Haptics.success();}catch(e){}
   document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add('show'));
 }
 
