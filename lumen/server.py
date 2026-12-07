@@ -4476,6 +4476,50 @@ canvas.stars{filter:grayscale(1)!important}
 .ach-foil{background:linear-gradient(115deg,transparent 22%,#5a5a5f 40%,#eee 50%,#9a9a9f 60%,#eee 70%,transparent 82%)!important}
 /* ===== subtle film-grain texture over the whole app (experiment) ===== */
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opacity:.05;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* ===== Skill Tree — swipeable per-pillar paths with vine-connected chapters ===== */
+/* Scoped to .sktree so it can override the global box-shadow:none / grayscale kill.
+   Every tone here is neutral bone/white, so it still reads as pure monochrome brand. */
+.sktree{position:relative}
+.sktree-head{padding:2px 2px 10px}
+.sktree-eye{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-weight:500!important;font-size:10.5px!important;color:var(--muted)!important}
+.sktree-name{font-family:var(--display)!important;font-weight:360!important;font-size:25px!important;color:#f2efe8!important;line-height:1.1;margin:5px 0 3px}
+.sktree-arc{color:var(--muted)!important;font-size:12.5px;line-height:1.5;max-width:30ch}
+.sktree-track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.sktree-track::-webkit-scrollbar{display:none}
+.sktree-slide{flex:0 0 100%;scroll-snap-align:center;padding:6px 2px 10px;min-width:0}
+.sk-canvas{position:relative;width:100%;margin-top:6px}
+.sk-vines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;filter:none!important}
+.sk-vine{fill:none;stroke:rgba(236,233,226,.16)!important;stroke-width:2.2;stroke-linecap:round;filter:none!important}
+.sk-vine.lit{stroke:rgba(255,255,255,.72)!important;filter:drop-shadow(0 0 6px rgba(255,255,255,.55)) drop-shadow(0 0 14px rgba(255,255,255,.3))!important}
+.sk-vine-core{fill:none;stroke:rgba(236,233,226,.42)!important;stroke-width:.9;stroke-linecap:round;filter:none!important}
+.sk-vine-core.lit{stroke:rgba(255,255,255,.95)!important}
+.sk-node{position:absolute;transform:translate(-50%,-50%);width:52px;display:flex;flex-direction:column;align-items:center;background:transparent;border:0;padding:0;cursor:pointer;color:inherit}
+.sk-node .sk-orb{position:relative;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#0c0c0f!important;border:1px solid var(--line)!important;box-shadow:none!important;transition:transform .18s ease}
+.sk-node .sk-orb .i{width:22px;height:22px;color:#8f8c84!important;filter:none!important}
+.sk-node.done .sk-orb{border-color:rgba(236,233,226,.55)!important;background:#131316!important;box-shadow:0 0 0 1px rgba(236,233,226,.28),0 0 22px -2px rgba(255,255,255,.4),0 0 40px -6px rgba(255,255,255,.22)!important}
+.sk-node.done .sk-orb .i{color:#f4f1ea!important}
+.sk-node.next .sk-orb{border-color:#ece9e2!important;background:#ece9e2!important;box-shadow:0 0 0 4px rgba(236,233,226,.14),0 0 24px -4px rgba(255,255,255,.5)!important}
+.sk-node.next .sk-orb .i{color:#0a0a0d!important}
+.sk-node.locked{cursor:default}
+.sk-node.locked .sk-orb{opacity:.6}
+.sk-node.locked .sk-orb .i{color:#56544e!important}
+.sk-node:not(.locked):active .sk-orb{transform:scale(.93)}
+.sk-node .sk-lbl{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);width:98px;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.08em!important;font-size:8px!important;color:var(--muted)!important;text-align:center;line-height:1.35;pointer-events:none;background:radial-gradient(ellipse at center,#08080a 55%,rgba(8,8,10,0) 100%);padding:2px 0}
+.sk-node.sk-left .sk-lbl{left:auto;right:calc(100% + 7px);top:50%;transform:translateY(-50%);width:68px;text-align:right}
+.sk-node.sk-right .sk-lbl{left:calc(100% + 7px);right:auto;top:50%;transform:translateY(-50%);width:68px;text-align:left}
+.sk-node.done .sk-lbl,.sk-node.next .sk-lbl{color:#ddd9ce!important}
+.sk-node .sk-ring{position:absolute;inset:-7px;border-radius:50%;pointer-events:none}
+.sk-node.next .sk-ring{border:1px solid rgba(236,233,226,.35);animation:skpulse 2.6s ease-in-out infinite}
+@keyframes skpulse{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+.sk-cap{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.sk-cap .sk-orb{width:60px;height:60px}
+.sk-progress{display:flex;align-items:center;gap:9px;padding:4px 2px 2px;margin-top:10px}
+.sk-progress .pp-bar{flex:1}
+.sk-pcount{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-size:10px!important;color:var(--muted)!important;white-space:nowrap}
+.sk-dots{display:flex;justify-content:center;gap:7px;padding:14px 0 4px}
+.sk-dot{width:6px;height:6px;border-radius:50%;background:rgba(236,233,226,.22);transition:all .2s ease;cursor:pointer}
+.sk-dot.on{background:#ece9e2;width:18px;border-radius:3px}
+.sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding-bottom:4px}
 </style>
 <!-- Sentry error monitoring (project loader auto-injects the DSN; buffers errors
      from first paint so onboarding/auth are covered). Release = deploy version. -->
@@ -7504,7 +7548,7 @@ async function renderDeepCompose(){
   $('#jcompose').innerHTML=`<div class="card center muted"><span class="spinner"></span> Opening your ${esc(journalPillar)} sitting…</div>`;
   const chq=journalChapter?('&chapter='+journalChapter):'';
   let ex;try{ex=await api('journal/deep?pillar='+encodeURIComponent(journalPillar)+chq);}catch(e){ex=null;}
-  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;jScreen='plessons';renderJournal();};return;}
+  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;jScreen='trees';renderJournal();};return;}
   const steps=(ex.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('');
   const top=`<div class="deep-head" style="--pc:${pcolor(journalPillar)}">`
     +`<button class="deep-back" id="pback" title="Back to chapters">${ic('compass')}</button>`
@@ -7516,7 +7560,7 @@ async function renderDeepCompose(){
   const prompt=ex.invitation||ex.title||journalPillar;
   $('#jcompose').innerHTML=composerHTML({prompt,shuffle:false,topHTML:top,placeholder:'Take it one step at a time…'});
   wireComposerCommon(()=>composeSpeech(ex));
-  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;jScreen='plessons';renderJournal();};
+  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;jScreen='trees';renderJournal();};
   $('#jsave').onclick=sealHandler(()=>({kind:'deep',pillar:journalPillar,prompt,chapter:ex.chapter||journalChapter||null}));
 }
 
@@ -7995,6 +8039,7 @@ async function renderJournal(){
   if(jScreen==='seasonstage')return renderSeasonStage();
   if(jScreen==='compose')return renderJournalCompose();
   if(jScreen==='plessons')return renderPillarLessons();
+  if(jScreen==='trees')return renderPillarTrees();
   if(jScreen==='pillars')return renderLifeOS();
   if(jScreen==='plan')return renderFivePlan();
   return renderJournalHome();
@@ -8069,7 +8114,7 @@ async function renderJournalHome(){
     renderJournal();};
   document.querySelectorAll('.jmodecard').forEach(b=>b.onclick=()=>openMode(b.dataset.m));
   {const h=$('#jnlHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/journal-hero.jpg?v=123')";};im.src="/art/journal-hero.jpg?v=123";}}
-  document.querySelectorAll('.pcolumn,.pgrid-card').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;jScreen='plessons';renderJournal();});
+  document.querySelectorAll('.pcolumn,.pgrid-card').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;_skStart=b.dataset.p;jScreen='trees';renderJournal();});
   _mountCols();
 }
 
@@ -8103,6 +8148,126 @@ async function renderPillarLessons(){
     +`<p class="muted center" style="font-size:12px;margin:16px 0 4px">Each chapter is a short guided sitting. Tap to open it.</p>`;
   $('#plback2').onclick=back;
   document.querySelectorAll('.lj-row').forEach(b=>b.onclick=()=>{journalChapter=+b.dataset.n;journalMode='deep';jScreen='compose';renderJournal();});
+}
+
+// ── Skill Tree ───────────────────────────────────────────────────────────────
+// Each pillar is a PATH: its guided chapters laid out as a tree that climbs
+// upward, dark vines snaking between and connecting them. Most chapters sit on a
+// central spine; a few fork onto a side-branch (parallel sub-paths), and the
+// capstone rejoins the centre. Completed chapters carry a soft back-glow, and the
+// vine segment between two completed chapters lights white — your finished route
+// glows as a trail through the tree. Swipe left/right to move between pillar trees.
+let _skStart=null;        // pillar to open the carousel on
+let _skScrollH=null;
+function _skClearScroll(){if(_skScrollH){const t=document.querySelector('.sktree-track');if(t)t.removeEventListener('scroll',_skScrollH);_skScrollH=null;}}
+// Deterministic per-pillar branch layout. Returns, for each chapter index, a
+// column in {-1 left, 0 centre, +1 right} and the index of its vine-parent. The
+// capstone (last) always returns to centre so the path resolves.
+function _skLayout(name,count){
+  let seed=0;for(let i=0;i<name.length;i++)seed=(seed*31+name.charCodeAt(i))>>>0;
+  const cols=[],parent=[];let branch=0; // 0 = on spine; else current side column
+  for(let i=0;i<count;i++){
+    const last=i===count-1, first=i===0;
+    if(first){cols[i]=0;parent[i]=-1;continue;}
+    if(last){cols[i]=0;parent[i]=i-1;continue;}
+    if(branch!==0){
+      // one step along a side-branch, then rejoin the spine next node
+      cols[i]=branch;parent[i]=i-1;
+      branch=0; // rejoin after a single offset node (keeps trees legible)
+      continue;
+    }
+    // decide whether to fork here (pseudo-random but stable per pillar)
+    const r=((seed>>(i%16))^(seed*(i+7)))&7;
+    if(r>=5 && i<count-2){ branch=(r&1)?1:-1; cols[i]=branch; parent[i]=i-1; }
+    else { cols[i]=0; parent[i]=i-1; }
+  }
+  return {cols,parent};
+}
+function _skSlide(d){
+  const name=d.pillar, chs=d.chapters||[], n=chs.length;
+  const lay=_skLayout(name,n);
+  const VSP=116, PAD=70, NODE=52;
+  const H=PAD*2+(n-1)*VSP;
+  const colX={'-1':30,'0':50,'1':70}; // percent
+  // node y grows downward in DOM but the tree reads bottom→top (start at bottom).
+  const y=i=>PAD+(n-1-i)*VSP;  // chapter 1 near the bottom, capstone at top
+  // vines first (behind nodes)
+  let paths='';
+  for(let i=0;i<n;i++){
+    const pi=lay.parent[i]; if(pi<0)continue;
+    const x1=colX[lay.cols[pi]], y1=y(pi), x2=colX[lay.cols[i]], y2=y(i);
+    const lit = (chs[i].done && chs[pi].done);
+    // control points sway sideways for an organic snaking vine
+    const mx=(x1+x2)/2, sway=(lay.cols[i]-lay.cols[pi])*6 + ((i%2)?4:-4);
+    const c1x=x1+sway, c1y=(y1+y2*2)/3, c2x=x2-sway, c2y=(y1*2+y2)/3;
+    const dpath=`M ${x1} ${y1} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${x2} ${y2}`;
+    paths+=`<path class="sk-vine${lit?' lit':''}" d="${dpath}" vector-effect="non-scaling-stroke"/>`
+          +`<path class="sk-vine-core${lit?' lit':''}" d="${dpath}" vector-effect="non-scaling-stroke"/>`;
+  }
+  // nodes
+  let nodes='';
+  chs.forEach((ch,i)=>{
+    const st=ch.done?'done':ch.next?'next':'locked';
+    const cap=(i===n-1);
+    const glyph=ch.done?'check':ch.next?'leaf':cap?'seal':'lock';
+    const topc=(i%2)?'leaf':'spark';
+    const icn=ch.done?'check':ch.next?(topc):cap?'seal':'lock';
+    const side=lay.cols[i]<0?' sk-left':lay.cols[i]>0?' sk-right':'';
+    nodes+=`<button class="sk-node ${st}${cap?' cap':''}${side}"${st==='locked'?'':` data-n="${ch.n}"`}`
+      +` style="left:${colX[lay.cols[i]]}%;top:${y(i)}px" title="${esc(ch.title)}">`
+      +`<span class="sk-orb">${st==='next'?'<span class="sk-ring"></span>':''}${ic(icn)}</span>`
+      +`<span class="sk-lbl">${esc(ch.title)}</span></button>`;
+  });
+  const done=Math.min(d.sittings||chs.filter(c=>c.done).length,n), pct=n?Math.round(100*done/n):0;
+  return `<div class="sktree-slide" data-p="${esc(name)}">`
+    +`<div class="sktree-head"><div class="sktree-eye">${ic(picon(name))} Path · ${esc(name)}</div>`
+      +`<div class="sktree-name">${esc(name)}</div>`
+      +(d.arc?`<div class="sktree-arc">${esc(d.arc)}</div>`:'')+`</div>`
+    +`<div class="sk-canvas" style="height:${H}px">`
+      +`<svg class="sk-vines" viewBox="0 0 100 ${H}" preserveAspectRatio="none">${paths}</svg>`
+      +nodes+`</div>`
+    +`<div class="sk-progress"><span class="pp-bar"><i style="width:${pct}%"></i></span>`
+      +`<span class="sk-pcount">${done} / ${n}${d.rounds>0?' · ×'+d.rounds:''}</span></div>`
+    +`</div>`;
+}
+async function renderPillarTrees(){
+  const list=(typeof PILLARS_JS!=='undefined'&&PILLARS_JS.length)?PILLARS_JS:
+    ['Family','Relationships','Career','Finances','Health','Hobbies','Inner Growth','Purpose'];
+  const back=()=>{journalPillar=null;journalChapter=null;jScreen='home';renderJournal();};
+  $('#app').innerHTML=`<div class="brand"><button class="back-btn" id="skback" title="Back to journal">‹</button><span class="mark">${lumenMark('mark')}</span><b>Skill tree</b></div>`
+    +`<div class="card center muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</div>`;
+  $('#skback').onclick=back;
+  let trees=[];
+  try{
+    trees=await Promise.all(list.map(nm=>api('pillar?name='+encodeURIComponent(nm)).catch(()=>null)));
+    trees=trees.filter(t=>t&&t.chapters&&t.chapters.length);
+  }catch(e){trees=[];}
+  if(!trees.length){$('#app').innerHTML=`<div class="brand"><button class="back-btn" id="skb">‹</button><span class="mark">${lumenMark('mark')}</span><b>Skill tree</b></div><div class="card center muted">Couldn’t grow your tree right now.</div>`;$('#skb').onclick=back;return;}
+  let idx=Math.max(0,trees.findIndex(t=>t.pillar===_skStart));if(idx<0)idx=0;
+  const dots=trees.map((t,i)=>`<span class="sk-dot${i===idx?' on':''}" data-i="${i}" title="${esc(t.pillar)}"></span>`).join('');
+  $('#app').innerHTML=`<div class="brand"><button class="back-btn" id="skback2" title="Back to journal">‹</button><span class="mark">${lumenMark('mark')}</span><b>Skill tree</b></div>`
+    +`<div class="sktree"><div class="sk-swipehint">Swipe to walk between paths</div>`
+    +`<div class="sktree-track">${trees.map(_skSlide).join('')}</div>`
+    +`<div class="sk-dots">${dots}</div></div>`;
+  $('#skback2').onclick=back;
+  const track=$('.sktree-track');
+  // open to the requested pillar without animation
+  requestAnimationFrame(()=>{if(track)track.scrollLeft=idx*track.clientWidth;});
+  // sync dots to scroll position
+  _skClearScroll();
+  let raf=null;
+  _skScrollH=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=null;
+    const w=track.clientWidth||1;const cur=Math.round(track.scrollLeft/w);
+    document.querySelectorAll('.sk-dot').forEach((dEl,i)=>dEl.classList.toggle('on',i===cur));
+    _skStart=(trees[cur]||{}).pillar||_skStart;});};
+  if(track)track.addEventListener('scroll',_skScrollH,{passive:true});
+  document.querySelectorAll('.sk-dot').forEach(dEl=>dEl.onclick=()=>{
+    const i=+dEl.dataset.i;if(track)track.scrollTo({left:i*track.clientWidth,behavior:'smooth'});});
+  // open a chapter — funnels through the existing deep-journal gate/compose
+  document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
+    const w=track?track.clientWidth:1;const cur=track?Math.round(track.scrollLeft/w):idx;
+    journalPillar=(trees[cur]||trees[idx]).pillar;journalChapter=+b.dataset.n;
+    journalMode='deep';jScreen='compose';renderJournal();});
 }
 
 // ── Your 5-Year Plan ─────────────────────────────────────────────────────────
@@ -8140,7 +8305,7 @@ async function renderFivePlan(){
     +`<div class="fp-list">`+(_planData.slices||[]).map(card).join('')+`</div>`
     +`<p class="muted center" style="font-size:12px;margin:14px 0 6px">Seal a pillar’s “five years on” chapter to write its slice. Edit any slice anytime.</p>`;
   $('#fpback2').onclick=back;
-  document.querySelectorAll('.fp-walk').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;jScreen='plessons';renderJournal();});
+  document.querySelectorAll('.fp-walk').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;_skStart=b.dataset.p;jScreen='trees';renderJournal();});
   document.querySelectorAll('.fp-edit').forEach(b=>b.onclick=()=>openPlanEdit(b.dataset.p));
 }
 function openPlanEdit(pillar){
