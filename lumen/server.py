@@ -9466,6 +9466,36 @@ async function renderPillarTrees(){
   const head=(title)=>`<div class="brand"><button class="back-btn" id="skback" title="Back to journal">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(title)}</b></div>`;
   try{document.documentElement.classList.add('sktree-lock');document.body.classList.add('sktree-lock');}catch(e){}
 
+  // ── Swipe between the three path trees (Season ↔ Deep ↔ Becoming) ──────────
+  // Daily has no tree, so it is excluded from the cycle. Attaches to a scroll
+  // container; only a clearly-horizontal gesture switches paths, so vertical
+  // scrolling of the tree keeps working.
+  const SK_PATHS=['season','deep','becoming'];
+  const gotoPath=(dir)=>{
+    const cur=SK_PATHS.indexOf(_skPathMode);if(cur<0)return;
+    let ni=cur+dir;if(ni<0)ni=SK_PATHS.length-1;if(ni>=SK_PATHS.length)ni=0;
+    const next=SK_PATHS[ni];if(next===_skPathMode)return;
+    _skPathMode=next;journalMode=next;
+    // swiping into Deep should land on the tree, not force the ring picker open
+    if(next==='deep'){_skSkipPicker=true;}
+    try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}
+    renderPillarTrees();
+  };
+  const bindPathSwipe=(node)=>{
+    if(!node)return;
+    let tdown=false,tx=0,ty=0,tsw=false;
+    node.addEventListener('touchstart',(e)=>{if(e.touches.length!==1){tdown=false;return;}tdown=true;tsw=false;tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+    node.addEventListener('touchmove',(e)=>{if(!tdown||tsw)return;const dx=e.touches[0].clientX-tx,dy=e.touches[0].clientY-ty;
+      if(Math.abs(dx)>46&&Math.abs(dx)>Math.abs(dy)*1.6){tsw=true;gotoPath(dx<0?1:-1);}},{passive:true});
+    node.addEventListener('touchend',()=>{tdown=false;},{passive:true});
+    let pdn=false,px=0,py=0,psw=false;
+    node.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch')return;pdn=true;psw=false;px=e.clientX;py=e.clientY;});
+    node.addEventListener('pointermove',(e)=>{if(!pdn||psw||e.pointerType==='touch')return;const dx=e.clientX-px,dy=e.clientY-py;
+      if(Math.abs(dx)>54&&Math.abs(dx)>Math.abs(dy)*1.6){psw=true;gotoPath(dx<0?1:-1);}});
+    const pend=()=>{pdn=false;};
+    node.addEventListener('pointerup',pend);node.addEventListener('pointercancel',pend);node.addEventListener('pointerleave',pend);
+  };
+
   // ── Season & Becoming: a single client-side tree, no pillar menu ──────────
   if(_skPathMode==='season'||_skPathMode==='becoming'){
     if(_skPathMode==='season'){
@@ -9477,10 +9507,11 @@ async function renderPillarTrees(){
     const d=(_skPathMode==='season')?_skSeasonTree():_skBecomingTree();
     $('#app').innerHTML=head(d._label+' · path')
       +`<div class="sktree sktree-single">`
-        +`<div class="sk-scroll">${_skSlide(d, true)}</div>`
+        +`<div class="sk-scroll" id="skScroll">${_skSlide(d, true)}</div>`
         +`<div class="sk-footprog">${_skProgressHTML(d)}</div>`
       +`</div>`;
     $('#skback').onclick=back;
+    bindPathSwipe($('#skScroll'));
     const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
     document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
       const ch=chByN[+b.dataset.n];if(!ch)return;
@@ -9522,6 +9553,7 @@ async function renderPillarTrees(){
     +`</div>`;
   $('#skback').onclick=back;
   const wrap=$('#skTreeWrap');
+  bindPathSwipe(wrap);
   const bindNodes=()=>{
     document.querySelectorAll('#skTreeWrap .sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
       try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
@@ -12536,7 +12568,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v134';
+const CACHE = 'lumen-v135';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
