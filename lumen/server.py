@@ -8558,7 +8558,7 @@ function renderSeasonStage(){
   let s=seasonStageKey==='weekly'?{key:'weekly',kind:'weekly',title:'Weekly review & plan'}:seasonStages().find(x=>x.key===seasonStageKey);
   if(!s){jScreen='seasonmap';return renderJournal();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}if(seasonReturn==='tree'){seasonReturn='map';_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
   const st=(seasonDoc.stages&&seasonDoc.stages[s.key])||{};
   const viz=seasonVizURL();
   const head=`<div class="ss-top"><button class="ss-x" id="ssX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div></div>`;
@@ -8720,7 +8720,7 @@ function renderBecomingStage(){
   const nQ=qs.length;
   const total=nQ+1;                 // prompt pages + the write page
   if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;if(becomingReturn==='tree'){becomingReturn='map';_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}${i<bcStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="bsX">${ic('close')}</button></div>`;
 
@@ -9466,8 +9466,8 @@ async function renderPillarTrees(){
     document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
       const ch=chByN[+b.dataset.n];if(!ch)return;
       try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
-      if(_skPathMode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';jScreen='seasonstage';renderJournal();}
-      else{journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';jScreen='becomingstage';renderJournal();}
+      if(_skPathMode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='tree';jScreen='seasonstage';renderJournal();}
+      else{journalMode='becoming';becomingStageKey=ch.key;becomingReturn='tree';jScreen='becomingstage';renderJournal();}
     });
     return;
   }
@@ -9655,11 +9655,11 @@ async function renderJournalCompose(){
   }
   listening=false;rec=null;
   const lbl={deep:'Deep',daily:'Daily',season:'Season'}[journalMode]||'Journal';
-  const backTo=(journalMode==='deep')?'pillars':'home';
+  const toTree=(journalMode==='deep');
   $('#app').innerHTML=`<button class="jx-close" id="jxclose" aria-label="Close">${ic('close')}</button>`
     +`<div id="jcompose"></div>`;
   jComposePhase='prompt';
-  $('#jxclose').onclick=()=>{ if(jComposePhase==='write'){exitToPrompt();return;} try{Sound.bedStop();}catch(e){} try{stopNarration();}catch(e){} jStopTimer();jScreen=backTo;journalPillar=null;renderJournal(); };
+  $('#jxclose').onclick=()=>{ if(jComposePhase==='write'){exitToPrompt();return;} try{Sound.bedStop();}catch(e){} try{stopNarration();}catch(e){} jStopTimer(); if(toTree){ _skPathMode='deep'; _skStart=journalPillar; journalChapter=null; jScreen='trees'; renderJournal(); return; } jScreen='home';journalPillar=null;renderJournal(); };
   if(journalMode==='deep')renderDeepCompose();
   else if(journalMode==='season')renderSeasonCompose();
   else renderDailyCompose();
