@@ -3608,6 +3608,13 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 /* Becoming composer: gold-themed paged prompts + the write page */
 .si-screen-gold{background:radial-gradient(130% 90% at 50% 0%,#17140d 0%,#0c0a06 60%,#070603 100%)}
 .si-screen-gold .si-step-ic{color:var(--gold)}
+.sa-step{display:flex;flex-direction:column;gap:0;justify-content:flex-start;padding-top:6vh}
+.sa-ic{color:var(--gold);margin-bottom:14px}
+.sa-ic .si-step-ic{width:30px;height:30px}
+.sa-sub{font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);margin-bottom:10px}
+.sa-area{font-size:clamp(23px,6vw,31px);line-height:1.16;color:#f3efe6;margin:0 0 10px}
+.sa-hint{color:rgba(255,255,255,.6);font-size:14px;line-height:1.5;margin-bottom:18px;max-width:30ch}
+.sa-ta{width:100%;min-height:150px;flex:0 0 auto;background:rgba(248,248,248,.92)!important;color:#1b1a16!important;border-radius:14px;font-size:16px;line-height:1.5;padding:14px}
 .bc-q{font-size:clamp(24px,6.6vw,34px);line-height:1.14}
 .bc-q-hint{color:rgba(255,255,255,.62);font-size:14.5px;margin-top:4px}
 .bc-write{overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -7432,6 +7439,9 @@ let jWeek=null;              // weekly category coverage {counts:{deep,daily,sea
 let jScreen='home';          // journal sub-screen: 'home' | 'compose' | 'pillars'
 let siStep=0;                // Season intro stepper: current step (0..N)
 let bcStep=0;                // Becoming stage composer: paged prompt step (0..qs.length = write page)
+let saStep=0;                // Season perarea stage: current focus-area page (0..areas.length-1)
+let _saStageKey=null;        // guard: reset saStep when the perarea stage key changes
+let _saPer={};               // in-flight per-area answers while paging
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
 function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;jScreen='compose';go('journal');}
 
@@ -8407,11 +8417,23 @@ function renderSeasonStage(){
     $('#ssSave').onclick=async()=>{const arr=[0,1,2,3,4].map(i=>(($('#ssa'+i)||{}).value||'').trim()).filter(Boolean).map((t,i)=>({t,rank:i+1}));if(arr.length<3){toast('Name at least three areas.');return;}seasonDoc.areas=arr;seasonDoc.stages[s.key]={done:true};await seasonSave();try{Haptics.medium();}catch(e){}back();};
   } else if(s.kind==='perarea'){
     const areas=_seasonAreas();if(!areas.length){toast('Do “Your five focus areas” first.');back();return;}
-    const per=(st.per)||{};
-    const flds=areas.map((a,i)=>`<div class="ss-field"><div class="ss-flabel">${i+1}. ${esc(a)}</div><textarea class="ss-ta" id="ssp${i}" style="min-height:92px" placeholder="…">${esc(per[a]||'')}</textarea></div>`).join('');
-    body=pbox(typeof s.q==='function'?'For each of your five areas:':esc(s.q),true)+`<div>${flds}</div>`;
-    $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save</button></div>`;
-    $('#ssSave').onclick=async()=>{const per={};let n=0;areas.forEach((a,i)=>{const v=(($('#ssp'+i)||{}).value||'').trim();if(v){per[a]=v;n++;}});seasonDoc.stages[s.key]={done:n>0,per};await seasonSave();try{Haptics.medium();}catch(e){}back();};
+    // Paginated: one full-screen question per focus area, with Back/Next + progress dots.
+    if(_saStageKey!==s.key){_saStageKey=s.key;saStep=0;_saPer=Object.assign({},(st.per)||{});}
+    const nA=areas.length;
+    if(saStep>nA-1)saStep=nA-1;if(saStep<0)saStep=0;
+    const area=areas[saStep];
+    const promptIntro=(typeof s.q==='function')?'What you’re working toward':esc(s.q);
+    const dots=areas.map((a,i)=>`<span class="si-dot${i===saStep?' on':''}"></span>`).join('');
+    const isLast=saStep===nA-1;
+    const saveInFlight=()=>{const v=(($('#ssptx')||{}).value||'').trim();if(v){_saPer[area]=v;}else{delete _saPer[area];}};
+    const commit=async()=>{let n=0;const per={};areas.forEach(a=>{const v=(_saPer[a]||'').trim();if(v){per[a]=v;n++;}});seasonDoc.stages[s.key]={done:n>0,per};await seasonSave();};
+    $('#app').innerHTML=`<div class="si-screen si-screen-gold"><div class="si-top"><button class="ss-x" id="ssX">${ic('close')}</button><div class="ss-eyebrow">${esc(s.title)} · ${saStep+1} of ${nA}</div></div>`
+      +`<div class="si-step sa-step"><div class="sa-ic">${ic('spark','si-step-ic')}</div><div class="sa-sub">${promptIntro}</div><h2 class="si-step-t sa-area">${saStep+1}. ${esc(area)}</h2><div class="sa-hint">What does progress here look like this season? What would “working toward it” actually involve?</div><textarea class="ss-ta sa-ta" id="ssptx" placeholder="Take your time…">${esc(_saPer[area]||'')}</textarea></div>`
+      +`<div class="si-foot"><div class="si-dots">${dots}</div><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
+    const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;renderSeasonStage();};
+    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};back();}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
+    const x=$('#ssX');if(x)x.onclick=()=>{_saStageKey=null;saStep=0;_saPer={};back();};
+    return;
   } else if(s.kind==='quote'){
     body=pbox('Two lines to carry through the season.')+`<div class="ss-field"><div class="ss-flabel">A quote</div><textarea class="ss-ta" id="ssq" style="min-height:90px" placeholder="A line that steadies you…">${esc(st.quote||'')}</textarea></div><div class="ss-field"><div class="ss-flabel">An affirmation</div><textarea class="ss-ta" id="ssaf" style="min-height:90px" placeholder="Something true you’ll tell yourself…">${esc(st.affirmation||'')}</textarea></div>`;
     $('#app').innerHTML=`<div class="ss-wrap">${head}${body}<button class="ss-save" id="ssSave">${ic('seal','seal-ic')} Save</button></div>`;
