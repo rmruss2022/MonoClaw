@@ -4964,8 +4964,9 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-ringnode.on .sk-ringlbl{color:#f2efe8!important}
 /* ── path drag carousel (slide between Season / Deep / Becoming) ── */
 .sktree{will-change:transform}
-.sk-pathghost{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(130% 90% at 50% 38%,#131319 0%,#0a0a0e 64%,#060608 100%);will-change:transform}
-.sk-ghostinner{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 28px;transform:translateY(-6%)}
+.sk-pathghost{position:absolute;inset:0;z-index:4;display:flex;align-items:flex-start;justify-content:center;pointer-events:none;background:radial-gradient(130% 92% at 50% 30%,#121218 0%,#0a0a0e 62%,#060608 100%);will-change:transform,opacity;opacity:1;transition:opacity .28s ease}
+.sk-pathghost.gfade{opacity:0}
+.sk-ghostinner{text-align:center;display:flex;flex-direction:column;align-items:center;gap:9px;padding:0 28px;margin-top:11vh}
 .sk-ghosteye{display:flex;align-items:center;gap:7px;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.2em;font-size:10px;color:var(--muted)}
 .sk-ghosteye .i{width:13px;height:13px}
 .sk-ghostnm{font-family:var(--display)!important;font-weight:360;font-size:34px;color:#f4f1ea;line-height:1}
@@ -5190,7 +5191,7 @@ const catColor=(code)=>ACH_CAT_COLOR[code]||'#e9e9e9';
 /* starfield */
 (function(){const c=$('.stars'),x=c.getContext('2d');function rs(){c.width=innerWidth;c.height=innerHeight;}rs();addEventListener('resize',rs);
   const st=[...Array(90)].map(()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.3+.2,a:Math.random()}));
-  (function loop(){x.clearRect(0,0,c.width,c.height);for(const s of st){s.a+=0.02;const o=.3+.3*Math.sin(s.a);x.fillStyle=`rgba(215,215,215,${o})`;x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}requestAnimationFrame(loop);})();
+  (function loop(){x.clearRect(0,0,c.width,c.height);for(const s of st){s.a+=0.02;const o=.36+.24*Math.sin(s.a);x.fillStyle=`rgba(215,215,215,${o})`;x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}requestAnimationFrame(loop);})();
 })();
 
 /* ---- Web Audio soundscapes (no asset files) ---- */
@@ -9535,11 +9536,23 @@ async function renderPillarTrees(){
       const dx=x-sx;const pass=Math.abs(dx)>width*0.26&&dir!==0;
       panel.style.transition='transform .34s cubic-bezier(.22,.61,.36,1)';
       if(ghost)ghost.style.transition='transform .34s cubic-bezier(.22,.61,.36,1)';
-      if(pass){committed=true;
+      if(pass){committed=true;const cd=dir;const g=ghost;ghost=null;
         panel.style.transform=`translateX(${dir>0?-width:width}px)`;
-        if(ghost)ghost.style.transform='translateX(0px)';
+        if(g)g.style.transform='translateX(0px)';
         try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}
-        setTimeout(()=>{gotoPath(dir);},300);
+        // When the ghost has fully arrived, promote it to <body> as a fixed
+        // overlay (so renderPillarTrees()'s #app.innerHTML swap can't wipe it),
+        // re-render the real path underneath, then crossfade the ghost out — no
+        // hard jump from the placeholder splash to the real tree.
+        setTimeout(()=>{
+          if(g){try{const r=host.getBoundingClientRect&&host.getBoundingClientRect();
+            g.style.position='fixed';g.style.transform='none';
+            if(r){g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.width=r.width+'px';g.style.height=r.height+'px';g.style.inset='auto';}
+            document.body.appendChild(g);}catch(_){}}
+          gotoPath(cd);
+          if(g){requestAnimationFrame(()=>{g.classList.add('gfade');});
+            setTimeout(()=>{try{g.remove();}catch(_){}} ,340);}
+        },300);
       }else{setX(0);setTimeout(cleanup,340);}};
     const cleanup=()=>{if(committed)return;panel.style.transition='';panel.style.transform='';if(ghost){ghost.remove();ghost=null;}};
     // touch
@@ -12652,7 +12665,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v140';
+const CACHE = 'lumen-v141';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
