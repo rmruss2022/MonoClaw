@@ -271,13 +271,15 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { Sky } from "three/addons/objects/Sky.js";
 
 const canvas = document.getElementById("c");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.82;
+renderer.toneMappingExposure = 0.62;
 
 const scene = new THREE.Scene();
 // The dome is capped at radius 480 by the far plane, so a low camera can see
@@ -286,11 +288,16 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03050b);
 scene.fog = new THREE.FogExp2(0x08161c, 0.0062);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 4000);
+const _sunVec = new THREE.Vector3();   // reused by applySky(); declared early to avoid TDZ
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.8, 0.24);
 composer.addPass(bloom);
+// Final pass: apply the renderer's tone mapping + sRGB. Without this the
+// EffectComposer writes raw linear colour, so the bright atmospheric Sky
+// clamps to white instead of being tone-mapped down to blue.
+composer.addPass(new OutputPass());
 
 const amb = new THREE.AmbientLight(0x244a4a, 1.6);
 scene.add(amb);
@@ -308,9 +315,6 @@ buildEnvironment();
 applySky();
 window.__applySky = applySky;
 window.__skyPal = skyPalette;
-window.__skyDiag = () => ({ mat: !!skyMat, stars: !!starPts, moon: !!moonGrp, now: SKY && SKY.name,
-  groundEI: groundMat ? groundMat.emissiveIntensity : null,
-  groundEm: groundMat ? '#' + groundMat.emissive.getHexString() : null });
 setInterval(applySky, 120000);   // the sky follows the clock
 // Timers freeze while the tab/app is backgrounded (iOS suspends setInterval),
 // so the sky can get stuck at a stale hour -- showing day after you return at
@@ -555,35 +559,91 @@ function buildEnvironment() {
   const env = new THREE.Group();
   scene.add(env);
 
-  // Sky. A dome rather than a flat clear colour, so the horizon can carry the
-  // sodium-orange glow a real city throws onto the underside of the night.
-  // Radius must stay inside the camera far plane (now 4000) or the dome is
-  // clipped and the sky renders black. A large radius keeps its edge far
-  // beyond anything the camera can see over, so there is no visible dome seam.
-  // fog:false keeps the exponential fog from washing the dome to grey/black.
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(3000, 48, 32),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
-      uniforms: {
-        cTop: { value: new THREE.Color(0x03050b) },
-        cMid: { value: new THREE.Color(0x0a1424) },
-        cHor: { value: new THREE.Color(0x1d3350) },
-        cGlow: { value: new THREE.Color(0x2e3f52) }
-      },
-      vertexShader: "varying vec3 vP; void main(){ vP = position;" +
-        "gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-      fragmentShader:
-        "varying vec3 vP; uniform vec3 cTop, cMid, cHor, cGlow;" +
-        "void main(){ float h = normalize(vP).y;" +
-        "  vec3 c = mix(cHor, cMid, smoothstep(0.0, 0.30, h));" +
-        "  c = mix(c, cTop, smoothstep(0.25, 0.85, h));" +
-        "  c += cGlow * (1.0 - smoothstep(-0.05, 0.14, h)) * 0.75;" +
-        "  gl_FragColor = vec4(c, 1.0); }"
-    })
-  );
-  sky.renderOrder = -1;   // draw the dome first, behind everything (depthTest off)
+  // Sky: an analytic atmospheric-scattering dome. A fragment shader computes a
+  // Rayleigh-style zenith->horizon falloff (blue by day) plus a Mie forward-
+  // scatter glow around the sun, from the sun direction -- a physically-based
+  // model, not hand-picked gradient stops. It is authored straight in sRGB with
+  // toneMapped=false so the computed blue reaches the screen unchanged (the
+  // EffectComposer's ACES pass was clamping the official Sky addon to white).
+  // applySky() drives sunPosition + the turbidity/rayleigh/mie uniforms, so the
+  // same per-time-of-day driver code keeps working.
+  const skyUniforms = {
+    sunPosition:     { value: new THREE.Vector3(0, 0.6, -1).normalize() },
+    rayleigh:        { value: 2.0 },
+    turbidity:       { value: 4.0 },
+    mieCoefficient:  { value: 0.005 },
+    mieDirectionalG: { value: 0.8 },
+    dayAmount:       { value: 1.0 },   // 1 full day -> 0 night (driven by 1-star)
+  };
+  const skyMaterial = new THREE.ShaderMaterial({
+    name: 'AnalyticSky',
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+        gl_Position.z = gl_Position.w; // force to far plane
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      varying vec3 vDir;
+      uniform vec3  sunPosition;
+      uniform float rayleigh;
+      uniform float turbidity;
+      uniform float mieCoefficient;
+      uniform float mieDirectionalG;
+      uniform float dayAmount;
+
+      // sRGB-space reference colours for a clear-day sky.
+      const vec3 ZENITH  = vec3(0.055, 0.267, 0.72);  // deep overhead blue
+      const vec3 HORIZON = vec3(0.52,  0.72,  0.95);  // pale blue haze
+      const vec3 NIGHT_Z = vec3(0.004, 0.012, 0.035);
+      const vec3 NIGHT_H = vec3(0.02,  0.045, 0.085);
+
+      void main() {
+        vec3 dir = normalize(vDir);
+        vec3 sun = normalize(sunPosition);
+        float up = clamp(dir.y, 0.0, 1.0);
+
+        // Rayleigh-style vertical falloff: deep blue at zenith, pale at horizon.
+        // Higher rayleigh => the blue reaches lower toward the horizon.
+        float grad = pow(1.0 - up, 1.0 + rayleigh * 0.45);
+        vec3 dayCol = mix(ZENITH, HORIZON, grad);
+
+        // Haze/turbidity desaturates+brightens the low sky.
+        float haze = clamp((turbidity - 2.0) / 10.0, 0.0, 0.6) * grad;
+        dayCol = mix(dayCol, vec3(0.80, 0.86, 0.95), haze);
+
+        // Mie forward-scatter: warm glow around the sun, strongest near horizon.
+        float cosT = clamp(dot(dir, sun), -1.0, 1.0);
+        float g = mieDirectionalG;
+        float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosT, 1.5);
+        float sunUp = clamp(sun.y, 0.0, 1.0);
+        vec3  sunTint = mix(vec3(1.0, 0.55, 0.25), vec3(1.0, 0.97, 0.9), sunUp);
+        dayCol += sunTint * (mieCoefficient * 180.0) * hg * (0.4 + 0.6 * grad);
+        // soft solar disc
+        dayCol += sunTint * smoothstep(0.9975, 0.9998, cosT) * 1.2;
+
+        // Night sky.
+        vec3 nightCol = mix(NIGHT_Z, NIGHT_H, grad);
+
+        vec3 col = mix(nightCol, dayCol, clamp(dayAmount, 0.0, 1.0));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), skyMaterial);
+  sky.renderOrder = -2;
+  sky.frustumCulled = false;
   env.add(sky);
+  skyObj = sky;
   skyMat = sky.material;
 
   // Stars. Thin out near the horizon, where a real city's light dome eats them.
@@ -957,8 +1017,8 @@ function assignArchetypes(names) {
    itself glides. */
 // Lowered from 0.46 so the lens looks toward the horizon and the sky fills
 // the top of the frame instead of staring straight down at the meadow.
-const CITY_EL = 0.24, DRILL_EL = 0.20;
-const CAM = { az: 0.6, el: 0.24, elShown: 0.24, dist: 60, fit: 60,
+const CITY_EL = 0.48, DRILL_EL = 0.30;
+const CAM = { az: 0.6, el: 0.48, elShown: 0.48, dist: 60, fit: 60,
               target: new THREE.Vector3(0, 6, 0),
               auto: true, idle: 0, drag: null, zoom: 1,
               // spin is the CURRENT rate; it eases toward the target rate so
@@ -1017,7 +1077,7 @@ const probeCam = new THREE.PerspectiveCamera(42, 1, 0.1, 4000);
 
 function fitCamera() {
   const sm = fitSamples();
-  CAM.target.set(0, sm.maxTop * 0.30, 0);
+  CAM.target.set(0, sm.maxTop * 0.42, 0);
   let lo = 8, hi = 600;
   for (let i = 0; i < 26; i++) {            // 26 halvings is sub-0.01 precision
     const mid = (lo + hi) / 2;
@@ -1104,13 +1164,13 @@ function skyPalette(now) {
       fog: 0x323c52, key: 0xffd8b2, keyI: 1.10, bounce: 0x9fd8ff, bounceI: 0.30,
       amb: 0x44526a, ambI: 1.95, star: 0.35 },
     { at: 8,    name: "morning",  top: 0x1551b0, mid: 0x2f7fd4, hor: 0x8fc0ec, glow: 0x5a9ad8,
-      fogD: 0.0016,
-      fog: 0x6ba4de, key: 0xf6faff, keyI: 1.55, bounce: 0xbcd4ff, bounceI: 0.30,
-      amb: 0x7aa6d4, ambI: 2.55, star: 0.0 },
+      fogD: 0.00055,
+      fog: 0x9cc6f2, key: 0xf6faff, keyI: 1.55, bounce: 0xc4d8f4, bounceI: 0.22,
+      amb: 0x8fb4de, ambI: 2.55, star: 0.0 },
     { at: 13,   name: "midday",   top: 0x0e4fc4, mid: 0x2277e0, hor: 0x7bb4ec, glow: 0x5a9ee4,
-      fogD: 0.0013,
-      fog: 0x63a2e8, key: 0xffffff, keyI: 1.70, bounce: 0xc8dcff, bounceI: 0.30,
-      amb: 0x8fb8e2, ambI: 2.70, star: 0.0 },
+      fogD: 0.00042,
+      fog: 0x8dbdf0, key: 0xffffff, keyI: 1.70, bounce: 0xd0e0f8, bounceI: 0.20,
+      amb: 0xa6c6ec, ambI: 2.70, star: 0.0 },
     { at: 17.5, name: "golden",   top: 0x2a4e86, mid: 0x9a6a80, hor: 0xf0944e, glow: 0xc06840,
       fogD: 0.0036,
       fog: 0x6a4a50, key: 0xffd79a, keyI: 1.55, bounce: 0xffb878, bounceI: 0.38,
@@ -1149,7 +1209,7 @@ function skyPalette(now) {
   };
 }
 
-var SKY, skyMat, starPts, moonGrp, groundMat;   // no initialisers: see note above
+var SKY, skyMat, skyObj, starPts, moonGrp, groundMat; // no initialisers: see note above
 
 function applySky(whenHour) {
   const now = new Date();
@@ -1161,16 +1221,38 @@ function applySky(whenHour) {
   const el = document.getElementById("tod");
   if (el) el.textContent = p.name;
   if (!skyMat) return;
-  skyMat.uniforms.cTop.value.copy(p.top);
-  skyMat.uniforms.cMid.value.copy(p.mid);
-  skyMat.uniforms.cHor.value.copy(p.hor);
-  skyMat.uniforms.cGlow.value.copy(p.glow);
-  // Paint the clear colour the same blue as the dome apex so no black void
-  // shows above the dome when the camera tilts toward the horizon.
-  if (scene.background && scene.background.copy) scene.background.copy(p.top);
+
+  // ---- Atmospheric sky (Preetham) driven by a sun position -------------
+  // Map the hour to a solar elevation: below the horizon at night (sky goes
+  // dark on its own), climbing to near-overhead at ~13:00. Azimuth sweeps
+  // east->west across the day so the bright spot and shadows move.
+  const h = p.hour;                              // 0..24
+  // elevation in degrees: a smooth day arc peaking at 13:00, negative at night
+  const dayPhase = Math.cos(((h - 13) / 12) * Math.PI); // 1 at noon, -1 at midnight
+  const elevDeg = 72 * dayPhase - 6;             // +66 noon, -78 midnight, 0 near 6:30/19:30
+  const aziDeg = 180 + (h - 13) * 15;            // sun crosses the sky through the day
+  const phi = THREE.MathUtils.degToRad(90 - elevDeg);
+  const theta = THREE.MathUtils.degToRad(aziDeg);
+  _sunVec.setFromSphericalCoords(1, phi, theta);
+  if (skyMat.uniforms.sunPosition) skyMat.uniforms.sunPosition.value.copy(_sunVec);
+  // Scattering params: clear blue by day, warmer+hazier low sun, calm at night.
+  const up = Math.max(0, Math.min(1, (elevDeg + 6) / 72));  // 0 horizon/night -> 1 high noon
+  if (skyMat.uniforms.turbidity)      skyMat.uniforms.turbidity.value      = 1.4 + 7.0 * (1 - up);   // low=clear deep blue by day, hazier near horizon
+  if (skyMat.uniforms.rayleigh)       skyMat.uniforms.rayleigh.value       = 0.8 + 2.9 * up;         // strong Rayleigh scatter => rich overhead blue when sun is high
+  if (skyMat.uniforms.mieCoefficient) skyMat.uniforms.mieCoefficient.value = 0.005;
+  if (skyMat.uniforms.mieDirectionalG)skyMat.uniforms.mieDirectionalG.value= 0.8;
+  // Day<->night blend inside the sky shader (night path draws its own dark sky,
+  // so stars/moon read against it). dayAmount = 1 - star.
+  if (skyMat.uniforms.dayAmount) skyMat.uniforms.dayAmount.value = 1 - p.star;
+  // Clear colour sits behind the opaque dome; keep it in the sky's ballpark.
+  if (scene.background && scene.background.copy)
+    scene.background.copy(new THREE.Color(0x5a92d8)).lerp(new THREE.Color(0x03050b), p.star);
   scene.fog.color.copy(p.fog);
   scene.fog.density = p.fogD;
   key.color.copy(p.key); key.intensity = p.keyI;
+  // By day the key light is the sun: place it along the sun vector so tower
+  // highlights and the sky's bright spot agree. At night keep the moon anchor.
+  if (p.star < 0.6) key.position.copy(_sunVec).multiplyScalar(60);
   bounce.color.copy(p.bounce); bounce.intensity = p.bounceI;
   amb.color.copy(p.amb); amb.intensity = p.ambI;
   if (starPts) starPts.material.opacity = 0.9 * p.star;
