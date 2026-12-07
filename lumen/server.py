@@ -3906,7 +3906,7 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jdeck-hint{font-size:11.5px;color:var(--muted);margin:2px 2px 12px}
 .jdeck{position:relative;width:100%;height:432px;touch-action:pan-y;perspective:1200px}
 /* ---- Full-screen journal deck (the deck IS the journal screen) ---- */
-.jfull{position:relative;display:flex;flex-direction:column;min-height:100svh;min-height:100vh;padding:0 18px calc(14px + env(safe-area-inset-bottom)) 18px}
+.jfull{position:relative;display:flex;flex-direction:column;height:100svh;height:100vh;max-height:100svh;overflow:hidden;padding:0 18px calc(10px + env(safe-area-inset-bottom)) 18px}
 .jfull .jfull-hdr{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 2px 4px}
 .jfull-brand{display:flex;align-items:center;gap:9px}
 .jfull-mark{width:26px;height:26px;display:grid;place-items:center;color:#f2f2f2}
@@ -3951,12 +3951,11 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jarch-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#8a8a93;cursor:pointer;opacity:.7;transition:.18s}
 .jarch-btn:hover{opacity:1;color:#dcdce4}
 .jarch-btn .i{width:16px;height:16px}
-/* ---- Full-screen 4-path carousel: Season / Deep / Becoming / Daily ---- */
-.jpcar{flex:1 1 auto;margin:10px -18px 0;padding:2px 0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;cursor:grab;touch-action:pan-y;min-height:0}
-.jpcar::-webkit-scrollbar{display:none}
+/* ---- Tinder-style 4-path stack: Season / Deep / Becoming / Daily (no scroll) ---- */
+.jpcar{position:relative;flex:1 1 auto;min-height:0;margin:8px 0 0;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
 .jpcar:active{cursor:grabbing}
-.jpcar-track{display:flex;gap:14px;height:100%;padding:0 14px}
-.jpcard{position:relative;flex:0 0 calc(100vw - 48px);max-width:560px;height:100%;min-height:62vh;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;scroll-snap-align:center;cursor:pointer;padding:0;font-family:inherit;text-align:left;transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease;transform:scale(.955);opacity:.72}
+.jpcar-track{position:relative;width:100%;height:100%;max-width:560px;margin:0 auto}
+.jpcard{position:absolute;inset:0;width:100%;height:100%;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;cursor:pointer;padding:0;font-family:inherit;text-align:left;will-change:transform,opacity;transform-origin:50% 100%;-webkit-tap-highlight-color:transparent}
 .jpcard .jpcard-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
 .jpcard .jpcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.06) 0%,rgba(10,10,14,.36) 42%,rgba(10,10,14,.9) 100%)}
 .jpcard .jpcard-body{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:7px;padding:22px 24px 26px}
@@ -3966,8 +3965,8 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jpcard .jpcard-go{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin-top:8px;font-size:13px;font-weight:700;color:#fff;background:color-mix(in srgb,var(--jacc,#9aa7c4) 30%,rgba(255,255,255,.06));border:1px solid color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);border-radius:999px;padding:9px 17px}
 .jpcard .jpcard-go .i{width:15px;height:15px}
 .jcar-chev-hidden{display:none}
-.jpcard.jpcard-active{transform:scale(1);opacity:1;border-color:color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);box-shadow:0 18px 50px -20px var(--jacc,#000)}
-.jpcar-dots{display:flex;justify-content:center;gap:8px;margin:14px 0 2px}
+.jpcard.jpcard-active{border-color:color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);box-shadow:0 20px 56px -18px var(--jacc,#000)}
+.jpcar-dots{display:flex;justify-content:center;gap:8px;margin:12px 0 2px;flex:0 0 auto}
 .jpcar-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
 .jpcar-dot.on{background:#fff;transform:scale(1.3)}
 /* ---- All entries (archive) list ---- */
@@ -8544,30 +8543,62 @@ async function renderJournalHome(){
     renderJournal();};
 }
 
-// Mode carousel (Season / Deep / Becoming): scroll-snap track with dots, drag/swipe,
-// and a tap-to-open on each card. Deep is centered on load.
+// Tinder-style path stack: one near-fullscreen card per journal path, stacked in a
+// fixed-height box (no page scroll). The top card follows your finger with rotation,
+// and a fling (or dot tap) advances to the next card. Index wraps around.
 function mountModeCarousel(){
   const car=document.getElementById('jcar');if(!car)return;
   const track=document.getElementById('jcarTrack');
   const cards=Array.from(track.querySelectorAll('.jpcard'));
   const dots=Array.from(document.querySelectorAll('#jcarDots .jpcar-dot'));
-  let idx=0, dragging=false, startX=0, startScroll=0, moved=false;
-  const mark=(i)=>{cards.forEach((c,j)=>c.classList.toggle('jpcard-active',j===i));dots.forEach((d,j)=>d.classList.toggle('on',j===i));};
-  const centerOn=(i,smooth)=>{idx=Math.max(0,Math.min(cards.length-1,i));
-    const c=cards[idx];if(!c)return;
-    const target=c.offsetLeft-(car.clientWidth-c.clientWidth)/2;
-    car.scrollTo({left:target,behavior:smooth?'smooth':'auto'});
-    mark(idx);};
-  const nearest=()=>{const cx=car.scrollLeft+car.clientWidth/2;let best=0,bd=1e9;
-    cards.forEach((c,j)=>{const mid=c.offsetLeft+c.clientWidth/2;const d=Math.abs(mid-cx);if(d<bd){bd=d;best=j;}});return best;};
-  cards.forEach((c)=>{c.onclick=()=>{if(moved)return;window._openMode(c.dataset.m);};});
-  dots.forEach((d)=>d.onclick=()=>centerOn(+d.dataset.i,true));
-  let st;car.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const n=nearest();idx=n;mark(n);},90);});
-  car.addEventListener('pointerdown',(e)=>{dragging=true;moved=false;startX=e.clientX;startScroll=car.scrollLeft;car.setPointerCapture?.(e.pointerId);});
-  car.addEventListener('pointermove',(e)=>{if(!dragging)return;const dx=e.clientX-startX;if(Math.abs(dx)>6)moved=true;car.scrollLeft=startScroll-dx;});
-  const endDrag=()=>{if(!dragging)return;dragging=false;centerOn(nearest(),true);setTimeout(()=>{moved=false;},40);};
-  car.addEventListener('pointerup',endDrag);car.addEventListener('pointercancel',endDrag);car.addEventListener('pointerleave',endDrag);
-  requestAnimationFrame(()=>centerOn(0,false));
+  const N=cards.length;if(!N)return;
+  let idx=0, dragging=false, startX=0, startY=0, dx=0, dy=0, moved=false, animating=false;
+  // Lay the cards out as a depth stack relative to the current top (idx).
+  const layout=()=>{
+    for(let j=0;j<N;j++){const c=cards[j];
+      let depth=(j-idx+N)%N;            // 0 = top, 1 = behind, ...
+      if(depth>2)depth=3;               // clamp far cards to the back
+      c.style.transition=animating?'transform .34s cubic-bezier(.2,.7,.3,1),opacity .34s':'none';
+      c.style.zIndex=String(50-depth);
+      if(depth===0){c.style.transform='translateY(0) scale(1)';c.style.opacity='1';c.classList.add('jpcard-active');}
+      else{const y=depth*14, s=1-depth*0.045, o=depth>=3?0:(1-depth*0.18);
+        c.style.transform=`translateY(${y}px) scale(${s})`;c.style.opacity=String(o);c.classList.remove('jpcard-active');}
+    }
+    dots.forEach((d,j)=>d.classList.toggle('on',j===idx));
+  };
+  const advance=(dir)=>{   // +1 next, -1 prev
+    const top=cards[idx];
+    animating=true;
+    const off=dir>0?1:-1;
+    top.style.transition='transform .42s cubic-bezier(.4,0,.2,1),opacity .42s';
+    top.style.transform=`translateX(${off*140}%) translateY(-24px) rotate(${off*16}deg)`;
+    top.style.opacity='0';
+    setTimeout(()=>{
+      idx=(idx+(dir>0?1:N-1))%N;
+      // reset the flung card instantly (it is now at the back)
+      top.style.transition='none';top.style.transform='translateY(42px) scale(.865)';top.style.opacity='0';
+      requestAnimationFrame(()=>{animating=true;layout();setTimeout(()=>{animating=false;},360);});
+    },300);
+  };
+  cards.forEach((c)=>{c.addEventListener('click',()=>{if(moved||animating)return;window._openMode(c.dataset.m);});});
+  dots.forEach((d)=>d.addEventListener('click',()=>{if(animating)return;const t=+d.dataset.i;if(t===idx)return;animating=true;idx=t;layout();setTimeout(()=>{animating=false;},360);}));
+  const onDown=(e)=>{if(animating)return;const top=cards[idx];const r=top.getBoundingClientRect();
+    const x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom)return;
+    dragging=true;moved=false;startX=x;startY=y;dx=0;dy=0;top.style.transition='none';car.setPointerCapture?.(e.pointerId);};
+  const onMove=(e)=>{if(!dragging)return;dx=e.clientX-startX;dy=e.clientY-startY;
+    if(Math.abs(dx)>6||Math.abs(dy)>6)moved=true;
+    const top=cards[idx];const rot=dx*0.05;top.style.transform=`translate(${dx}px,${dy*0.4}px) rotate(${rot}deg)`;
+    top.style.opacity=String(Math.max(0.3,1-Math.abs(dx)/520));};
+  const onUp=(e)=>{if(!dragging)return;dragging=false;const top=cards[idx];
+    const vw=car.clientWidth||window.innerWidth;
+    if(Math.abs(dx)>Math.min(110,vw*0.28)){advance(dx<0?1:-1);}
+    else{animating=true;top.style.transition='transform .3s cubic-bezier(.2,.7,.3,1),opacity .3s';top.style.transform='translateY(0) scale(1)';top.style.opacity='1';setTimeout(()=>{animating=false;},320);}
+    setTimeout(()=>{moved=false;},60);};
+  car.addEventListener('pointerdown',onDown);
+  car.addEventListener('pointermove',onMove);
+  car.addEventListener('pointerup',onUp);
+  car.addEventListener('pointercancel',onUp);
+  requestAnimationFrame(()=>{layout();});
 }
 
 // Tinder-style swipe deck of journal paths (pillars). Swipe/drag or tap the nav to
