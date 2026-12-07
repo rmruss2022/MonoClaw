@@ -4993,10 +4993,19 @@ body.sktree-lock #app .brand{flex:0 0 auto}
    safe-area) so the card's bottom edge sits above the tab bar and is fully
    visible; the tree scrolls inside the card. */
 .sktree-single.sktree-card{padding:0 0 calc(82px + env(safe-area-inset-bottom,0px));min-height:0;display:flex;flex-direction:column}
+.sk-treering{position:relative;flex:1 1 auto;min-height:0;width:100%;max-width:560px;margin:6px auto 0;perspective:1400px;transform-style:preserve-3d;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.sk-treering .sk-ringcenter,.sk-treering .sk-ringghost{position:absolute;top:50%;left:50%;width:100%;max-width:560px;height:100%;margin:0;will-change:transform,opacity;backface-visibility:hidden;transform:translate(-50%,-50%)}
+.sk-treering .sk-ringghost{display:flex;flex-direction:column;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;cursor:pointer;padding:0;font-family:inherit;text-align:left}
+.sk-treering .sk-ringghost .jpcard-art{position:absolute;inset:0;background-size:cover;background-position:center}
+.sk-treering .sk-ringghost .jpcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.1),rgba(10,10,14,.75) 70%,rgba(21,21,28,1))}
+.sk-treering .sk-ringghost .jpcard-body{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:3px;padding:0 20px 22px;z-index:2}
+.sk-treering .sk-ringghost .jpcard-eye{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--jacc,#9aa7c4)}
+.sk-treering .sk-ringghost .jpcard-t{font-family:'Fraunces',Georgia,serif;font-size:30px;font-weight:700;color:#fff;letter-spacing:-.015em;line-height:1}
 .sktree-single.sktree-card .sk-cardfoot{flex:0 0 auto;width:100%;max-width:560px;margin:8px auto 0}
 .sktree-single.sktree-card .sk-cardfoot .sk-footprog{padding:0 2px;background:none}
 .sktree-single.sktree-card .sk-cardfoot .sk-footprog .sk-progress{margin-top:0}
-.sk-treecard{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;margin:6px auto 0;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
+.sk-treecard{min-height:0;position:relative;display:flex;flex-direction:column;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
+.sk-treering .sk-ringcenter.sk-treecard{height:100%}
 .sk-treecard .sk-tc-hero{flex:0 0 auto;position:relative;height:118px;overflow:hidden}
 .sk-treecard .sk-tc-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
 .sk-treecard .sk-tc-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.12) 0%,rgba(10,10,14,.5) 55%,rgba(21,21,28,1) 100%)}
@@ -9727,10 +9736,16 @@ async function renderPillarTrees(){
     // can sit BELOW the card instead of inside it.
     const splitFoot=(html)=>{const i=html.indexOf('<div class="sk-footprog">');return i<0?{body:html,foot:''}:{body:html.slice(0,i),foot:html.slice(i)};};
     const sp0=splitFoot(info.html);
+    // Reuse the EXACT paths coverflow engine. The open tree is the centred card
+    // in a 3-card ring; the two neighbours are the same path cards from the
+    // deck. Dragging fans/springs them identically to mountSkDeck — no fling.
+    const prevM=pathAt(-1), nextM=pathAt(1);
     $('#app').innerHTML=head('Paths')
-      +`<div class="sktree sktree-single sktree-card"><div class="sk-treecard" id="skPanel" style="--skacc:${SK_ACC[_skPathMode]||'#9aa7c4'}">`
-        +tcHero(_skPathMode)
-        +sp0.body
+      +`<div class="sktree sktree-single sktree-card">`
+      +`<div class="sk-treering" id="skRing">`
+        +`<button class="jpcard sk-ringghost" data-m="${prevM}" style="--jacc:${SK_ACC[prevM]||'#9aa7c4'}"><span class="jpcard-art" style="background-image:url('/art/${SK_ART0[prevM]}.jpg?v=113')"></span><span class="jpcard-scrim"></span><span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[prevM]||'')}</span><span class="jpcard-t">${esc(SK_LABEL[prevM]||'')}</span></span></button>`
+        +`<div class="sk-treecard sk-ringcenter" id="skPanel" data-m="${_skPathMode}" style="--skacc:${SK_ACC[_skPathMode]||'#9aa7c4'}">`+tcHero(_skPathMode)+sp0.body+`</div>`
+        +`<button class="jpcard sk-ringghost" data-m="${nextM}" style="--jacc:${SK_ACC[nextM]||'#9aa7c4'}"><span class="jpcard-art" style="background-image:url('/art/${SK_ART0[nextM]}.jpg?v=113')"></span><span class="jpcard-scrim"></span><span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[nextM]||'')}</span><span class="jpcard-t">${esc(SK_LABEL[nextM]||'')}</span></span></button>`
       +`</div>`
       +`<div class="sk-cardfoot" id="skCardFoot">${sp0.foot}</div>`
       +`</div>`;
@@ -9738,39 +9753,47 @@ async function renderPillarTrees(){
     $('#skback').onclick=()=>{_skDeckOpen=true;try{Sound.pop&&Sound.pop();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}renderPillarTrees();};
     const panel=$('#skPanel');
     bindPanelNodes(panel,info);
-    // Horizontal Tinder-style swipe: the card follows the finger (translate +
-    // tilt + fade) during the drag, matching the paths coverflow feel. On a
-    // committed swipe the card animates off-screen and the next path slides in.
-    {let sx=0,sy=0,sw=false,ax=0,busy=false;
-     const W=()=>panel.clientWidth||340;
-     const reset=()=>{panel.style.transition='';panel.style.transform='';panel.style.opacity='';};
-     const follow=(dx)=>{const w=W();const r=Math.max(-1,Math.min(1,dx/w));panel.style.transition='none';panel.style.transform=`translateX(${dx}px) rotate(${r*7}deg)`;panel.style.opacity=String(1-Math.abs(r)*0.4);};
-     const dn=(e)=>{if(busy)return;const t=e.touches?e.touches[0]:e;sx=t.clientX;sy=t.clientY;sw=true;ax=0;};
-     const mv=(e)=>{if(!sw)return;const t=e.touches?e.touches[0]:e;const dx=t.clientX-sx,dy=t.clientY-sy;if(ax===0&&(Math.abs(dx)>8||Math.abs(dy)>8))ax=Math.abs(dx)>Math.abs(dy)?1:-1;if(ax===1){if(e.cancelable)e.preventDefault();follow(dx);}};
-     const up=(e)=>{if(!sw)return;sw=false;if(ax!==1){reset();return;}const t=e.changedTouches?e.changedTouches[0]:e;const dx=t.clientX-sx;const dir=dx<0?1:-1;const next=pathAt(dir);const commit=Math.abs(dx)>=60&&next&&next!==_skPathMode;
-       if(!commit){panel.style.transition='transform .28s cubic-bezier(.22,1,.36,1),opacity .28s';panel.style.transform='';panel.style.opacity='';return;}
-       busy=true;const w=W();
-       // Fling the current card off-screen, then render the neighbour sliding in.
-       panel.style.transition='transform .26s cubic-bezier(.4,0,.6,1),opacity .26s';
-       panel.style.transform=`translateX(${dir<0?-(w*1.3):(w*1.3)}px) rotate(${dir<0?-16:16}deg)`;
-       panel.style.opacity='0';
-       _skPathMode=next;journalMode=next;
-       try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(_){}
-       setTimeout(()=>{ _skEnterDir=dir; renderPillarTrees(); },240);
+    // ── COVERFLOW ENGINE (copied from mountSkDeck) ────────────────────────────
+    // Centre card (index 1) = tree; neighbours (0,2) = ghost path cards.
+    {const car=$('#skRing');
+     const cards=[car.children[0],panel,car.children[2]];
+     const N=3, CENTER=1;
+     let pos=CENTER, base=CENTER, prog=0, dragging=false, startX=0, startY=0, moved=false, raf=0, committed=false, axis=0;
+     const STEP=Math.max(150,(car.clientWidth||340)*0.6);
+     const offOf=(j,p)=>j-p;
+     const place=(p,g)=>{
+       const W=car.clientWidth||340; const fanX=Math.min(W*0.72,300); const gg=g||0;
+       for(let j=0;j<N;j++){const c=cards[j];if(!c)continue;const o=offOf(j,p);const a=Math.abs(o);
+         const x=o*fanX; const scale=Math.max(0.78,1-a*0.14); const ry=-o*20; const depth=-a*90;
+         const op=a>=1.6?Math.max(0,1-(a-1)*1.2):1;
+         c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
+         c.style.opacity=String(op);
+         c.style.zIndex=String(120-Math.round(a*10));
+         c.style.pointerEvents=a<0.5?'auto':'none';
+       }
      };
-     panel.addEventListener('touchstart',dn,{passive:true});
-     panel.addEventListener('touchmove',mv,{passive:false});
-     panel.addEventListener('touchend',up);
-     panel.addEventListener('pointerdown',dn);
-     panel.addEventListener('pointermove',mv);
-     panel.addEventListener('pointerup',up);
-     panel.addEventListener('pointercancel',()=>{if(sw){sw=false;reset();}});
-    }
-    // Entrance animation: when we arrived here via a swipe, slide/fade the new
-    // card in from the side the finger pulled toward.
-    if(_skEnterDir){const d=_skEnterDir;_skEnterDir=0;const w=panel.clientWidth||340;
-      panel.style.transition='none';panel.style.transform=`translateX(${d<0?(w*0.9):-(w*0.9)}px) rotate(${d<0?10:-10}deg)`;panel.style.opacity='0';
-      requestAnimationFrame(()=>{requestAnimationFrame(()=>{panel.style.transition='transform .34s cubic-bezier(.22,1,.36,1),opacity .3s';panel.style.transform='';panel.style.opacity='';});});
+     const tick=()=>{if(dragging){raf=0;return;}const diff=base-pos;pos+=diff*0.2;if(Math.abs(diff)<0.0015){pos=base;place(pos);raf=0;if(committed)finishSwap();return;}place(pos);raf=requestAnimationFrame(tick);};
+     const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
+     let pendingDir=0;
+     const finishSwap=()=>{if(!pendingDir)return;const dir=pendingDir;pendingDir=0;committed=false;const next=pathAt(dir);if(!next||next===_skPathMode)return;_skPathMode=next;journalMode=next;renderPillarTrees();};
+     const onDown=(e)=>{if(committed)return;dragging=true;moved=false;axis=0;startX=e.clientX;startY=e.clientY;prog=0;base=CENTER;pos=CENTER;if(raf){cancelAnimationFrame(raf);raf=0;}};
+     const onMove=(e)=>{if(!dragging)return;const dxTot=e.clientX-startX,dyTot=e.clientY-startY;
+       if(axis===0){if(Math.abs(dxTot)>8||Math.abs(dyTot)>8){axis=Math.abs(dxTot)>Math.abs(dyTot)?1:-1;if(axis===1){car.setPointerCapture?.(e.pointerId);}}}
+       if(axis!==1)return; // vertical: let the tree scroll natively
+       moved=true;if(e.cancelable)e.preventDefault();prog=Math.max(-1,Math.min(1,dxTot/STEP));pos=CENTER-prog;place(pos,prog);};
+     const onUp=(e)=>{if(!dragging)return;dragging=false;if(axis!==1){base=CENTER;return;}const thresh=0.28;
+       if(prog<=-thresh){base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
+       else if(prog>=thresh){base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
+       else{base=CENTER;}
+       kick();};
+     car.addEventListener('pointerdown',onDown);
+     car.addEventListener('pointermove',onMove);
+     car.addEventListener('pointerup',onUp);
+     car.addEventListener('pointercancel',()=>{if(dragging){dragging=false;base=CENTER;kick();}});
+     // Ghost card tap = jump to that path.
+     cards[0].addEventListener('click',()=>{if(moved)return;base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
+     cards[2].addEventListener('click',()=>{if(moved)return;base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
+     place(pos);
     }
     // Deep may still be cold-loading its trees.
     if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){
@@ -12901,7 +12924,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v152';
+const CACHE = 'lumen-v153';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
