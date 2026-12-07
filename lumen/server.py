@@ -5224,16 +5224,26 @@ const Sound=(function(){
   function blip(freq,dur,vol){ drop({f0:freq||1000,dur:dur||0.14,vol:vol||0.07}); } // back-compat alias
   // Real recorded book/page open (Public Domain). Plays when a journal path/stage opens.
   function book(){ if(!_sfxOn)return false; if(playSfx('book',0.85))return true; loadSfx(); return false; }
-  // Soft nature+spa ambient swell (real recordings). A gentle 6s wash on journal open;
-  // self-contained fade in/out is baked into the file. Quiet by design so it never intrudes.
-  let _ambPlaying=false;
+  // Soft nature+spa ambient (real recordings). Loops continuously under the journal
+  // as a quiet wash; gentle fade-in so it eases in rather than snapping on. Quiet by
+  // design so it never intrudes. ambientStop() fades it out and frees the loop.
+  let _ambPlaying=false,_ambSrc=null,_ambGain=null,_ambVol=0.4;
   function ambient(vol){ if(!_sfxOn)return false; const buf=_sfxBuf['ambient'];
     if(!buf){ loadSfx(); return false; }
     if(_ambPlaying)return true;
     try{const a=ctx(); if(a.state==='suspended')a.resume();
-      const s=a.createBufferSource(); s.buffer=buf; const g=a.createGain(); g.gain.value=(vol==null?0.5:vol);
-      s.connect(g); g.connect(a.destination); _ambPlaying=true; s.onended=()=>{_ambPlaying=false;}; s.start(); return true;
+      _ambVol=(vol==null?0.4:vol);
+      const s=a.createBufferSource(); s.buffer=buf; s.loop=true;
+      const g=a.createGain(); g.gain.setValueAtTime(0.0001,a.currentTime);
+      g.gain.linearRampToValueAtTime(_ambVol,a.currentTime+2.5);
+      s.connect(g); g.connect(a.destination);
+      _ambSrc=s; _ambGain=g; _ambPlaying=true; s.onended=()=>{if(_ambSrc===s){_ambPlaying=false;_ambSrc=null;_ambGain=null;}}; s.start(); return true;
     }catch(e){ _ambPlaying=false; return false; } }
+  function ambientStop(){ if(!_ambPlaying||!_ambSrc)return; try{const a=ctx();const s=_ambSrc;
+    if(_ambGain){_ambGain.gain.cancelScheduledValues(a.currentTime);_ambGain.gain.setValueAtTime(_ambGain.gain.value,a.currentTime);_ambGain.gain.linearRampToValueAtTime(0.0001,a.currentTime+1.2);}
+    setTimeout(()=>{try{s.stop();}catch(e){}},1300); _ambPlaying=false; _ambSrc=null; _ambGain=null;
+  }catch(e){ _ambPlaying=false; _ambSrc=null; _ambGain=null; } }
+  function ambientActive(){ return _ambPlaying; }
   // Play a narration clip THROUGH the same context as the soundscape so iOS keeps one
   // audio session (fixes the music cutting out) and duck the music under the voice.
   let curVoice=null;
@@ -5250,7 +5260,7 @@ const Sound=(function(){
     }catch(e){fin(true);}
     return {stop:()=>{try{curVoice&&curVoice.stop();}catch(e){}curVoice=null;duck(0.5,0.4);}};
   }
-  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,ambient,loadSfx};
+  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,ambient,ambientStop,ambientActive,loadSfx};
 })();
 // Haptics bridge: native expo-haptics via the WebView postMessage bridge
 // (window.__lumenHaptic set by the native shell); falls back to the Vibration
@@ -5401,8 +5411,8 @@ function leagueEmblem(lg,size){
     </g>
   </svg>`;
 }
-function bindNav(){document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>{if(b.dataset.tab==='journal')jScreen='home';go(b.dataset.tab);};const s=b.querySelector('.ic');if(s)s.innerHTML=navEmblem(b.dataset.tab);});}
-function go(tab){try{_jnyClearFocus();}catch(e){}TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
+function bindNav(){document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>{if(b.dataset.tab==='journal'){jScreen='home';try{Sound.loadSfx();Sound.book();}catch(e){}}go(b.dataset.tab);};const s=b.querySelector('.ic');if(s)s.innerHTML=navEmblem(b.dataset.tab);});}
+function go(tab){try{_jnyClearFocus();}catch(e){}if(tab!=='journal'){try{Sound.ambientStop();}catch(e){}}TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
   if(window.speechSynthesis)speechSynthesis.cancel();try{stopNarration();}catch(e){}try{Sound.stop();}catch(e){}
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons}[tab])();}
