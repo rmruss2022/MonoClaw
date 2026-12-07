@@ -80,6 +80,23 @@ body.reorder .grphandle{display:inline-block;margin-right:7px;color:#c9bbff;curs
 .it .tag.bkt{background:rgba(255,255,255,.08);color:#aab0cf}
 .it .del{border:0;background:none;color:#6b6f8c;font-size:18px;flex:0 0 auto}
 .it .del:hover{color:#f87171}
+/* sub-items (checklist under an item) */
+.it .subs{margin-top:7px;display:flex;flex-direction:column;gap:3px}
+.sub{display:flex;gap:8px;align-items:center;font-size:13px;color:#c3c7e4}
+.sub input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#a78bfa;flex:0 0 auto;cursor:pointer}
+.sub .st{flex:1}
+.sub.done .st{color:#6b6f8c;text-decoration:line-through}
+.it .subcount{font-size:11px;color:#8be4ff;background:rgba(6,182,212,.14);border-radius:999px;padding:1px 8px;font-weight:600;margin-left:6px}
+/* sub-item editor inside the modal */
+.subedit{display:flex;flex-direction:column;gap:6px}
+.subedit .seglbl{margin-bottom:2px}
+.subrow{display:flex;gap:8px;align-items:center}
+.subrow input[type=checkbox]{width:16px;height:16px;accent-color:#a78bfa;flex:0 0 auto}
+.subrow .sx{border:0;background:none;color:#6b6f8c;font-size:16px;flex:0 0 auto;cursor:pointer}
+.subrow .sx:hover{color:#f87171}
+.subrow input[type=text]{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;color:#ecebff;padding:6px 9px;font-size:13px}
+.subadd{border:1px dashed rgba(167,139,250,.4);background:rgba(167,139,250,.06);color:#c9bbff;border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600;cursor:pointer;text-align:left}
+.subadd:hover{background:rgba(167,139,250,.14)}
 .empty{color:#9aa0c0;margin:4px 0;text-align:center;padding:16px 0}
 details summary{cursor:pointer;color:#b79bff;font-size:13.5px;font-weight:700;list-style:none}
 details summary::-webkit-details-marker{display:none}
@@ -205,6 +222,11 @@ details[open] summary:before{content:"\25BE "}
         <button type="button" data-days="7">7d</button>
       </div>
     </div>
+    <div class="segwrap subedit" id="subEdit">
+      <div class="seglbl">Sub-items</div>
+      <div id="subList"></div>
+      <button type="button" class="subadd" id="subAdd">+ Add sub-item</button>
+    </div>
     <button type="submit" class="primary">Add item</button>
   </form>
 </div>
@@ -303,8 +325,14 @@ function draw(){
         m = m.concat(i.people.map(function(p){ return '<span class="tag ppl">@' + esc(p) + '</span>'; }));
       if (view() === "person" && i.project) m.push('<span class="tag projtag"><span class="ptagimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(i.project) + '&v=' + IMGV + ')"></span>' + esc(i.project) + '</span>');
       if (i.bucket) m.push('<span class="tag bkt">' + esc(i.bucket) + '</span>');
+      var subs = Array.isArray(i.subitems) ? i.subitems : [];
+      var subDone = subs.filter(function(s){ return s && s.done; }).length;
+      var subBadge = subs.length ? '<span class="subcount">' + subDone + '/' + subs.length + '</span>' : '';
+      var subHtml = subs.length ? '<div class="subs">' + subs.map(function(s){
+        return '<label class="sub' + (s.done?' done':'') + '"><input type="checkbox" data-act="subtoggle" data-id="' + esc(i.id) + '" data-sid="' + esc(s.id) + '"' + (s.done?' checked':'') + '><span class="st">' + esc(s.text) + '</span></label>';
+      }).join('') + '</div>' : '';
       return '<div class="it" data-prio="' + (pm?1:0) + '" data-proj="' + esc(i.project||"") + '"><input type="checkbox" data-act="toggle" data-id="' + esc(i.id) + '">' + dot +
-             '<div class="tx">' + esc(i.text) + (m.length ? '<div class="meta">' + m.join("") + '</div>' : '') + '</div>' +
+             '<div class="tx">' + esc(i.text) + subBadge + (m.length ? '<div class="meta">' + m.join("") + '</div>' : '') + subHtml + '</div>' +
              '<button class="del" data-act="delete" data-id="' + esc(i.id) + '" title="Delete">&times;</button></div>';
     }).join("") : '<p class="empty" style="font-size:14px">Nothing open.</p>';
     var hdrImg = view() === "project"
@@ -407,11 +435,45 @@ function openEdit(id){
   // due: set from existing date if present (approx into None/custom)
   selDueDays=null; var ds=document.getElementById("dueSeg"); if(ds){var db=ds.querySelector('[data-days=""]'); if(db)segPick(ds,db);} refreshDueLabel&&refreshDueLabel();
   _editDueISO = i.due || null;
+  _subEdit = (Array.isArray(i.subitems) ? i.subitems : []).map(function(s){ return { id:s.id, text:s.text||"", done:!!s.done }; });
+  renderSubEditor();
   document.querySelector("#addForm h2") && (document.querySelector("#addForm h2").textContent="Edit item");
   var sub=document.querySelector("#addForm .primary"); if(sub)sub.textContent="Save changes";
   openModal();
 }
 var _editDueISO=null;
+// ---- sub-item editor (modal) ----
+var _subEdit=[];
+function renderSubEditor(){
+  var list=document.getElementById("subList"); if(!list) return;
+  list.innerHTML=_subEdit.map(function(s,idx){
+    return '<div class="subrow" data-idx="'+idx+'">'+
+      '<input type="checkbox" data-sub="done"'+(s.done?' checked':'')+'>'+
+      '<input type="text" data-sub="text" value="'+esc(s.text)+'" placeholder="Sub-item">'+
+      '<button type="button" class="sx" data-sub="del" title="Remove">&times;</button></div>';
+  }).join("");
+}
+(function(){
+  var sa=document.getElementById("subAdd");
+  if(sa) sa.addEventListener("click", function(){ _subEdit.push({ id:null, text:"", done:false }); renderSubEditor();
+    var list=document.getElementById("subList"); var last=list&&list.lastElementChild;
+    var inp=last&&last.querySelector('[data-sub="text"]'); if(inp)inp.focus(); });
+  var list=document.getElementById("subList");
+  if(list){
+    list.addEventListener("input", function(e){
+      var r=e.target.closest(".subrow"); if(!r) return; var idx=+r.dataset.idx;
+      if(e.target.dataset.sub==="text" && _subEdit[idx]) _subEdit[idx].text=e.target.value;
+    });
+    list.addEventListener("change", function(e){
+      var r=e.target.closest(".subrow"); if(!r) return; var idx=+r.dataset.idx;
+      if(e.target.dataset.sub==="done" && _subEdit[idx]) _subEdit[idx].done=e.target.checked;
+    });
+    list.addEventListener("click", function(e){
+      var b=e.target.closest('[data-sub="del"]'); if(!b) return;
+      var r=b.closest(".subrow"); var idx=+r.dataset.idx; _subEdit.splice(idx,1); renderSubEditor();
+    });
+  }
+})();
 document.addEventListener("click", function(e){
   var el = e.target.closest("[data-act]");
   if (!el) return;
@@ -455,6 +517,8 @@ function resetPickers(){
   refreshDueLabel();
 }
 document.addEventListener("change", function(e){
+  var st = e.target.closest('[data-act="subtoggle"]');
+  if (st) { post("/api/shared/subtoggle", { id: st.dataset.id, sid: st.dataset.sid }); return; }
   var el = e.target.closest('[data-act="toggle"]');
   if (el) post("/api/shared/toggle", { id: el.dataset.id });
 });
@@ -475,6 +539,7 @@ document.addEventListener("submit", function(e){
 var modal = document.getElementById("modal");
 function openModal(){ modal.classList.add("open"); document.body.style.overflow="hidden";
   try{ refreshPeopleList(); }catch(e){}
+  if(!_editId){ _subEdit=[]; renderSubEditor(); }
   setTimeout(function(){ document.getElementById("t").focus(); }, 120); }
 function closeModal(){ modal.classList.remove("open"); document.body.style.overflow=""; if(_editId) endEdit(); }
 // --- reorder mode: Edit button toggles drag-to-reorder of groups ---
@@ -550,26 +615,43 @@ document.getElementById("addForm").addEventListener("submit", function(e){
       id: _editId,
       text: document.getElementById("t").value,
       priority: selPrio,
-      due: dueISO
+      due: dueISO,
+      subitems: _subEdit.map(function(s){ return { id:s.id, text:s.text, done:s.done }; }).filter(function(s){ return (s.text||"").trim(); })
     }).then(function(){ endEdit(); closeModal(); });
     return;
   }
+  var newText = document.getElementById("t").value;
+  var pendingSubs = _subEdit.map(function(s){ return { id:null, text:s.text, done:s.done }; }).filter(function(s){ return (s.text||"").trim(); });
   post("/api/shared/add", {
-    text: document.getElementById("t").value,
+    text: newText,
     project: document.getElementById("proj").value,
     bucket: document.getElementById("bucket").value,
     people: document.getElementById("people").value.split(","),
     priority: selPrio,
     due: dueISO
   }).then(function(){
+    // Sub-items live in the sidecar keyed by item id; attach them to the new row.
+    // load() refreshed the global D with fresh state, so read the new row from there.
+    if (pendingSubs.length) {
+      var items = (D && D.items) || [];
+      var mine = items.filter(function(it){ return (it.text||"") === newText; });
+      mine.sort(function(a,b){ return String(b.id).localeCompare(String(a.id)); });
+      var target = mine[0];
+      if (target) {
+        return post("/api/shared/meta", { id: target.id, subitems: pendingSubs });
+      }
+    }
+  }).then(function(){
     document.getElementById("t").value = "";
     document.getElementById("people").value = "";
+    _subEdit = []; renderSubEditor();
     resetPickers();
     closeModal();
   });
 });
 function endEdit(){
   _editId=null; _editDueISO=null;
+  _subEdit=[]; renderSubEditor();
   document.getElementById("t").value="";
   document.getElementById("people").value="";
   var h=document.querySelector("#addForm h2"); if(h)h.textContent="New item";
