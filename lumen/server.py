@@ -9484,18 +9484,21 @@ async function renderPillarTrees(){
     let ni=cur+dir;if(ni<0)ni=SK_PATHS.length-1;if(ni>=SK_PATHS.length)ni=0;
     const next=SK_PATHS[ni];if(next===_skPathMode)return;
     _skPathMode=next;journalMode=next;
+    // tear down any open ring picker (it lives on document.body, not inside #app)
+    try{document.querySelectorAll('.sk-picker').forEach(p=>p.remove());}catch(e){}
     try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}
     renderPillarTrees();
   };
-  const bindPathSwipe=(node)=>{
+  const bindPathSwipe=(node,ignoreFn)=>{
     if(!node)return;
+    const skip=(e)=>typeof ignoreFn==='function'&&ignoreFn(e);
     let tdown=false,tx=0,ty=0,tsw=false;
-    node.addEventListener('touchstart',(e)=>{if(e.touches.length!==1){tdown=false;return;}tdown=true;tsw=false;tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+    node.addEventListener('touchstart',(e)=>{if(e.touches.length!==1||skip(e)){tdown=false;return;}tdown=true;tsw=false;tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
     node.addEventListener('touchmove',(e)=>{if(!tdown||tsw)return;const dx=e.touches[0].clientX-tx,dy=e.touches[0].clientY-ty;
       if(Math.abs(dx)>46&&Math.abs(dx)>Math.abs(dy)*1.6){tsw=true;gotoPath(dx<0?1:-1);}},{passive:true});
     node.addEventListener('touchend',()=>{tdown=false;},{passive:true});
     let pdn=false,px=0,py=0,psw=false;
-    node.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch')return;pdn=true;psw=false;px=e.clientX;py=e.clientY;});
+    node.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch'||skip(e))return;pdn=true;psw=false;px=e.clientX;py=e.clientY;});
     node.addEventListener('pointermove',(e)=>{if(!pdn||psw||e.pointerType==='touch')return;const dx=e.clientX-px,dy=e.clientY-py;
       if(Math.abs(dx)>54&&Math.abs(dx)>Math.abs(dy)*1.6){psw=true;gotoPath(dx<0?1:-1);}});
     const pend=()=>{pdn=false;};
@@ -9608,27 +9611,41 @@ async function renderPillarTrees(){
     const pbtn=pv.querySelector('#skRingPrev');if(pbtn)pbtn.onclick=()=>pick(sel-1);
     const nbtn=pv.querySelector('#skRingNext');if(nbtn)nbtn.onclick=()=>pick(sel+1);
     pv.querySelectorAll('.sk-rdot').forEach(d=>d.addEventListener('click',()=>pick(+d.dataset.i)));
-    // Robust pointer-drag swipe: horizontal drag rotates the selection. Works on
-    // mouse + touch; a real drag suppresses the node click that follows.
+    // Nearest-node drag: as the finger moves anywhere over/around the ring, the
+    // highlighted pillar follows whichever node is closest to the finger. Works
+    // on mouse + touch; a real drag suppresses the node click that follows.
     const ring=pv.querySelector('#skRing');
     if(ring){
-      let down=false,sx=0,acc=0,moved=false;
-      const STEP=46; // px of drag per pillar step
-      ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;acc=0;
+      let down=false,moved=false,sx=0,sy=0;
+      // Index of the node whose on-screen center is nearest the point (x,y).
+      const nearestNode=(x,y)=>{
+        const nodes=ring.querySelectorAll('.sk-ringnode');let best=-1,bd=Infinity;
+        nodes.forEach((n,j)=>{const r=n.getBoundingClientRect();
+          const cx=r.left+r.width/2,cy=r.top+r.height/2;
+          const d=(cx-x)*(cx-x)+(cy-y)*(cy-y);
+          if(d<bd){bd=d;best=j;}});
+        return best;
+      };
+      ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;sy=e.clientY;
         ring.classList.add('dragging');try{ring.setPointerCapture(e.pointerId);}catch(_){}});
-      ring.addEventListener('pointermove',(e)=>{if(!down)return;const dx=e.clientX-sx;sx=e.clientX;acc+=dx;
-        if(Math.abs(dx)>1)moved=true;
-        while(acc<=-STEP){pick(sel+1);acc+=STEP;}
-        while(acc>=STEP){pick(sel-1);acc-=STEP;}
+      ring.addEventListener('pointermove',(e)=>{if(!down)return;
+        if(Math.abs(e.clientX-sx)>3||Math.abs(e.clientY-sy)>3)moved=true;
+        if(!moved)return;
+        const i=nearestNode(e.clientX,e.clientY);
+        if(i>=0&&i!==sel)pick(i);
         e.preventDefault();});
       const endDrag=(e)=>{if(!down)return;down=false;ring.classList.remove('dragging');
         try{ring.releasePointerCapture(e.pointerId);}catch(_){}
-        if(moved){const blocker=(ev)=>{ev._fromDrag=true;};ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}
+        if(moved){ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}
       };
       ring.addEventListener('pointerup',endDrag);
       ring.addEventListener('pointercancel',endDrag);
     }
     pv.addEventListener('click',(e)=>{if(e.target===pv)closeOnly();});
+    // Allow switching between path trees (Season/Deep/Becoming) by swiping on the
+    // picker's empty / bottom area, same gesture as on the trees. Gestures that
+    // start inside the ring are for pillar selection, so they are ignored here.
+    bindPathSwipe(pv,(e)=>ring&&ring.contains(e.target));
     document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
   };
   // start the tree scrolled to the bottom (chapter 1), where the path begins
@@ -12589,7 +12606,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v136';
+const CACHE = 'lumen-v137';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
