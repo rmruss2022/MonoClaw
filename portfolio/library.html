@@ -621,7 +621,20 @@ function md(src){
       const top=listStack[listStack.length-1];
       if(!top || indent>top.indent){out+="<"+type+">";listStack.push({type,indent});}
       else if(top.type!==type){out+="</"+top.type+">";listStack.pop();out+="<"+type+">";listStack.push({type,indent});}
-      out+="<li>"+inline(lm[3])+"</li>";i++;continue;
+      // Lazy continuation: a wrapped list item is plain text on the next
+      // line, same as a wrapped paragraph. Without this the tail of every
+      // bullet longer than one source line fell out of the <li> and became a
+      // paragraph underneath the list.
+      {
+        const item=[lm[3]]; let k=i+1;
+        while(k<lines.length){
+          const nx=lines[k].replace(/\s+$/,"");
+          if(!nx.trim()) break;
+          if(isBlockStart(nx,lines,k)) break;
+          item.push(nx.trim()); k++;
+        }
+        out+="<li>"+inline(item.join(" "))+"</li>"; i=k; continue;
+      }
     }
     if(!t.trim()){closeLists();i++;continue;}
     // Join soft-wrapped lines into one paragraph. Every plain line used to

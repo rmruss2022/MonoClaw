@@ -1,68 +1,70 @@
-# Realized — Product & Features Deep-Dive
+# Realized — Product & Features
 
-![Realized — Product & Features Deep-Dive](/atlas/img/l/d_6c0ffd2c014772.webp)
+![Realized — Product & Features](/atlas/img/l/d_6c0ffd2c014772.webp)
 
-*All forward-looking items are **assumptions**. Tech reality: single-file stdlib Python server + HTML/JS on Railway, installable PWA (service worker, offline-capable), RevenueCat subscriptions, soundscapes synthesized live in-browser, Leaflet + CARTO map.*
+## The product loop
+### Practice → visible progress → identity reinforcement → return tomorrow
 
-## The product loop (what everything serves)
-
-Realized runs one loop: **practice → visible progress → identity reinforcement → return tomorrow.** Meditation raises your state; Light/leagues/map make the progress *visible and shareable*; the journal turns reflection into a concrete 5-year plan; notifications bring you back. "Feeling it is the point" — not information, a *felt state* you operate from. Every feature below is scored on two axes: **retention** (does it bring the user back?) and **monetization** (does it justify or trigger the subscription?).
+Realized runs one loop. Meditation raises your state; Light, leagues, and the map make the progress visible and shareable; the journal turns reflection into a concrete 5-year plan; notifications bring you back. The point is a *felt state* you operate from, not information. Every feature below earns its place on two axes — **retention** (does it bring the user back?) and **monetization** (does it justify or trigger the subscription?).
 
 ---
 
 ## Feature-by-feature
 
-### 1. Meditation + breath orb + live-synth soundscapes
-**What:** Pick a duration (5/10/20/30 min) and a soundscape (rain / forest / ocean / deep space / silence), breathe with an on-screen orb, complete a guided or unguided sit. Soundscapes are **synthesized live in-browser** — no audio files, so **zero audio-licensing cost** and nothing to stream.
-**Why it matters:** This is the core felt-win. The orb gives the breath a visual anchor; the daily "raise your state" visualization ends in a 60–90s felt win rather than a clinical measurement gate.
-**Retention/monetization:** The felt win is the activation moment — the paywall and the push-permission prompt both hang off "right after the first good sit." Longer/premium journeys and advanced soundscapes are natural premium gates.
+### Meditation + breath orb + soundscapes
+**The core felt win.** Pick a duration (5/10/20/30 min) and a soundscape (rain, forest, ocean, deep space, or silence), breathe with an on-screen orb, and complete a guided or unguided session. Soundscapes are synthesized live in the browser, so there's nothing to stream and nothing to download.
 
-### 2. Light / XP + streaks + time-of-day multipliers
-**What:** Each completed session drops a point of light and earns **Light** (XP), with multipliers for streaks and time-of-day. Builds levels and a visible streak.
-**Why it matters:** Meditation's payoff is slow and internal — Light makes it *immediately visible*. The streak creates loss aversion (Headspace's streak-recovery mechanic), the time-of-day multiplier gently shapes a consistent daily ritual.
-**Retention/monetization:** The single strongest retention lever after notifications. Streak-save notifications are the highest-priority push. Free to use (it drives habit, which drives eventual conversion).
+The orb gives the breath a visual anchor; a session ends in a 60–90-second felt win rather than a clinical measurement gate. This felt win is the activation moment — the paywall and the push-permission prompt both hang off "right after the first good session." Longer and premium journeys, and advanced soundscapes, are natural premium gates.
 
-### 3. Weekly leagues (Ember → Supernova) + leaderboards
-**What:** A weekly league with a promotion/relegation zone and global leaderboards (today / week / all-time, by Light or minutes). Tiers: **Ember → Spark → Glow → Flare → Beacon → Nova → Supernova** — monochrome brightness tiers on-brand.
-**Why it matters:** Gives a reason to come back *tomorrow* (the week isn't over) and a social-proof surface. Finch-style gamification, but austere/aspirational rather than cute.
-**Retention/monetization:** Weekly reset = recurring return trigger. League-up is a celebration event — the ideal moment to fire the review prompt (drives ASO + social proof). Seasons layer narrative on top.
+### Light / XP + streaks + multipliers
+**Making an invisible payoff visible.** Each completed session earns **Light** (XP), with multipliers for streaks and time of day, building levels and a visible streak.
 
-### 4. The living world map
-**What:** Leaflet + CARTO dark tiles. Every sit lights a glowing pin; the map shows everyone who meditated today / all-time. Locations are fuzzed for privacy. On first run a synthetic global community (46 practitioners across 30 cities) seeds the map so it feels alive day one.
-**Why it matters:** This is the signature mechanic and the **shareable artifact** — "meditation you can see." It dramatizes the deeper promise: get out of the house, meditate anywhere, your inner world and the real map both grow.
-**Retention/monetization:** The map is the core of the growth loop (see Marketing: founder-meditating-around-the-world IG series; each new location = a new pin lit). Every screenshot is a free brand ad. Retention via collection-completion psychology ("light up more of the world").
+Meditation's reward is slow and internal — Light makes it immediate. The streak creates loss aversion; the time-of-day multiplier gently shapes a consistent daily ritual. This is the strongest retention lever after notifications, and streak-save notifications are the highest-priority push. It's free to use because it drives the habit that drives eventual conversion.
 
-### 5. The Self-Authoring 5-Year Plan journal (8 pillars, Past/Present/Future)
-**What:** The journal is a *method*, not loose prompts — modeled on Jordan Peterson's Self Authoring suite (Past → Present → Future). Eight pillars: **Family, Relationships, Career, Finances, Health, Hobbies, Inner Growth, Purpose.** Each pillar is an arc of reflective chapters ending in a **Future capstone** with five fields: **Vision / Drift / Goal / Why / Step**. Sealing a capstone drafts that pillar's slice of the plan *in the user's own words* (AI tidies, never invents; hand-edits are protected). Eight sealed capstones = a complete, personal 5-Year Plan. Three journal modes: **Deep** (pillar work via a skill-tree carousel), **Daily** (today's letter), **Season** (name and walk the chapter of life you're in). Validated and live.
-**Why it matters:** **The plan IS the product** — a tangible thing the app builds *with* you that measurably improves life. It makes the "self-authoring" onboarding claim literally true.
-**Retention/monetization:** The deepest retention moat (sunk-cost: your plan lives here) and the clearest premium gate — Season and all Deep pillars beyond the free pillar are premium. Also the best **creator story**: "Realized built me a real 5-year plan, in my own words."
+### Weekly leagues + leaderboards
+**A reason to come back tomorrow.** A weekly league with promotion and relegation zones and global leaderboards. Tiers run **Ember → Spark → Glow → Flare → Beacon → Nova → Supernova** — monochrome brightness tiers that stay on-brand.
 
-### 6. Guided narration (one voice: "Lumen," the oracle)
-**What:** A single consistent narrator across all guided content — deity journeys and secular breathwork alike. Second person, present tense, spare and warm; teaches and invokes traditions (never impersonates deities). Open/close/resume signatures wrap every lesson identically. (The Journal's co-writer, "the Keeper," is a separate facet — never blur them.)
-**Why it matters:** Consistency makes the app feel like *one teacher*, not a content library — a relationship, not a catalog.
-**Retention/monetization:** Journeys (Stoics, Deities & Devotion, Foundations) are the premium content library; the narration quality is the perceived value that justifies the subscription.
+The week isn't over, so there's always a reason to return. The weekly reset is a recurring return trigger, and a league-up is a celebration moment — the ideal time to fire the review prompt, which drives ASO rank and social proof. Seasons layer narrative on top over time.
 
-### 7. Intelligent notification service (the #1 retention lever)
-**What:** Two paths (event + time) funnel through one arbiter (daily cap ≤1 automatic + small celebration allowance, ≤7/wk; quiet hours 21:00–08:00 local; per-category dedupe; granular opt-out). Categories by priority: streak_save (100) > progress/celebration (90) > weekly_recap (80) > daily_reminder, send-time-optimized (60) > winback (40). Engagement tiers (new/habitual/at_risk/dormant/churned) drive content and frequency. Permission prompt times *after* the first good session. Expo push; SMS built (A2P-gated); email/in-app future. A holdout cohort measures true incremental lift.
-**Why it matters:** Every notification must do one of three jobs — help them sit today, celebrate/reflect, or gently reconnect — or it doesn't send. Never guilt; always the oracle voice.
-**Retention/monetization:** Directly the top retention lever. Daily reminder at the user's modal session hour is the habit hook; win-back recovers churned users.
+### The living world map
+**Meditation you can see.** Every session lights a glowing pin on a dark world map; it shows everyone who meditated today and all-time, with locations fuzzed for privacy. A synthetic global community seeds the map on first run so it feels alive from day one.
 
-### 8. Profile / achievements / collection
-**What:** Level, streak, stats, achievements, home location; a collection grid (items, altar, companions, shop, artifacts). Account settings including in-app delete and premium.
-**Why it matters:** Identity surface — "here's who I'm becoming, made visible." Achievements convert felt reps into collectible status.
-**Retention/monetization:** Collection completion drives return; the shop/artifacts are optional monetization surfaces beyond the core subscription.
+This is the signature mechanic and the most shareable artifact in the product — every screenshot is a free brand ad in our exact aesthetic. It anchors the growth loop (the founder-meditating-around-the-world series) and drives retention through collection psychology: light up more of the world.
 
-### 9. Community feed
-**What:** Read a letter from a real member, then sit alongside a worldwide practice; opt-in community feed of reflections; share composer.
-**Why it matters:** Belonging without social pressure — "sit alongside," communal not performative. Reframes sharing as communal, not spammy.
-**Retention/monetization:** Social proof + the referral surface (share-cards, "invite to sit alongside").
+### The Self-Authoring 5-Year Plan journal
+**The plan is the product.** A method, not loose prompts — modeled on the Self-Authoring Past/Present/Future structure across eight pillars: Family, Relationships, Career, Finances, Health, Hobbies, Inner Growth, Purpose. Each pillar ends in a **Future capstone** with five fields — Vision, Drift, Goal, Why, Step. Sealing a capstone drafts that pillar's slice of the plan in the user's own words (the assistant tidies, never invents; hand edits are protected). Eight sealed capstones make a complete, personal 5-Year Plan. Three modes: **Deep** (pillar work), **Daily** (today's letter), and **Season** (name the chapter of life you're in).
+
+A tangible thing the app builds *with* the user makes the "self-authoring" promise literally true. It's the deepest retention moat — your plan lives here — and the clearest premium gate: Season and all Deep pillars beyond the free one are premium. It's also the best creator story: "Realized built me a real 5-year plan, in my own words."
+
+### Guided narration — the Oracle
+**One teacher, not a content library.** A single consistent narrator across all guided content, from deity journeys to secular breathwork. Second person, present tense, spare and warm; it teaches and invokes traditions, never impersonates deities. (The journal's co-writer, "the Keeper," is a separate facet — the two are never blurred.)
+
+Consistency makes the app feel like a relationship with one teacher rather than a catalog. The Journeys library (Stoics, Deities & Devotion, Foundations) is premium content, and the narration quality is the perceived value that justifies the subscription.
+
+### Intelligent notification service
+**The number-one retention lever.** Two paths — event and time — funnel through one arbiter: a daily cap of roughly one automatic notification plus a small celebration allowance, quiet hours overnight, per-category dedupe, and granular opt-out. Priority order: streak-save > progress/celebration > weekly recap > daily reminder (send-time optimized) > win-back. Engagement tiers (new, habitual, at-risk, dormant, churned) drive content and frequency, and the permission prompt fires after the first good session.
+
+Every notification does one of three jobs — help you sit today, celebrate or reflect, or gently reconnect — or it doesn't send. Never guilt; always the Oracle voice. The daily reminder at the user's usual session hour is the habit hook; win-back recovers churned users.
+
+### Profile / achievements / collection
+**Who I'm becoming, made visible.** Level, streak, stats, achievements, home location, and a collection grid (items, altar, companions, shop, artifacts), plus account settings including in-app delete and premium.
+
+Achievements convert felt reps into collectible status, and collection completion drives return. The shop and artifacts are optional monetization surfaces beyond the core subscription.
+
+### Community feed
+**Belonging without pressure.** Read a letter from a real member, then sit alongside a worldwide practice; an opt-in feed of reflections and a share composer.
+
+"Sit alongside" is communal, not performative — belonging without social pressure. It provides social proof and the referral surface (share cards, "invite to sit alongside").
 
 ---
 
 ## Roadmap
 
-**Near-term (0–3 months).** Close the App Store launch: upload Apple-side RevenueCat keys + verify, confirm in-app delete / privacy policy / location string, ship the Capacitor build. Open the paywall after the first felt win. Launch the first Leagues season. Turn on the daily state-card push + in-app share-card. Register A2P 10DLC → flip SMS live.
+### Near-term (0–3 months)
+Close the App Store launch: upload the Apple-side subscription keys and verify, confirm in-app delete / privacy policy / location string, and ship the build. Open the paywall after the first felt win. Launch the first Leagues season. Turn on the daily state-card push and the in-app share card. Complete carrier registration and flip SMS live.
 
-**Mid-term (3–9 months).** Harden the share loop (daily state card + map share-cards as first-class, Co-Star-style). Onboarding iterations to lift D1/D7. Journeys expansion (more traditions, more lessons). First B2B2C pilots (a coach/studio). Email digests as a second notification channel. Begin small paid UA only after payback is proven.
+### Mid-term (3–9 months)
+Harden the share loop (daily state card and map share-cards as first-class). Iterate onboarding to lift D1/D7. Expand Journeys (more traditions, more lessons). Run the first B2B2C pilots (a coach or studio). Add email digests as a second notification channel. Begin small paid UA only after payback is proven.
 
-**Long-term (9+ months).** Notification v2/v3 (multi-armed bandit on copy/time → predictive churn model → fully AI-personalized copy grounded in the user's journal/journey history). AI-personalized journeys. Deeper 5-year-plan features (progress check-ins against the sealed goals; a yearly re-authoring ritual). Consider B2B (corporate wellness) as a Phase-3 revenue engine once consumer retention is proven — not before.
+### Long-term (9+ months)
+Notification v2/v3 (bandit testing on copy and time → predictive churn model → AI-personalized copy grounded in the user's journal and journey history). AI-personalized journeys. Deeper 5-year-plan features (progress check-ins against sealed goals; a yearly re-authoring ritual). Consider B2B corporate wellness as a later revenue engine, only once consumer retention is proven.

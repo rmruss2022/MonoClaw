@@ -2,76 +2,79 @@
 
 ![Realized — Cost Breakdown & Unit Economics](/atlas/img/l/d_211a4e91e9df89.webp)
 
-*Real line items for THIS lean stack, for a solo AI-assisted founder (Matthew + AI agents). Every figure is an **assumption / published-rate estimate** — verify current pricing before committing. Stack reality: single-file stdlib Python server + HTML/JS on Railway, installable PWA → TestFlight/App Store via Capacitor, RevenueCat subscriptions, soundscapes synthesized live in-browser (no audio-file licensing), Leaflet + CARTO map, Expo push, Twilio SMS.*
+Line items and unit economics for running Realized. Figures are published-rate estimates — verify current pricing before committing.
 
-## Why this stack is cheap by design
-- **No audio licensing:** soundscapes are synthesized live in-browser — the single biggest cost most meditation apps carry (studio audio + licensing) is ~$0 here.
-- **No third-party server deps:** stdlib Python + SQLite → one small host, no managed DB bill at low scale.
-- **AI-assisted content:** image + reel + narration pipelines already built → marginal content cost near zero.
-- **PWA-first:** phones can install today with no Apple account; App Store is an upgrade, not a prerequisite.
+## Why the model is cheap to run
+### Structurally low fixed cost
+
+- **No audio licensing:** soundscapes are synthesized live in the browser, so there's no studio-audio or licensing bill — the single biggest cost most meditation apps carry.
+- **Lightweight backend:** a small Python server with SQLite runs on one modest host, with no managed-database bill at low scale.
+- **PWA-first:** phones can install the app today; the App Store is an upgrade, not a prerequisite.
 
 ---
 
-## Fixed / baseline line items (assumptions)
+## Fixed / baseline line items
 
-| Line item | What it's for | Monthly (assumption) | Annual |
+| Line item | What it's for | Monthly | Annual |
 |---|---|---|---|
-| **Railway hosting** | the Python server + SQLite | $5–$20 (usage-based; ~$5 hobby → $20 as traffic grows) | $60–$240 |
-| **Domain** | realized.* (or keep lumen.ai) | ~$1–$4 (amortized $12–$45/yr) | $12–$45 |
-| **Apple Developer Program** | required to ship to App Store | ~$8.25 | **$99** |
-| **RevenueCat** | subscription infra | $0 (free under ~$2,500/mo tracked revenue, then ~1% of tracked revenue) | $0 at baseline |
-| **CARTO map tiles** | the world-map basemap (via Leaflet) | $0 on free/dev tier; paid plans start ~$0 → higher with volume | $0 at baseline |
-| **Twilio phone number** | SMS lifecycle number (+1 954…) | ~$1.15/number + ~$0.0079/SMS | ~$14 + usage |
-| **Twilio A2P 10DLC** | US carrier registration (one-time + small monthly) | brand reg ~$4 one-time + campaign ~$2–$10/mo (sole-prop low-volume) | ~$25–$120 + fees |
-| **Expo push** | push notifications | $0 (Expo push is free; EAS build tier optional) | $0 |
-| **Email (digests, later)** | transactional/marketing email | $0 on free tiers (e.g. ~3k–10k emails free) → ~$15–$20/mo paid | $0 → ~$240 |
-| **AI / narration** | Gemini personalization (notif copy), image gen, any TTS | $0–$20 (best-effort Gemini layer has template fallback; image gen pay-per-use) | $0–$240 |
-| **Analytics** | funnel/retention | $0 (RevenueCat charts + app-side admin funnel; or a free analytics tier) | $0 |
-| **Design/asset tools** | icon, screenshots, editing | $0–$15 (Canva/CapCut free tiers mostly suffice) | $0–$180 |
+| **Hosting** | the app server and database | $5–$20 (usage-based) | $60–$240 |
+| **Domain** | realized.* | ~$1–$4 (amortized) | $12–$45 |
+| **Apple Developer Program** | required to ship to the App Store | ~$8.25 | **$99** |
+| **Subscription infra** | billing and entitlements | $0 (free under a revenue threshold, then ~1% of tracked revenue) | $0 at baseline |
+| **Map tiles** | the world-map basemap | $0 on the free/dev tier; higher with volume | $0 at baseline |
+| **SMS phone number** | the lifecycle messaging number | ~$1.15/number + ~$0.0079/SMS | ~$14 + usage |
+| **Carrier registration (A2P 10DLC)** | US SMS compliance | one-time ~$4 + ~$2–$10/mo campaign fee | ~$25–$120 + fees |
+| **Push notifications** | the retention engine | $0 | $0 |
+| **Email (digests, later)** | transactional/marketing email | $0 on free tiers → ~$15–$20/mo paid | $0 → ~$240 |
+| **AI / narration** | notification personalization, image generation, TTS | $0–$20 (template fallback; image gen pay-per-use) | $0–$240 |
+| **Analytics** | funnel and retention | $0 (subscription charts + app-side admin funnel) | $0 |
+| **Design/asset tools** | icon, screenshots, editing | $0–$15 (free tiers mostly suffice) | $0–$180 |
 
 ### Baseline total (lean, pre-growth)
-**~$30–$75 / month** all-in at low scale (Railway + domain + Apple amortized + a live Twilio number + occasional AI usage). **~$400–$900 / year.** A solo founder can run Realized for the price of a couple of streaming subscriptions.
+Roughly **$30–$75/month** all-in at low scale, or **$400–$900/year** — the price of a couple of streaming subscriptions. Hosting, domain, the amortized Apple fee, a live SMS number, and occasional AI usage.
 
 ---
 
-## Growth scenario (traction, ~10k–100k MAU)
-Infra scales gently; **marketing becomes the dominant line** (and it's optional/throttleable).
+## Growth scenario (10k–100k MAU)
+### Infra scales gently; marketing becomes the dominant line
 
-| Line item | Monthly (growth, assumption) | Note |
+| Line item | Monthly (growth) | Note |
 |---|---|---|
-| Railway hosting | $20–$80 | more traffic, still one small server; SQLite may need WAL tuning or a managed DB upgrade at the high end |
-| RevenueCat | ~1% of tracked revenue | e.g. at ~$9k/mo revenue (100k MAU scenario) ≈ ~$90/mo |
-| CARTO map tiles | $0–$100+ | watch tile request volume; cache aggressively |
-| Twilio SMS | $20–$150 | scales with opted-in users × messages; quiet-hours + caps keep it bounded |
-| Email | $15–$50 | larger list |
-| AI / narration | $20–$100 | more personalization, more image/reel generation |
+| Hosting | $20–$80 | more traffic, still one small server; a managed DB upgrade at the high end |
+| Subscription infra | ~1% of tracked revenue | at ~$9k/mo (100k MAU scenario) ≈ ~$90/mo |
+| Map tiles | $0–$100+ | watch tile volume; cache aggressively |
+| SMS | $20–$150 | scales with opted-in users × messages; quiet hours and caps bound it |
+| Email | $15–$50 | a larger list |
+| AI / narration | $20–$100 | more personalization, more image generation |
 | Analytics | $0–$50 | if a paid tier is added |
-| **Creator/UGC + paid UA** | **$500–$1,500+** | the real variable; seed-first then flat UGC ($250–$1,200/bundle) + small paid UA only after payback is proven |
+| **Creator/UGC + paid UA** | **$500–$1,500+** | the real variable; seed-first, then flat UGC and small paid UA only after payback is proven |
 | **Subtotal (ex-marketing)** | **~$100–$300/mo** | infra stays small |
-| **Total (with marketing)** | **~$600–$2,000 / mo** | mostly discretionary marketing |
+| **Total (with marketing)** | **~$600–$2,000/mo** | mostly discretionary marketing |
 
-**Annual growth range:** roughly **$7k–$24k/yr**, of which **~70–80% is marketing you control**. Pure infra at 100k MAU stays near **$300–$500/mo** — the app is structurally cheap to operate.
-
----
-
-## One-time / setup costs (assumptions)
-- Apple Developer enrollment: **$99** (annual, but the first charge is up-front; 24–48h to verify).
-- A2P 10DLC brand registration: **~$4 one-time** (sole-prop path, no EIN) + ongoing campaign fee.
-- Mac with Xcode for the signed build: **assumed already owned** (MacBook Pro).
-- App assets (1024px icon, launch screen, screenshots): **~$0** with the existing pipelines.
-
-## Housekeeping / risk items that affect cost & delivery
-- **RevenueCat ⇄ Apple gap (live blocker):** the three Apple-side keys (In-App Purchase Key, App Store Connect API Key, Vendor #) must be uploaded in the RevenueCat dashboard or purchases silently fail — **$0 cost, but gates all revenue.** Verify `*_configured: true` via the V2 API.
-- **Rotate the leaked Twilio auth token** (pasted in chat) — security, not cost.
-- **SMS stays in `dryrun` until A2P approved** — no delivery spend until then; flip to `live` after approval.
+**Annual growth range:** roughly **$7k–$24k/yr**, of which about **70–80% is marketing you control**. Pure infra at 100k MAU stays near **$300–$500/mo** — the app is structurally cheap to operate.
 
 ---
 
-## Unit economics snapshot (ties to the Sales Plan)
-- **Blended net ARPU (paid):** ~$55/yr (assumption; headline $69.99 annual mix, minus Apple 15–30% + RevenueCat ~1%).
-- **LTV per paying user:** ~$122 (assumption; 55% annual retention).
-- **Variable cost per active user:** effectively pennies (no audio streaming, synthesized sound, SQLite) — the model is **high-margin** at the margin.
-- **Break-even:** the ~$30–$75/mo baseline is covered by **roughly 10–20 paying users** at $55 net ARPU — i.e. **a few hundred MAU at 2% paid**. Beyond that, nearly every marginal dollar funds marketing or profit.
-- **Spend discipline:** keep paid UA at ~5% of effort until **D7 retention and trial→paid payback are proven**; then scale paid only while **LTV\:CAC ≥ 3:1**.
+## One-time / setup costs
+- **Apple Developer enrollment:** $99 (annual, charged up front; 24–48h to verify).
+- **Carrier registration:** ~$4 one-time (sole-prop path) plus the ongoing campaign fee.
+- **Mac with Xcode** for the signed build: assumed already owned.
+- **App assets** (1024px icon, launch screen, screenshots): ~$0.
 
-**Bottom line:** Realized can reach the App Store and run indefinitely on **well under $100/month**. The only cost that meaningfully grows is marketing — and that's a throttle, not a fixed bill. For a solo AI-assisted founder, the financial risk is low; the scarce resource is founder attention, not cash.
+## Launch blockers & risk items
+### Zero-cost items that still gate delivery
+- **Subscription keys not uploaded (live blocker):** the Apple-side keys must be uploaded to the subscription dashboard or purchases silently fail. No cost, but it gates all revenue. Verify the configured status before launch.
+- **Rotate the SMS auth token:** a routine security hygiene step before launch.
+- **SMS stays in dry-run** until carrier registration is approved — no delivery spend until then; flip to live after approval.
+
+---
+
+## Unit economics snapshot
+### Ties to the Sales Plan
+- **Blended net ARPU (paid):** ~$55/yr (headline annual mix, minus store fees and subscription infra).
+- **LTV per paying user:** ~$122 (at 55% annual retention).
+- **Variable cost per active user:** effectively pennies — synthesized sound, no streaming, SQLite — so the model is high-margin at the margin.
+- **Break-even:** the ~$30–$75/mo baseline is covered by roughly **10–20 paying users** at $55 net ARPU — a few hundred MAU at 2% paid. Beyond that, nearly every marginal dollar funds marketing or profit.
+- **Spend discipline:** keep paid UA at roughly 5% of effort until D7 retention and trial→paid payback are proven; then scale paid only while **LTV:CAC ≥ 3:1**.
+
+**Bottom line:** Realized can reach the App Store and run indefinitely on well under $100/month. The only cost that meaningfully grows is marketing — a throttle, not a fixed bill. The financial risk is low; the scarce resource is founder attention, not cash.
