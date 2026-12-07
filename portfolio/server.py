@@ -4433,7 +4433,11 @@ class H(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', ct)
                 self.send_header('Content-Length', str(len(body)))
-                self.send_header('Cache-Control', 'private, max-age=86400')
+                self.send_header('Cache-Control', 'no-cache, must-revalidate')
+                try:
+                    self.send_header('ETag', '"%x"' % (hash(body) & 0xffffffff))
+                except Exception:
+                    pass
                 self.end_headers(); self.wfile.write(body)
             except OSError:
                 self.send_response(404); self.end_headers(); self.wfile.write(b'no image')
@@ -4550,6 +4554,17 @@ class H(BaseHTTPRequestHandler):
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                        'library.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
+        elif p == '/library-v2':
+            # TEMP preview route for the redesigned library page. Same auth
+            # posture as /library (the page itself calls the gated /api/library
+            # + /api/library/doc). Remove or promote to /library after review.
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'library-v2.html'), 'rb') as f:
                     self._send(f.read(), 'text/html; charset=utf-8')
             except OSError:
                 self.send_response(404); self.end_headers()
