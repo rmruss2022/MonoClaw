@@ -4970,17 +4970,17 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree{will-change:transform}
 .sk-carohost,.sk-caroport{position:relative;flex:1 1 auto;min-height:0;width:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 .sk-carohost::-webkit-scrollbar,.sk-caroport::-webkit-scrollbar{display:none}
-.sk-carotrack{display:flex;height:100%;flex:0 0 auto;gap:14px;padding:0 3vw;align-items:stretch}
-/* Each path is a CARD — same visual language as the journal .jcar cards:
-   rounded, bordered, inset so neighbours peek, inactive scaled-down & dimmed,
-   the centred (snapped) card pops forward. The tree scrolls inside the card. */
-.sk-caropanel{flex:0 0 90%;width:90%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-radius:24px;border:1px solid rgba(255,255,255,.12);background:#121218;scroll-snap-align:center;scroll-snap-stop:always;transform:scale(.93);opacity:.5;transition:transform .24s ease,opacity .24s ease,border-color .24s ease,box-shadow .24s ease;box-shadow:0 10px 30px -18px rgba(0,0,0,.7)}
-.sk-caropanel.is-cur{transform:scale(1);opacity:1;border-color:color-mix(in srgb,var(--skacc,#9aa7c4) 55%,transparent);box-shadow:0 16px 44px -18px var(--skacc,#000)}
+.sk-carotrack{display:flex;height:100%;flex:0 0 auto}
+/* Each path is one near-full-width panel that scroll-snaps horizontally, the
+   same mechanic as the journal path carousel. No fake card chrome — the panel
+   is the real path screen (header + tree), full-bleed, so nothing ghosts or
+   bleeds in from neighbours. A thin accent bar at the top tints each path. */
+.sk-caropanel{flex:0 0 100%;width:100%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--bg);scroll-snap-align:center;scroll-snap-stop:always}
 .sk-caropanel .sk-scroll,.sk-caropanel .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
-.sk-cardhdr{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;padding:16px 18px 8px}
-.sk-cardhdr .sk-cardeye{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:var(--skacc,#9aa7c4)}
-.sk-cardhdr .sk-cardt{font-family:'Fraunces',Georgia,serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:-.01em;line-height:1}
-.sk-carodots{flex:0 0 auto;display:flex;justify-content:center;gap:7px;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px))}
+.sk-cardhdr{flex:0 0 auto;display:flex;align-items:baseline;gap:9px;padding:10px 18px 6px}
+.sk-cardhdr .sk-cardt{font-family:'Fraunces',Georgia,serif;font-size:19px;font-weight:700;color:var(--skacc,#fff);letter-spacing:-.01em;line-height:1}
+.sk-cardhdr .sk-cardeye{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.11em;color:var(--muted)}
+.sk-carodots{flex:0 0 auto;display:flex;justify-content:center;gap:7px;padding:8px 0 calc(10px + env(safe-area-inset-bottom,0px))}
 .sk-carodot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
 .sk-carodot.on{background:#fff;transform:scale(1.25)}
 /* Deep pillar chip: tap to open the ring picker */
@@ -9630,7 +9630,7 @@ async function renderPillarTrees(){
       const p=document.createElement('div');p.className='sk-caropanel '+cls;
       p.style.setProperty('--skacc',SK_ACC[m]||'#9aa7c4');
       const info=panelBody(m);
-      p.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardeye">${esc(SK_SUB[m]||'')}</span><span class="sk-cardt">${esc(SK_LABEL[m]||'')}</span></div>`+info.html;
+      p.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL[m]||'')}</span><span class="sk-cardeye">${esc(SK_SUB[m]||'')}</span></div>`+info.html;
       p._info=info;p._mode=m;return p;
     };
     let pPrev,pCur,pNext;
@@ -9642,7 +9642,7 @@ async function renderPillarTrees(){
       track.innerHTML='';track.appendChild(pPrev);track.appendChild(pCur);track.appendChild(pNext);
       bindPanelNodes(pCur,pCur._info);syncDots();
       // the deep panel may still be cold-loading its trees
-      if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'){const info=panelBody('deep');pCur.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardeye">${esc(SK_SUB['deep'])}</span><span class="sk-cardt">${esc(SK_LABEL['deep'])}</span></div>`+info.html;pCur._info=info;bindPanelNodes(pCur,info);}});}
+      if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'){const info=panelBody('deep');pCur.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL['deep'])}</span><span class="sk-cardeye">${esc(SK_SUB['deep'])}</span></div>`+info.html;pCur._info=info;bindPanelNodes(pCur,info);}});}
       snapping=true;requestAnimationFrame(()=>{centerNow();requestAnimationFrame(()=>{snapping=false;});});
     };
     host.innerHTML='';host.appendChild(track);
@@ -12712,7 +12712,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v146';
+const CACHE = 'lumen-v147';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
