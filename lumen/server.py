@@ -3981,6 +3981,27 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jpcar-dots{display:flex;justify-content:center;gap:8px;margin:14px 0 2px;flex:0 0 auto}
 .jpcar-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
 .jpcar-dot.on{background:#fff;transform:scale(1.3)}
+/* ---- Path preview modal (tap a carousel card) ---- */
+.jpm-ov{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(6,6,9,.62);-webkit-backdrop-filter:blur(7px) saturate(1.05);backdrop-filter:blur(7px) saturate(1.05);opacity:0;transition:opacity .28s ease}
+.jpm-ov.on{opacity:1}
+.jpm{position:relative;width:min(420px,100%);max-height:86vh;overflow:auto;border-radius:24px;padding:0;background:linear-gradient(180deg,#17171f,#101016);border:1px solid color-mix(in srgb,var(--jacc,#9aa7c4) 32%,rgba(255,255,255,.1));box-shadow:0 30px 80px -22px color-mix(in srgb,var(--jacc,#9aa7c4) 70%,#000),0 0 48px -10px color-mix(in srgb,var(--jacc,#9aa7c4) 32%,transparent);transform:translateY(16px) scale(.97);opacity:0;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s ease}
+.jpm-ov.on .jpm{transform:translateY(0) scale(1);opacity:1}
+.jpm-art{height:150px;background-size:cover;background-position:center;position:relative}
+.jpm-art::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,16,22,0) 30%,#101016 100%)}
+.jpm-x{position:absolute;top:12px;right:12px;z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(10,10,14,.5);color:#eee;font-size:17px;line-height:1;cursor:pointer;backdrop-filter:blur(4px)}
+.jpm-body{padding:4px 22px 22px}
+.jpm-eye{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--jacc,#9aa7c4) 72%,#fff);margin-bottom:6px}
+.jpm-t{font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:27px;line-height:1.05;color:#fff;letter-spacing:-.01em;margin:0 0 10px}
+.jpm-syn{font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.82);margin:0 0 16px}
+.jpm-meta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.jpm-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.02em;color:#eaeaea;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 12px}
+.jpm-chip b{color:color-mix(in srgb,var(--jacc,#9aa7c4) 78%,#fff);font-weight:800}
+.jpm-go{display:block;width:100%;text-align:center;font-family:inherit;font-size:15px;font-weight:800;color:#0c0c10;background:color-mix(in srgb,var(--jacc,#9aa7c4) 88%,#fff);border:none;border-radius:14px;padding:14px;cursor:pointer;transition:.15s}
+.jpm-go:active{transform:scale(.985)}
+.jpm-details{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:12px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.34);background:transparent;border:1px dashed rgba(255,255,255,.16);border-radius:12px;padding:11px;cursor:not-allowed;font-family:inherit;user-select:none}
+.jpm-details .i{width:14px;height:14px;opacity:.5}
+.jpm-soon{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.3);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px 7px;margin-left:2px}
+@media(prefers-reduced-motion:reduce){.jpm-ov,.jpm{transition:none}}
 /* ---- All entries (archive) list ---- */
 .jall-wrap{padding:4px 2px 24px}
 .jall-hdr{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
@@ -8497,6 +8518,7 @@ async function renderJournalHome(){
   // Full-screen path carousel: one near-fullscreen card per journal path.
   // Order: Season, Deep, Becoming, Daily.
   const DOORS=[['season','Season','season'],['deep','Deep','jdeep'],['becoming','Becoming','becoming'],['daily','Daily','daily']];
+  const DOORS_LBL={};DOORS.forEach(d=>{DOORS_LBL[d[0]]=d[1];});
   const JMODE_IMG={deep:'jmode-deep',daily:'jmode-daily',season:'jmode-season',becoming:'jmode-becoming'};
   const JMODE_EYE={deep:'Guided inner work',daily:"Today's letter",season:'This chapter of life',becoming:'Who you are becoming'};
   const JMODE_ACC={season:'#cbb79a',deep:'#9aa7c4',becoming:'#818cf8',daily:'#cbcbcb'};
@@ -8595,15 +8617,59 @@ async function renderJournalHome(){
     requestAnimationFrame(()=>{front.style.transform='translate(-50%,-50%) perspective(1200px) rotateY(-78deg) scale(1.04)';front.style.opacity='0';});
     setTimeout(()=>{cb&&cb();},360);
   };
-  window._openMode=(k)=>{journalMode=k;journalPillar=null;
-    try{window._playBookCreak();}catch(e){}
-    const route=()=>{
-    if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
-    else if(k==='season'){jSeason='';jScreen='seasonintro';}   // explainer first, then compose
-    else if(k==='becoming'){jScreen='becomingintro';}          // explainer first; Begin loads the doc + map
-    else{jScreen='compose';}
-    renderJournal();};
-    try{window._playOpenAnim(route);}catch(e){route();}
+  // Synopsis + “what is this path” copy shown in the preview modal.
+  const JMODE_SYN={
+    deep:'A guided sitting on one of your eight life pillars. The Keeper walks you through a focused reflection on what matters most — one pillar, one chapter, at a time.',
+    daily:'A short, open letter to yourself about today. No structure, no pillar — just where you are right now, written down before it slips away.',
+    season:'Name the chapter of life you’re living through and walk it over several sittings. Each prompt widens the lens until the shape of this season becomes something you can see.',
+    becoming:'Meet the person you’re becoming and learn to live from there. A longer arc that holds up a mirror to who you’re growing into.'
+  };
+  // Compute path metadata chips (lesson #, where you are in the path).
+  const pillarsArr=(pp&&pp.pillars)||[];
+  const modeMeta=(k)=>{
+    if(k==='deep'){const name=nextDeepPillar();const p=pillarsArr.find(x=>x.name===name);
+      const n=((p&&p.sittings)||0)+1;const tot=(p&&p.chapters)||0;
+      return {lesson:'Sitting '+n+(tot?(' of '+tot):''),tag:name||'Deep work',count:tot};}
+    if(k==='season'){const s=(pp&&pp.seasonSittings)||0;return {lesson:'Sitting '+(s+1),tag:'This chapter',count:0};}
+    if(k==='becoming'){return {lesson:'Chapter 1',tag:'Long arc',count:0};}
+    return {lesson:'Today',tag:'Free write',count:0};
+  };
+  window._openMode=(k)=>{
+    // Tapping a path now opens a preview modal first (title, synopsis, metadata,
+    // lesson #, and a greyed-out link to the full path details page).
+    const acc=JMODE_ACC[k]||'#9aa7c4';const meta=modeMeta(k);
+    const route=()=>{journalMode=k;journalPillar=null;
+      if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
+      else if(k==='season'){jSeason='';jScreen='seasonintro';}
+      else if(k==='becoming'){jScreen='becomingintro';}
+      else{jScreen='compose';}
+      renderJournal();};
+    const ov=document.createElement('div');ov.className='jpm-ov';ov.style.setProperty('--jacc',acc);
+    ov.innerHTML=`<div class="jpm" role="dialog" aria-modal="true" aria-label="${esc(DOORS_LBL[k]||k)} path">`
+      +`<div class="jpm-art" style="background-image:url('/art/${JMODE_IMG[k]}.jpg?v=113')"></div>`
+      +`<button class="jpm-x" aria-label="Close">×</button>`
+      +`<div class="jpm-body">`
+        +`<span class="jpm-eye">${esc(JMODE_EYE[k]||'')}</span>`
+        +`<h2 class="jpm-t">${esc(DOORS_LBL[k]||k)}</h2>`
+        +`<p class="jpm-syn">${esc(JMODE_SYN[k]||J_MODE_BLURB[k]||'')}</p>`
+        +`<div class="jpm-meta">`
+          +`<span class="jpm-chip">${ic('book')}<b>${esc(meta.lesson)}</b></span>`
+          +`<span class="jpm-chip">${esc(meta.tag)}</span>`
+        +`</div>`
+        +`<button class="jpm-go">Begin this sitting</button>`
+        +`<button class="jpm-details" disabled aria-disabled="true" tabindex="-1">${ic('book')} View full path details <span class="jpm-soon">Soon</span></button>`
+      +`</div></div>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(()=>ov.classList.add('on'));
+    const close=()=>{ov.classList.remove('on');setTimeout(()=>{try{ov.remove();}catch(e){}},300);};
+    ov.addEventListener('click',(e)=>{if(e.target===ov)close();});
+    ov.querySelector('.jpm-x').addEventListener('click',close);
+    ov.querySelector('.jpm-go').addEventListener('click',()=>{
+      try{window._playBookCreak();}catch(e){}
+      close();try{window._playOpenAnim(route);}catch(e){route();}
+    });
+    const onEsc=(e)=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onEsc);}};
+    document.addEventListener('keydown',onEsc);
   };
 }
 
