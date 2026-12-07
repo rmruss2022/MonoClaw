@@ -617,8 +617,10 @@ function buildEnvironment() {
       // deliberately bright + blue-dominant (B >> G) so that after tone mapping
       // the visible band near the horizon (all a down-looking camera shows)
       // reads as an unmistakable clear-day blue, not slate or teal.
-      const vec3 ZENITH  = vec3(0.35, 1.25, 4.60);   // deep saturated overhead blue
-      const vec3 HORIZON = vec3(1.40, 2.35, 4.30);   // bright sky-blue at the horizon
+      // Saturated so the green meadow haze that blends in at the horizon can't
+      // pull it to teal: G is held well below B at every stop.
+      const vec3 ZENITH  = vec3(0.12, 0.70, 4.20);   // deep saturated overhead blue
+      const vec3 HORIZON = vec3(0.70, 1.35, 4.40);   // bright sky-blue at the horizon
       const vec3 NIGHT_Z = vec3(0.02,  0.04,  0.10);
       const vec3 NIGHT_H = vec3(0.05,  0.08,  0.15);
 
