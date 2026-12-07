@@ -8186,7 +8186,7 @@ async function renderDeepCompose(){
   $('#jcompose').innerHTML=`<div class="card center muted"><span class="spinner"></span> Opening your ${esc(journalPillar)} sitting…</div>`;
   const chq=journalChapter?('&chapter='+journalChapter):'';
   let ex;try{ex=await api('journal/deep?pillar='+encodeURIComponent(journalPillar)+chq);}catch(e){ex=null;}
-  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();};return;}
+  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};return;}
   const steps=(ex.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('');
   const top=`<div class="deep-head" style="--pc:${pcolor(journalPillar)}">`
     +`<button class="deep-back" id="pback" title="Back to chapters">${ic('compass')}</button>`
@@ -8200,7 +8200,7 @@ async function renderDeepCompose(){
   _sealReturnTree={pillar:journalPillar};
   $('#jcompose').innerHTML=composerHTML({prompt,shuffle:false,topHTML:top,placeholder:'Take it one step at a time…'});
   wireComposerCommon(()=>composeSpeech(ex));
-  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();};
+  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};
   $('#jsave').onclick=sealHandler(()=>({kind:'deep',pillar:journalPillar,prompt,chapter:ex.chapter||journalChapter||null}));
 }
 
@@ -8656,7 +8656,7 @@ function renderSeasonStage(){
   let s=seasonStageKey==='weekly'?{key:'weekly',kind:'weekly',title:'Weekly review & plan'}:seasonStages().find(x=>x.key===seasonStageKey);
   if(!s){jScreen='seasonmap';return renderJournal();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}if(_pathStageFromTree==='season'){_pathStageFromTree=null;seasonReturn='map';_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}if(_pathStageFromTree==='season'){_pathStageFromTree=null;seasonReturn='map';_skPathMode='season';journalMode='season';_skDeckOpen=false;jScreen='trees';renderJournal();return;}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
   const st=(seasonDoc.stages&&seasonDoc.stages[s.key])||{};
   const viz=seasonVizURL();
   const head=`<div class="ss-top"><button class="ss-x" id="ssX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div></div>`;
@@ -8683,7 +8683,7 @@ function renderSeasonStage(){
       +`<div class="si-step sa-step"><div class="sa-ic">${ic('spark','si-step-ic')}</div><div class="sa-sub">${promptIntro}</div><h2 class="si-step-t sa-area">${saStep+1}. ${esc(area)}</h2><div class="sa-hint">What does progress here look like this season? What would “working toward it” actually involve?</div><textarea class="ss-ta sa-ta" id="ssptx" placeholder="Take your time…">${esc(_saPer[area]||'')}</textarea></div>`
       +`<div class="si-foot"><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
     const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;renderSeasonStage();};
-    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:()=>{_skPathMode='season';journalMode='season';_pathStageFromTree=null;jScreen='trees';renderJournal();}});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
+    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:()=>{_skPathMode='season';journalMode='season';_pathStageFromTree=null;_skDeckOpen=false;jScreen='trees';renderJournal();}});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
     const x=$('#ssX');if(x)x.onclick=()=>{_saStageKey=null;saStep=0;_saPer={};back();};
     return;
   } else if(s.kind==='quote'){
@@ -8819,7 +8819,7 @@ function renderBecomingStage(){
   const nQ=qs.length;
   const total=nQ+1;                 // prompt pages + the write page
   if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}${i<bcStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="bsX">${ic('close')}</button></div>`;
 
@@ -9132,10 +9132,10 @@ async function renderJournalHome(){
     // tree; Deep opens the circular pillar picker over the chosen pillar's tree.
     ov.querySelector('.jpm-details').addEventListener('click',()=>{
       close();
-      if(k==='season'){_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}
-      if(k==='becoming'){_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}
+      if(k==='season'){_skPathMode='season';journalMode='season';_skDeckOpen=false;jScreen='trees';renderJournal();return;}
+      if(k==='becoming'){_skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;jScreen='trees';renderJournal();return;}
       const pil=nextDeepPillar();
-      _skPathMode='deep';journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;_skPillar=pil;jScreen='trees';renderJournal();
+      _skPathMode='deep';journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;_skPillar=pil;_skDeckOpen=false;jScreen='trees';renderJournal();
     });
     const onEsc=(e)=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onEsc);}};
     document.addEventListener('keydown',onEsc);
@@ -9437,6 +9437,7 @@ let _skPathMode='deep';   // which path the skill tree is showing: deep|season|b
 let _skPillar=null;       // currently-selected pillar in the Deep circular menu
 let _skDeepTrees=null;    // cached Deep pillar trees so carousel neighbours are instant
 let _skSkipPicker=false;  // when true, land directly on the tree (skip the picker modal once)
+let _skDeckOpen=true;     // Paths screen: true = coverflow card deck, false = single tree open
 let _sealReturnTree=null; // {pillar} set when compose is opened from a skill-tree node; the
                           // seal finale returns here instead of the journal home
 function _skClearScroll(){if(_skScrollH){const t=document.querySelector('.sktree-track');if(t)t.removeEventListener('scroll',_skScrollH);_skScrollH=null;}}
@@ -9688,17 +9689,136 @@ async function renderPillarTrees(){
   if(typeof becomingDoc==='undefined'||!becomingDoc){try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){}}
   if(!(_skDeepTrees&&_skDeepTrees.length))await loadDeepTrees();
 
-  // One scroll host for all three paths; bindPathSwipe fills it with a 3-wide
-  // carousel track of real panels (Season / Deep / Becoming) that you drag
-  // between. No loader, no ghost.
-  $('#app').innerHTML=head('Paths')
-    +`<div class="sktree sktree-single"><div class="sk-carohost" id="skCaro"></div></div>`;
-  $('#skback').onclick=back;
-  bindPathSwipe($('#skCaro'));
-  // Deep pillar chooser, reachable from the Deep panel header (standalone so it
-  // no longer depends on the old per-render closures).
+  // Entry points that want to drop straight onto a specific path's tree set
+  // _skSkipPicker; honour it once by opening the tree instead of the deck.
+  if(_skSkipPicker){_skSkipPicker=false;_skDeckOpen=false;}
+
   window._skOpenPicker=openDeepPicker;
-  if(_skPathMode==='deep'&&_skSkipPicker){_skSkipPicker=false;}
+
+  // ── TREE VIEW: one path's full-screen skill tree ─────────────────────────
+  if(!_skDeckOpen){
+    const info=panelBody(_skPathMode);
+    $('#app').innerHTML=head(SK_LABEL[_skPathMode]||'Paths')
+      +`<div class="sktree sktree-single"><div class="sk-caropanel is-cur" id="skPanel" style="--skacc:${SK_ACC[_skPathMode]||'#9aa7c4'}">`
+        +`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL[_skPathMode]||'')}</span><span class="sk-cardeye">${esc(SK_SUB[_skPathMode]||'')}</span></div>`
+        +info.html
+      +`</div></div>`;
+    // Back goes to the card deck, not out of the Paths screen.
+    $('#skback').onclick=()=>{_skDeckOpen=true;try{Sound.pop&&Sound.pop();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}renderPillarTrees();};
+    const panel=$('#skPanel');
+    bindPanelNodes(panel,info);
+    // Deep may still be cold-loading its trees.
+    if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){
+      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');panel.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL['deep'])}</span><span class="sk-cardeye">${esc(SK_SUB['deep'])}</span></div>`+i2.html;bindPanelNodes(panel,i2);}});
+    }
+    return;
+  }
+
+  // ── DECK VIEW: the Journal-home coverflow of the three path cards ─────────
+  // Reuses the exact .jpcar / .jpcard / .jpcar-dots component + coverflow engine
+  // from the journal home (mountModeCarousel). Swipe the cards; tap the centred
+  // card to open that path's tree.
+  const SK_ART={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
+  const skCard=(m)=>`<button class="jpcard" data-m="${m}" style="--jacc:${SK_ACC[m]||'#9aa7c4'}">`
+    +`<span class="jpcard-art" style="background-image:url('/art/${SK_ART[m]}.jpg?v=113')"></span>`
+    +`<span class="jpcard-scrim"></span>`
+    +`<span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[m]||'')}</span>`
+    +`<span class="jpcard-t">${esc(SK_LABEL[m]||'')}</span><span class="jpcard-teaser">${esc(J_MODE_BLURB[m]||'')}</span>`
+    +`<span class="jpcard-go">${ic('seal','seal-ic')} Open ${esc(SK_LABEL[m]||'')}</span></span></button>`;
+  $('#app').innerHTML=head('Paths')
+    +`<div class="jpcar" id="skDeck"><div class="jpcar-track" id="skDeckTrack">`+SK_PATHS.map(skCard).join('')+`</div></div>`
+    +`<div class="jpcar-dots" id="skDeckDots">`+SK_PATHS.map((m,i)=>`<span class="jpcar-dot${m===_skPathMode?' on':''}" data-i="${i}"></span>`).join('')+`</div>`;
+  $('#skback').onclick=back;
+  // Open a path's tree from the centred card.
+  const openSkTree=(m)=>{_skPathMode=m;journalMode=m;_skDeckOpen=false;
+    try{Sound.pageturn&&Sound.pageturn();}catch(e){}
+    try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(e){}
+    renderPillarTrees();};
+  mountSkDeck(openSkTree);
+}
+
+// Coverflow card deck for the three path trees. A faithful copy of the journal
+// home's mountModeCarousel engine, scoped to #skDeck. Tapping the centred card
+// calls onOpen(mode) instead of _openMode so we route into that path's tree.
+function mountSkDeck(onOpen){
+  const car=document.getElementById('skDeck');if(!car)return;
+  const track=document.getElementById('skDeckTrack');
+  const cards=Array.from(track.querySelectorAll('.jpcard'));
+  const dots=Array.from(document.querySelectorAll('#skDeckDots .jpcar-dot'));
+  const N=cards.length;if(!N)return;
+  // start centred on whichever path is currently selected
+  const startIdx=Math.max(0,cards.findIndex(c=>c.dataset.m===_skPathMode));
+  let pos=startIdx, target=startIdx, dragging=false, startX=0, startY=0, moved=false, raf=0;
+  let base=0, prog=0, dxTot=0;
+  const STEP=Math.max(150,(car.clientWidth||340)*0.6);
+  const offOf=(j,p)=>{let d=(j-p)%N;if(d>N/2)d-=N;if(d<-N/2)d+=N;return d;};
+  const place=(p,g)=>{
+    const W=car.clientWidth||340;
+    const fanX=Math.min(W*0.46,230);
+    const gg=g||0;const frontJ=((Math.round(p)%N)+N)%N;
+    for(let j=0;j<N;j++){const c=cards[j];
+      const o=offOf(j,p);const a=Math.abs(o);
+      const x=o*fanX;
+      const scale=Math.max(0.6,1-a*0.2);
+      const ry=-o*34;
+      const depth=-a*120;
+      const op=a>=2?Math.max(0,1-(a-1)*0.9):(a<=1?1-a*0.22:0);
+      if(j===frontJ && gg){
+        const lift=-Math.abs(gg)*54;
+        const tilt=gg*10;
+        const fade=1-Math.abs(gg)*0.35;
+        c.style.transform=`translate(-50%,-50%) translate3d(${x}px,${lift}px,${depth+40}px) rotate(${tilt}deg) rotateY(${ry}deg) scale(${scale})`;
+        c.style.opacity=String(op*fade);
+        c.style.zIndex='120';
+      }else{
+        c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
+        c.style.opacity=String(op);
+        c.style.zIndex=String(100-Math.round(a*10));
+      }
+      c.style.pointerEvents=a<0.5?'auto':'none';
+      c.classList.toggle('jpcard-active',a<0.5);
+    }
+    dots.forEach((d,j)=>d.classList.toggle('on',j===frontJ));
+    // keep _skPathMode in sync with the front card so re-entry re-centres right
+    const fm=cards[frontJ]&&cards[frontJ].dataset.m;if(fm)_skPathMode=fm;
+  };
+  const tick=()=>{
+    if(dragging){raf=0;return;}
+    const diff=target-pos;
+    pos+=diff*0.2;
+    if(Math.abs(diff)<0.0015){pos=target;place(pos);raf=0;return;}
+    place(pos);raf=requestAnimationFrame(tick);
+  };
+  const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
+  const go=(delta)=>{target=Math.round(target)+delta;try{Sound.pageturn&&Sound.pageturn();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}kick();};
+  cards.forEach((c,j)=>{c.addEventListener('click',()=>{if(moved)return;
+    if(Math.abs(offOf(j,pos))<0.5){onOpen(c.dataset.m);}
+    else{go(offOf(j,target)>0?-1:1);}});});
+  dots.forEach((d)=>d.addEventListener('click',()=>{const t=+d.dataset.i;const cur=((Math.round(target)%N)+N)%N;
+    let d2=t-cur;if(d2>N/2)d2-=N;if(d2<-N/2)d2+=N;if(d2)go(d2);}));
+  const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;dxTot=0;prog=0;
+    base=Math.round(target);pos=base;
+    if(raf){cancelAnimationFrame(raf);raf=0;}car.setPointerCapture?.(e.pointerId);};
+  const onMove=(e)=>{if(!dragging)return;dxTot=e.clientX-startX;
+    if(Math.abs(dxTot)>6||Math.abs(e.clientY-startY)>6)moved=true;
+    prog=Math.max(-1,Math.min(1,dxTot/STEP));
+    pos=base-prog;
+    place(pos,prog);};
+  const onUp=(e)=>{if(!dragging)return;dragging=false;
+    const thresh=0.28;const prev=Math.round(target);
+    if(prog<=-thresh){target=base+1;}
+    else if(prog>=thresh){target=base-1;}
+    else{target=base;}
+    if(Math.round(target)!==prev){try{Sound.pageturn&&Sound.pageturn();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}}
+    kick();setTimeout(()=>{moved=false;},50);};
+  car.addEventListener('pointerdown',onDown);
+  car.addEventListener('pointermove',onMove);
+  car.addEventListener('pointerup',onUp);
+  car.addEventListener('pointercancel',onUp);
+  car.addEventListener('pointerleave',onUp);
+  car.setAttribute('tabindex','0');
+  car.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft'){go(-1);}else if(e.key==='ArrowRight'){go(1);}else if(e.key==='Enter'){const fj=((Math.round(pos)%N)+N)%N;onOpen(cards[fj].dataset.m);}});
+  requestAnimationFrame(()=>{place(pos);});
 }
 
 // Standalone Deep pillar ring picker. Uses the cached _skDeepTrees; on confirm it
@@ -9801,7 +9921,7 @@ async function renderFivePlan(){
     +`<div class="fp-list">`+(_planData.slices||[]).map(card).join('')+`</div>`
     +`<p class="muted center" style="font-size:12px;margin:14px 0 6px">Seal a pillar’s “five years on” chapter to write its slice. Edit any slice anytime.</p>`;
   $('#fpback2').onclick=back;
-  document.querySelectorAll('.fp-walk').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;_skStart=b.dataset.p;jScreen='trees';renderJournal();});
+  document.querySelectorAll('.fp-walk').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;_skStart=b.dataset.p;_skDeckOpen=false;jScreen='trees';renderJournal();});
   document.querySelectorAll('.fp-edit').forEach(b=>b.onclick=()=>openPlanEdit(b.dataset.p));
 }
 function openPlanEdit(pillar){
@@ -9858,7 +9978,7 @@ async function renderJournalCompose(){
   $('#app').innerHTML=`<button class="jx-close" id="jxclose" aria-label="Close">${ic('close')}</button>`
     +`<div id="jcompose"></div>`;
   jComposePhase='prompt';
-  $('#jxclose').onclick=()=>{ if(jComposePhase==='write'){exitToPrompt();return;} try{Sound.bedStop();}catch(e){} try{stopNarration();}catch(e){} jStopTimer(); if(toTree){ _skPathMode='deep'; _skStart=journalPillar; journalChapter=null; jScreen='trees'; renderJournal(); return; } jScreen='home';journalPillar=null;renderJournal(); };
+  $('#jxclose').onclick=()=>{ if(jComposePhase==='write'){exitToPrompt();return;} try{Sound.bedStop();}catch(e){} try{stopNarration();}catch(e){} jStopTimer(); if(toTree){ _skPathMode='deep'; _skStart=journalPillar; journalChapter=null; _skDeckOpen=false; jScreen='trees'; renderJournal(); return; } jScreen='home';journalPillar=null;renderJournal(); };
   if(journalMode==='deep')renderDeepCompose();
   else if(journalMode==='season')renderSeasonCompose();
   else renderDailyCompose();
@@ -9935,7 +10055,7 @@ function showJournalSealed(res,words,shared){
   const retTree=_sealReturnTree||((journalMode==='deep'&&journalPillar)?{pillar:journalPillar}:null);
   _sealReturnTree=null;
   const close=()=>{ov.remove();
-    if(retTree&&retTree.pillar){_skPathMode='deep';_skPillar=retTree.pillar;_skStart=retTree.pillar;_skSkipPicker=true;journalMode='deep';journalPillar=retTree.pillar;jScreen='trees';renderJournal();return;}
+    if(retTree&&retTree.pillar){_skPathMode='deep';_skPillar=retTree.pillar;_skStart=retTree.pillar;_skSkipPicker=true;_skDeckOpen=false;journalMode='deep';journalPillar=retTree.pillar;jScreen='trees';renderJournal();return;}
     jScreen='home';renderJournal();};
   ov.querySelector('#sdone').onclick=close;
   // Share-to-community toggle — the choice now lives here, after you've read it
@@ -10146,7 +10266,7 @@ function openPillarCard(dir,paintDirs,paintFocus){
       </div>`;
     wire();
     ov.querySelector('#plearn').onclick=()=>{ov.remove();openJournalDaily(plesson(p));};
-    ov.querySelector('#ptree').onclick=()=>{ov.remove();journalMode='deep';journalPillar=p;journalChapter=null;_skStart=p;jScreen='trees';renderJournal();};
+    ov.querySelector('#ptree').onclick=()=>{ov.remove();journalMode='deep';journalPillar=p;journalChapter=null;_skStart=p;_skDeckOpen=false;jScreen='trees';renderJournal();};
     ov.querySelector('#pchange').onclick=()=>chooser();
     ov.querySelector('#premove').onclick=()=>{clear();chooser();};
   }
@@ -12716,7 +12836,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v148';
+const CACHE = 'lumen-v149';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
