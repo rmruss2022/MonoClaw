@@ -296,7 +296,7 @@ const _sunVec = new THREE.Vector3();   // reused by applySky(); declared early t
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.8, 0.24);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.85, 0.7, 0.35);
 composer.addPass(bloom);
 // Final pass: apply the renderer's tone mapping + sRGB. Without this the
 // EffectComposer writes raw linear colour, so the bright atmospheric Sky
@@ -583,10 +583,10 @@ function buildEnvironment() {
     name: 'AnalyticSky',
     side: THREE.BackSide,
     depthWrite: false,
-    toneMapped: true,   // EffectComposer's OutputPass tonemaps the whole frame, so
-                        // toneMapped flags are moot inside the composer; the dome
-                        // colours are authored as linear HDR, pre-brightened so
-                        // ACES@0.62 lands them as a clean daytime blue.
+    toneMapped: true,   // OutputPass tonemaps the whole frame, so toneMapped is
+                        // moot inside the composer; the dome colours are authored
+                        // as bright, blue-dominant linear HDR so Neutral@1.15
+                        // lands them as a clean daytime blue.
     fog: false,
     uniforms: skyUniforms,
     vertexShader: `
@@ -608,18 +608,17 @@ function buildEnvironment() {
       uniform float mieDirectionalG;
       uniform float dayAmount;
 
-      // Clear-day sky as a vertical gradient. Colours are authored in LINEAR
-      // space (the material is tone-mapped, so the EffectComposer's OutputPass
-      // applies ACES + sRGB with the rest of the frame). ACES desaturates, so
-      // the blue is intentionally saturated and bright enough to survive it.
-      // Final sRGB (0..1) sky colours -- authored to be exactly what shows on
-      // screen (material is toneMapped:false). Classic clear-day blue: a deep
-      // sky-blue overhead easing to a pale blue at the horizon.
-      // Pre-compensated for ACES@0.62 (which desaturates + darkens): pushed
-      // brighter and more saturated than the on-screen target so the dome lands
-      // as a clean daytime blue after tone mapping.
-      const vec3 ZENITH  = vec3(0.45, 1.05, 2.30);   // vivid overhead blue
-      const vec3 HORIZON = vec3(1.15, 1.55, 2.10);   // bright pale horizon blue
+      // Clear-day sky as a vertical gradient, authored in LINEAR space. The
+      // material is tone-mapped, so OutputPass applies Neutral + sRGB with the
+      // rest of the frame. Classic clear-day blue: a deep sky-blue overhead
+      // easing to a pale blue at the horizon.
+      // Authored for NeutralToneMapping @ exposure 1.15 (Khronos PBR Neutral,
+      // which preserves hue far better than ACES). Values are linear-HDR and
+      // deliberately bright + blue-dominant (B >> G) so that after tone mapping
+      // the visible band near the horizon (all a down-looking camera shows)
+      // reads as an unmistakable clear-day blue, not slate or teal.
+      const vec3 ZENITH  = vec3(0.35, 1.25, 4.60);   // deep saturated overhead blue
+      const vec3 HORIZON = vec3(1.40, 2.35, 4.30);   // bright sky-blue at the horizon
       const vec3 NIGHT_Z = vec3(0.02,  0.04,  0.10);
       const vec3 NIGHT_H = vec3(0.05,  0.08,  0.15);
 
