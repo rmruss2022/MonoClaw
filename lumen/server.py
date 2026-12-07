@@ -5284,22 +5284,54 @@ const Sound=(function(){
   // Soft nature+spa ambient (real recordings). Loops continuously under the journal
   // as a quiet wash; gentle fade-in so it eases in rather than snapping on. Quiet by
   // design so it never intrudes. ambientStop() fades it out and frees the loop.
-  let _ambPlaying=false,_ambSrc=null,_ambGain=null,_ambVol=0.4;
+  // The source clip is only ~6s, so a plain loop=true gives an audible seam every
+  // 6 seconds and feels far too short. Instead we run a self-crossfading loop:
+  // two overlapping one-shot voices offset by (duration - XF), each with an
+  // equal-power fade in/out so the tail of one dissolves into the head of the
+  // next. The result is an endless, seamless wash from a short sample.
+  const _AMB_XF=1.8;            // crossfade overlap, seconds
+  let _ambPlaying=false,_ambVol=0.4,_ambBus=null,_ambTimer=null,_ambVoices=[];
+  function _ambSchedule(a,buf,at,firstFadeIn){
+    const dur=buf.duration, xf=Math.min(_AMB_XF, dur*0.45);
+    const s=a.createBufferSource(); s.buffer=buf; s.loop=false;
+    const g=a.createGain();
+    // equal-power-ish fade: head in, tail out (skip head fade on the very first
+    // voice — that one uses the slow master fade-in on _ambBus instead).
+    const t0=at, t1=at+dur;
+    if(firstFadeIn){ g.gain.setValueAtTime(1,t0); }
+    else { g.gain.setValueAtTime(0.0001,t0); g.gain.linearRampToValueAtTime(1,t0+xf); }
+    g.gain.setValueAtTime(1,Math.max(t0,t1-xf));
+    g.gain.linearRampToValueAtTime(0.0001,t1);
+    s.connect(g); g.connect(_ambBus);
+    s.start(t0); s.stop(t1+0.05);
+    _ambVoices.push(s); s.onended=()=>{ const i=_ambVoices.indexOf(s); if(i>=0)_ambVoices.splice(i,1); };
+    // schedule the next overlapping voice to begin xf before this one ends
+    const nextAt=t1-xf;
+    const lead=(nextAt-a.currentTime-0.25)*1000;
+    _ambTimer=setTimeout(()=>{ if(_ambPlaying)_ambSchedule(a,buf,nextAt,false); }, Math.max(0,lead));
+    return nextAt;
+  }
   function ambient(vol){ if(!_sfxOn)return false; const buf=_sfxBuf['ambient'];
     if(!buf){ loadSfx(); return false; }
     if(_ambPlaying)return true;
     try{const a=ctx(); if(a.state==='suspended')a.resume();
       _ambVol=(vol==null?0.4:vol);
-      const s=a.createBufferSource(); s.buffer=buf; s.loop=true;
-      const g=a.createGain(); g.gain.setValueAtTime(0.0001,a.currentTime);
-      g.gain.linearRampToValueAtTime(_ambVol,a.currentTime+2.5);
-      s.connect(g); g.connect(a.destination);
-      _ambSrc=s; _ambGain=g; _ambPlaying=true; s.onended=()=>{if(_ambSrc===s){_ambPlaying=false;_ambSrc=null;_ambGain=null;}}; s.start(); return true;
+      _ambBus=a.createGain();
+      _ambBus.gain.setValueAtTime(0.0001,a.currentTime);
+      _ambBus.gain.linearRampToValueAtTime(_ambVol,a.currentTime+2.5);
+      _ambBus.connect(a.destination);
+      _ambPlaying=true; _ambVoices=[];
+      _ambSchedule(a, buf, a.currentTime+0.02, true);
+      return true;
     }catch(e){ _ambPlaying=false; return false; } }
-  function ambientStop(){ if(!_ambPlaying||!_ambSrc)return; try{const a=ctx();const s=_ambSrc;
-    if(_ambGain){_ambGain.gain.cancelScheduledValues(a.currentTime);_ambGain.gain.setValueAtTime(_ambGain.gain.value,a.currentTime);_ambGain.gain.linearRampToValueAtTime(0.0001,a.currentTime+1.2);}
-    setTimeout(()=>{try{s.stop();}catch(e){}},1300); _ambPlaying=false; _ambSrc=null; _ambGain=null;
-  }catch(e){ _ambPlaying=false; _ambSrc=null; _ambGain=null; } }
+  function ambientStop(){ if(!_ambPlaying)return; try{const a=ctx();
+    _ambPlaying=false;
+    if(_ambTimer){clearTimeout(_ambTimer);_ambTimer=null;}
+    if(_ambBus){_ambBus.gain.cancelScheduledValues(a.currentTime);_ambBus.gain.setValueAtTime(_ambBus.gain.value,a.currentTime);_ambBus.gain.linearRampToValueAtTime(0.0001,a.currentTime+1.2);}
+    const voices=_ambVoices.slice(); const bus=_ambBus;
+    setTimeout(()=>{voices.forEach(s=>{try{s.stop();}catch(e){}});try{bus&&bus.disconnect();}catch(e){}},1300);
+    _ambBus=null; _ambVoices=[];
+  }catch(e){ _ambPlaying=false; _ambBus=null; _ambVoices=[]; if(_ambTimer){clearTimeout(_ambTimer);_ambTimer=null;} } }
   function ambientActive(){ return _ambPlaying; }
   // Play a narration clip THROUGH the same context as the soundscape so iOS keeps one
   // audio session (fixes the music cutting out) and duck the music under the voice.
@@ -12665,7 +12697,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v141';
+const CACHE = 'lumen-v142';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
