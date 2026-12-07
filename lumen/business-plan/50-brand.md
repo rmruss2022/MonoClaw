@@ -1,7 +1,5 @@
 # Realized — Brand
 
-![Realized — Brand](/atlas/img/l/d_5aab6d459bd933.webp)
-
 The condensed brand. The **Brand Guide is canonical** — this doc points to it, it does not replace it. Where the two ever disagree, the Brand Guide wins.
 
 ## The essence

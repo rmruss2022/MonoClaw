@@ -1,7 +1,5 @@
 # Realized — Marketing Plan
 
-![Realized — Marketing Plan](/atlas/img/l/d_271e230b918b0a.webp)
-
 ## Positioning
 ### Own the category, don't compete in it
 

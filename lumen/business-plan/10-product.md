@@ -1,7 +1,5 @@
 # Realized — Product & Features
 
-![Realized — Product & Features](/atlas/img/l/d_6c0ffd2c014772.webp)
-
 ## The product loop
 ### Practice → visible progress → identity reinforcement → return tomorrow
 

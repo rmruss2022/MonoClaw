@@ -1,7 +1,5 @@
 # Realized — Partner Ops: Marketers, Branders & UGC Creators
 
-![Realized — Partner Ops](/atlas/img/l/d_b028bcf7a498ec.webp)
-
 The practical playbook for working with creators and marketers. Organic stays primary — this amplifies the aesthetic, it doesn't replace the content engine. Rate ranges below are US-market estimates, not quotes; confirm before committing budget.
 
 ## When to use creators

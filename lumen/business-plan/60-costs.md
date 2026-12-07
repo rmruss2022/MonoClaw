@@ -1,7 +1,5 @@
 # Realized — Cost Breakdown & Unit Economics
 
-![Realized — Cost Breakdown & Unit Economics](/atlas/img/l/d_211a4e91e9df89.webp)
-
 Line items and unit economics for running Realized. Figures are published-rate estimates — verify current pricing before committing.
 
 ## Why the model is cheap to run

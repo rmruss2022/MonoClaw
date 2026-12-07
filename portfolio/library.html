@@ -148,7 +148,7 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
    Product shots arrive on white or light-grey backgrounds from five different
    shops, so they get their own light plate rather than floating on the dark
    page looking like cut-outs. */
-.prose .mdimg{max-width:100%;display:block;margin:18px 0;border:1px solid var(--line);border-radius:10px}
+.prose .mdimg{max-width:320px;width:100%;display:block;margin:18px 0;border:1px solid var(--line);border-radius:10px}
 .prose td .mdimg{width:104px;margin:0;border-radius:8px;background:#f4f6fa}
 .prose td:has(.mdimg){width:122px}
 .prose img{max-width:100%;border-radius:10px;border:1px solid var(--line)}
@@ -223,7 +223,7 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .sp-dev{color:#fbbf24;background:rgba(251,191,36,.14)}
 .sp-archive{color:#94a3b8;background:rgba(148,163,184,.14)}
 .sp-proto{color:#22d3ee;background:rgba(34,211,238,.14)}
-.sp-realized{color:#eab308;background:rgba(234,179,8,.14)}
+.sp-realized{color:#ece9e2;background:rgba(236,233,226,.1)}
 
 /* ----- project detail ----- */
 #proj{display:none}
@@ -363,9 +363,9 @@ const CATCOLORS={strategy:"#ffd166",marketing:"#ff6b9d",architecture:"#7c8cff",
    library `project` field often differs from the roster slug, so `aliases`
    lists every library-project string that should map into this product. */
 const ROSTER=[
-  {slug:"lumen",name:"Lumen",color:"#eab308",url:"https://lumen-production-a8c6.up.railway.app/",repo:"/root/MonoClaw/lumen",status:"realized",
-   tagline:"A calm space to meditate, journey and journal.",
-   desc:"Lumen (shipped as “Realized”) is a mindfulness app pairing guided meditation and breathwork with a gamified “grove” that grows as you keep your streak. Includes journeys, a community layer, an achievements deck and a reflective journal.",
+  {slug:"lumen",name:"Realized",color:"#ece9e2",url:"https://lumen-production-a8c6.up.railway.app/",repo:"/root/MonoClaw/lumen",status:"realized",
+   tagline:"An identity practice, not a meditation app.",
+   desc:"Realized is a daily ritual to see, feel, and operate from your highest self. Every session lights a living world map, earns Light, climbs weekly leagues, and authors a real 5-year plan in your own words — guided by the Oracle and a journal co-writer, the Keeper.",
    hero:"/avatars/lumen.png",aliases:["lumen","realized","lumen-stoic","lumen-ios","meditation-app","dispenza"]},
   {slug:"recilia",name:"Recilia",color:"#22c55e",url:"https://recilia.bedrock.casa/",repo:"/root/MonoClaw/recilia",status:"live",
    tagline:"Retrain your ears, quiet the ringing.",
@@ -446,8 +446,8 @@ const STATUSLBL={live:"Live",dev:"In development",proto:"Prototype",archive:"Arc
    Matches the ElevenLabs / Lucide docs aesthetic. ------------------ */
 const _IW='fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
 const ICONS={
-  /* lumen — radiant sun */
-  lumen:'<circle cx="12" cy="12" r="3.6" '+_IW+'/><path '+_IW+' d="M12 2.6v2.4M12 19v2.4M4.3 4.3l1.7 1.7M18 18l1.7 1.7M2.6 12H5M19 12h2.4M4.3 19.7 6 18M18 6l1.7-1.7"/>',
+  /* realized — Gateway arch */
+  lumen:'<path '+_IW+' d="M6 20V11a6 6 0 0 1 12 0v9"/><line x1="4" y1="20" x2="20" y2="20" '+_IW+'/><circle cx="12" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>',
   /* recilia — sound / ear waves (concentric arcs) */
   recilia:'<path '+_IW+' d="M7.5 12a4.5 4.5 0 0 1 9 0"/><path '+_IW+' d="M4.5 12a7.5 7.5 0 0 1 15 0"/><path '+_IW+' d="M10.5 12a1.5 1.5 0 0 1 3 0"/><path '+_IW+' d="M7.5 12v4M16.5 12v4M4.5 12v2.5M19.5 12v2.5"/>',
   /* ora-health — heartbeat pulse in a ring */

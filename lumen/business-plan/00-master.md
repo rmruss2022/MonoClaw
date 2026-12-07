@@ -1,7 +1,5 @@
 # Realized — Business Plan (Master)
 
-![Realized — Business Plan (Master)](/atlas/img/l/d_8aef84a26aa2e3.webp)
-
 This is the overview and index of the Realized business plan. Read this alone and you get the whole picture; follow the links for depth. The plan lives across seven docs:
 
 - **00 · Business Plan (Master)** — thesis, executive summary, synopses of all six sub-plans, risks, and the 90-day action plan.

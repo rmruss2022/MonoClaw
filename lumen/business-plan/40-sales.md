@@ -1,7 +1,5 @@
 # Realized — Sales Plan & Monetization
 
-![Realized — Sales Plan & Monetization](/atlas/img/l/d_259a2ec58a86c6.webp)
-
 For a consumer subscription app, "sales" is the monetization and conversion engine. The figures below are planning estimates benchmarked to public comps (Calm ~$69.99/yr, Headspace, Finch, Stoic).
 
 ## Pricing & tiers
