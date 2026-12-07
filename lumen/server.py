@@ -3750,6 +3750,67 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jpath-t{display:block;font-weight:700;font-size:13.5px;color:#d4d4d4}
 .jpath-d{display:block;font-size:11.5px;color:var(--muted)}
 .jpath-lock{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#797979}
+/* ---- Tinder-style journal-path deck ---- */
+.jdeck-wrap{margin:22px 0 8px}
+.jdeck-eye{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:#bababa;margin:0 2px 2px}
+.jdeck-eye .i{width:13px;height:13px}
+.jdeck-hint{font-size:11.5px;color:var(--muted);margin:2px 2px 12px}
+.jdeck{position:relative;width:100%;height:432px;touch-action:pan-y;perspective:1200px}
+.jdcard{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:#101013;border:1px solid #242428;box-shadow:0 22px 50px -24px rgba(0,0,0,.85);will-change:transform;transform-origin:50% 120%;cursor:grab;-webkit-user-select:none;user-select:none}
+.jdcard.dragging{cursor:grabbing;transition:none!important}
+.jdcard.snap{transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .3s}
+.jdcard.gone{transition:transform .42s cubic-bezier(.4,0,.2,1),opacity .34s}
+.jdcard-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(.72) brightness(.8)}
+.jdcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,.1) 0%,rgba(8,8,10,.15) 42%,rgba(8,8,10,.72) 74%,rgba(6,6,8,.95) 100%)}
+.jdcard-edge{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 60% at 50% 115%,var(--pc,#efefef),transparent 60%);opacity:.14;mix-blend-mode:screen}
+.jdcard-body{position:absolute;left:0;right:0;bottom:0;padding:20px 20px 22px;z-index:2}
+.jdcard-eye{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.11em;color:#e9e9e9;opacity:.82}
+.jdcard-eye .i{width:12px;height:12px}
+.jdcard-nm{display:block;font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:30px;line-height:1.04;color:#fff;margin:7px 0 7px;letter-spacing:-.01em}
+.jdcard-blurb{font-size:13.5px;line-height:1.5;color:#dcdcdc;max-width:94%}
+.jdcard-meta{display:flex;align-items:center;gap:9px;margin-top:13px;flex-wrap:wrap}
+.jdchip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#eaeaea;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 11px;backdrop-filter:blur(4px)}
+.jdchip .i{width:11px;height:11px}
+.jdcard-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:14px}
+.jdcard-bar>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#efefef,var(--pc,#cfcfcf))}
+.jdcard-tap{position:absolute;top:16px;right:16px;z-index:3;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#1a1a1a;background:linear-gradient(135deg,#f5f5f5,#e2e2e2);border-radius:999px;padding:5px 11px}
+.jdcard-stamp{position:absolute;top:22px;z-index:4;font-family:'Fraunces',serif;font-weight:800;font-size:30px;letter-spacing:.06em;text-transform:uppercase;border:3px solid;border-radius:12px;padding:4px 14px;opacity:0;transform:rotate(-14deg)}
+.jdcard-stamp.like{right:20px;color:#8be0a4;border-color:#8be0a4;transform:rotate(12deg)}
+.jdcard-stamp.nope{left:20px;color:#e58b8b;border-color:#e58b8b}
+.jddots{display:flex;justify-content:center;gap:7px;margin:16px 0 2px}
+.jddot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);transition:.25s}
+.jddot.on{background:#efefef;width:20px;border-radius:999px}
+.jdnav{display:flex;justify-content:center;gap:12px;margin-top:12px}
+.jdnav button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);color:#e9e9e9;font-size:19px;cursor:pointer;font-family:inherit}
+.jdnav button.open{width:auto;border-radius:999px;padding:0 20px;font-size:13px;font-weight:700;background:#efefef;color:#111;border-color:#efefef}
+.jdnav button:active{transform:scale(.95)}
+/* detail (expanded) card */
+.jddetail{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(170deg,#141417,#0b0b0e 80%);border:1px solid #26262b;box-shadow:0 22px 50px -26px rgba(0,0,0,.8);animation:jdIn .4s cubic-bezier(.22,1,.36,1)}
+@keyframes jdIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.jdd-hero{position:relative;height:148px}
+.jdd-hero-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(.7) brightness(.82)}
+.jdd-hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,12,.25),rgba(11,11,14,.96))}
+.jdd-back{position:absolute;top:12px;left:12px;z-index:3;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.25);color:#f2f2f2;font-size:20px;cursor:pointer;backdrop-filter:blur(6px)}
+.jdd-hero-txt{position:absolute;left:0;right:0;bottom:0;padding:0 18px 14px;z-index:2}
+.jdd-eye{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.11em;color:#d6d6d6}
+.jdd-eye .i{width:12px;height:12px}
+.jdd-nm{display:block;font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:26px;color:#fff;margin-top:5px;letter-spacing:-.01em}
+.jdd-pad{padding:16px 18px 18px}
+.jdd-metarow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.jdd-chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:#dcdcdc;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 11px}
+.jdd-chip .i{width:11px;height:11px;color:var(--pc,#cfcfcf)}
+.jdd-chtitle{font-family:'Fraunces',serif;font-weight:700;font-size:19px;color:#f3f3f3;margin:2px 0 6px}
+.jdd-invite{font-size:13.5px;line-height:1.55;color:#bdbdbd;margin:0 0 14px}
+.jdd-promptlbl{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#8f8f8f;margin:0 0 8px}
+.jdd-promptlbl .i{width:12px;height:12px}
+.jdd-prompt{position:relative;background:#0e0e11;border:1px solid #202024;border-left:3px solid var(--pc,#cfcfcf);border-radius:12px;padding:13px 14px;margin-bottom:9px}
+.jdd-prompt-n{font-size:10px;font-weight:800;color:var(--pc,#cfcfcf);letter-spacing:.06em}
+.jdd-prompt-t{display:block;font-size:14px;line-height:1.55;color:#e4e4e4;margin-top:4px}
+.jdd-actions{display:flex;flex-direction:column;gap:9px;margin-top:16px}
+.jdd-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;border-radius:14px;border:none;background:linear-gradient(135deg,#f6f6f6,#dedede);color:#111;font-size:14.5px;font-weight:800;cursor:pointer;font-family:inherit}
+.jdd-start .i{width:15px;height:15px}
+.jdd-all{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);color:#eaeaea;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.jdd-start:active,.jdd-all:active{transform:scale(.985)}
 .pcase-editrow{display:flex;justify-content:center;margin:-8px 0 16px}
 .pcase-edit{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#c4c4c4;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:6px 13px;cursor:pointer;font-family:inherit}
 .pcase-edit .i{width:12px;height:12px;color:var(--purple)}
@@ -8042,11 +8103,14 @@ async function renderJournalHome(){
         +`<span class="planband-sub">${pd?`${pd} of ${pt} pillars authored`:'Built from your own words, one pillar at a time'}</span>`
         +`<span class="planband-bar"><i style="width:${ppct}%"></i></span></span>`
         +`<span class="planband-go">›</span></button>`;})()
-    +`<div class="pcase"><div class="pcase-frame"></div>`
-      +`<div class="pcase-eyebrow">${ic('seal')} Your focus pillars</div>`
-      +`<div class="pcols">${chosen.length?chosen.map(caseItem).join(''):'<span class="pcase-empty">Tap Edit to set your focus pillars and fill the case.</span>'}</div></div>`
+    +`<div class="jdeck-wrap" id="jdeckWrap">`
+      +`<div class="jdeck-eye">${ic('compass')} Your journal paths</div>`
+      +`<div class="jdeck-hint">Swipe through your eight pillars — tap a card to open its next sitting.</div>`
+      +`<div class="jdeck" id="jdeck"></div>`
+      +`<div class="jddots" id="jddots"></div>`
+      +`<div class="jdnav" id="jdnav"></div>`
+    +`</div>`
     +`<div class="pcase-editrow"><button class="pcase-edit" id="loedit">${ic('compass')} Edit focus pillars</button></div>`
-    +(others.length?`<div class="pgrid-h">${ic('compass')} More pillars</div><div class="pgrid">${others.map(otherCard).join('')}</div>`:'')
     +`<div class="jpath"><div class="jpath-h"><span class="jpath-eyebrow">${ic('lock')} The Jungian Journal</span><span class="jpath-soon">Coming soon</span></div>`
       +`<p class="jpath-sub">A guided descent through the archetypes — meeting the shadow, the persona, the anima, and the Self.</p>`
       +`<div class="jgrid">${jung.map(jcard).join('')}</div></div>`;
@@ -8065,6 +8129,9 @@ async function renderJournalHome(){
   $('#talkbtn').onclick=renderChat;
   {const pb=$('#planband');if(pb)pb.onclick=()=>{jScreen='plan';renderJournal();};}
   {const le=$('#loedit');if(le)le.onclick=(e)=>{e.stopPropagation();jScreen='pillars';renderJournal();};}
+  // Tinder-style journal-path deck: focus pillars first, then the rest.
+  const deckPillars=chosen.concat(others);
+  mountJournalDeck(deckPillars.length?deckPillars:pillars);
   const openMode=(k)=>{journalMode=k;journalPillar=null;
     if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
     else if(k==='season'){jSeason='';jScreen='seasonintro';}   // explainer first, then compose
@@ -8072,8 +8139,142 @@ async function renderJournalHome(){
     renderJournal();};
   document.querySelectorAll('.jmodecard').forEach(b=>b.onclick=()=>openMode(b.dataset.m));
   {const h=$('#jnlHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/journal-hero.jpg?v=123')";};im.src="/art/journal-hero.jpg?v=123";}}
-  document.querySelectorAll('.pcolumn,.pgrid-card').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;jScreen='plessons';renderJournal();});
-  _mountCols();
+}
+
+// Tinder-style swipe deck of journal paths (pillars). Swipe/drag or tap the nav to
+// move through the carousel; tap a card (or the Open button) to expand its next
+// sitting — chapter, invitation, prompts and metadata — in one detail card, with a
+// button to see every sitting in that path.
+function mountJournalDeck(items){
+  const deck=document.getElementById('jdeck');if(!deck||!items||!items.length)return;
+  const dots=document.getElementById('jddots');
+  const nav=document.getElementById('jdnav');
+  let idx=0;           // top card index into items
+  const cardFor=(p,depth)=>{
+    const img=PILLAR_IMG[p.name]||'pil-purpose';
+    const total=p.chapters||0, done=Math.min(p.sittings||0,total), pct=total?Math.round(100*done/total):0;
+    const started=done>0;
+    const sub=plesson(p.name)||pdesc(p.name)||'';
+    const el=document.createElement('div');
+    el.className='jdcard';el.dataset.p=p.name;
+    el.style.setProperty('--pc',pcolor(p.name));
+    el.style.zIndex=String(50-depth);
+    el.innerHTML=`<div class="jdcard-art" style="background-image:url('/art/${img}.jpg?v=64')"></div>`
+      +`<div class="jdcard-scrim"></div><div class="jdcard-edge"></div>`
+      +`<div class="jdcard-stamp like">Open</div><div class="jdcard-stamp nope">Skip</div>`
+      +`<span class="jdcard-tap">${ic('play')} Tap to open</span>`
+      +`<div class="jdcard-body">`
+        +`<span class="jdcard-eye">${ic(picon(p.name))} Deep · life pillar</span>`
+        +`<span class="jdcard-nm">${esc(p.name)}</span>`
+        +`<p class="jdcard-blurb">${esc(sub)}</p>`
+        +`<div class="jdcard-meta">`
+          +`<span class="jdchip">${ic('book')} ${total} sitting${total===1?'':'s'}</span>`
+          +`<span class="jdchip">${started?ic('check')+' '+done+' walked':ic('spark')+' Not started'}</span>`
+        +`</div>`
+        +`<div class="jdcard-bar"><i style="width:${pct}%"></i></div>`
+      +`</div>`;
+    return el;
+  };
+  const renderDots=()=>{if(!dots)return;dots.innerHTML=items.map((_,i)=>`<span class="jddot${i===idx?' on':''}"></span>`).join('');};
+  const renderNav=()=>{if(!nav)return;
+    nav.innerHTML=`<button data-a="prev" title="Previous" aria-label="Previous path">‹</button>`
+      +`<button class="open" data-a="open">${ic('play')} Open this path</button>`
+      +`<button data-a="next" title="Next" aria-label="Next path">›</button>`;
+    nav.querySelector('[data-a=prev]').onclick=()=>step(-1);
+    nav.querySelector('[data-a=next]').onclick=()=>step(1);
+    nav.querySelector('[data-a=open]').onclick=()=>openPath(items[idx].name);
+  };
+  // keep up to 3 stacked cards, idx on top
+  function build(){
+    deck.innerHTML='';
+    for(let d=Math.min(2,items.length-1);d>=0;d--){
+      const p=items[(idx+d)%items.length];
+      const el=cardFor(p,d);
+      const s=1-d*0.05, ty=d*12;
+      el.style.transform=`translateY(${ty}px) scale(${s})`;
+      el.style.opacity=d>1?'0':'1';
+      if(d===0)attachDrag(el);
+      deck.appendChild(el);
+    }
+    renderDots();
+  }
+  function restack(){ // reposition the under-cards after top leaves
+    const cards=[...deck.querySelectorAll('.jdcard')];
+    cards.forEach((el,d)=>{
+      el.classList.remove('dragging');el.classList.add('snap');
+      const s=1-d*0.05, ty=d*12;
+      el.style.transform=`translateY(${ty}px) scale(${s})`;el.style.opacity=d>1?'0':'1';
+      el.querySelectorAll('.jdcard-stamp').forEach(x=>x.style.opacity='0');
+    });
+  }
+  function advance(dir){ // dir: 1 next, -1 prev
+    idx=(idx+(dir>0?1:items.length-1))%items.length;
+    const top=deck.querySelector('.jdcard');
+    if(top){top.classList.add('gone');
+      top.style.transform=`translateX(${dir>0?480:-480}px) rotate(${dir>0?22:-22}deg)`;top.style.opacity='0';}
+    setTimeout(()=>{build();renderDots();},30);
+  }
+  function step(dir){advance(dir);}
+  function attachDrag(el){
+    let sx=0,sy=0,dx=0,dy=0,drag=false,moved=false;
+    const like=el.querySelector('.jdcard-stamp.like'),nope=el.querySelector('.jdcard-stamp.nope');
+    const down=(e)=>{drag=true;moved=false;const t=e.touches?e.touches[0]:e;sx=t.clientX;sy=t.clientY;el.classList.add('dragging');el.classList.remove('snap');};
+    const move=(e)=>{if(!drag)return;const t=e.touches?e.touches[0]:e;dx=t.clientX-sx;dy=t.clientY-sy;
+      if(Math.abs(dx)>6||Math.abs(dy)>6)moved=true;
+      const rot=dx/18;el.style.transform=`translate(${dx}px,${dy*0.4}px) rotate(${rot}deg)`;
+      if(like)like.style.opacity=String(Math.max(0,Math.min(1,dx/120)));
+      if(nope)nope.style.opacity=String(Math.max(0,Math.min(1,-dx/120)));
+      if(e.cancelable&&Math.abs(dx)>Math.abs(dy))e.preventDefault();};
+    const up=()=>{if(!drag)return;drag=false;el.classList.add('snap');
+      if(dx>115){ // swipe right = open this path
+        el.classList.add('gone');el.style.transform=`translateX(520px) rotate(22deg)`;el.style.opacity='0';
+        const nm=el.dataset.p;setTimeout(()=>openPath(nm),200);return;}
+      if(dx<-115){advance(1);return;} // swipe left = next
+      el.style.transform='translateY(0) scale(1)';if(like)like.style.opacity='0';if(nope)nope.style.opacity='0';dx=0;dy=0;};
+    el.addEventListener('mousedown',down);el.addEventListener('touchstart',down,{passive:true});
+    window.addEventListener('mousemove',move);el.addEventListener('touchmove',move,{passive:false});
+    window.addEventListener('mouseup',up);el.addEventListener('touchend',up);
+    el.addEventListener('click',()=>{if(!moved)openPath(el.dataset.p);});
+  }
+  renderNav();build();
+}
+
+// Expanded detail for one journal path: its NEXT sitting — chapter title,
+// invitation, prompts and category metadata — plus a button for all its sittings.
+async function openPath(name){
+  const wrap=document.getElementById('jdeckWrap');const host=wrap||$('#app');
+  const img=PILLAR_IMG[name]||'pil-purpose', pc=pcolor(name);
+  const scrollTo=()=>{try{host.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}};
+  host.innerHTML=`<div class="jddetail"><div class="jdd-hero"><div class="jdd-hero-art" style="background-image:url('/art/${img}.jpg?v=64')"></div><div class="jdd-hero-scrim"></div><button class="jdd-back" id="jddBack">‹</button><div class="jdd-hero-txt"><span class="jdd-eye" style="--pc:${pc}">${ic(picon(name))} Deep · ${esc(name)}</span><span class="jdd-nm">${esc(name)}</span></div></div><div class="jdd-pad"><div class="card center muted" style="font-size:13px;background:none;border:none;box-shadow:none"><span class="spinner"></span> Opening your next sitting…</div></div></div>`;
+  const back=document.getElementById('jddBack');if(back)back.onclick=()=>{jScreen='home';renderJournal();};
+  scrollTo();
+  let d=null,ex=null;
+  try{d=await api('pillar?name='+encodeURIComponent(name));}catch(e){}
+  try{ex=await api('journal/deep?pillar='+encodeURIComponent(name));}catch(e){}
+  const total=(d&&d.total)||0, done=(d&&d.sittings)||0, rounds=(d&&d.rounds)||0;
+  const chN=(ex&&ex.chapter)||((done%Math.max(1,total))+1);
+  const chTitle=(ex&&ex.title)||(d&&d.chapters&&(d.chapters.find(x=>x.next)||{}).title)||name;
+  const invitation=(ex&&(ex.opening||ex.invitation))||'';
+  const steps=(ex&&ex.steps)||[];
+  const pad=host.querySelector('.jdd-pad');if(!pad)return;
+  const chips=[
+    `<span class="jdd-chip" style="--pc:${pc}">${ic(picon(name))} ${esc(name)}</span>`,
+    `<span class="jdd-chip" style="--pc:${pc}">${ic('book')} Chapter ${chN} of ${total||'–'}</span>`,
+    `<span class="jdd-chip" style="--pc:${pc}">${ic('spark')} ${steps.length||0} prompt${steps.length===1?'':'s'}</span>`,
+    rounds>0?`<span class="jdd-chip" style="--pc:${pc}">${ic('check')} Looped ${rounds}×</span>`:''
+  ].filter(Boolean).join('');
+  const promptBlocks=(steps.length?steps:[invitation]).filter(Boolean).map((s,i)=>
+    `<div class="jdd-prompt" style="--pc:${pc}">`+(steps.length>1?`<span class="jdd-prompt-n">Prompt ${i+1}</span>`:'')+`<span class="jdd-prompt-t">${esc(s)}</span></div>`).join('');
+  pad.innerHTML=`<div class="jdd-metarow">${chips}</div>`
+    +(invitation?`<div class="jdd-chtitle">${esc(chTitle)}</div><p class="jdd-invite">${esc(invitation)}</p>`:`<div class="jdd-chtitle">${esc(chTitle)}</div>`)
+    +`<div class="jdd-promptlbl">${ic('pen')} This sitting's prompt${steps.length>1?'s':''}</div>`
+    +promptBlocks
+    +`<div class="jdd-actions">`
+      +`<button class="jdd-start" id="jddStart">${ic('play')} Begin this sitting</button>`
+      +`<button class="jdd-all" id="jddAll">${ic('book')} See all ${esc(name)} journals</button>`
+    +`</div>`;
+  const st=document.getElementById('jddStart');if(st)st.onclick=()=>{journalMode='deep';journalPillar=name;journalChapter=chN;jScreen='compose';renderJournal();};
+  const al=document.getElementById('jddAll');if(al)al.onclick=()=>{journalMode='deep';journalPillar=name;journalChapter=null;jScreen='plessons';renderJournal();};
 }
 
 // A single pillar's lesson plan — every chapter listed (like the Journeys view),
