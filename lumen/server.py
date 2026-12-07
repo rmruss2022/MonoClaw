@@ -8571,14 +8571,18 @@ function mountModeCarousel(){
   const dots=Array.from(document.querySelectorAll('#jcarDots .jpcar-dot'));
   const N=cards.length;if(!N)return;
   // pos = continuous ring position (which card is at front). target = snap goal.
-  let pos=0, target=0, vel=0, dragging=false, startX=0, startY=0, lastX=0, moved=false, raf=0;
-  const STEP=Math.max(150,(car.clientWidth||340)*0.52); // px of drag ≈ one card
+  // prog = per-gesture progress in [-1,1]: a single swipe can never exceed one card.
+  let pos=0, target=0, dragging=false, startX=0, startY=0, moved=false, raf=0;
+  let base=0, prog=0, dxTot=0;
+  const STEP=Math.max(150,(car.clientWidth||340)*0.6); // px of drag for a full card step
   // signed shortest offset of card j from the current front position, in [-N/2,N/2)
   const offOf=(j,p)=>{let d=(j-p)%N;if(d>N/2)d-=N;if(d<-N/2)d+=N;return d;};
-  // Place every card for a given ring position.
-  const place=(p)=>{
+  // Place every card for ring position p. When `g` (gesture progress, -1..1) is given,
+  // the front card ALSO gets a Tinder-style lift / rotate / fade on top of the fan.
+  const place=(p,g)=>{
     const W=car.clientWidth||340;
     const fanX=Math.min(W*0.46,230);   // how far neighbors slide out
+    const gg=g||0;const frontJ=((Math.round(p)%N)+N)%N;
     for(let j=0;j<N;j++){const c=cards[j];
       const o=offOf(j,p);const a=Math.abs(o);
       const x=o*fanX;                        // horizontal fan
@@ -8586,45 +8590,55 @@ function mountModeCarousel(){
       const ry=-o*34;                        // 3D turn toward center
       const depth=-a*120;                    // push neighbors back in Z
       const op=a>=2?Math.max(0,1-(a-1)*0.9):(a<=1?1-a*0.22:0);
-      c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
-      c.style.opacity=String(op);
-      c.style.zIndex=String(100-Math.round(a*10));
+      if(j===frontJ && gg){                  // Tinder lift on the card being swiped
+        const lift=-Math.abs(gg)*54;         // rise up
+        const tilt=gg*10;                     // tip in the swipe direction
+        const fade=1-Math.abs(gg)*0.35;       // fade a touch
+        c.style.transform=`translate(-50%,-50%) translate3d(${x}px,${lift}px,${depth+40}px) rotate(${tilt}deg) rotateY(${ry}deg) scale(${scale})`;
+        c.style.opacity=String(op*fade);
+        c.style.zIndex='120';
+      }else{
+        c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
+        c.style.opacity=String(op);
+        c.style.zIndex=String(100-Math.round(a*10));
+      }
       c.style.pointerEvents=a<0.5?'auto':'none';
       c.classList.toggle('jpcard-active',a<0.5);
     }
-    const front=((Math.round(p)%N)+N)%N;
-    dots.forEach((d,j)=>d.classList.toggle('on',j===front));
+    dots.forEach((d,j)=>d.classList.toggle('on',j===frontJ));
   };
   // Spring/ease the ring toward target each frame (used after release / dot tap).
   const tick=()=>{
-    const diff=target-pos;
     if(dragging){raf=0;return;}
-    pos+=diff*0.18+vel;
-    vel*=0.86;
-    if(Math.abs(diff)<0.002&&Math.abs(vel)<0.002){pos=target;place(pos);raf=0;return;}
+    const diff=target-pos;
+    pos+=diff*0.2;
+    if(Math.abs(diff)<0.0015){pos=target;place(pos);raf=0;return;}
     place(pos);raf=requestAnimationFrame(tick);
   };
   const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
-  const snap=(extra)=>{target=Math.round(pos+(extra||0));kick();};
   const go=(delta)=>{target=Math.round(target)+delta;kick();};
   // Tap the centered card to open it; tap a dot to rotate to that card.
   cards.forEach((c,j)=>{c.addEventListener('click',()=>{if(moved)return;
     if(Math.abs(offOf(j,pos))<0.5){window._openMode(c.dataset.m);}
-    else{const d=offOf(j,target);target=Math.round(target+d);kick();}});});
+    else{go(offOf(j,target)>0?-1:1);}});});
   dots.forEach((d)=>d.addEventListener('click',()=>{const t=+d.dataset.i;const cur=((Math.round(target)%N)+N)%N;
     let d2=t-cur;if(d2>N/2)d2-=N;if(d2<-N/2)d2+=N;target=Math.round(target)+d2;kick();}));
-  const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;lastX=e.clientX;vel=0;
+  const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;dxTot=0;prog=0;
+    base=Math.round(target);pos=base;
     if(raf){cancelAnimationFrame(raf);raf=0;}car.setPointerCapture?.(e.pointerId);};
-  const onMove=(e)=>{if(!dragging)return;const dxTot=e.clientX-startX;
+  const onMove=(e)=>{if(!dragging)return;dxTot=e.clientX-startX;
     if(Math.abs(dxTot)>6||Math.abs(e.clientY-startY)>6)moved=true;
-    const inst=e.clientX-lastX;lastX=e.clientX;
-    vel=-(inst/STEP)*0.6;                 // track flick velocity
-    pos=pos-(inst/STEP);                  // drag the ring with the finger
-    place(pos);};
+    // clamp this gesture to AT MOST one card in either direction
+    prog=Math.max(-1,Math.min(1,dxTot/STEP));
+    pos=base-prog;                         // dragging right (prog<0) brings the left card forward
+    place(pos,prog);};
   const onUp=(e)=>{if(!dragging)return;dragging=false;
-    // carry momentum: project a little past, then snap to nearest card
-    const extra=Math.max(-2,Math.min(2,Math.round(vel*6)));
-    snap(extra);setTimeout(()=>{moved=false;},50);};
+    // commit at most one step: past ~28% of a card (or any real swipe) advances exactly one
+    const thresh=0.28;
+    if(prog<=-thresh){target=base+1;}
+    else if(prog>=thresh){target=base-1;}
+    else{target=base;}
+    kick();setTimeout(()=>{moved=false;},50);};
   car.addEventListener('pointerdown',onDown);
   car.addEventListener('pointermove',onMove);
   car.addEventListener('pointerup',onUp);
