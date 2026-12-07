@@ -4964,13 +4964,15 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-ringnode.on .sk-ringlbl{color:#f2efe8!important}
 /* ── path drag carousel (slide between Season / Deep / Becoming) ── */
 .sktree{will-change:transform}
-.sk-pathghost{position:absolute;inset:0;z-index:4;display:flex;align-items:flex-start;justify-content:center;pointer-events:none;background:radial-gradient(130% 92% at 50% 30%,#121218 0%,#0a0a0e 62%,#060608 100%);will-change:transform,opacity;opacity:1;transition:opacity .28s ease}
-.sk-pathghost.gfade{opacity:0}
-.sk-ghostinner{text-align:center;display:flex;flex-direction:column;align-items:center;gap:9px;padding:0 28px;margin-top:11vh}
-.sk-ghosteye{display:flex;align-items:center;gap:7px;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.2em;font-size:10px;color:var(--muted)}
-.sk-ghosteye .i{width:13px;height:13px}
-.sk-ghostnm{font-family:var(--display)!important;font-weight:360;font-size:34px;color:#f4f1ea;line-height:1}
-.sk-ghostsub{font-size:13px;color:rgba(230,227,219,.6);max-width:260px;line-height:1.4}
+/* True path carousel: a clipping host holds a 3-wide track (prev|cur|next) */
+.sk-carohost,.sk-caroport{position:relative;overflow:hidden;flex:1 1 auto;min-height:0;width:100%;touch-action:pan-y}
+.sk-carotrack{display:flex;height:100%;width:300%;will-change:transform}
+.sk-caropanel{flex:0 0 33.3333%;width:33.3333%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.sk-caropanel .sk-scroll,.sk-caropanel .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+/* Deep pillar chip: tap to open the ring picker */
+.sk-pillchip{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:rgba(18,18,24,.82);border:1px solid rgba(230,227,219,.16);color:#e6e3db;font-size:12px;letter-spacing:.02em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px rgba(0,0,0,.45);cursor:pointer}
+.sk-pillchip .i{width:14px;height:14px}
+.sk-pillchip-x{opacity:.55;font-size:13px;margin-left:2px}
 /* glow the tree nodes too on hover / slide-over */
 @media(hover:hover){.sk-node:not(.locked):hover .sk-orb{transform:scale(1.08);border-color:#ece9e2!important;box-shadow:0 0 0 2px rgba(236,233,226,.22),0 0 24px -2px rgba(255,255,255,.7),0 0 48px -8px rgba(255,255,255,.45)!important}.sk-node:not(.locked):hover .sk-orb .i{color:#fff!important}.sk-node:not(.locked):hover .sk-lbl{color:#ece9e2!important}}
 </style>
@@ -9393,6 +9395,7 @@ let _skStart=null;        // pillar to open the menu on
 let _skScrollH=null;      // (legacy) carousel scroll handler — unused by the menu
 let _skPathMode='deep';   // which path the skill tree is showing: deep|season|becoming
 let _skPillar=null;       // currently-selected pillar in the Deep circular menu
+let _skDeepTrees=null;    // cached Deep pillar trees so carousel neighbours are instant
 let _skSkipPicker=false;  // when true, land directly on the tree (skip the picker modal once)
 let _sealReturnTree=null; // {pillar} set when compose is opened from a skill-tree node; the
                           // seal finale returns here instead of the journal home
@@ -9505,6 +9508,17 @@ function _skSlide(d, noProgress){
 // menu (tap/swipe to choose) above one internally-scrolling tree; 'season' and
 // 'becoming' show their own single tree. The whole screen is locked — only the
 // tree canvas scrolls (class sktree-lock on <html>/<body>).
+// Load & cache the Deep pillar trees once; carousel neighbours reuse the cache.
+async function loadDeepTrees(){
+  if(_skDeepTrees&&_skDeepTrees.length)return true;
+  const list=(typeof PILLARS_JS!=='undefined'&&PILLARS_JS.length)?PILLARS_JS:
+    ['Family','Relationships','Career','Finances','Health','Hobbies','Inner Growth','Purpose'];
+  try{let trees=await Promise.all(list.map(nm=>api('pillar?name='+encodeURIComponent(nm)).catch(()=>null)));
+    trees=trees.filter(t=>t&&t.chapters&&t.chapters.length);
+    if(trees.length){_skDeepTrees=trees;return true;}
+  }catch(e){}
+  return false;
+}
 async function renderPillarTrees(){
   const back=()=>{
     try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
@@ -9530,221 +9544,173 @@ async function renderPillarTrees(){
   const SK_LABEL={season:'Season',deep:'Deep',becoming:'Becoming'};
   const SK_SUB={season:'This season’s path',deep:'Your life pillars',becoming:'The person you’re becoming'};
   const pathAt=(dir)=>{const cur=SK_PATHS.indexOf(_skPathMode);if(cur<0)return null;let ni=cur+dir;if(ni<0)ni=SK_PATHS.length-1;if(ni>=SK_PATHS.length)ni=0;return SK_PATHS[ni];};
-  // True drag carousel between path trees. The whole tree panel tracks the
-  // finger horizontally; a ghost of the neighbouring path slides in from the
-  // side. Past ~26% of the width it commits (slides fully off and re-renders);
-  // otherwise it springs back. Vertical drags still scroll the tree.
-  const bindPathSwipe=(node,ignoreFn)=>{
-    if(!node)return;
-    const skip=(e)=>typeof ignoreFn==='function'&&ignoreFn(e);
-    // The sliding panel = nearest .sktree ancestor/descendant, else the node.
-    const panel=node.closest&&node.closest('.sktree')||node.querySelector&&node.querySelector('.sktree')||node;
-    const host=panel.parentNode||panel;
-    let active=false,locked=false,decided=false,committed=false;
-    let sx=0,sy=0,width=1,dir=0,ghost=null,pid=null;
-    const buildGhost=(d)=>{
-      const np=pathAt(d);if(!np)return null;
-      const g=document.createElement('div');
-      g.className='sk-pathghost';
-      g.style.transform=`translateX(${d>0?'100%':'-100%'})`;
-      g.innerHTML=`<div class="sk-ghostinner"><div class="sk-ghosteye">${ic(picon?picon(np):'compass')||''} Path</div>`
-        +`<div class="sk-ghostnm">${SK_LABEL[np]||np}</div>`
-        +`<div class="sk-ghostsub">${SK_SUB[np]||''}</div></div>`;
-      return g;
-    };
-    const setX=(dx)=>{panel.style.transform=`translateX(${dx}px)`;if(ghost){const base=dir>0?width:-width;ghost.style.transform=`translateX(${base+dx}px)`;}};
-    const begin=(x,y)=>{active=true;locked=false;decided=false;committed=false;sx=x;sy=y;dir=0;
-      width=(host.getBoundingClientRect&&host.getBoundingClientRect().width)||window.innerWidth||360;
-      panel.style.transition='none';};
+  // Build the inner HTML for a path panel (Season/Becoming are synchronous;
+  // Deep uses cached pillar trees — _skDeepTrees — so neighbours are instant).
+  const panelBody=(mode)=>{
+    if(mode==='season'){const d=_skSeasonTree();return {html:`<div class="sk-scroll">${_skSlide(d,true)}</div><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d};}
+    if(mode==='becoming'){const d=_skBecomingTree();return {html:`<div class="sk-scroll">${_skSlide(d,true)}</div><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d};}
+    // deep
+    const trees=_skDeepTrees;
+    if(trees&&trees.length){let si=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(si<0)si=0;
+      const d=trees[si];return {html:`<div class="sk-treewrap sk-scroll">${_skSlide(d)}</div><button class="sk-pillchip" type="button">${ic(picon(d.pillar))}<span>${esc(d.pillar)}</span><span class="sk-pillchip-x">⌨</span></button>`,mode,d,deepSel:si};}
+    return {html:`<div class="sk-scroll" style="display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</span></div>`,mode,d:null};
+  };
+  // Wire tap handlers for the nodes inside whichever panel is centred.
+  const bindPanelNodes=(panel,info)=>{
+    if(!panel||!info||!info.d)return;
+    const d=info.d, mode=info.mode;
+    const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
+    panel.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
+      const ch=chByN[+b.dataset.n];if(!ch&&mode!=='deep')return;
+      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
+      if(mode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
+      else if(mode==='becoming'){journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
+      else{journalPillar=d.pillar;journalChapter=+b.dataset.n;journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();}
+    });
+    // Deep: the pillar chip opens the ring picker to switch pillars
+    if(mode==='deep'){const chip=panel.querySelector('.sk-pillchip');if(chip)chip.onclick=(e)=>{e.stopPropagation();try{openDeepPicker();}catch(_){}};}
+    // start each tree scrolled to the bottom (chapter 1, where the path begins)
+    const sc=panel.querySelector('.sk-scroll');if(sc)requestAnimationFrame(()=>{sc.scrollTop=sc.scrollHeight;});
+  };
+  // TRUE horizontal carousel: a 3-wide track (prev | current | next) holds real
+  // path panels. Dragging slides the whole track with the finger; on release it
+  // snaps to the nearest panel. No ghost, no loader — you scroll between the
+  // actual Season / Deep / Becoming screens. Vertical drags still scroll a tree.
+  const bindPathSwipe=(host)=>{
+    if(!host)return;
+    const prevMode=pathAt(-1), nextMode=pathAt(1);
+    host.classList.add('sk-caroport');
+    const track=document.createElement('div');track.className='sk-carotrack';
+    const mk=(m,cls)=>{const p=document.createElement('div');p.className='sk-caropanel '+cls;const info=panelBody(m);p.innerHTML=info.html;p._info=info;return p;};
+    const pPrev=mk(prevMode,'is-prev'), pCur=mk(_skPathMode,'is-cur'), pNext=mk(nextMode,'is-next');
+    track.appendChild(pPrev);track.appendChild(pCur);track.appendChild(pNext);
+    host.innerHTML='';host.appendChild(track);
+    bindPanelNodes(pCur,pCur._info);
+    let width=host.getBoundingClientRect().width||window.innerWidth||360;
+    const place=(x,anim)=>{track.style.transition=anim?'transform .34s cubic-bezier(.22,.61,.36,1)':'none';track.style.transform=`translate3d(${-width+x}px,0,0)`;};
+    const relayout=()=>{width=host.getBoundingClientRect().width||width;place(0,false);};
+    requestAnimationFrame(relayout);window.addEventListener('resize',relayout);
+    let active=false,locked=false,decided=false,sx=0,sy=0,pid=null;
+    const begin=(x,y)=>{active=true;locked=false;decided=false;sx=x;sy=y;width=host.getBoundingClientRect().width||width;track.style.transition='none';};
     const move=(x,y)=>{if(!active)return false;const dx=x-sx,dy=y-sy;
-      if(!decided){if(Math.abs(dx)<8&&Math.abs(dy)<8)return false;
-        decided=true;locked=Math.abs(dx)>Math.abs(dy)*1.25;
-        if(!locked){active=false;return false;}}
+      if(!decided){if(Math.abs(dx)<8&&Math.abs(dy)<8)return false;decided=true;locked=Math.abs(dx)>Math.abs(dy)*1.2;if(!locked){active=false;return false;}}
       if(!locked)return false;
-      const nd=dx<0?1:-1;
-      if(nd!==dir){dir=nd;if(ghost){ghost.remove();ghost=null;}ghost=buildGhost(dir);if(ghost){ghost.style.transition='none';host.appendChild(ghost);}}
-      setX(dx);return true;};
-    const finish=(x)=>{if(!active)return;active=false;if(!locked){cleanup();return;}
-      const dx=x-sx;const pass=Math.abs(dx)>width*0.26&&dir!==0;
-      panel.style.transition='transform .34s cubic-bezier(.22,.61,.36,1)';
-      if(ghost)ghost.style.transition='transform .34s cubic-bezier(.22,.61,.36,1)';
-      if(pass){committed=true;const cd=dir;const g=ghost;ghost=null;
-        panel.style.transform=`translateX(${dir>0?-width:width}px)`;
-        if(g)g.style.transform='translateX(0px)';
-        try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}
-        // When the ghost has fully arrived, promote it to <body> as a fixed
-        // overlay (so renderPillarTrees()'s #app.innerHTML swap can't wipe it),
-        // re-render the real path underneath, then crossfade the ghost out — no
-        // hard jump from the placeholder splash to the real tree.
-        setTimeout(()=>{
-          if(g){try{const r=host.getBoundingClientRect&&host.getBoundingClientRect();
-            g.style.position='fixed';g.style.transform='none';
-            if(r){g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.width=r.width+'px';g.style.height=r.height+'px';g.style.inset='auto';}
-            document.body.appendChild(g);}catch(_){}}
-          gotoPath(cd);
-          if(g){requestAnimationFrame(()=>{g.classList.add('gfade');});
-            setTimeout(()=>{try{g.remove();}catch(_){}} ,340);}
-        },300);
-      }else{setX(0);setTimeout(cleanup,340);}};
-    const cleanup=()=>{if(committed)return;panel.style.transition='';panel.style.transform='';if(ghost){ghost.remove();ghost=null;}};
-    // touch
-    node.addEventListener('touchstart',(e)=>{if(e.touches.length!==1||skip(e))return;begin(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
-    node.addEventListener('touchmove',(e)=>{if(!active)return;const moved=move(e.touches[0].clientX,e.touches[0].clientY);if(moved&&e.cancelable)e.preventDefault();},{passive:false});
-    node.addEventListener('touchend',(e)=>{finish((e.changedTouches[0]||{}).clientX||sx);},{passive:true});
-    node.addEventListener('touchcancel',()=>{active=false;cleanup();},{passive:true});
-    // pointer (mouse / pen) — skip touch pointers, handled above
-    node.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch'||skip(e))return;pid=e.pointerId;begin(e.clientX,e.clientY);});
-    node.addEventListener('pointermove',(e)=>{if(!active||e.pointerType==='touch')return;if(move(e.clientX,e.clientY)){try{node.setPointerCapture(pid);}catch(_){}}});
-    const pend=(e)=>{if(e&&e.pointerType==='touch')return;finish(e?e.clientX:sx);};
-    node.addEventListener('pointerup',pend);node.addEventListener('pointercancel',(e)=>{if(e&&e.pointerType==='touch')return;active=false;cleanup();});
+      let d=dx; // light rubber-band at the edges is unnecessary (paths wrap), so allow full travel
+      place(d,false);return true;};
+    const settle=(dir)=>{ // dir: -1 go prev, +1 go next, 0 stay
+      if(dir===0){place(0,true);return;}
+      place(dir>0?-width:width,true);
+      try{Sound.tick&&Sound.tick();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}
+      const after=()=>{track.removeEventListener('transitionend',after);
+        _skPathMode=pathAt(dir);journalMode=_skPathMode;
+        if(_skPathMode==='deep'&&pNext._info&&pNext._info.deepSel!=null&&dir>0){ /* keep */ }
+        // rebuild the 3 panels around the new centre, snapped back to 0
+        const np=pathAt(-1), nn=pathAt(1);
+        const newPrev=mk(np,'is-prev'), newCur=mk(_skPathMode,'is-cur'), newNext=mk(nn,'is-next');
+        track.innerHTML='';track.appendChild(newPrev);track.appendChild(newCur);track.appendChild(newNext);
+        place(0,false);bindPanelNodes(newCur,newCur._info);
+        // if Deep just centred with no cached data yet, fetch then refresh it
+        if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'){const info=panelBody('deep');newCur.innerHTML=info.html;newCur._info=info;bindPanelNodes(newCur,info);}});}
+      };
+      track.addEventListener('transitionend',after,{once:true});
+      setTimeout(after,420); // fallback if transitionend doesn't fire
+    };
+    const finish=(x)=>{if(!active)return;active=false;if(!locked){return;}
+      const dx=x-sx;const pass=Math.abs(dx)>width*0.22;
+      if(!pass){settle(0);return;}
+      settle(dx<0?1:-1);};
+    host.addEventListener('touchstart',(e)=>{if(e.touches.length!==1)return;begin(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+    host.addEventListener('touchmove',(e)=>{if(!active)return;const moved=move(e.touches[0].clientX,e.touches[0].clientY);if(moved&&e.cancelable)e.preventDefault();},{passive:false});
+    host.addEventListener('touchend',(e)=>{finish((e.changedTouches[0]||{}).clientX||sx);},{passive:true});
+    host.addEventListener('touchcancel',()=>{active=false;place(0,true);},{passive:true});
+    host.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch')return;pid=e.pointerId;begin(e.clientX,e.clientY);});
+    host.addEventListener('pointermove',(e)=>{if(!active||e.pointerType==='touch')return;if(move(e.clientX,e.clientY)){try{host.setPointerCapture(pid);}catch(_){}}});
+    host.addEventListener('pointerup',(e)=>{if(e&&e.pointerType==='touch')return;finish(e?e.clientX:sx);});
+    host.addEventListener('pointercancel',(e)=>{if(e&&e.pointerType==='touch')return;active=false;place(0,true);});
   };
 
-  // ── Season & Becoming: a single client-side tree, no pillar menu ──────────
-  if(_skPathMode==='season'||_skPathMode==='becoming'){
-    if(_skPathMode==='season'){
-      // make sure the doc is loaded so done-state is accurate
-      if(!seasonDoc){try{const r=await api('season');seasonDoc=r.season;seasonPrior=!!r.has_prior;}catch(e){}}
-    } else {
-      if(typeof becomingDoc==='undefined'||!becomingDoc){try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){}}
-    }
-    const d=(_skPathMode==='season')?_skSeasonTree():_skBecomingTree();
-    $('#app').innerHTML=head(d._label+' · path')
-      +`<div class="sktree sktree-single">`
-        +`<div class="sk-scroll" id="skScroll">${_skSlide(d, true)}</div>`
-        +`<div class="sk-footprog">${_skProgressHTML(d)}</div>`
-      +`</div>`;
-    $('#skback').onclick=back;
-    bindPathSwipe($('#skScroll'));
-    const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
-    document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
-      const ch=chByN[+b.dataset.n];if(!ch)return;
-      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
-      if(_skPathMode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
-      else{journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
-    });
-    return;
-  }
+  // Make sure the per-path docs are loaded so done-state is accurate, and
+  // prefetch the Deep pillar trees so the carousel can slide to Deep instantly.
+  if(!seasonDoc){try{const r=await api('season');seasonDoc=r.season;seasonPrior=!!r.has_prior;}catch(e){}}
+  if(typeof becomingDoc==='undefined'||!becomingDoc){try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){}}
+  if(!(_skDeepTrees&&_skDeepTrees.length))await loadDeepTrees();
 
-  // ── Deep: circular pillar menu + the selected pillar's tree ───────────────
-  const list=(typeof PILLARS_JS!=='undefined'&&PILLARS_JS.length)?PILLARS_JS:
-    ['Family','Relationships','Career','Finances','Health','Hobbies','Inner Growth','Purpose'];
-  $('#app').innerHTML=head('Skill tree')
-    +`<div class="card center muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</div>`;
+  // One scroll host for all three paths; bindPathSwipe fills it with a 3-wide
+  // carousel track of real panels (Season / Deep / Becoming) that you drag
+  // between. No loader, no ghost.
+  $('#app').innerHTML=head('Paths')
+    +`<div class="sktree sktree-single"><div class="sk-carohost" id="skCaro"></div></div>`;
   $('#skback').onclick=back;
-  let trees=[];
-  try{
-    trees=await Promise.all(list.map(nm=>api('pillar?name='+encodeURIComponent(nm)).catch(()=>null)));
-    trees=trees.filter(t=>t&&t.chapters&&t.chapters.length);
-  }catch(e){trees=[];}
-  if(!trees.length){$('#app').innerHTML=head('Skill tree')+`<div class="card center muted">Couldn’t grow your tree right now.</div>`;$('#skback').onclick=back;return;}
-  let sel=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(sel<0)sel=0;
-  _skPillar=trees[sel].pillar;
+  bindPathSwipe($('#skCaro'));
+  // Deep pillar chooser, reachable from the Deep panel header (standalone so it
+  // no longer depends on the old per-render closures).
+  window._skOpenPicker=openDeepPicker;
+  if(_skPathMode==='deep'&&_skSkipPicker){_skSkipPicker=false;}
+}
+
+// Standalone Deep pillar ring picker. Uses the cached _skDeepTrees; on confirm it
+// sets the selected pillar and re-renders just the Deep carousel panel in place.
+function openDeepPicker(){
+  const trees=_skDeepTrees;if(!trees||!trees.length)return;
   const N=trees.length;
-  // circular picker: 8 pillars arranged on a ring, the selected one pulled to top-centre
+  let sel=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(sel<0)sel=0;
   const ringNodes=trees.map((t,i)=>{
     const ang=(-90+i*(360/N));
     return `<button class="sk-ringnode${i===sel?' on':''}" data-i="${i}" style="--ang:${ang}deg" title="${esc(t.pillar)}">`
       +`<span class="sk-ringorb">${ic(picon(t.pillar))}</span>`
       +`<span class="sk-ringlbl">${esc(t.pillar)}</span></button>`;
   }).join('');
-  const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
-  // Deep is a two-level screen: a circle selector (ring picker) and, once a pillar
-  // is chosen, that pillar's tree. Back from the tree returns to the ring; back
-  // from the ring exits to the journal home.
-  let _treeShown=false;
-  $('#app').innerHTML=head('Skill tree')
-    +`<div class="sktree">`
-      +`<div class="sk-treewrap" id="skTreeWrap">${drawTree(sel)}</div>`
-    +`</div>`;
-  const deepBack=()=>{ if(_treeShown){ openPicker(); return; } back(); };
-  $('#skback').onclick=deepBack;
-  const wrap=$('#skTreeWrap');
-  bindPathSwipe(wrap);
-  const bindNodes=()=>{
-    document.querySelectorAll('#skTreeWrap .sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
-      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
-      journalPillar=trees[sel].pillar;journalChapter=+b.dataset.n;
-      journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();});
-  };
-  // ── Full-cover pillar picker modal ──────────────────────────────────────
-  const openPicker=()=>{
-    _treeShown=false;
-    const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
-      +`<div class="sk-picktitle">Choose a pillar to walk</div>`
-      +`<div class="sk-ringwrap">`
-        +`<button class="sk-ringarrow sk-ringprev" id="skRingPrev" aria-label="Previous pillar">‹</button>`
-        +`<div class="sk-ringmenu" id="skRing">`
-          +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
-          +ringNodes
-        +`</div>`
-        +`<button class="sk-ringarrow sk-ringnext" id="skRingNext" aria-label="Next pillar">›</button>`
+  const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
+    +`<div class="sk-picktitle">Choose a pillar to walk</div>`
+    +`<div class="sk-ringwrap">`
+      +`<button class="sk-ringarrow sk-ringprev" id="skRingPrev" aria-label="Previous pillar">‹</button>`
+      +`<div class="sk-ringmenu" id="skRing">`
+        +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(trees[sel].pillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(trees[sel].pillar)}</span></div>`
+        +ringNodes
       +`</div>`
-      +`<div class="sk-swipehint">Swipe or tap ‹ › to browse · tap a pillar to walk it</div>`
-      +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
-      +`</div>`);
-    const paint=(i)=>{
-      pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
-      const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
-      const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
-    };
-    // pick(i) just highlights; confirm() commits the selection and closes.
-    const pick=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;paint(i);
-      try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}};
-    const confirm=()=>{_treeShown=true;if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();
-      try{Haptics.light&&Haptics.light();}catch(e){}
-      pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
-    // Closing the ring with no pillar chosen: if a tree was already open keep it,
-    // otherwise step back out to the journal home.
-    const closeOnly=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);if(!_treeShown)back();};
-    pv.querySelectorAll('.sk-ringnode').forEach(n=>n.addEventListener('click',(ev)=>{
-      if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
-    pv.querySelector('#skPickGo').onclick=confirm;
-    pv.querySelector('.sk-pickex').onclick=closeOnly;
-    const pbtn=pv.querySelector('#skRingPrev');if(pbtn)pbtn.onclick=()=>pick(sel-1);
-    const nbtn=pv.querySelector('#skRingNext');if(nbtn)nbtn.onclick=()=>pick(sel+1);
-    // Nearest-node drag: as the finger moves anywhere over/around the ring, the
-    // highlighted pillar follows whichever node is closest to the finger. Works
-    // on mouse + touch; a real drag suppresses the node click that follows.
-    const ring=pv.querySelector('#skRing');
-    if(ring){
-      let down=false,moved=false,sx=0,sy=0;
-      // Index of the node whose on-screen center is nearest the point (x,y).
-      const nearestNode=(x,y)=>{
-        const nodes=ring.querySelectorAll('.sk-ringnode');let best=-1,bd=Infinity;
-        nodes.forEach((n,j)=>{const r=n.getBoundingClientRect();
-          const cx=r.left+r.width/2,cy=r.top+r.height/2;
-          const d=(cx-x)*(cx-x)+(cy-y)*(cy-y);
-          if(d<bd){bd=d;best=j;}});
-        return best;
-      };
-      ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;sy=e.clientY;
-        ring.classList.add('dragging');try{ring.setPointerCapture(e.pointerId);}catch(_){}});
-      ring.addEventListener('pointermove',(e)=>{if(!down)return;
-        if(Math.abs(e.clientX-sx)>3||Math.abs(e.clientY-sy)>3)moved=true;
-        if(!moved)return;
-        const i=nearestNode(e.clientX,e.clientY);
-        if(i>=0&&i!==sel)pick(i);
-        e.preventDefault();});
-      const endDrag=(e)=>{if(!down)return;down=false;ring.classList.remove('dragging');
-        try{ring.releasePointerCapture(e.pointerId);}catch(_){}
-        if(moved){ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}
-      };
-      ring.addEventListener('pointerup',endDrag);
-      ring.addEventListener('pointercancel',endDrag);
-    }
-    pv.addEventListener('click',(e)=>{if(e.target===pv)closeOnly();});
-    // Allow switching between path trees (Season/Deep/Becoming) by swiping on the
-    // picker's empty / bottom area, same gesture as on the trees. Gestures that
-    // start inside the ring are for pillar selection, so they are ignored here.
-    bindPathSwipe(pv,(e)=>ring&&ring.contains(e.target));
-    document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
+      +`<button class="sk-ringarrow sk-ringnext" id="skRingNext" aria-label="Next pillar">›</button>`
+    +`</div>`
+    +`<div class="sk-swipehint">Swipe or tap ‹ › to browse · tap a pillar to walk it</div>`
+    +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
+    +`</div>`);
+  const paint=(i)=>{
+    pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
+    const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
+    const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
   };
-  // start the tree scrolled to the bottom (chapter 1), where the path begins
-  requestAnimationFrame(()=>{if(wrap)wrap.scrollTop=wrap.scrollHeight;});
-  bindNodes();
-  // open the picker modal over the tree on entry (covers until a pillar is chosen),
-  // unless we were sent straight to a specific pillar's tree (e.g. after sealing).
-  if(_skSkipPicker){_skSkipPicker=false;_treeShown=true;}else{openPicker();}
+  const pick=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;paint(i);
+    try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}};
+  const closeIt=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
+  const confirm=()=>{_skPillar=trees[sel].pillar;_skStart=_skPillar;
+    try{Haptics.light&&Haptics.light();}catch(e){}
+    closeIt();
+    // repaint the live Deep carousel panel in place (no full re-render)
+    const cur=document.querySelector('#skCaro .sk-caropanel.is-cur');
+    if(cur&&_skPathMode==='deep'){cur.innerHTML=`<div class="sk-treewrap sk-scroll">${_skSlide(trees[sel])}</div>`;
+      cur.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
+        try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
+        journalPillar=trees[sel].pillar;journalChapter=+b.dataset.n;journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();});
+      const sc=cur.querySelector('.sk-scroll');if(sc)requestAnimationFrame(()=>{sc.scrollTop=sc.scrollHeight;});}
+  };
+  pv.querySelectorAll('.sk-ringnode').forEach(n=>n.addEventListener('click',(ev)=>{
+    if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
+  pv.querySelector('#skPickGo').onclick=confirm;
+  pv.querySelector('.sk-pickex').onclick=closeIt;
+  const pbtn=pv.querySelector('#skRingPrev');if(pbtn)pbtn.onclick=()=>pick(sel-1);
+  const nbtn=pv.querySelector('#skRingNext');if(nbtn)nbtn.onclick=()=>pick(sel+1);
+  const ring=pv.querySelector('#skRing');
+  if(ring){
+    let down=false,moved=false,sx=0,sy=0;
+    const nearestNode=(x,y)=>{const nodes=ring.querySelectorAll('.sk-ringnode');let best=-1,bd=Infinity;
+      nodes.forEach((n,j)=>{const r=n.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
+        const d=(cx-x)*(cx-x)+(cy-y)*(cy-y);if(d<bd){bd=d;best=j;}});return best;};
+    ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;sy=e.clientY;ring.classList.add('dragging');try{ring.setPointerCapture(e.pointerId);}catch(_){}});
+    ring.addEventListener('pointermove',(e)=>{if(!down)return;if(Math.abs(e.clientX-sx)>3||Math.abs(e.clientY-sy)>3)moved=true;if(!moved)return;const i=nearestNode(e.clientX,e.clientY);if(i>=0&&i!==sel)pick(i);e.preventDefault();});
+    const endDrag=(e)=>{if(!down)return;down=false;ring.classList.remove('dragging');try{ring.releasePointerCapture(e.pointerId);}catch(_){}if(moved){ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}};
+    ring.addEventListener('pointerup',endDrag);ring.addEventListener('pointercancel',endDrag);
+  }
+  pv.addEventListener('click',(e)=>{if(e.target===pv)closeIt();});
+  document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
 }
 
 // ── Your 5-Year Plan ─────────────────────────────────────────────────────────
@@ -12697,7 +12663,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v142';
+const CACHE = 'lumen-v143';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
