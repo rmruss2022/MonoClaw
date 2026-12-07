@@ -2850,6 +2850,44 @@ def todo_week_stats():
     return out
 
 
+def _local_completed(rng="week"):
+    """Local-cache fallback for /api/shared/completed when dash-cloud is down.
+    Returns the same shape as the cloud endpoint, grouped by day/project/person."""
+    windows = {"today": 1, "week": 7, "month": 30}
+    days = windows.get(rng)
+    cutoff = None
+    if days is not None:
+        cutoff = (_now_et() - datetime.timedelta(days=days))
+    items = []
+    for t in load_todos():
+        if not t.get("done"):
+            continue
+        da = t.get("done_at")
+        if cutoff is not None:
+            dd = None
+            try:
+                dd = datetime.datetime.fromisoformat(da) if da else None
+            except Exception:
+                dd = None
+            if dd is None or dd < cutoff:
+                continue
+        items.append({"id": t.get("id"), "text": t.get("text", ""),
+                      "project": t.get("project") or "untagged",
+                      "people": t.get("people") or [],
+                      "done": True, "priority": t.get("priority") or 0,
+                      "due": t.get("due"), "done_at": da})
+    items.sort(key=lambda x: x.get("done_at") or "", reverse=True)
+    by_day, by_project, by_person = {}, {}, {}
+    for i in items:
+        d = (i.get("done_at") or "")[:10] or "unknown"
+        by_day.setdefault(d, []).append(i)
+        by_project.setdefault(i.get("project") or "untagged", []).append(i)
+        for pers in (i.get("people") or ["unassigned"]):
+            by_person.setdefault(pers, []).append(i)
+    return {"range": rng, "items": items, "count": len(items),
+            "by_project": by_project, "by_person": by_person, "by_day": by_day}
+
+
 # Back-compat: whole-list POST merges (add new, update done state) without losing
 # archived rows — used only by any stale client still doing the old thing.
 def write_todos(todos):
@@ -3565,6 +3603,96 @@ def _enrich_status(projects):
 
 
 
+
+# ----------------------------------------------------------------- memos ----
+# A pocket recorder posts raw audio here and forgets about it. Everything that
+# makes a memo useful -- transcription, dating, indexing -- happens on this
+# side, because the device has one job and should be able to do it with a dead
+# phone, no app, and no pairing.
+#
+# The device key is deliberately NOT the dash key. A recorder clipped to a
+# jacket is the single most losable thing in this system, and losing it must
+# cost you upload access, not the whole dashboard. The key can only write
+# audio; it cannot read a transcript back.
+MEMO_DIR = '/root/atlas/memos'
+MEMO_KEY_FILE = '/root/atlas/memo-key'
+MEMO_MAX = 40 * 1024 * 1024
+
+
+def _memo_key():
+    try:
+        with open(MEMO_KEY_FILE) as f:
+            return f.read().strip()
+    except Exception:
+        return ''
+
+
+def _memo_authorised(handler):
+    import secrets as _s
+    want = _memo_key()
+    got = handler.headers.get('X-Memo-Key', '') or ''
+    return bool(want) and bool(got) and _s.compare_digest(got, want)
+
+
+def _memo_paths():
+    inc = os.path.join(MEMO_DIR, 'incoming')
+    done = os.path.join(MEMO_DIR, 'done')
+    os.makedirs(inc, exist_ok=True)
+    os.makedirs(done, exist_ok=True)
+    return inc, done
+
+
+def _memo_meta_path(mid):
+    return os.path.join(MEMO_DIR, 'done', mid + '.json')
+
+
+def memo_list(limit=200):
+    """Transcribed memos, newest first."""
+    _, done = _memo_paths()
+    out = []
+    try:
+        names = os.listdir(done)
+    except OSError:
+        names = []
+    for fn in names:
+        if not fn.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(done, fn)) as f:
+                out.append(json.load(f))
+        except Exception:
+            continue
+    out.sort(key=lambda m: -(m.get('when') or 0))
+    return out[:limit]
+
+
+def memo_pending():
+    """Uploaded but not yet transcribed, oldest first -- a queue, not a stack.
+
+    Order matters: thoughts recorded in sequence read as a sequence, and a
+    worker that drains newest-first would interleave this morning's note into
+    the middle of last night's.
+    """
+    inc, _ = _memo_paths()
+    out = []
+    try:
+        names = sorted(os.listdir(inc))
+    except OSError:
+        names = []
+    for fn in names:
+        if not fn.endswith('.wav'):
+            continue
+        fp = os.path.join(inc, fn)
+        try:
+            st = os.stat(fp)
+        except OSError:
+            continue
+        out.append({'id': fn[:-4], 'bytes': st.st_size,
+                    'when': int(fn.split('-')[0]) if fn.split('-')[0].isdigit()
+                            else int(st.st_mtime)})
+    return out
+
+
 # ---------------------------------------------------------------- world ----
 WORLD_PATH = '/root/atlas/world.json'
 _world_cache = {'sig': None, 'body': None, 'built': 0, 'accesses': 0}
@@ -4096,8 +4224,11 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 .btn.ghost{background:none;color:var(--acc);border:1px solid var(--line)}
 .btn.danger{background:none;color:#b91c1c;border:1px solid #f0d5d5}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+@media(max-width:560px){#list{grid-template-columns:1fr}}
 .idea{border:1px solid var(--line);border-radius:14px;background:var(--soft);
- padding:12px 14px;margin-bottom:9px;cursor:pointer;overflow:hidden}
+ padding:12px 14px;margin-bottom:0;cursor:pointer;overflow:hidden}
+.idea.open{grid-column:1 / -1}
 .idea.open{background:#fff;border-color:#bfe6f0}
 .ithumb{height:120px;margin:-12px -14px 11px;background-size:cover;background-position:center;
  background-color:#0b1220;border-bottom:1px solid var(--line)}
@@ -4256,6 +4387,29 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def do_GET(self):
         p = self._route()
+        if p == '/api/memo/pending':
+            if not _authorised(self):
+                return _deny(self)
+            return self._send(json.dumps({'items': memo_pending()}),
+                              'application/json; charset=utf-8')
+        if p == '/api/memo/file':
+            if not _authorised(self):
+                return _deny(self)
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            mid = re.sub(r'[^a-zA-Z0-9_-]', '', (qs.get('id') or [''])[0])[:80]
+            inc, done = _memo_paths()
+            for base in (inc, done):
+                fp = os.path.join(base, mid + '.wav')
+                if mid and os.path.exists(fp):
+                    with open(fp, 'rb') as f:
+                        return self._send(f.read(), 'audio/wav')
+            self.send_response(404); self.end_headers(); return
+        if p == '/api/memos':
+            if not _authorised(self):
+                return _deny(self)
+            return self._send(json.dumps({'items': memo_list(),
+                                          'pending': len(memo_pending())}),
+                              'application/json; charset=utf-8')
         if p in ('/', '/index.html'):
             self._send(render(), 'text/html; charset=utf-8')
         elif p == '/favicon.svg':
@@ -4385,6 +4539,20 @@ class H(BaseHTTPRequestHandler):
             self._send(json.dumps({"days": todo_history()}), 'application/json; charset=utf-8')
         elif p == '/api/todo/stats':
             self._send(json.dumps({"week": todo_week_stats()}), 'application/json; charset=utf-8')
+        elif p == '/api/shared/completed':
+            # Completed shared todos within a window (today|week|month|all), from
+            # dash-cloud (source of truth). Falls back to the local history store
+            # if Railway is unreachable so the view still renders.
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            rng = (qs.get('range') or ['week'])[0].lower()
+            if rng not in ('today', 'week', 'month', 'all'):
+                rng = 'week'
+            try:
+                data = dash_api('/api/v1/completed?range=' + urllib.parse.quote(rng))
+                self._send(json.dumps(data), 'application/json; charset=utf-8')
+            except Exception as e:
+                print('[dash] completed API unavailable, local fallback:', e, flush=True)
+                self._send(json.dumps(_local_completed(rng)), 'application/json; charset=utf-8')
         elif p == '/api/recent':
             # Commit subjects and paths are internal context -- same reason
             # /api/foreman was closed in the 2026-12-04 audit.
@@ -4732,6 +4900,87 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = self._route()
+        # ---- DEVICE upload: its own key, before the dash key gate ----
+        if p == '/api/memo':
+            if not _memo_authorised(self):
+                return _deny(self)
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+            except ValueError:
+                n = 0
+            if n <= 44 or n > MEMO_MAX:
+                return self._send(json.dumps({'ok': False, 'error': 'bad length'}),
+                                  'application/json; charset=utf-8')
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            dev = re.sub(r'[^a-zA-Z0-9_-]', '', (qs.get('dev') or ['pocket'])[0])[:24] or 'pocket'
+            try:
+                ts = int((qs.get('ts') or ['0'])[0])
+            except ValueError:
+                ts = 0
+            # A device with no RTC posts ts=0, and a wrong clock is worse than
+            # no clock: arrival time is at least honestly an upper bound.
+            if ts < 1700000000 or ts > time.time() + 86400:
+                ts = int(time.time())
+            inc, _ = _memo_paths()
+            mid = '%d-%s-%s' % (ts, dev, os.urandom(3).hex())
+            tmp = os.path.join(inc, mid + '.part')
+            got = 0
+            try:
+                with open(tmp, 'wb') as f:
+                    while got < n:
+                        chunk = self.rfile.read(min(65536, n - got))
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        got += len(chunk)
+                if got != n:
+                    raise IOError('short upload %d of %d' % (got, n))
+                # Rename only once the whole body is down. A worker polling
+                # this directory must never see a half-written file, and an
+                # atomic rename is the only thing that guarantees it.
+                os.replace(tmp, os.path.join(inc, mid + '.wav'))
+            except Exception as e:
+                try: os.remove(tmp)
+                except OSError: pass
+                print('[memo] upload failed:', e, flush=True)
+                return self._send(json.dumps({'ok': False, 'error': 'write failed'}),
+                                  'application/json; charset=utf-8')
+            print('[memo] received %s (%d bytes)' % (mid, got), flush=True)
+            return self._send(json.dumps({'ok': True, 'id': mid, 'bytes': got}),
+                              'application/json; charset=utf-8')
+
+        # ---- transcription worker posts results back (dash key) ----
+        if p == '/api/memo/text':
+            if not _authorised(self):
+                return _deny(self)
+            b = self._body() or {}
+            mid = re.sub(r'[^a-zA-Z0-9_-]', '', str(b.get('id') or ''))[:80]
+            text = (b.get('text') or '').strip()
+            inc, done = _memo_paths()
+            src = os.path.join(inc, mid + '.wav')
+            if not mid or not os.path.exists(src):
+                return self._send(json.dumps({'ok': False, 'error': 'unknown id'}),
+                                  'application/json; charset=utf-8')
+            try:
+                when = int(mid.split('-')[0])
+            except ValueError:
+                when = int(time.time())
+            meta = {'id': mid, 'when': when, 'text': text,
+                    'dev': mid.split('-')[1] if '-' in mid else 'pocket',
+                    'secs': b.get('secs') or 0,
+                    'transcribed': int(time.time()),
+                    'model': (b.get('model') or '')[:60]}
+            try:
+                with open(_memo_meta_path(mid), 'w') as f:
+                    json.dump(meta, f, separators=(',', ':'))
+                os.replace(src, os.path.join(done, mid + '.wav'))
+            except Exception as e:
+                return self._send(json.dumps({'ok': False, 'error': str(e)[:120]}),
+                                  'application/json; charset=utf-8')
+            print('[memo] transcribed %s: %s' % (mid, text[:70]), flush=True)
+            return self._send(json.dumps({'ok': True, 'id': mid}),
+                              'application/json; charset=utf-8')
+
         # ---- PUBLIC account routes (before the key gate) ----
         if p == '/api/account/signup':
             b = self._body() or {}
