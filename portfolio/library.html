@@ -6,54 +6,134 @@
 <title>Library · dash</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
 <style>
-:root{--bg:#070a10;--ink:#e8eefc;--dim:#78849f;--faint:#4a5570;--line:rgba(255,255,255,.09);
-  --card:#0d121c;--card2:#111726}
+:root{
+  --bg:#06080e;--bg2:#0a0e18;--ink:#eef2fb;--dim:#8793ad;--faint:#57627e;
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --card:#0d1220;--card2:#121a2c;--accent:#4f8cff;--glow:rgba(79,140,255,.35);
+}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,
-  BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-body{display:grid;grid-template-columns:238px 1fr 310px;min-height:100vh}
-a{color:inherit}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--glow)}
+body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 
-/* ---- rail ---- */
-#rail{border-right:1px solid var(--line);padding:22px 16px 30px;position:sticky;top:0;
-  height:100vh;overflow-y:auto}
-#kicker{font-size:10px;letter-spacing:2.4px;color:#2fd4e8;font-weight:700;text-transform:uppercase}
-#brand{font-size:21px;font-weight:800;margin:3px 0 1px;letter-spacing:-.3px}
-#meta{font-size:11px;color:var(--faint);margin-bottom:14px}
-#nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
-#nav a{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;
-  color:var(--faint);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
-#nav a:hover{color:#2fd4e8;border-color:#2fd4e8}
-.rh{font-size:10px;letter-spacing:1.6px;color:var(--faint);text-transform:uppercase;
-  font-weight:700;margin:18px 0 8px;display:flex;align-items:center}
-.rh button{margin-left:auto;background:none;border:1px solid var(--line);color:var(--faint);
-  font:inherit;font-size:9px;letter-spacing:.8px;padding:2px 7px;border-radius:5px;cursor:pointer}
-.pill{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;
-  font-size:12.5px;font-weight:600;border:1px solid transparent}
-.pill:hover{background:rgba(255,255,255,.05)}
-.pill.on{background:rgba(255,255,255,.07);border-color:var(--line)}
-.pill .sw{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
-.pill .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pill .ct{font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.pill.mut{opacity:.4}
+/* ----------------------------------------------------------- sidebar --- */
+#side{border-right:1px solid var(--line);position:sticky;top:0;height:100vh;
+  overflow-y:auto;background:linear-gradient(180deg,#080b13,#06080e);padding:22px 16px 40px}
+#side::-webkit-scrollbar{width:7px}#side::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+#kicker{font-size:10px;letter-spacing:2.6px;color:var(--accent);font-weight:800;text-transform:uppercase}
+#brand{font-size:22px;font-weight:900;margin:3px 0 0;letter-spacing:-.5px}
+#meta{font-size:11px;color:var(--faint);margin-bottom:16px}
+#gnav{display:flex;flex-wrap:wrap;gap:8px 10px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+#gnav a{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;font-weight:700;color:var(--faint);border-bottom:1px solid transparent;padding-bottom:2px}
+#gnav a:hover{color:var(--accent);border-color:var(--accent)}
+#gnav a.cur{color:var(--accent);border-color:var(--accent)}
+.grp{font-size:10px;letter-spacing:1.7px;color:var(--faint);text-transform:uppercase;
+  font-weight:800;margin:20px 2px 9px;display:flex;align-items:center}
+.grp button{margin-left:auto;background:none;border:1px solid var(--line);color:var(--faint);
+  font:inherit;font-size:9px;letter-spacing:.6px;padding:2px 7px;border-radius:5px;cursor:pointer}
+.grp button:hover{color:var(--ink);border-color:var(--line2)}
+.nitem{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;cursor:pointer;
+  font-size:12.5px;font-weight:600;border:1px solid transparent;color:var(--dim);transition:.12s}
+.nitem:hover{background:rgba(255,255,255,.045);color:var(--ink)}
+.nitem.on{background:rgba(79,140,255,.12);border-color:rgba(79,140,255,.3);color:var(--ink)}
+.nitem .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+.nitem .sw{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.nitem .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nitem .ct{font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+.nitem.mut{opacity:.4}
+#home-item{margin-bottom:4px}
 
-/* ---- main ---- */
-#main{padding:26px 28px 60px;min-width:0}
-#head{display:flex;align-items:flex-end;gap:16px;margin-bottom:18px}
-h1{margin:0;font-size:27px;font-weight:800;letter-spacing:-.5px}
-#hsub{font-size:12px;color:var(--dim);margin-top:3px}
+/* ------------------------------------------------------------- main ---- */
+#main{min-width:0;position:relative}
+#topbar{position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);
+  background:rgba(6,8,14,.78);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:14px;padding:14px 32px}
+#crumbs{font-size:12px;color:var(--faint);font-weight:600}
+#crumbs b{color:var(--ink);font-weight:700}
 #q{margin-left:auto;background:rgba(255,255,255,.05);border:1px solid var(--line);
-  border-radius:9px;color:var(--ink);font:inherit;font-size:12.5px;padding:9px 12px;width:260px}
-#q:focus{outline:none;border-color:#2fd4e8}
+  border-radius:10px;color:var(--ink);font:inherit;font-size:12.5px;padding:9px 13px;width:280px;transition:.15s}
+#q:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--glow);background:rgba(255,255,255,.07)}
+#view{padding:34px 40px 90px;min-width:0}
+
+/* ----- landing hero ----- */
+#hero{margin-bottom:38px}
+#hero .eye{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;font-weight:800;color:var(--accent)}
+#hero h1{margin:8px 0 10px;font-size:40px;font-weight:900;letter-spacing:-1px;line-height:1.05;
+  background:linear-gradient(120deg,#fff,#9db4e8);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#hero p{margin:0;font-size:15px;color:var(--dim);max-width:640px;line-height:1.6}
+.statrow{display:flex;gap:30px;margin-top:22px;flex-wrap:wrap}
+.stat{display:flex;flex-direction:column}
+.stat b{font-size:26px;font-weight:900;letter-spacing:-.5px}
+.stat span{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--faint);font-weight:700;margin-top:2px}
+
+/* ----- project grid (landing) ----- */
+.sechead{font-size:13px;letter-spacing:1.4px;text-transform:uppercase;font-weight:800;color:var(--dim);
+  margin:38px 0 16px;display:flex;align-items:center;gap:10px}
+.sechead::after{content:"";flex:1;height:1px;background:var(--line)}
+#pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  cursor:pointer;transition:.18s;display:flex;flex-direction:column}
+.pcard:hover{border-color:var(--line2);transform:translateY(-3px);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.pcard .ph{height:120px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.pcard .ph img{width:100%;height:100%;object-fit:cover}
+.pcard .ph .mono{font-size:34px;font-weight:900;letter-spacing:-1px;color:rgba(255,255,255,.9);text-shadow:0 2px 20px rgba(0,0,0,.4)}
+.pcard .bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:7px;flex:1}
+.pcard .bd .nm{font-size:16px;font-weight:800;letter-spacing:-.3px}
+.pcard .bd .tag{font-size:12px;color:var(--dim);line-height:1.5;flex:1}
+.pcard .bd .ft{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--faint);margin-top:4px}
+.pcard .bd .ft .n{font-variant-numeric:tabular-nums}
+.statuspill{font-size:9px;letter-spacing:.8px;text-transform:uppercase;font-weight:800;padding:3px 8px;border-radius:999px}
+.sp-live{color:#4ade80;background:rgba(74,222,128,.14)}
+.sp-dev{color:#fbbf24;background:rgba(251,191,36,.14)}
+.sp-archive{color:#94a3b8;background:rgba(148,163,184,.14)}
+.sp-proto{color:#22d3ee;background:rgba(34,211,238,.14)}
+
+/* ----- project detail ----- */
+#proj{display:none}
+#phero{border-radius:20px;overflow:hidden;border:1px solid var(--line);position:relative;margin-bottom:26px}
+#phero .img{height:230px;position:relative;display:flex;align-items:flex-end}
+#phero .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#phero .img .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,8,14,.1),rgba(6,8,14,.92))}
+#phero .img .mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:72px;font-weight:900;letter-spacing:-2px;color:rgba(255,255,255,.92);text-shadow:0 4px 40px rgba(0,0,0,.5)}
+#phero .meta{position:relative;padding:22px 26px}
+#phero h1{margin:0;font-size:34px;font-weight:900;letter-spacing:-.8px}
+#phero .tagline{font-size:15px;color:#c4d0ea;margin-top:5px;font-weight:500}
+#pdesc{font-size:14.5px;line-height:1.68;color:var(--dim);max-width:720px;margin:0 0 20px}
+#plinks{display:flex;gap:11px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;
+  padding:10px 16px;border-radius:10px;border:1px solid var(--line2);cursor:pointer;transition:.14s}
+.btn:hover{transform:translateY(-1px)}
+.btn.prime{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 8px 24px var(--glow)}
+.btn.prime:hover{background:#6a9cff}
+.btn.ghost{background:rgba(255,255,255,.04);color:var(--ink)}
+.btn.ghost:hover{background:rgba(255,255,255,.09)}
+#pstatusrow{display:flex;gap:10px;align-items:center;margin-bottom:30px}
+
+/* docs section */
+.docshead{display:flex;align-items:baseline;gap:12px;margin:34px 0 14px}
+.docshead h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.3px}
+.docshead .c{font-size:11px;color:var(--faint);font-weight:600}
+.catgroup{margin-bottom:22px}
+.catgroup .cglabel{font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;font-weight:800;
+  margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.catgroup .cglabel .sw{width:8px;height:8px;border-radius:2px}
+#addfile,.upslot{border:1px dashed var(--line2);border-radius:12px;padding:16px;color:var(--faint);
+  font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:9px;transition:.14s;background:rgba(255,255,255,.015)}
+#addfile:hover{color:var(--dim);border-color:var(--accent)}
+
+/* doc grid (shared) */
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(282px,1fr));gap:12px}
-.doc{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:14px 15px;
-  cursor:pointer;display:flex;flex-direction:column;gap:7px;transition:border-color .15s,background .15s}
-.doc:hover{background:var(--card2);border-color:rgba(255,255,255,.2)}
+.doc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 15px;
+  cursor:pointer;display:flex;flex-direction:column;gap:7px;transition:.15s}
+.doc:hover{background:var(--card2);border-color:var(--line2);transform:translateY(-2px)}
 .doc .top{display:flex;align-items:center;gap:7px}
-.doc .cat{font-size:9px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;
-  padding:3px 7px;border-radius:5px}
+.doc .cat{font-size:9px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;padding:3px 7px;border-radius:5px}
 .doc .proj{font-size:10.5px;color:var(--dim);font-weight:600}
 .doc .w{margin-left:auto;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
 .doc h3{margin:0;font-size:14px;font-weight:700;line-height:1.3}
@@ -62,84 +142,126 @@ h1{margin:0;font-size:27px;font-weight:800;letter-spacing:-.5px}
 .doc .cm{font-size:10.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:7px;
   display:flex;gap:6px;align-items:baseline;margin-top:auto}
 .doc .cm b{color:#8fa0c0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.doc .cm .sha{font-family:"JetBrains Mono",monospace;font-size:9.5px;color:#2fd4e8;flex:0 0 auto}
-#more{margin:22px auto 0;display:block;background:rgba(255,255,255,.05);border:1px solid var(--line);
-  color:var(--dim);font:inherit;font-size:12px;font-weight:600;padding:10px 22px;border-radius:9px;cursor:pointer}
-#empty{color:var(--faint);font-size:13px;padding:40px 0;text-align:center}
+.doc .cm .sha{font-family:"JetBrains Mono",monospace;font-size:9.5px;color:var(--accent);flex:0 0 auto}
+#more{margin:24px auto 0;display:block;background:rgba(255,255,255,.05);border:1px solid var(--line);
+  color:var(--dim);font:inherit;font-size:12px;font-weight:600;padding:10px 22px;border-radius:10px;cursor:pointer}
+#empty{color:var(--faint);font-size:13px;padding:46px 0;text-align:center}
 
-/* ---- commit feed ---- */
-#feed{border-left:1px solid var(--line);padding:22px 16px 40px;position:sticky;top:0;
-  height:100vh;overflow-y:auto}
-.cmt{padding:9px 9px;border-radius:8px;cursor:pointer;border:1px solid transparent}
-.cmt:hover{background:rgba(255,255,255,.05);border-color:var(--line)}
-.cmt.on{background:rgba(47,212,232,.09);border-color:rgba(47,212,232,.4)}
-.cmt .s{font-size:11.5px;font-weight:600;line-height:1.4}
-.cmt .m{font-size:10px;color:var(--faint);margin-top:3px;display:flex;gap:7px}
-.cmt .m .sha{font-family:"JetBrains Mono",monospace;color:#2fd4e8}
-
-/* ---- reader ---- */
-#reader{position:fixed;inset:0 0 0 auto;width:min(760px,96vw);background:#0a0e17;
-  border-left:1px solid var(--line);z-index:100;transform:translateX(102%);
-  transition:transform .28s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;
-  box-shadow:-30px 0 70px rgba(0,0,0,.6)}
+/* ----- reader ----- */
+#reader{position:fixed;inset:0 0 0 auto;width:min(780px,96vw);background:#080c15;
+  border-left:1px solid var(--line2);z-index:120;transform:translateX(102%);
+  transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;
+  box-shadow:-40px 0 90px rgba(0,0,0,.65)}
 #reader.on{transform:none}
-#rtop{padding:20px 26px 14px;border-bottom:1px solid var(--line)}
-#rtop h2{margin:6px 0 4px;font-size:19px;font-weight:800;line-height:1.25}
-#rpath{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--faint);
-  word-break:break-all}
-#rcm{margin-top:10px;font-size:11px;color:var(--dim);background:rgba(255,255,255,.04);
-  border:1px solid var(--line);border-radius:7px;padding:8px 10px;line-height:1.5}
-#rcm .sha{font-family:"JetBrains Mono",monospace;color:#2fd4e8}
-#rbody{flex:1;overflow-y:auto;padding:22px 26px 60px;font-size:13.5px;line-height:1.72;
-  color:#c9d4e8}
+#rtop{padding:22px 28px 16px;border-bottom:1px solid var(--line);position:relative}
+#rtop h2{margin:6px 0 4px;font-size:20px;font-weight:800;line-height:1.25}
+#rpath{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--faint);word-break:break-all}
+#rcm{margin-top:11px;font-size:11px;color:var(--dim);background:rgba(255,255,255,.04);
+  border:1px solid var(--line);border-radius:8px;padding:9px 11px;line-height:1.5}
+#rcm .sha{font-family:"JetBrains Mono",monospace;color:var(--accent)}
+#rbody{flex:1;overflow-y:auto;padding:24px 28px 70px;font-size:13.5px;line-height:1.74;color:#c9d4e8}
 #rbody h1,#rbody h2,#rbody h3{color:#fff;line-height:1.3;margin:22px 0 8px}
 #rbody h1{font-size:19px}#rbody h2{font-size:16px}#rbody h3{font-size:14px}
-#rbody code{font-family:"JetBrains Mono",monospace;font-size:11.5px;
-  background:rgba(255,255,255,.07);padding:1.5px 5px;border-radius:4px}
-#rbody pre{background:#070a11;border:1px solid var(--line);border-radius:8px;padding:12px 14px;
-  overflow-x:auto;font-family:"JetBrains Mono",monospace;font-size:11.5px;line-height:1.6}
+#rbody code{font-family:"JetBrains Mono",monospace;font-size:11.5px;background:rgba(255,255,255,.07);padding:1.5px 5px;border-radius:4px}
+#rbody pre{background:#05080f;border:1px solid var(--line);border-radius:9px;padding:13px 15px;overflow-x:auto;
+  font-family:"JetBrains Mono",monospace;font-size:11.5px;line-height:1.6}
 #rbody pre code{background:none;padding:0}
-#rbody li{margin:3px 0}
-#rbody a{color:#2fd4e8}
-#rbody blockquote{border-left:2px solid #2fd4e8;margin:12px 0;padding:2px 0 2px 14px;color:var(--dim)}
-#rx{position:absolute;right:18px;top:16px;background:none;border:1px solid var(--line);
-  color:var(--dim);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:15px}
-#rx:hover{color:#fff}
-#veil{position:fixed;inset:0;background:rgba(3,5,9,.6);z-index:99;opacity:0;
-  pointer-events:none;transition:opacity .28s}
+#rbody li{margin:3px 0}#rbody a{color:var(--accent)}
+#rbody blockquote{border-left:2px solid var(--accent);margin:12px 0;padding:2px 0 2px 14px;color:var(--dim)}
+#rx{position:absolute;right:20px;top:18px;background:none;border:1px solid var(--line);color:var(--dim);
+  width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px}
+#rx:hover{color:#fff;border-color:var(--line2)}
+#veil{position:fixed;inset:0;background:rgba(3,5,9,.62);z-index:119;opacity:0;pointer-events:none;transition:opacity .3s}
 #veil.on{opacity:1;pointer-events:auto}
-#err{padding:60px 28px;color:var(--dim)}
-@media(max-width:1250px){body{grid-template-columns:238px 1fr}#feed{display:none}}
-@media(max-width:900px){body{grid-template-columns:1fr}#rail{position:static;height:auto}}
-#nav a.cur{color:#2fd4e8;border-color:#2fd4e8}
+#err{padding:70px 40px;color:var(--dim)}
+
+/* ----- responsive ----- */
+@media(max-width:900px){
+  body{grid-template-columns:1fr}
+  #side{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}
+  #topbar{padding:12px 18px}#q{width:150px}
+  #view{padding:24px 18px 70px}
+  #hero h1{font-size:30px}
+  #phero .img{height:170px}#phero .img .mono{font-size:48px}
+  #phero h1{font-size:26px}
+}
 </style>
 </head>
 <body>
-<div id="rail">
+
+<aside id="side">
   <div id="kicker">dash · library</div>
   <div id="brand">Knowledge</div>
   <div id="meta">—</div>
-  <div id="nav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library" class="cur">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a></div>
-  <div class="rh">Kinds <button id="allcat">all</button></div>
-  <div id="cats"></div>
-  <div class="rh">Projects <button id="allproj">all</button></div>
-  <div id="projs"></div>
-</div>
-
-<div id="main">
-  <div id="head">
-    <div><h1 id="h1">Library</h1><div id="hsub">loading…</div></div>
-    <input id="q" placeholder="Search titles, summaries, paths…" autocomplete="off" spellcheck="false"/>
+  <div id="gnav">
+    <a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a>
+    <a href="/library" class="cur">library</a><a href="/voice">voice</a><a href="/history">history</a>
+    <a href="/recent">recent</a><a href="/backlog">backlog</a>
   </div>
-  <div id="grid"></div>
-  <div id="empty" style="display:none">Nothing matches those filters.</div>
-  <button id="more" style="display:none">Show more</button>
-</div>
 
-<div id="feed">
-  <div class="rh">Recent commits <button id="allcm">clear</button></div>
-  <div id="cmts"></div>
-</div>
+  <div class="nitem on" id="home-item"><span class="dot" style="background:var(--accent)"></span><span class="nm">Overview</span></div>
+
+  <div class="grp">Projects <button id="allproj">all docs</button></div>
+  <div id="projnav"></div>
+
+  <div class="grp">Categories <button id="allcat">all</button></div>
+  <div id="catnav"></div>
+</aside>
+
+<main id="main">
+  <div id="topbar">
+    <div id="crumbs"><b>Overview</b></div>
+    <input id="q" placeholder="Search all docs…  ( / )" autocomplete="off" spellcheck="false"/>
+  </div>
+
+  <div id="view">
+    <!-- ===== LANDING ===== -->
+    <section id="landing">
+      <div id="hero">
+        <div class="eye">Product knowledge base</div>
+        <h1>Everything we've built,<br/>documented.</h1>
+        <p>A living archive of strategy, research, architecture and implementation notes across every project in the portfolio. Pick a product to see its story, links, and docs — or search the whole library.</p>
+        <div class="statrow">
+          <div class="stat"><b id="s-docs">—</b><span>Documents</span></div>
+          <div class="stat"><b id="s-proj">—</b><span>Projects</span></div>
+          <div class="stat"><b id="s-cats">9</b><span>Categories</span></div>
+        </div>
+      </div>
+      <div class="sechead">Products</div>
+      <div id="pgrid"></div>
+      <div class="sechead">Other projects</div>
+      <div id="ogrid"></div>
+    </section>
+
+    <!-- ===== PROJECT DETAIL ===== -->
+    <section id="proj">
+      <div id="phero">
+        <div class="img"><img id="phimg" alt="" style="display:none"/><div class="scrim"></div><div class="mono" id="phmono"></div></div>
+        <div class="meta"><h1 id="pname"></h1><div class="tagline" id="ptag"></div></div>
+      </div>
+      <p id="pdesc"></p>
+      <div id="pstatusrow"></div>
+      <div id="plinks"></div>
+
+      <div class="docshead"><h2>Docs &amp; Files</h2><span class="c" id="pdoccount"></span></div>
+      <!-- TODO(user-uploads): this is a non-functional stub. Wire to a POST
+           /api/library/upload?project=<slug> endpoint + storage before enabling. -->
+      <div id="addfile" title="File uploads are not wired up yet">
+        <span style="font-size:17px;line-height:1">+</span>
+        <span>Add file &nbsp;<span style="color:var(--faint);font-weight:500">— upload slot (coming soon)</span></span>
+      </div>
+      <div id="pdocs" style="margin-top:18px"></div>
+    </section>
+
+    <!-- ===== SEARCH / CATEGORY (flat grid) ===== -->
+    <section id="flat" style="display:none">
+      <div class="docshead"><h2 id="flattitle">Results</h2><span class="c" id="flatcount"></span></div>
+      <div id="grid"></div>
+      <div id="empty" style="display:none">Nothing matches those filters.</div>
+      <button id="more" style="display:none">Show more</button>
+    </section>
+  </div>
+</main>
 
 <div id="veil"></div>
 <div id="reader">
@@ -149,228 +271,340 @@ h1{margin:0;font-size:27px;font-weight:800;letter-spacing:-.5px}
 </div>
 
 <script>
-const $ = (s) => document.querySelector(s);
-const COLORS = {
-  strategy: "#ffd166", marketing: "#ff6b9d", architecture: "#7c8cff",
-  "research-market": "#48e39b", "research-tech": "#64d8cb",
-  "ideas-future": "#b388ff", "ideas-past": "#ff9e6b",
-  implementation: "#2fd4e8", notes: "#7d8aa8"
-};
-const S = { items: [], labels: {}, cats: [], offCat: new Set(["notes"]),
-            offProj: new Set(), q: "", commit: null, page: 0, PER: 60 };
+const $ = (s)=>document.querySelector(s);
+const esc = (s)=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
-  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function ago(ts) {
-  if (!ts) return "";
-  const s = Math.max(0, Date.now() / 1000 - ts);
-  if (s < 3600) return Math.round(s / 60) + "m";
-  if (s < 86400) return Math.round(s / 3600) + "h";
-  if (s < 86400 * 30) return Math.round(s / 86400) + "d";
-  if (s < 86400 * 365) return Math.round(s / 2629800) + "mo";
-  return Math.round(s / 31557600) + "y";
-}
+const CATCOLORS={strategy:"#ffd166",marketing:"#ff6b9d",architecture:"#7c8cff",
+  "research-market":"#48e39b","research-tech":"#64d8cb","ideas-future":"#b388ff",
+  "ideas-past":"#ff9e6b",implementation:"#4f8cff",notes:"#7d8aa8"};
 
-/* A deliberately small Markdown subset. Pulling in a parser for a reading
-   pane that shows headings, lists, code and links is not a trade worth making;
-   everything is escaped first, so unknown syntax degrades to plain text. */
-function md(src) {
-  const lines = esc(src).split("\n");
-  let out = "", inPre = false, inUl = false, inOl = false;
-  const closeLists = () => {
-    if (inUl) { out += "</ul>"; inUl = false; }
-    if (inOl) { out += "</ol>"; inOl = false; }
-  };
-  const inline = (t) => t
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<i>$2</i>")
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  for (const raw of lines) {
-    const t = raw.replace(/\s+$/, "");
-    if (/^\s*```/.test(t)) {
-      closeLists();
-      out += inPre ? "</code></pre>" : "<pre><code>";
-      inPre = !inPre; continue;
-    }
-    if (inPre) { out += t + "\n"; continue; }
+/* --- Curated project roster (mirrors foreman/projects.json name+color+url) ---
+   Plus per-project tagline/description/status/hero for the showcase. The
+   library `project` field often differs from the roster slug, so `aliases`
+   lists every library-project string that should map into this product. */
+const ROSTER=[
+  {slug:"lumen",name:"Lumen",color:"#eab308",url:"https://lumen-production-a8c6.up.railway.app/",repo:"/root/MonoClaw/lumen",status:"live",
+   tagline:"A calm space to meditate, journey and journal.",
+   desc:"Lumen (shipped as “Realized”) is a mindfulness app pairing guided meditation and breathwork with a gamified “grove” that grows as you keep your streak. Includes journeys, a community layer, an achievements deck and a reflective journal.",
+   hero:"/avatars/lumen.png",aliases:["lumen","realized","lumen-stoic","lumen-ios","meditation-app","dispenza"]},
+  {slug:"recilia",name:"Recilia",color:"#22c55e",url:"https://recilia.bedrock.casa/",repo:"/root/MonoClaw/recilia",status:"live",
+   tagline:"Retrain your ears, quiet the ringing.",
+   desc:"Recilia is a tinnitus relief companion: sound-matching to pinpoint your tone, adaptive masking blends, and a streak-based tending loop that tracks relief over time with a TFI history.",
+   hero:"/avatars/recilia.png",aliases:["recilia","recilia-api"]},
+  {slug:"ora-health",name:"Ora",color:"#ec4899",url:"https://ora-health-26.vercel.app",repo:"/root/MonoClaw/ora-health/ora-health",status:"dev",
+   tagline:"Your health, orchestrated by a swarm.",
+   desc:"Ora is a personal-health companion backed by a coordinating agent swarm — intake, triage and follow-up handled by specialised agents working together.",
+   hero:null,aliases:["ora-health","ora-swarm"]},
+  {slug:"chase",name:"Slipstream",color:"#06b6d4",url:"https://slipstream.bedrock.casa/",repo:"/root/MonoClaw/chase",status:"live",
+   tagline:"Catch the wave, ride the streak.",
+   desc:"Slipstream is a momentum-tracking app that turns habits and goals into a streak you chase day over day.",
+   hero:null,aliases:["chase"]},
+  {slug:"croppa",name:"Croppa",color:"#14b8a6",url:"https://croppa.bedrock.casa/",repo:"/root/MonoClaw/croppa",status:"live",
+   tagline:"Smart crops for every aspect ratio.",
+   desc:"Croppa is a fast image-cropping tool that reframes a single source into every social and app aspect ratio you need.",
+   hero:null,aliases:["croppa"]},
+  {slug:"rolodex",name:"Rolodex",color:"#a855f7",url:"https://rolodex.bedrock.casa/",repo:"/root/MonoClaw/rolodex",status:"live",
+   tagline:"The contacts app that remembers for you.",
+   desc:"Rolodex is a relationship manager — contacts enriched with notes, context and reminders so you never lose a thread.",
+   hero:null,aliases:["rolodex","rolodex-ios"]},
+  {slug:"pocket-memo",name:"Pocket Memo",color:"#22d3ee",url:null,repo:"/Users/matthew_1/.openclaw/workspace/pocket-memo",status:"proto",
+   tagline:"Hold a button, talk, let go.",
+   desc:"A hardware voice recorder on an ESP32. Audio hits its own storage the instant the button goes down and syncs later, because capture must never depend on the network. A local Whisper turns it into a dated note in the workspace. Software path proven end to end; no board on the desk yet.",
+   hero:null,aliases:["pocket-memo","firmware"]},
+  {slug:"travelog",name:"Trip Sync",color:"#f59e0b",url:"https://travelog.bedrock.casa/",repo:"/root/MonoClaw/travelog",status:"live",
+   tagline:"Every trip, synced and remembered.",
+   desc:"Trip Sync keeps travel plans, itineraries and memories in one place, synced across the people on the journey.",
+   hero:"/avatars/travelog.png",aliases:["travelog","travelog-ios","lake-george-concierge"]},
+  {slug:"creator-cut",name:"Creator Cut",color:"#2563eb",url:"https://creator-cut-production.up.railway.app/",repo:"/tmp/creator-cut",status:"dev",
+   tagline:"Turn long footage into shareable cuts.",
+   desc:"Creator Cut helps creators slice long-form video into platform-ready clips with minimal fuss.",
+   hero:null,aliases:["creator-cut"]},
+  {slug:"marquee",name:"Marquee",color:"#ff5c8a",url:"https://marquee.bedrock.casa/",repo:"/root/MonoClaw/nyc-events",status:"live",
+   tagline:"What's on, right now, in your city.",
+   desc:"Marquee aggregates live events across the city into a single curated feed you can scan at a glance.",
+   hero:null,aliases:["marquee","nyc-events"]},
+  {slug:"open-home",name:"openhome",color:"#f5c977",url:"https://home.bedrock.casa/",repo:"/root/MonoClaw/open-home",status:"dev",
+   tagline:"An open hub for the connected home.",
+   desc:"openhome is a vendor-neutral home hub: one place to orchestrate devices, routines and automations without lock-in.",
+   hero:"/avatars/open-home.png",aliases:["open-home","openhome"]},
+  {slug:"inkling",name:"Inkling",color:"#8b5cf6",url:"https://inkling.bedrock.casa/",repo:"/root/MonoClaw/inkling",status:"live",
+   tagline:"Capture the spark before it fades.",
+   desc:"Inkling is a frictionless capture tool for ideas — jot the spark, let it resurface when it matters.",
+   hero:"/avatars/inkling.png",aliases:["inkling"]},
+  {slug:"favorly",name:"Favorly",color:"#c6f24e",url:"https://dist-pi-rouge-27.vercel.app",repo:"/root/MonoClaw/favorly",status:"dev",
+   tagline:"Trade favors with the people you trust.",
+   desc:"Favorly turns the informal economy of favors into something trackable — request, offer and settle small favors within your circle.",
+   hero:"/avatars/favorly.png",aliases:["favorly"]},
+  {slug:"contentforge",name:"Content Engine",color:"#fb7185",url:"https://vantage.bedrock.casa/",repo:"/root/MonoClaw/contentforge",status:"dev",
+   tagline:"A pipeline that writes, on brand.",
+   desc:"Content Engine is a content-production pipeline — brief in, on-brand drafts and assets out, with a studio to steer tone and format.",
+   hero:null,aliases:["contentforge","content-engine"]},
+  {slug:"foreman",name:"Foreman",color:"#0ea5e9",url:"https://dash.bedrock.casa/",repo:"/root/MonoClaw/foreman",status:"live",
+   tagline:"The orchestrator behind the dash.",
+   desc:"Foreman is the roster + doctor + deploy brain behind the portfolio: it assigns agent jobs, verifies finished work with photo evidence, and ships.",
+   hero:null,aliases:["foreman"]},
+  {slug:"clawmap",name:"Claw Map",color:"#7cc4ff",url:"https://map.bedrock.casa/",repo:"/root/MonoClaw/clawmap",status:"live",
+   tagline:"The world, mapped by the swarm.",
+   desc:"Claw Map is a mapping surface for the agent swarm's geographic work and discoveries.",
+   hero:null,aliases:["clawmap","claw-map"]},
+  {slug:"hermetic",name:"Hermetic",color:"#c8a24a",url:"https://hermetic.bedrock.casa/",repo:"/root/MonoClaw/hermetic",status:"live",
+   tagline:"Occult luxury. Objects with a secret.",
+   desc:"Hermetic is a clothing and accessories brand built around snakeskin craft and esoteric iconography — a tight capsule of pieces (the Ouroboros belt, the Mercury bag, the Four Aces) rendered in black-gold occult luxury.",
+   hero:"/atlas/img/l/d_4347b054b4e807.webp",aliases:["hermetic"]},
+  {slug:"MonoClaw",name:"MonoClaw",color:"#64748b",url:null,repo:"/root/MonoClaw",status:"archive",
+   tagline:"The monorepo that holds it all.",
+   desc:"MonoClaw is the umbrella repository — infrastructure, shared tooling and the home for every project above.",
+   hero:null,aliases:["monoclaw","monoclaw-dashboard","portfolio-site"]},
+];
+
+const STATUSLBL={live:"Live",dev:"In development",proto:"Prototype",archive:"Archive"};
+
+const S={items:[],labels:{},cats:[],q:"",view:"landing",page:0,PER:60,
+  curProj:null,curCat:null,projIndex:{}};
+
+function ago(ts){if(!ts)return"";const s=Math.max(0,Date.now()/1000-ts);
+  if(s<3600)return Math.round(s/60)+"m";if(s<86400)return Math.round(s/3600)+"h";
+  if(s<86400*30)return Math.round(s/86400)+"d";if(s<86400*365)return Math.round(s/2629800)+"mo";
+  return Math.round(s/31557600)+"y";}
+
+/* ---- tiny markdown subset (unchanged renderer from library.html) ---- */
+function md(src){
+  const lines=esc(src).split("\n");let out="",inPre=false,inUl=false,inOl=false;
+  const closeLists=()=>{if(inUl){out+="</ul>";inUl=false;}if(inOl){out+="</ol>";inOl=false;}};
+  const inline=(t)=>t
+    .replace(/`([^`]+)`/g,"<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
+    .replace(/(^|[\s(])\*([^*\n]+)\*/g,"$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  for(const raw of lines){
+    const t=raw.replace(/\s+$/,"");
+    if(/^\s*```/.test(t)){closeLists();out+=inPre?"</code></pre>":"<pre><code>";inPre=!inPre;continue;}
+    if(inPre){out+=t+"\n";continue;}
     let m;
-    if ((m = t.match(/^(#{1,6})\s+(.*)$/))) {
-      closeLists();
-      const n = Math.min(3, m[1].length);
-      out += "<h" + n + ">" + inline(m[2]) + "</h" + n + ">"; continue;
-    }
-    if (/^\s*([-*+])\s+/.test(t)) {
-      if (inOl) { out += "</ol>"; inOl = false; }
-      if (!inUl) { out += "<ul>"; inUl = true; }
-      out += "<li>" + inline(t.replace(/^\s*[-*+]\s+/, "")) + "</li>"; continue;
-    }
-    if (/^\s*\d+[.)]\s+/.test(t)) {
-      if (inUl) { out += "</ul>"; inUl = false; }
-      if (!inOl) { out += "<ol>"; inOl = true; }
-      out += "<li>" + inline(t.replace(/^\s*\d+[.)]\s+/, "")) + "</li>"; continue;
-    }
-    if (/^\s*&gt;\s?/.test(t)) {
-      closeLists();
-      out += "<blockquote>" + inline(t.replace(/^\s*&gt;\s?/, "")) + "</blockquote>"; continue;
-    }
-    if (/^\s*(-{3,}|\*{3,})\s*$/.test(t)) { closeLists(); out += "<hr/>"; continue; }
-    if (!t.trim()) { closeLists(); continue; }
-    closeLists();
-    out += "<p>" + inline(t) + "</p>";
+    if((m=t.match(/^(#{1,6})\s+(.*)$/))){closeLists();const n=Math.min(3,m[1].length);
+      out+="<h"+n+">"+inline(m[2])+"</h"+n+">";continue;}
+    if(/^\s*([-*+])\s+/.test(t)){if(inOl){out+="</ol>";inOl=false;}if(!inUl){out+="<ul>";inUl=true;}
+      out+="<li>"+inline(t.replace(/^\s*[-*+]\s+/,""))+"</li>";continue;}
+    if(/^\s*\d+[.)]\s+/.test(t)){if(inUl){out+="</ul>";inUl=false;}if(!inOl){out+="<ol>";inOl=true;}
+      out+="<li>"+inline(t.replace(/^\s*\d+[.)]\s+/,""))+"</li>";continue;}
+    if(/^\s*&gt;\s?/.test(t)){closeLists();out+="<blockquote>"+inline(t.replace(/^\s*&gt;\s?/,""))+"</blockquote>";continue;}
+    if(/^\s*(-{3,}|\*{3,})\s*$/.test(t)){closeLists();out+="<hr/>";continue;}
+    if(!t.trim()){closeLists();continue;}
+    closeLists();out+="<p>"+inline(t)+"</p>";
   }
-  if (inPre) out += "</code></pre>";
-  closeLists();
-  return out;
+  if(inPre)out+="</code></pre>";closeLists();return out;
 }
 
-function filtered() {
-  const q = S.q;
-  return S.items.filter((d) => {
-    if (S.offCat.has(d.cat) || S.offProj.has(d.project)) return false;
-    if (S.commit && (!d.commit || d.commit.sha !== S.commit)) return false;
-    if (q && d.hay.indexOf(q) < 0) return false;
-    return true;
-  });
+/* ---- build alias index: library project string -> roster slug ---- */
+function buildProjIndex(){
+  const idx={};
+  for(const r of ROSTER) for(const a of r.aliases) idx[a.toLowerCase()]=r.slug;
+  S.projIndex=idx;
+}
+const rosterBySlug=(slug)=>ROSTER.find(r=>r.slug===slug);
+function docsForProject(slug){
+  const r=rosterBySlug(slug);if(!r)return[];
+  const set=new Set(r.aliases.map(a=>a.toLowerCase()));
+  return S.items.filter(d=>set.has((d.project||"").toLowerCase()));
+}
+function unmappedDocs(){
+  // projects with no roster entry -> reachable under "Other".
+  const mapped=new Set(Object.keys(S.projIndex));
+  return S.items.filter(d=>!mapped.has((d.project||"").toLowerCase()));
 }
 
-function render() {
-  const list = filtered();
-  const show = list.slice(0, (S.page + 1) * S.PER);
-  const g = $("#grid");
-  g.innerHTML = show.map((d) => {
-    const c = COLORS[d.cat] || "#7d8aa8";
-    const cm = d.commit
-      ? '<div class="cm"><span class="sha">' + esc(d.commit.sha) + '</span><b>' +
-        esc(d.commit.subject) + "</b><span>" + ago(d.commit.ts) + "</span></div>"
-      : '<div class="cm"><span style="opacity:.6">uncommitted · edited ' + ago(d.mtime) + "</span></div>";
-    return '<article class="doc" data-id="' + d.id + '">' +
-      '<div class="top"><span class="cat" style="color:' + c + ';background:' + c +
-      '1f">' + esc(S.labels[d.cat] || d.cat) + '</span><span class="proj">' +
-      esc(d.project) + '</span><span class="w">' + (d.words > 999 ?
-        (d.words / 1000).toFixed(1) + "k" : d.words) + " w</span></div>" +
-      "<h3>" + esc(d.title) + "</h3>" +
-      (d.summary ? "<p>" + esc(d.summary) + "</p>" : "") + cm + "</article>";
+/* ---- doc card html ---- */
+function docCard(d){
+  const c=CATCOLORS[d.cat]||"#7d8aa8";
+  const cm=d.commit
+    ? '<div class="cm"><span class="sha">'+esc(d.commit.sha)+'</span><b>'+esc(d.commit.subject)+'</b><span>'+ago(d.commit.ts)+'</span></div>'
+    : '<div class="cm"><span style="opacity:.6">uncommitted · edited '+ago(d.mtime)+'</span></div>';
+  const w=d.words>999?(d.words/1000).toFixed(1)+"k":(d.words||0);
+  return '<article class="doc" data-id="'+esc(d.id)+'">'+
+    '<div class="top"><span class="cat" style="color:'+c+';background:'+c+'1f">'+esc(S.labels[d.cat]||d.cat)+
+    '</span><span class="proj">'+esc(d.project)+'</span><span class="w">'+w+' w</span></div>'+
+    '<h3>'+esc(d.title)+'</h3>'+(d.summary?'<p>'+esc(d.summary)+'</p>':'')+cm+'</article>';
+}
+function wireDocs(host){for(const el of host.querySelectorAll(".doc"))el.onclick=()=>openDoc(el.dataset.id);}
+
+/* ---- sidebar ---- */
+function drawSidebar(){
+  const countFor=(slug)=>docsForProject(slug).length;
+  const shipped=ROSTER.filter(r=>r.slug!=="MonoClaw");
+  $("#projnav").innerHTML=shipped.map(r=>{
+    const n=countFor(r.slug);
+    return '<div class="nitem'+(S.curProj===r.slug&&S.view==="proj"?" on":"")+(n?"":" mut")+'" data-proj="'+esc(r.slug)+'">'+
+      '<span class="dot" style="background:'+r.color+'"></span><span class="nm">'+esc(r.name)+'</span>'+
+      '<span class="ct">'+(n||"")+'</span></div>';
+  }).join("")+
+    '<div class="nitem'+(S.curProj==="MonoClaw"&&S.view==="proj"?" on":"")+'" data-proj="MonoClaw">'+
+      '<span class="dot" style="background:#64748b"></span><span class="nm">MonoClaw</span>'+
+      '<span class="ct">'+(countFor("MonoClaw")||"")+'</span></div>'+
+    '<div class="nitem'+(S.curProj==="__other"&&S.view==="proj"?" on":"")+'" data-proj="__other">'+
+      '<span class="dot" style="background:#3a4considerably"></span><span class="nm">Other / all</span>'+
+      '<span class="ct">'+unmappedDocs().length+'</span></div>';
+  $("#projnav").innerHTML=$("#projnav").innerHTML.replace("#3a4considerably","#3a465f");
+
+  const byCat={};for(const d of S.items)byCat[d.cat]=(byCat[d.cat]||0)+1;
+  $("#catnav").innerHTML=S.cats.filter(k=>byCat[k]).map(k=>{
+    const c=CATCOLORS[k]||"#7d8aa8";
+    return '<div class="nitem'+(S.curCat===k&&S.view==="flat"?" on":"")+'" data-cat="'+esc(k)+'">'+
+      '<span class="sw" style="background:'+c+'"></span><span class="nm">'+esc(S.labels[k]||k)+'</span>'+
+      '<span class="ct">'+byCat[k]+'</span></div>';
   }).join("");
-  $("#empty").style.display = list.length ? "none" : "block";
-  $("#more").style.display = show.length < list.length ? "block" : "none";
-  $("#more").textContent = "Show more (" + (list.length - show.length) + " left)";
-  $("#hsub").textContent = list.length + " of " + S.items.length + " documents" +
-    (S.offCat.size ? " · " + [...S.offCat].map((k) => S.labels[k] || k).join(", ") + " hidden" : "");
-  for (const el of g.querySelectorAll(".doc")) el.onclick = () => open(el.dataset.id);
+
+  for(const el of $("#projnav").querySelectorAll(".nitem"))el.onclick=()=>showProject(el.dataset.proj);
+  for(const el of $("#catnav").querySelectorAll(".nitem"))el.onclick=()=>showCategory(el.dataset.cat);
 }
 
-function chip(host, entries, offSet, labelFn) {
-  host.innerHTML = entries.map(([k, n]) =>
-    '<div class="pill' + (offSet.has(k) ? " mut" : " on") + '" data-k="' + esc(k) + '">' +
-    '<span class="sw" style="background:' + (COLORS[k] || "#5a6party") + '"></span>' +
-    '<span class="nm">' + esc(labelFn(k)) + '</span><span class="ct">' + n + "</span></div>"
-  ).join("").replace(/#5a6party/g, "#56627d");
-  for (const el of host.querySelectorAll(".pill")) {
-    el.onclick = (e) => {
-      const k = el.dataset.k;
-      if (e.altKey) { entries.forEach(([x]) => offSet.add(x)); offSet.delete(k); }
-      else if (offSet.has(k)) offSet.delete(k); else offSet.add(k);
-      S.page = 0; draw();
-    };
-  }
+/* ---- landing ---- */
+function statusPill(st){return '<span class="statuspill sp-'+st+'">'+esc(STATUSLBL[st]||st)+'</span>';}
+function projCard(r){
+  const n=docsForProject(r.slug).length;
+  const ph=r.hero
+    ? '<div class="ph" style="background:'+r.color+'22"><img src="'+r.hero+'" alt=""/></div>'
+    : '<div class="ph" style="background:linear-gradient(135deg,'+r.color+'ee,'+r.color+'55)"><span class="mono">'+esc(r.name[0])+'</span></div>';
+  return '<article class="pcard" data-proj="'+esc(r.slug)+'">'+ph+
+    '<div class="bd"><div class="nm">'+esc(r.name)+'</div><div class="tag">'+esc(r.tagline)+'</div>'+
+    '<div class="ft">'+statusPill(r.status)+'<span class="n">'+n+' doc'+(n===1?"":"s")+'</span></div></div></article>';
+}
+function drawLanding(){
+  const shipped=ROSTER.filter(r=>r.slug!=="MonoClaw");
+  $("#pgrid").innerHTML=shipped.map(projCard).join("");
+  $("#ogrid").innerHTML=[rosterBySlug("MonoClaw")].map(projCard).join("")+
+    '<article class="pcard" data-proj="__other"><div class="ph" style="background:linear-gradient(135deg,#3a465fee,#3a465f55)"><span class="mono">∑</span></div>'+
+    '<div class="bd"><div class="nm">Other / all projects</div><div class="tag">Docs from projects without a product page — memory, skills, agents, research and more.</div>'+
+    '<div class="ft">'+statusPill("archive")+'<span class="n">'+unmappedDocs().length+' docs</span></div></div></article>';
+  for(const el of document.querySelectorAll(".pcard"))el.onclick=()=>showProject(el.dataset.proj);
+  $("#s-docs").textContent=S.items.length;
+  $("#s-proj").textContent=new Set(S.items.map(i=>i.project)).size;
 }
 
-function draw() {
-  const byCat = {}, byProj = {};
-  for (const d of S.items) {
-    byCat[d.cat] = (byCat[d.cat] || 0) + 1;
-    byProj[d.project] = (byProj[d.project] || 0) + 1;
+/* ---- views ---- */
+function setView(v){
+  S.view=v;
+  $("#landing").style.display=v==="landing"?"block":"none";
+  $("#proj").style.display=v==="proj"?"block":"none";
+  $("#flat").style.display=v==="flat"?"block":"none";
+  $("#home-item").classList.toggle("on",v==="landing");
+}
+function goHome(){S.curProj=null;S.curCat=null;S.q="";$("#q").value="";
+  $("#crumbs").innerHTML="<b>Overview</b>";setView("landing");drawLanding();drawSidebar();window.scrollTo(0,0);}
+$("#home-item").onclick=goHome;
+
+function showProject(slug){
+  S.curProj=slug;S.curCat=null;setView("proj");drawSidebar();window.scrollTo(0,0);
+  let r,docs,name,color;
+  if(slug==="__other"){name="Other / all projects";color="#3a465f";docs=unmappedDocs();
+    $("#phimg").style.display="none";$("#phmono").textContent="∑";
+    $("#phero .img").style.background="linear-gradient(135deg,#3a465fcc,#121a2c)";
+    $("#pname").textContent=name;$("#ptag").textContent="Docs from projects without a dedicated product page.";
+    $("#pdesc").textContent="These documents belong to projects that aren't in the curated roster — working memory, skills, agent systems, research notes and experiments. They're grouped here so nothing in the library is unreachable.";
+    $("#pstatusrow").innerHTML="";$("#plinks").innerHTML="";$("#addfile").style.display="none";
+  } else {
+    r=rosterBySlug(slug);if(!r)return goHome();docs=docsForProject(slug);color=r.color;
+    $("#phero .img").style.background="linear-gradient(135deg,"+color+"cc,#0a0e18)";
+    if(r.hero){$("#phimg").src=r.hero;$("#phimg").style.display="block";}else{$("#phimg").style.display="none";}
+    $("#phmono").textContent=r.hero?"":r.name[0];
+    $("#pname").textContent=r.name;$("#ptag").textContent=r.tagline;$("#pdesc").textContent=r.desc;
+    $("#pstatusrow").innerHTML=statusPill(r.status)+'<span style="font-size:11.5px;color:var(--faint);font-family:JetBrains Mono,monospace">'+esc(r.repo)+'</span>';
+    let links="";
+    if(r.url)links+='<a class="btn prime" href="'+esc(r.url)+'" target="_blank" rel="noopener">↗ Website</a>';
+    links+='<span class="btn ghost" title="'+esc(r.repo)+'">⌥ Repo &nbsp;<span style="color:var(--faint);font-weight:500">'+esc(r.repo.split("/").pop())+'</span></span>';
+    $("#plinks").innerHTML=links;$("#addfile").style.display="flex";
   }
-  chip($("#cats"), S.cats.filter((k) => byCat[k]).map((k) => [k, byCat[k]]),
-       S.offCat, (k) => S.labels[k] || k);
-  chip($("#projs"), Object.entries(byProj).sort((a, b) => b[1] - a[1]),
-       S.offProj, (k) => k);
-  render();
+  $("#crumbs").innerHTML='Projects · <b>'+esc(name||r.name)+'</b>';
+  renderProjectDocs(docs);
+}
+function renderProjectDocs(docs){
+  $("#pdoccount").textContent=docs.length+" document"+(docs.length===1?"":"s");
+  if(!docs.length){$("#pdocs").innerHTML='<div style="color:var(--faint);font-size:13px;padding:18px 0">No docs indexed for this project yet.</div>';return;}
+  const byCat={};for(const d of docs)(byCat[d.cat]=byCat[d.cat]||[]).push(d);
+  const order=S.cats.filter(k=>byCat[k]);
+  $("#pdocs").innerHTML=order.map(k=>{
+    const c=CATCOLORS[k]||"#7d8aa8";
+    return '<div class="catgroup"><div class="cglabel" style="color:'+c+'"><span class="sw" style="background:'+c+'"></span>'+
+      esc(S.labels[k]||k)+' <span style="color:var(--faint);font-weight:600">· '+byCat[k].length+'</span></div>'+
+      '<div class="grid-in" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(282px,1fr));gap:12px">'+
+      byCat[k].map(docCard).join("")+'</div></div>';
+  }).join("");
+  wireDocs($("#pdocs"));
 }
 
-function drawFeed() {
-  // One entry per commit that touched a document, newest first. This is the
-  // join between "what I wrote" and "why I wrote it".
-  const seen = new Map();
-  for (const d of S.items) {
-    if (!d.commit) continue;
-    const e = seen.get(d.commit.sha);
-    if (e) e.n++;
-    else seen.set(d.commit.sha, { ...d.commit, n: 1 });
-  }
-  const list = [...seen.values()].sort((a, b) => b.ts - a.ts).slice(0, 70);
-  $("#cmts").innerHTML = list.map((c) =>
-    '<div class="cmt' + (S.commit === c.sha ? " on" : "") + '" data-s="' + esc(c.sha) + '">' +
-    '<div class="s">' + esc(c.subject) + "</div>" +
-    '<div class="m"><span class="sha">' + esc(c.sha) + "</span><span>" + ago(c.ts) +
-    " ago</span><span>" + c.n + " doc" + (c.n > 1 ? "s" : "") + "</span></div></div>").join("");
-  for (const el of $("#cmts").querySelectorAll(".cmt")) {
-    el.onclick = () => {
-      S.commit = S.commit === el.dataset.s ? null : el.dataset.s;
-      // A commit's docs may sit in a hidden kind; showing nothing would read
-      // as a bug rather than as a filter interaction.
-      if (S.commit) S.offCat.clear();
-      S.page = 0; draw(); drawFeed();
-    };
-  }
+function showCategory(cat){
+  S.curCat=cat;S.curProj=null;S.q="";$("#q").value="";S.page=0;setView("flat");drawSidebar();window.scrollTo(0,0);
+  $("#flattitle").textContent=S.labels[cat]||cat;
+  $("#crumbs").innerHTML='Categories · <b>'+esc(S.labels[cat]||cat)+'</b>';
+  renderFlat();
+}
+function runSearch(){
+  if(!S.q){ if(S.view==="flat"&&!S.curCat){goHome();} return; }
+  S.curCat=null;S.curProj=null;S.page=0;setView("flat");drawSidebar();
+  $("#flattitle").textContent="Search";
+  $("#crumbs").innerHTML='<b>Search</b> · “'+esc(S.q)+'”';
+  renderFlat();
+}
+function flatList(){
+  let list=S.items;
+  if(S.curCat)list=list.filter(d=>d.cat===S.curCat);
+  if(S.q)list=list.filter(d=>d.hay.indexOf(S.q)>=0);
+  return list;
+}
+function renderFlat(){
+  const list=flatList();const show=list.slice(0,(S.page+1)*S.PER);
+  $("#grid").innerHTML=show.map(docCard).join("");
+  $("#empty").style.display=list.length?"none":"block";
+  $("#more").style.display=show.length<list.length?"block":"none";
+  $("#more").textContent="Show more ("+(list.length-show.length)+" left)";
+  $("#flatcount").textContent=list.length+" document"+(list.length===1?"":"s");
+  wireDocs($("#grid"));
 }
 
-function open(id) {
-  const d = S.items.find((x) => x.id === id);
-  if (!d) return;
-  const c = COLORS[d.cat] || "#7d8aa8";
-  $("#rcat").innerHTML = '<span class="cat" style="font-size:9px;letter-spacing:.9px;' +
-    "text-transform:uppercase;font-weight:800;padding:3px 7px;border-radius:5px;color:" +
-    c + ";background:" + c + '1f">' + esc(S.labels[d.cat] || d.cat) +
-    '</span> <span style="font-size:11px;color:var(--dim);margin-left:6px">' +
-    esc(d.project) + "</span>";
-  $("#rtitle").textContent = d.title;
-  $("#rpath").textContent = d.path;
-  $("#rcm").innerHTML = d.commit
-    ? 'Last changed by <span class="sha">' + esc(d.commit.sha) + "</span> — “" +
-      esc(d.commit.subject) + "” · " + esc(d.commit.author) + " · " + ago(d.commit.ts) + " ago"
-    : "Not tracked by a recent commit · edited " + ago(d.mtime) + " ago";
-  $("#rbody").innerHTML = '<p style="color:var(--faint)">loading…</p>';
-  $("#reader").classList.add("on"); $("#veil").classList.add("on");
-  fetch("/api/library/doc?id=" + encodeURIComponent(id), { credentials: "same-origin" })
-    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-    .then((t) => { $("#rbody").innerHTML = md(t); $("#rbody").scrollTop = 0; })
-    .catch((e) => { $("#rbody").innerHTML = '<p style="color:#ff6b9d">could not read: ' +
-      esc(e.message) + "</p>"; });
+/* ---- reader ---- */
+function openDoc(id){
+  const d=S.items.find(x=>x.id===id);if(!d)return;
+  const c=CATCOLORS[d.cat]||"#7d8aa8";
+  $("#rcat").innerHTML='<span class="cat" style="font-size:9px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;padding:3px 7px;border-radius:5px;color:'+c+';background:'+c+'1f">'+
+    esc(S.labels[d.cat]||d.cat)+'</span> <span style="font-size:11px;color:var(--dim);margin-left:6px">'+esc(d.project)+'</span>';
+  $("#rtitle").textContent=d.title;$("#rpath").textContent=d.path;
+  $("#rcm").innerHTML=d.commit
+    ? 'Last changed by <span class="sha">'+esc(d.commit.sha)+'</span> — “'+esc(d.commit.subject)+'” · '+esc(d.commit.author)+' · '+ago(d.commit.ts)+' ago'
+    : 'Not tracked by a recent commit · edited '+ago(d.mtime)+' ago';
+  $("#rbody").innerHTML='<p style="color:var(--faint)">loading…</p>';
+  $("#reader").classList.add("on");$("#veil").classList.add("on");
+  fetch("/api/library/doc?id="+encodeURIComponent(id),{credentials:"same-origin"})
+    .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();})
+    .then(t=>{$("#rbody").innerHTML=md(t);$("#rbody").scrollTop=0;})
+    .catch(e=>{$("#rbody").innerHTML='<p style="color:#ff6b9d">could not read: '+esc(e.message)+'</p>';});
 }
-function closeReader() {
-  $("#reader").classList.remove("on"); $("#veil").classList.remove("on");
-}
-$("#rx").onclick = closeReader;
-$("#veil").onclick = closeReader;
-addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeReader();
-  if (e.key === "/" && e.target.tagName !== "INPUT") { e.preventDefault(); $("#q").focus(); }
+function closeReader(){$("#reader").classList.remove("on");$("#veil").classList.remove("on");}
+$("#rx").onclick=closeReader;$("#veil").onclick=closeReader;
+addEventListener("keydown",e=>{
+  if(e.key==="Escape")closeReader();
+  if(e.key==="/"&&e.target.tagName!=="INPUT"){e.preventDefault();$("#q").focus();}
 });
-$("#q").oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); S.page = 0; render(); };
-$("#more").onclick = () => { S.page++; render(); };
-$("#allcat").onclick = () => { S.offCat.clear(); S.page = 0; draw(); };
-$("#allproj").onclick = () => { S.offProj.clear(); S.page = 0; draw(); };
-$("#allcm").onclick = () => { S.commit = null; S.page = 0; draw(); drawFeed(); };
+$("#q").oninput=e=>{S.q=e.target.value.trim().toLowerCase();S.page=0;runSearch();};
+$("#more").onclick=()=>{S.page++;renderFlat();};
+$("#allcat").onclick=()=>{goHome();};
+$("#allproj").onclick=()=>{S.q="";$("#q").value="";S.curCat=null;S.curProj="__other";showProject("__other");};
 
-fetch("/api/library", { credentials: "same-origin" })
-  .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-  .then((d) => {
-    S.items = d.items || []; S.labels = d.labels || {}; S.cats = d.cats || [];
-    for (const it of S.items) {
-      it.hay = (it.title + " " + it.project + " " + it.path + " " + (it.summary || "") +
-                " " + (it.heads || []).join(" ") + " " +
-                (it.commit ? it.commit.subject : "")).toLowerCase();
+/* ---- boot ---- */
+buildProjIndex();
+fetch("/api/library",{credentials:"same-origin"})
+  .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+  .then(d=>{
+    S.items=d.items||[];S.labels=d.labels||{};S.cats=d.cats||[];
+    for(const it of S.items){
+      it.hay=((it.title||"")+" "+(it.project||"")+" "+(it.path||"")+" "+(it.summary||"")+" "+
+        ((it.heads||[]).join(" "))+" "+(it.commit?it.commit.subject:"")).toLowerCase();
     }
-    const projs = new Set(S.items.map((i) => i.project));
-    $("#meta").textContent = S.items.length + " docs · " + projs.size + " projects";
-    $("#h1").textContent = "Library";
-    draw(); drawFeed();
+    const projs=new Set(S.items.map(i=>i.project));
+    $("#meta").textContent=S.items.length+" docs · "+projs.size+" projects";
+    drawSidebar();drawLanding();setView("landing");
   })
-  .catch((e) => {
-    $("#main").innerHTML = '<div id="err">Library unavailable — ' + esc(e.message) +
-      ". If this says 401, <a href='/unlock?next=/library'>unlock this device</a>.</div>";
+  .catch(e=>{
+    $("#view").innerHTML='<div id="err">Library unavailable — '+esc(e.message)+
+      ". If this says 401, <a href='/unlock?next="+encodeURIComponent(location.pathname)+"' style='color:var(--accent)'>unlock this device</a>.</div>";
   });
 </script>
 </body>
