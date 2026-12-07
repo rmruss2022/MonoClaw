@@ -48,6 +48,30 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .nitem.mut{opacity:.4}
 #home-item{margin-bottom:4px}
 
+/* ---- project-scoped SDK-docs sidebar (table of contents) ---- */
+#psback{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.3px;color:var(--faint);
+  font-weight:700;cursor:pointer;padding:6px 8px;border-radius:7px;transition:.12s;margin-bottom:10px}
+#psback:hover{color:var(--ink);background:rgba(255,255,255,.045)}
+#pshdr{display:flex;align-items:center;gap:9px;padding:0 8px 12px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+#pshdr .dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
+#pshdr .nm{font-size:14px;font-weight:800;color:var(--ink);letter-spacing:-.2px}
+#pshdr .ct{margin-left:auto;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+.psbucket{margin-bottom:6px}
+.psblabel{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;cursor:pointer;
+  font:inherit;font-size:10px;letter-spacing:1.3px;text-transform:uppercase;font-weight:800;
+  color:var(--faint);padding:8px 8px 6px;text-align:left}
+.psblabel .sw{width:8px;height:8px;border-radius:2px;flex:0 0 auto}
+.psblabel .chev{margin-left:auto;transition:transform .15s;font-size:9px;color:var(--faint)}
+.psbucket.collapsed .chev{transform:rotate(-90deg)}
+.psbucket.collapsed .pslist{display:none}
+.psblabel .bn{color:var(--faint);font-weight:700;letter-spacing:0}
+.pslist{display:flex;flex-direction:column;gap:1px;padding-left:4px}
+.psfile{display:block;font-size:12px;line-height:1.35;color:var(--dim);cursor:pointer;
+  padding:6px 9px;border-radius:7px;border-left:2px solid transparent;transition:.1s;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psfile:hover{background:rgba(255,255,255,.05);color:var(--ink)}
+.psfile.on{color:var(--ink);background:rgba(79,140,255,.1);border-left-color:var(--accent)}
+
 /* ------------------------------------------------------------- main ---- */
 #main{min-width:0;position:relative}
 #topbar{position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);
@@ -59,6 +83,81 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
   border-radius:10px;color:var(--ink);font:inherit;font-size:12.5px;padding:9px 13px;width:280px;transition:.15s}
 #q:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--glow);background:rgba(255,255,255,.07)}
 #view{padding:34px 40px 90px;min-width:0}
+
+/* ===== three-column docs reader (project/doc mode) ===== */
+#docwrap{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:46px;align-items:start}
+#docwrap.no-toc{grid-template-columns:minmax(0,1fr)}
+#doccol{min-width:0;max-width:780px}
+#toc{position:sticky;top:78px;align-self:start;max-height:calc(100vh - 110px);overflow-y:auto;padding-left:2px}
+#toc::-webkit-scrollbar{width:6px}#toc::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+#toc .tl{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800;color:var(--faint);margin:0 0 12px}
+#toc a{display:block;font-size:12px;line-height:1.5;color:var(--faint);padding:4px 0 4px 12px;
+  border-left:1.5px solid var(--line);transition:.12s;overflow:hidden;text-overflow:ellipsis}
+#toc a:hover{color:var(--dim)}
+#toc a.h3{padding-left:24px;font-size:11.5px}
+#toc a.cur{color:var(--accent);border-left-color:var(--accent);font-weight:600}
+
+/* ----- doc header (above prose) ----- */
+.dochead{margin:0 0 30px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.dochead .crumb{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--faint);font-weight:600;margin-bottom:14px}
+.dochead .crumb .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.dochead .crumb a{cursor:pointer}.dochead .crumb a:hover{color:var(--dim)}
+.dochead h1{margin:0;font-size:33px;font-weight:900;letter-spacing:-.9px;line-height:1.12}
+.dochead .dmeta{display:flex;align-items:center;flex-wrap:wrap;gap:9px 14px;margin-top:16px;font-size:11.5px;color:var(--faint)}
+.dochead .dmeta .pill{font-size:9px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;padding:3px 8px;border-radius:5px}
+.dochead .dmeta .sha{font-family:"JetBrains Mono",monospace;color:var(--accent);font-size:10.5px}
+.dochead .dmeta .sep{opacity:.4}
+
+/* ----- prose (reference-quality doc typography) ----- */
+.prose{font-size:15px;line-height:1.78;color:#c6d1e6}
+.prose > :first-child{margin-top:0}
+.prose h1,.prose h2,.prose h3,.prose h4{color:#fff;letter-spacing:-.4px;scroll-margin-top:88px;position:relative}
+.prose h1{font-size:28px;font-weight:800;line-height:1.2;margin:40px 0 14px}
+.prose h2{font-size:21px;font-weight:800;line-height:1.25;margin:44px 0 14px;padding-top:30px;border-top:1px solid var(--line)}
+.prose h3{font-size:16.5px;font-weight:700;margin:30px 0 10px}
+.prose h4{font-size:14px;font-weight:700;margin:24px 0 8px;color:#dbe3f2}
+.prose .anchor{position:absolute;left:-22px;top:0;opacity:0;color:var(--faint);font-weight:400;text-decoration:none;transition:.1s}
+.prose h1:hover .anchor,.prose h2:hover .anchor,.prose h3:hover .anchor{opacity:1}
+.prose .anchor:hover{color:var(--accent)}
+.prose p{margin:0 0 16px}
+.prose a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent;transition:.12s}
+.prose a:hover{border-color:var(--accent)}
+.prose strong,.prose b{color:#eaf0fb;font-weight:700}
+.prose ul,.prose ol{margin:0 0 18px;padding-left:24px}
+.prose li{margin:7px 0}.prose li::marker{color:var(--faint)}
+.prose li > ul,.prose li > ol{margin:7px 0 4px}
+.prose code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:rgba(255,255,255,.07);
+  border:1px solid var(--line);padding:1.5px 6px;border-radius:5px;color:#d7e0f2}
+.prose pre{position:relative;background:#070b13;border:1px solid var(--line2);border-radius:11px;
+  margin:0 0 20px;overflow:hidden}
+.prose pre .lang{position:absolute;top:0;right:0;font-family:"JetBrains Mono",monospace;font-size:9.5px;
+  letter-spacing:.8px;text-transform:uppercase;color:var(--faint);background:rgba(255,255,255,.04);
+  border-left:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px 10px;border-radius:0 11px 0 8px}
+.prose pre code{display:block;background:none;border:0;padding:16px 18px;border-radius:0;font-size:12.5px;
+  line-height:1.65;overflow-x:auto;white-space:pre}
+.prose pre code::-webkit-scrollbar{height:8px}.prose pre code::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.prose blockquote{border-left:3px solid var(--line2);margin:0 0 18px;padding:2px 0 2px 18px;color:var(--dim);font-style:italic}
+.prose hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+.prose table{border-collapse:collapse;width:100%;margin:0 0 20px;font-size:13.5px;display:block;overflow-x:auto}
+.prose th,.prose td{border:1px solid var(--line);padding:9px 13px;text-align:left;vertical-align:top}
+.prose th{background:rgba(255,255,255,.035);font-weight:700;color:#eaf0fb;white-space:nowrap}
+.prose td{color:#c0cbe0}
+.prose tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+.prose img{max-width:100%;border-radius:10px;border:1px solid var(--line)}
+
+/* ----- callouts (note/warning/info admonitions) ----- */
+.callout{display:flex;gap:13px;margin:0 0 20px;padding:15px 18px;border-radius:12px;
+  border:1px solid;font-size:14px;line-height:1.65}
+.callout .ic{flex:0 0 auto;font-size:15px;line-height:1.5;font-weight:800}
+.callout .cc{min-width:0}.callout .cc > :last-child{margin-bottom:0}
+.callout .ct{font-weight:800;font-size:11px;letter-spacing:.8px;text-transform:uppercase;margin-bottom:5px;display:block}
+.callout.note{background:rgba(79,140,255,.07);border-color:rgba(79,140,255,.28)}
+.callout.note .ic,.callout.note .ct{color:#6a9cff}
+.callout.info{background:rgba(72,227,155,.06);border-color:rgba(72,227,155,.26)}
+.callout.info .ic,.callout.info .ct{color:#48e39b}
+.callout.warning{background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.3)}
+.callout.warning .ic,.callout.warning .ct{color:#fbbf24}
+.docloading{color:var(--faint);font-size:13.5px;padding:30px 0}
 
 /* ----- landing hero ----- */
 #hero{margin-bottom:38px}
@@ -82,6 +181,30 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .pcard .ph{height:120px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .pcard .ph img{width:100%;height:100%;object-fit:cover}
 .pcard .ph .mono{font-size:34px;font-weight:900;letter-spacing:-1px;color:rgba(255,255,255,.9);text-shadow:0 2px 20px rgba(0,0,0,.4)}
+/* generated icon hero panel — premium gradient + centered line glyph */
+.pcard .ph.gen{position:relative}
+.pcard .ph.gen::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(130% 120% at 22% 18%,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 46%);
+  mix-blend-mode:screen;pointer-events:none}
+.pcard .ph.gen::after{content:"";position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -22px 40px rgba(0,0,0,.28);
+  background:radial-gradient(120% 90% at 80% 112%,rgba(0,0,0,.22) 0%,rgba(0,0,0,0) 60%)}
+.pcard .ph.gen .gico{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;
+  filter:drop-shadow(0 4px 14px rgba(0,0,0,.35))}
+.pcard .ph.gen .gico svg{display:block}
+/* small project glyph box used in nav items */
+.nitem .nico{width:18px;height:18px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}
+.nitem .nico svg{display:block}
+/* category glyph box */
+.cico{width:16px;height:16px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}
+.cico svg{display:block}
+/* project-sidebar header icon chip (ElevenLabs product-icon style) */
+#pshdr .pico{width:30px;height:30px;flex:0 0 auto;border-radius:9px;display:inline-flex;
+  align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.07)}
+#pshdr .pico svg{display:block}
+/* breadcrumb project glyph */
+.dochead .crumb .cbico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.dochead .crumb .cbico svg{display:block}
 .pcard .bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:7px;flex:1}
 .pcard .bd .nm{font-size:16px;font-weight:800;letter-spacing:-.3px}
 .pcard .bd .tag{font-size:12px;color:var(--dim);line-height:1.5;flex:1}
@@ -91,21 +214,10 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .sp-live{color:#4ade80;background:rgba(74,222,128,.14)}
 .sp-dev{color:#fbbf24;background:rgba(251,191,36,.14)}
 .sp-archive{color:#94a3b8;background:rgba(148,163,184,.14)}
-.sp-proto{color:#22d3ee;background:rgba(34,211,238,.14)}
+.sp-realized{color:#eab308;background:rgba(234,179,8,.14)}
 
 /* ----- project detail ----- */
 #proj{display:none}
-#phero{border-radius:20px;overflow:hidden;border:1px solid var(--line);position:relative;margin-bottom:26px}
-#phero .img{height:230px;position:relative;display:flex;align-items:flex-end}
-#phero .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#phero .img .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,8,14,.1),rgba(6,8,14,.92))}
-#phero .img .mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-size:72px;font-weight:900;letter-spacing:-2px;color:rgba(255,255,255,.92);text-shadow:0 4px 40px rgba(0,0,0,.5)}
-#phero .meta{position:relative;padding:22px 26px}
-#phero h1{margin:0;font-size:34px;font-weight:900;letter-spacing:-.8px}
-#phero .tagline{font-size:15px;color:#c4d0ea;margin-top:5px;font-weight:500}
-#pdesc{font-size:14.5px;line-height:1.68;color:var(--dim);max-width:720px;margin:0 0 20px}
-#plinks{display:flex;gap:11px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
 .btn{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;
   padding:10px 16px;border-radius:10px;border:1px solid var(--line2);cursor:pointer;transition:.14s}
 .btn:hover{transform:translateY(-1px)}
@@ -113,19 +225,11 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .btn.prime:hover{background:#6a9cff}
 .btn.ghost{background:rgba(255,255,255,.04);color:var(--ink)}
 .btn.ghost:hover{background:rgba(255,255,255,.09)}
-#pstatusrow{display:flex;gap:10px;align-items:center;margin-bottom:30px}
 
-/* docs section */
-.docshead{display:flex;align-items:baseline;gap:12px;margin:34px 0 14px}
+/* docs section (flat/search grid shares .docshead + .doc + #grid) */
+.docshead{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}
 .docshead h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.3px}
 .docshead .c{font-size:11px;color:var(--faint);font-weight:600}
-.catgroup{margin-bottom:22px}
-.catgroup .cglabel{font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;font-weight:800;
-  margin:0 0 10px;display:flex;align-items:center;gap:8px}
-.catgroup .cglabel .sw{width:8px;height:8px;border-radius:2px}
-#addfile,.upslot{border:1px dashed var(--line2);border-radius:12px;padding:16px;color:var(--faint);
-  font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:9px;transition:.14s;background:rgba(255,255,255,.015)}
-#addfile:hover{color:var(--dim);border-color:var(--accent)}
 
 /* doc grid (shared) */
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(282px,1fr));gap:12px}
@@ -147,43 +251,20 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
   color:var(--dim);font:inherit;font-size:12px;font-weight:600;padding:10px 22px;border-radius:10px;cursor:pointer}
 #empty{color:var(--faint);font-size:13px;padding:46px 0;text-align:center}
 
-/* ----- reader ----- */
-#reader{position:fixed;inset:0 0 0 auto;width:min(780px,96vw);background:#080c15;
-  border-left:1px solid var(--line2);z-index:120;transform:translateX(102%);
-  transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;
-  box-shadow:-40px 0 90px rgba(0,0,0,.65)}
-#reader.on{transform:none}
-#rtop{padding:22px 28px 16px;border-bottom:1px solid var(--line);position:relative}
-#rtop h2{margin:6px 0 4px;font-size:20px;font-weight:800;line-height:1.25}
-#rpath{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--faint);word-break:break-all}
-#rcm{margin-top:11px;font-size:11px;color:var(--dim);background:rgba(255,255,255,.04);
-  border:1px solid var(--line);border-radius:8px;padding:9px 11px;line-height:1.5}
-#rcm .sha{font-family:"JetBrains Mono",monospace;color:var(--accent)}
-#rbody{flex:1;overflow-y:auto;padding:24px 28px 70px;font-size:13.5px;line-height:1.74;color:#c9d4e8}
-#rbody h1,#rbody h2,#rbody h3{color:#fff;line-height:1.3;margin:22px 0 8px}
-#rbody h1{font-size:19px}#rbody h2{font-size:16px}#rbody h3{font-size:14px}
-#rbody code{font-family:"JetBrains Mono",monospace;font-size:11.5px;background:rgba(255,255,255,.07);padding:1.5px 5px;border-radius:4px}
-#rbody pre{background:#05080f;border:1px solid var(--line);border-radius:9px;padding:13px 15px;overflow-x:auto;
-  font-family:"JetBrains Mono",monospace;font-size:11.5px;line-height:1.6}
-#rbody pre code{background:none;padding:0}
-#rbody li{margin:3px 0}#rbody a{color:var(--accent)}
-#rbody blockquote{border-left:2px solid var(--accent);margin:12px 0;padding:2px 0 2px 14px;color:var(--dim)}
-#rx{position:absolute;right:20px;top:18px;background:none;border:1px solid var(--line);color:var(--dim);
-  width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px}
-#rx:hover{color:#fff;border-color:var(--line2)}
-#veil{position:fixed;inset:0;background:rgba(3,5,9,.62);z-index:119;opacity:0;pointer-events:none;transition:opacity .3s}
-#veil.on{opacity:1;pointer-events:auto}
 #err{padding:70px 40px;color:var(--dim)}
 
 /* ----- responsive ----- */
+@media(max-width:1080px){
+  #docwrap{grid-template-columns:minmax(0,1fr)}
+  #toc{display:none}
+}
 @media(max-width:900px){
   body{grid-template-columns:1fr}
   #side{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}
   #topbar{padding:12px 18px}#q{width:150px}
   #view{padding:24px 18px 70px}
   #hero h1{font-size:30px}
-  #phero .img{height:170px}#phero .img .mono{font-size:48px}
-  #phero h1{font-size:26px}
+  .dochead h1{font-size:27px}.prose h1{font-size:24px}.prose h2{font-size:19px}
 }
 </style>
 </head>
@@ -199,13 +280,19 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
     <a href="/recent">recent</a><a href="/backlog">backlog</a>
   </div>
 
-  <div class="nitem on" id="home-item"><span class="dot" style="background:var(--accent)"></span><span class="nm">Overview</span></div>
+  <!-- GLOBAL nav (overview / landing / category / search views) -->
+  <div id="globalnav">
+    <div class="nitem on" id="home-item"><span class="nico"><svg width="16" height="16" viewBox="0 0 24 24" style="color:var(--accent)" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M9.5 20.5V14h5v6.5"/></svg></span><span class="nm">Overview</span></div>
 
-  <div class="grp">Projects <button id="allproj">all docs</button></div>
-  <div id="projnav"></div>
+    <div class="grp">Projects <button id="allproj">all docs</button></div>
+    <div id="projnav"></div>
 
-  <div class="grp">Categories <button id="allcat">all</button></div>
-  <div id="catnav"></div>
+    <div class="grp">Categories <button id="allcat">all</button></div>
+    <div id="catnav"></div>
+  </div>
+
+  <!-- PROJECT-SCOPED nav (SDK-docs table of contents, shown in project view) -->
+  <div id="projside" style="display:none"></div>
 </aside>
 
 <main id="main">
@@ -233,24 +320,15 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
       <div id="ogrid"></div>
     </section>
 
-    <!-- ===== PROJECT DETAIL ===== -->
+    <!-- ===== PROJECT / DOC READER (three-column docs mode) ===== -->
     <section id="proj">
-      <div id="phero">
-        <div class="img"><img id="phimg" alt="" style="display:none"/><div class="scrim"></div><div class="mono" id="phmono"></div></div>
-        <div class="meta"><h1 id="pname"></h1><div class="tagline" id="ptag"></div></div>
+      <div id="docwrap">
+        <div id="doccol">
+          <div class="dochead" id="dochead"></div>
+          <div class="prose" id="docbody"></div>
+        </div>
+        <nav id="toc"></nav>
       </div>
-      <p id="pdesc"></p>
-      <div id="pstatusrow"></div>
-      <div id="plinks"></div>
-
-      <div class="docshead"><h2>Docs &amp; Files</h2><span class="c" id="pdoccount"></span></div>
-      <!-- TODO(user-uploads): this is a non-functional stub. Wire to a POST
-           /api/library/upload?project=<slug> endpoint + storage before enabling. -->
-      <div id="addfile" title="File uploads are not wired up yet">
-        <span style="font-size:17px;line-height:1">+</span>
-        <span>Add file &nbsp;<span style="color:var(--faint);font-weight:500">— upload slot (coming soon)</span></span>
-      </div>
-      <div id="pdocs" style="margin-top:18px"></div>
     </section>
 
     <!-- ===== SEARCH / CATEGORY (flat grid) ===== -->
@@ -262,13 +340,6 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
     </section>
   </div>
 </main>
-
-<div id="veil"></div>
-<div id="reader">
-  <button id="rx">×</button>
-  <div id="rtop"><div id="rcat"></div><h2 id="rtitle"></h2><div id="rpath"></div><div id="rcm"></div></div>
-  <div id="rbody"></div>
-</div>
 
 <script>
 const $ = (s)=>document.querySelector(s);
@@ -283,7 +354,7 @@ const CATCOLORS={strategy:"#ffd166",marketing:"#ff6b9d",architecture:"#7c8cff",
    library `project` field often differs from the roster slug, so `aliases`
    lists every library-project string that should map into this product. */
 const ROSTER=[
-  {slug:"lumen",name:"Lumen",color:"#eab308",url:"https://lumen-production-a8c6.up.railway.app/",repo:"/root/MonoClaw/lumen",status:"live",
+  {slug:"lumen",name:"Lumen",color:"#eab308",url:"https://lumen-production-a8c6.up.railway.app/",repo:"/root/MonoClaw/lumen",status:"realized",
    tagline:"A calm space to meditate, journey and journal.",
    desc:"Lumen (shipped as “Realized”) is a mindfulness app pairing guided meditation and breathwork with a gamified “grove” that grows as you keep your streak. Includes journeys, a community layer, an achievements deck and a reflective journal.",
    hero:"/avatars/lumen.png",aliases:["lumen","realized","lumen-stoic","lumen-ios","meditation-app","dispenza"]},
@@ -307,10 +378,6 @@ const ROSTER=[
    tagline:"The contacts app that remembers for you.",
    desc:"Rolodex is a relationship manager — contacts enriched with notes, context and reminders so you never lose a thread.",
    hero:null,aliases:["rolodex","rolodex-ios"]},
-  {slug:"pocket-memo",name:"Pocket Memo",color:"#22d3ee",url:null,repo:"/Users/matthew_1/.openclaw/workspace/pocket-memo",status:"proto",
-   tagline:"Hold a button, talk, let go.",
-   desc:"A hardware voice recorder on an ESP32. Audio hits its own storage the instant the button goes down and syncs later, because capture must never depend on the network. A local Whisper turns it into a dated note in the workspace. Software path proven end to end; no board on the desk yet.",
-   hero:null,aliases:["pocket-memo","firmware"]},
   {slug:"travelog",name:"Trip Sync",color:"#f59e0b",url:"https://travelog.bedrock.casa/",repo:"/root/MonoClaw/travelog",status:"live",
    tagline:"Every trip, synced and remembered.",
    desc:"Trip Sync keeps travel plans, itineraries and memories in one place, synced across the people on the journey.",
@@ -357,7 +424,81 @@ const ROSTER=[
    hero:null,aliases:["monoclaw","monoclaw-dashboard","portfolio-site"]},
 ];
 
-const STATUSLBL={live:"Live",dev:"In development",proto:"Prototype",archive:"Archive"};
+const STATUSLBL={live:"Live",dev:"In development",archive:"Archive",realized:"Realized"};
+
+/* ===================== ICON SYSTEM =====================
+   One cohesive line-glyph language: viewBox 0 0 24 24, fill:none,
+   stroke:currentColor, stroke-width 1.75, round caps/joins. Tinted
+   via currentColor so each glyph takes the project/category color.
+   Matches the ElevenLabs / Lucide docs aesthetic. ------------------ */
+const _IW='fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS={
+  /* lumen — radiant sun */
+  lumen:'<circle cx="12" cy="12" r="3.6" '+_IW+'/><path '+_IW+' d="M12 2.6v2.4M12 19v2.4M4.3 4.3l1.7 1.7M18 18l1.7 1.7M2.6 12H5M19 12h2.4M4.3 19.7 6 18M18 6l1.7-1.7"/>',
+  /* recilia — sound / ear waves (concentric arcs) */
+  recilia:'<path '+_IW+' d="M7.5 12a4.5 4.5 0 0 1 9 0"/><path '+_IW+' d="M4.5 12a7.5 7.5 0 0 1 15 0"/><path '+_IW+' d="M10.5 12a1.5 1.5 0 0 1 3 0"/><path '+_IW+' d="M7.5 12v4M16.5 12v4M4.5 12v2.5M19.5 12v2.5"/>',
+  /* ora-health — heartbeat pulse in a ring */
+  "ora-health":'<circle cx="12" cy="12" r="9" '+_IW+'/><path '+_IW+' d="M6.5 12h2.2l1.6-3.2 2.4 6 1.4-2.8h2.9"/>',
+  /* chase / Slipstream — forward chevrons */
+  chase:'<path '+_IW+' d="M5 7l5 5-5 5M12 7l5 5-5 5"/>',
+  /* croppa — crop marks */
+  croppa:'<path '+_IW+' d="M7 3v12.5a1.5 1.5 0 0 0 1.5 1.5H21"/><path '+_IW+' d="M3 7h12.5A1.5 1.5 0 0 1 17 8.5V21"/>',
+  /* rolodex — contact card */
+  rolodex:'<rect x="3" y="5" width="18" height="14" rx="2.5" '+_IW+'/><circle cx="8.5" cy="11" r="2" '+_IW+'/><path '+_IW+' d="M5.5 16c.6-1.6 1.9-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13.5h3"/>',
+  /* travelog / Trip Sync — map pin + looping route */
+  travelog:'<circle cx="8" cy="7" r="2.3" '+_IW+'/><path '+_IW+' d="M8 9.3c-1.6 2.1-2.4 3.6-2.4 4.8M15.5 11.5a2 2 0 1 0 0 4H9a2 2 0 0 1 0-4"/><path '+_IW+' d="M16.5 18.5l1.6 1.8 1.6-1.8"/>',
+  /* creator-cut — film strip + scissor cut */
+  "creator-cut":'<rect x="3" y="5" width="13" height="14" rx="2" '+_IW+'/><path '+_IW+' d="M3 9h13M3 15h13M6.5 5v14M12.5 5v14"/><circle cx="19" cy="8" r="1.5" '+_IW+'/><circle cx="19" cy="16" r="1.5" '+_IW+'/><path '+_IW+' d="M17.9 9.1 15 12l2.9 2.9"/>',
+  /* marquee — calendar w/ star */
+  marquee:'<rect x="3.5" y="5" width="17" height="15" rx="2.5" '+_IW+'/><path '+_IW+' d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/><path '+_IW+' d="M12 11.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/>',
+  /* open-home — house with hub node */
+  "open-home":'<path '+_IW+' d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><circle cx="12" cy="13.5" r="1.8" '+_IW+'/><path '+_IW+' d="M12 11.7v-1.2M12 15.3v1.2M10.2 13.5H9M15 13.5h-1.2"/>',
+  /* inkling — lightbulb spark */
+  inkling:'<path '+_IW+' d="M9 15.5a5.5 5.5 0 1 1 6 0c-.7.5-1 1-1 1.8v.7h-4v-.7c0-.8-.3-1.3-1-1.8z"/><path '+_IW+' d="M10 20.5h4M10.5 22h3"/>',
+  /* favorly — looped exchange arrows */
+  favorly:'<path '+_IW+' d="M5 9h11.5a2.5 2.5 0 0 1 0 5"/><path '+_IW+' d="M7.5 6.5 5 9l2.5 2.5"/><path '+_IW+' d="M19 15H7.5a2.5 2.5 0 0 1 0-5"/><path '+_IW+' d="M16.5 17.5 19 15l-2.5-2.5"/>',
+  /* contentforge / Content Engine — pen writing on document */
+  contentforge:'<path '+_IW+' d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21H16"/><path '+_IW+' d="M8.5 8h5M8.5 11.5h5M8.5 15h2.5"/><path '+_IW+' d="M17.2 13.4l3.4 3.4-3.1 3.1-3.4-3.4z M14.1 16.5l-.6 3.6 3.6-.6"/>',
+  /* foreman — orchestration node graph */
+  foreman:'<circle cx="12" cy="12" r="2.4" '+_IW+'/><circle cx="5" cy="5" r="1.8" '+_IW+'/><circle cx="19" cy="5" r="1.8" '+_IW+'/><circle cx="5" cy="19" r="1.8" '+_IW+'/><circle cx="19" cy="19" r="1.8" '+_IW+'/><path '+_IW+' d="M6.3 6.3 10.3 10.3M17.7 6.3 13.7 10.3M6.3 17.7 10.3 13.7M17.7 17.7 13.7 13.7"/>',
+  /* clawmap — globe w/ markers */
+  clawmap:'<circle cx="12" cy="12" r="9" '+_IW+'/><path '+_IW+' d="M3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z"/>',
+  /* hermetic — ouroboros: serpent devouring its tail */
+  hermetic:'<path '+_IW+' d="M15.5 5.2a7.5 7.5 0 1 0 2.6 6"/><path '+_IW+' d="M18.1 11.2 15.4 5.6l-5.8 2.3"/><circle cx="15.2" cy="5.4" r="0.7" fill="currentColor" stroke="none"/>',
+  /* MonoClaw — stacked layers / monorepo */
+  MonoClaw:'<path '+_IW+' d="M12 3 3.5 7.2 12 11.5l8.5-4.3z"/><path '+_IW+' d="M3.5 12 12 16.3 20.5 12M3.5 16.8 12 21l8.5-4.2"/>',
+  /* other / all — grid of docs / collection */
+  __other:'<rect x="4" y="4" width="7" height="7" rx="1.5" '+_IW+'/><rect x="13" y="4" width="7" height="7" rx="1.5" '+_IW+'/><rect x="4" y="13" width="7" height="7" rx="1.5" '+_IW+'/><rect x="13" y="13" width="7" height="7" rx="1.5" '+_IW+'/>'
+};
+
+const CATICONS={
+  strategy:'<circle cx="12" cy="12" r="8" '+_IW+'/><circle cx="12" cy="12" r="3.4" '+_IW+'/><circle cx="12" cy="12" r="0.6" fill="currentColor" stroke="none"/>',
+  marketing:'<path '+_IW+' d="M4 9v6l10 4V5z"/><path '+_IW+' d="M14 7.5c2.2 0 3.5 1.8 3.5 4.5s-1.3 4.5-3.5 4.5M6 15v3.5a1.2 1.2 0 0 0 2.2.6"/>',
+  architecture:'<path '+_IW+' d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6"/>',
+  "research-market":'<circle cx="10.5" cy="10.5" r="6.5" '+_IW+'/><path '+_IW+' d="M15.2 15.2 20 20M8 10.5l1.8 2 3-3.6"/>',
+  "research-tech":'<rect x="8" y="8" width="8" height="8" rx="1.5" '+_IW+'/><path '+_IW+' d="M10.5 4v2M13.5 4v2M10.5 18v2M13.5 18v2M4 10.5h2M4 13.5h2M18 10.5h2M18 13.5h2"/>',
+  "ideas-future":'<path '+_IW+' d="M9 15.5a5.5 5.5 0 1 1 6 0c-.7.5-1 1-1 1.8v.7h-4v-.7c0-.8-.3-1.3-1-1.8z"/><path '+_IW+' d="M10 20.5h4"/>',
+  "ideas-past":'<circle cx="12" cy="12" r="8.5" '+_IW+'/><path '+_IW+' d="M12 7.5V12l3 1.8"/><path '+_IW+' d="M4.5 9.5 3 8M4.2 8.2l1.9.4"/>',
+  implementation:'<path '+_IW+' d="M14.5 6.5a3.5 3.5 0 0 0-4.6 4.6L4 17l3 3 5.9-5.9a3.5 3.5 0 0 0 4.6-4.6l-2.3 2.3-2-2z"/>',
+  notes:'<path '+_IW+' d="M6 3h9l4 4v12.5A1.5 1.5 0 0 1 17.5 21h-11A1.5 1.5 0 0 1 5 19.5V4.5A1.5 1.5 0 0 1 6 3z"/><path '+_IW+' d="M14 3v4h4M8.5 12h7M8.5 15.5h7"/>'
+};
+
+const _GENERIC='<circle cx="12" cy="12" r="8.5" '+_IW+'/><path '+_IW+' d="M12 8v4l3 2"/>';
+
+/* projIcon(slug,{size,color}) -> sized, tinted svg string */
+function projIcon(slug,o){o=o||{};var s=o.size||24,col=o.color||"currentColor";
+  var g=ICONS[slug]||_GENERIC;
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" style="color:'+col+'" aria-hidden="true">'+g+'</svg>';}
+function catIcon(cat,o){o=o||{};var s=o.size||24,col=o.color||"currentColor";
+  var g=CATICONS[cat]||_GENERIC;
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" style="color:'+col+'" aria-hidden="true">'+g+'</svg>';}
+
+/* darken a #rrggbb hex toward black by factor (0..1) for gradient depth */
+function darken(hex,f){f=f==null?0.42:f;var h=String(hex||"#3a465f").replace('#','');
+  if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
+  r=Math.round(r*(1-f));g=Math.round(g*(1-f));b=Math.round(b*(1-f));
+  var t=function(n){return n.toString(16).padStart(2,'0')};return '#'+t(r)+t(g)+t(b);}
 
 const S={items:[],labels:{},cats:[],q:"",view:"landing",page:0,PER:60,
   curProj:null,curCat:null,projIndex:{}};
@@ -367,32 +508,94 @@ function ago(ts){if(!ts)return"";const s=Math.max(0,Date.now()/1000-ts);
   if(s<86400*30)return Math.round(s/86400)+"d";if(s<86400*365)return Math.round(s/2629800)+"mo";
   return Math.round(s/31557600)+"y";}
 
-/* ---- tiny markdown subset (unchanged renderer from library.html) ---- */
+/* ---- markdown subset: headings+anchors, fenced code+lang, tables, callouts,
+       blockquotes, hr, nested-ish lists, bold/italic/code/links. Safe: esc first.
+       Returns {html, toc:[{id,text,level}]}. ---- */
+function slugify(s){return String(s).toLowerCase().replace(/<[^>]+>/g,"").replace(/&[a-z#0-9]+;/g,"")
+  .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"section";}
+
 function md(src){
-  const lines=esc(src).split("\n");let out="",inPre=false,inUl=false,inOl=false;
-  const closeLists=()=>{if(inUl){out+="</ul>";inUl=false;}if(inOl){out+="</ol>";inOl=false;}};
+  const lines=esc(src).split("\n");
+  let out="",inPre=false,preLang="",row=[],toc=[],usedIds={};
+  const listStack=[]; // {type:'ul'|'ol', indent}
   const inline=(t)=>t
     .replace(/`([^`]+)`/g,"<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
-    .replace(/(^|[\s(])\*([^*\n]+)\*/g,"$1<i>$2</i>")
+    .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
+    .replace(/(^|[\s(])\*([^*\n]+)\*/g,"$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
-  for(const raw of lines){
-    const t=raw.replace(/\s+$/,"");
-    if(/^\s*```/.test(t)){closeLists();out+=inPre?"</code></pre>":"<pre><code>";inPre=!inPre;continue;}
-    if(inPre){out+=t+"\n";continue;}
+  const closeLists=()=>{while(listStack.length){out+="</"+listStack.pop().type+">";}};
+  const closeTable=()=>{};
+  const uid=(s)=>{let b=slugify(s),id=b,i=2;while(usedIds[id])id=b+"-"+(i++);usedIds[id]=1;return id;};
+  const emitCallout=(kind,body)=>{
+    const map={NOTE:["note","ⓘ","Note"],INFO:["info","✓","Info"],WARNING:["warning","⚠","Warning"],TIP:["info","✦","Tip"],IMPORTANT:["warning","!","Important"]};
+    const [cls,ic,label]=map[kind]||map.NOTE;
+    out+='<div class="callout '+cls+'"><span class="ic">'+ic+'</span><div class="cc"><span class="ct">'+label+'</span>'+(body?'<p>'+inline(body)+'</p>':'')+'</div></div>';
+  };
+  let i=0;
+  while(i<lines.length){
+    let raw=lines[i], t=raw.replace(/\s+$/,"");
+    // fenced code
+    const fence=t.match(/^\s*```(\S*)\s*$/);
+    if(fence){
+      if(!inPre){closeLists();inPre=true;preLang=fence[1]||"";
+        out+='<pre>'+(preLang?'<span class="lang">'+esc(preLang)+'</span>':'')+'<code>';}
+      else{out+='</code></pre>';inPre=false;preLang="";}
+      i++;continue;
+    }
+    if(inPre){out+=raw+"\n";i++;continue;}
     let m;
-    if((m=t.match(/^(#{1,6})\s+(.*)$/))){closeLists();const n=Math.min(3,m[1].length);
-      out+="<h"+n+">"+inline(m[2])+"</h"+n+">";continue;}
-    if(/^\s*([-*+])\s+/.test(t)){if(inOl){out+="</ol>";inOl=false;}if(!inUl){out+="<ul>";inUl=true;}
-      out+="<li>"+inline(t.replace(/^\s*[-*+]\s+/,""))+"</li>";continue;}
-    if(/^\s*\d+[.)]\s+/.test(t)){if(inUl){out+="</ul>";inUl=false;}if(!inOl){out+="<ol>";inOl=true;}
-      out+="<li>"+inline(t.replace(/^\s*\d+[.)]\s+/,""))+"</li>";continue;}
-    if(/^\s*&gt;\s?/.test(t)){closeLists();out+="<blockquote>"+inline(t.replace(/^\s*&gt;\s?/,""))+"</blockquote>";continue;}
-    if(/^\s*(-{3,}|\*{3,})\s*$/.test(t)){closeLists();out+="<hr/>";continue;}
-    if(!t.trim()){closeLists();continue;}
-    closeLists();out+="<p>"+inline(t)+"</p>";
+    // headings with anchors + toc (h1..h4 rendered, h2/h3 collected)
+    if((m=t.match(/^(#{1,6})\s+(.*)$/))){
+      closeLists();const lvl=Math.min(4,m[1].length);const html=inline(m[2]);
+      const id=uid(m[2]);
+      if(lvl===2||lvl===3)toc.push({id,text:m[2].replace(/<[^>]+>/g,"").replace(/&[a-z#0-9]+;/g,""),level:lvl});
+      out+='<h'+lvl+' id="'+id+'"><a class="anchor" href="#'+id+'" aria-hidden="true">#</a>'+html+'</h'+lvl+'>';
+      i++;continue;
+    }
+    // callout: > [!NOTE] optional inline text, following > lines fold in
+    if((m=t.match(/^\s*&gt;\s*\[!(NOTE|INFO|WARNING|TIP|IMPORTANT)\]\s*(.*)$/i))){
+      closeLists();const kind=m[1].toUpperCase();let parts=m[2]?[m[2]]:[];
+      let j=i+1;
+      while(j<lines.length){const n=lines[j].replace(/\s+$/,"");
+        const q=n.match(/^\s*&gt;\s?(.*)$/);if(!q)break;parts.push(q[1]);j++;}
+      emitCallout(kind,parts.join(" ").trim());i=j;continue;
+    }
+    // blockquote (consume consecutive)
+    if(/^\s*&gt;\s?/.test(t)){
+      closeLists();let parts=[];let j=i;
+      while(j<lines.length){const n=lines[j].replace(/\s+$/,"");const q=n.match(/^\s*&gt;\s?(.*)$/);if(!q)break;parts.push(q[1]);j++;}
+      out+='<blockquote>'+inline(parts.join(" ").trim())+'</blockquote>';i=j;continue;
+    }
+    // table: header row + |---| separator
+    if(/^\s*\|.*\|\s*$/.test(t) && i+1<lines.length && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1]) && lines[i+1].indexOf('-')>=0){
+      closeLists();
+      const cells=(r)=>r.replace(/^\s*\|/,"").replace(/\|\s*$/,"").split("|").map(c=>c.trim());
+      const head=cells(t);let j=i+2;let body="";
+      while(j<lines.length && /^\s*\|.*\|\s*$/.test(lines[j])){
+        const c=cells(lines[j].replace(/\s+$/,""));
+        body+='<tr>'+c.map(x=>'<td>'+inline(x)+'</td>').join("")+'</tr>';j++;
+      }
+      out+='<table><thead><tr>'+head.map(x=>'<th>'+inline(x)+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table>';
+      i=j;continue;
+    }
+    // hr
+    if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(t)){closeLists();out+="<hr/>";i++;continue;}
+    // list items (track indent for one level of nesting)
+    let lm;
+    if((lm=raw.match(/^(\s*)([-*+])\s+(.*)$/))||(lm=raw.match(/^(\s*)(\d+[.)])\s+(.*)$/))){
+      const indent=lm[1].length;const ordered=/\d/.test(lm[2]);const type=ordered?"ol":"ul";
+      // unwind deeper levels
+      while(listStack.length && indent<listStack[listStack.length-1].indent){out+="</"+listStack.pop().type+">";}
+      const top=listStack[listStack.length-1];
+      if(!top || indent>top.indent){out+="<"+type+">";listStack.push({type,indent});}
+      else if(top.type!==type){out+="</"+top.type+">";listStack.pop();out+="<"+type+">";listStack.push({type,indent});}
+      out+="<li>"+inline(lm[3])+"</li>";i++;continue;
+    }
+    if(!t.trim()){closeLists();i++;continue;}
+    closeLists();out+="<p>"+inline(t)+"</p>";i++;
   }
-  if(inPre)out+="</code></pre>";closeLists();return out;
+  if(inPre)out+="</code></pre>";closeLists();
+  return {html:out,toc};
 }
 
 /* ---- build alias index: library project string -> roster slug ---- */
@@ -412,6 +615,11 @@ function unmappedDocs(){
   const mapped=new Set(Object.keys(S.projIndex));
   return S.items.filter(d=>!mapped.has((d.project||"").toLowerCase()));
 }
+/* latest-activity timestamp for a project: newest commit.ts or mtime across its docs. */
+function docTs(d){return Math.max(d&&d.commit&&d.commit.ts||0,d&&d.mtime||0);}
+function projRecency(slug){
+  let t=0;for(const d of docsForProject(slug)){const x=docTs(d);if(x>t)t=x;}return t;
+}
 
 /* ---- doc card html ---- */
 function docCard(d){
@@ -430,26 +638,30 @@ function wireDocs(host){for(const el of host.querySelectorAll(".doc"))el.onclick
 /* ---- sidebar ---- */
 function drawSidebar(){
   const countFor=(slug)=>docsForProject(slug).length;
-  const shipped=ROSTER.filter(r=>r.slug!=="MonoClaw");
+  // Sort the sidebar by most recently worked on (newest activity first).
+  // Projects with no activity fall to the bottom but keep a stable order.
+  const shipped=ROSTER.filter(r=>r.slug!=="MonoClaw")
+    .map((r,i)=>({r,rec:projRecency(r.slug),i}))
+    .sort((a,b)=> (b.rec-a.rec) || (a.i-b.i) )
+    .map(x=>x.r);
   $("#projnav").innerHTML=shipped.map(r=>{
     const n=countFor(r.slug);
     return '<div class="nitem'+(S.curProj===r.slug&&S.view==="proj"?" on":"")+(n?"":" mut")+'" data-proj="'+esc(r.slug)+'">'+
-      '<span class="dot" style="background:'+r.color+'"></span><span class="nm">'+esc(r.name)+'</span>'+
+      '<span class="nico">'+projIcon(r.slug,{size:16,color:r.color})+'</span><span class="nm">'+esc(r.name)+'</span>'+
       '<span class="ct">'+(n||"")+'</span></div>';
   }).join("")+
     '<div class="nitem'+(S.curProj==="MonoClaw"&&S.view==="proj"?" on":"")+'" data-proj="MonoClaw">'+
-      '<span class="dot" style="background:#64748b"></span><span class="nm">MonoClaw</span>'+
+      '<span class="nico">'+projIcon("MonoClaw",{size:16,color:"#94a3b8"})+'</span><span class="nm">MonoClaw</span>'+
       '<span class="ct">'+(countFor("MonoClaw")||"")+'</span></div>'+
     '<div class="nitem'+(S.curProj==="__other"&&S.view==="proj"?" on":"")+'" data-proj="__other">'+
-      '<span class="dot" style="background:#3a4considerably"></span><span class="nm">Other / all</span>'+
+      '<span class="nico">'+projIcon("__other",{size:16,color:"#7d8aa8"})+'</span><span class="nm">Other / all</span>'+
       '<span class="ct">'+unmappedDocs().length+'</span></div>';
-  $("#projnav").innerHTML=$("#projnav").innerHTML.replace("#3a4considerably","#3a465f");
 
   const byCat={};for(const d of S.items)byCat[d.cat]=(byCat[d.cat]||0)+1;
   $("#catnav").innerHTML=S.cats.filter(k=>byCat[k]).map(k=>{
     const c=CATCOLORS[k]||"#7d8aa8";
     return '<div class="nitem'+(S.curCat===k&&S.view==="flat"?" on":"")+'" data-cat="'+esc(k)+'">'+
-      '<span class="sw" style="background:'+c+'"></span><span class="nm">'+esc(S.labels[k]||k)+'</span>'+
+      '<span class="cico">'+catIcon(k,{size:14,color:c})+'</span><span class="nm">'+esc(S.labels[k]||k)+'</span>'+
       '<span class="ct">'+byCat[k]+'</span></div>';
   }).join("");
 
@@ -463,7 +675,7 @@ function projCard(r){
   const n=docsForProject(r.slug).length;
   const ph=r.hero
     ? '<div class="ph" style="background:'+r.color+'22"><img src="'+r.hero+'" alt=""/></div>'
-    : '<div class="ph" style="background:linear-gradient(135deg,'+r.color+'ee,'+r.color+'55)"><span class="mono">'+esc(r.name[0])+'</span></div>';
+    : '<div class="ph gen" style="background:linear-gradient(135deg,'+r.color+' 0%,'+darken(r.color,.5)+' 100%)"><span class="gico">'+projIcon(r.slug,{size:56,color:"rgba(255,255,255,.92)"})+'</span></div>';
   return '<article class="pcard" data-proj="'+esc(r.slug)+'">'+ph+
     '<div class="bd"><div class="nm">'+esc(r.name)+'</div><div class="tag">'+esc(r.tagline)+'</div>'+
     '<div class="ft">'+statusPill(r.status)+'<span class="n">'+n+' doc'+(n===1?"":"s")+'</span></div></div></article>';
@@ -472,7 +684,7 @@ function drawLanding(){
   const shipped=ROSTER.filter(r=>r.slug!=="MonoClaw");
   $("#pgrid").innerHTML=shipped.map(projCard).join("");
   $("#ogrid").innerHTML=[rosterBySlug("MonoClaw")].map(projCard).join("")+
-    '<article class="pcard" data-proj="__other"><div class="ph" style="background:linear-gradient(135deg,#3a465fee,#3a465f55)"><span class="mono">∑</span></div>'+
+    '<article class="pcard" data-proj="__other"><div class="ph gen" style="background:linear-gradient(135deg,#4b5876 0%,#242c3d 100%)"><span class="gico">'+projIcon("__other",{size:56,color:"rgba(255,255,255,.9)"})+'</span></div>'+
     '<div class="bd"><div class="nm">Other / all projects</div><div class="tag">Docs from projects without a product page — memory, skills, agents, research and more.</div>'+
     '<div class="ft">'+statusPill("archive")+'<span class="n">'+unmappedDocs().length+' docs</span></div></div></article>';
   for(const el of document.querySelectorAll(".pcard"))el.onclick=()=>showProject(el.dataset.proj);
@@ -487,48 +699,95 @@ function setView(v){
   $("#proj").style.display=v==="proj"?"block":"none";
   $("#flat").style.display=v==="flat"?"block":"none";
   $("#home-item").classList.toggle("on",v==="landing");
+  // In project view the sidebar becomes a project-scoped SDK-style table of contents.
+  const inProj=v==="proj";
+  $("#globalnav").style.display=inProj?"none":"block";
+  $("#projside").style.display=inProj?"block":"none";
+}
+
+/* ---- project-scoped sidebar: buckets -> files, like SDK docs ---- */
+function drawProjectSidebar(docs,color,name,slug){
+  const byCat={};for(const d of docs)(byCat[d.cat]=byCat[d.cat]||[]).push(d);
+  const order=S.cats.filter(k=>byCat[k]);
+  const collapsed=S.psCollapsed||(S.psCollapsed={});
+  const pcol=color||"#3a465f";
+  let html='<div id="psback">← All projects</div>'+
+    '<div id="pshdr"><span class="pico" style="background:'+pcol+'24">'+projIcon(slug,{size:18,color:pcol})+'</span>'+
+    '<span class="nm">'+esc(name)+'</span><span class="ct">'+docs.length+'</span></div>';
+  if(!order.length){
+    html+='<div style="color:var(--faint);font-size:12px;padding:10px 9px">No docs written up yet.</div>';
+  }else{
+    for(const k of order){
+      const c=CATCOLORS[k]||"#7d8aa8";
+      const col=collapsed[k]?" collapsed":"";
+      html+='<div class="psbucket'+col+'" data-cat="'+esc(k)+'">'+
+        '<button class="psblabel"><span class="cico">'+catIcon(k,{size:13,color:c})+'</span>'+
+        esc(S.labels[k]||k)+' <span class="bn">'+byCat[k].length+'</span><span class="chev">▼</span></button>'+
+        '<div class="pslist">'+
+        byCat[k].map(d=>'<a class="psfile" data-id="'+esc(d.id)+'" title="'+esc(d.title)+'">'+esc(d.title)+'</a>').join("")+
+        '</div></div>';
+    }
+  }
+  const side=$("#projside");side.innerHTML=html;
+  side.querySelector("#psback").onclick=goHome;
+  for(const b of side.querySelectorAll(".psbucket")){
+    b.querySelector(".psblabel").onclick=()=>{
+      const k=b.dataset.cat;b.classList.toggle("collapsed");
+      collapsed[k]=b.classList.contains("collapsed");
+    };
+  }
+  for(const a of side.querySelectorAll(".psfile")){
+    a.onclick=()=>{
+      for(const x of side.querySelectorAll(".psfile.on"))x.classList.remove("on");
+      a.classList.add("on");openDoc(a.dataset.id);
+    };
+  }
 }
 function goHome(){S.curProj=null;S.curCat=null;S.q="";$("#q").value="";
   $("#crumbs").innerHTML="<b>Overview</b>";setView("landing");drawLanding();drawSidebar();window.scrollTo(0,0);}
 $("#home-item").onclick=goHome;
 
 function showProject(slug){
-  S.curProj=slug;S.curCat=null;setView("proj");drawSidebar();window.scrollTo(0,0);
+  S.curProj=slug;S.curCat=null;setView("proj");window.scrollTo(0,0);
   let r,docs,name,color;
   if(slug==="__other"){name="Other / all projects";color="#3a465f";docs=unmappedDocs();
-    $("#phimg").style.display="none";$("#phmono").textContent="∑";
-    $("#phero .img").style.background="linear-gradient(135deg,#3a465fcc,#121a2c)";
-    $("#pname").textContent=name;$("#ptag").textContent="Docs from projects without a dedicated product page.";
-    $("#pdesc").textContent="These documents belong to projects that aren't in the curated roster — working memory, skills, agent systems, research notes and experiments. They're grouped here so nothing in the library is unreachable.";
-    $("#pstatusrow").innerHTML="";$("#plinks").innerHTML="";$("#addfile").style.display="none";
+    S.projMeta={name,color,desc:"These documents belong to projects that aren't in the curated roster — working memory, skills, agent systems, research notes and experiments. They're grouped here so nothing in the library is unreachable.",tagline:"Docs from projects without a dedicated product page.",status:"archive",repo:null,url:null};
   } else {
-    r=rosterBySlug(slug);if(!r)return goHome();docs=docsForProject(slug);color=r.color;
-    $("#phero .img").style.background="linear-gradient(135deg,"+color+"cc,#0a0e18)";
-    if(r.hero){$("#phimg").src=r.hero;$("#phimg").style.display="block";}else{$("#phimg").style.display="none";}
-    $("#phmono").textContent=r.hero?"":r.name[0];
-    $("#pname").textContent=r.name;$("#ptag").textContent=r.tagline;$("#pdesc").textContent=r.desc;
-    $("#pstatusrow").innerHTML=statusPill(r.status)+'<span style="font-size:11.5px;color:var(--faint);font-family:JetBrains Mono,monospace">'+esc(r.repo)+'</span>';
-    let links="";
-    if(r.url)links+='<a class="btn prime" href="'+esc(r.url)+'" target="_blank" rel="noopener">↗ Website</a>';
-    links+='<span class="btn ghost" title="'+esc(r.repo)+'">⌥ Repo &nbsp;<span style="color:var(--faint);font-weight:500">'+esc(r.repo.split("/").pop())+'</span></span>';
-    $("#plinks").innerHTML=links;$("#addfile").style.display="flex";
+    r=rosterBySlug(slug);if(!r)return goHome();docs=docsForProject(slug);color=r.color;name=r.name;
+    S.projMeta={name:r.name,color,desc:r.desc,tagline:r.tagline,status:r.status,repo:r.repo,url:r.url};
   }
-  $("#crumbs").innerHTML='Projects · <b>'+esc(name||r.name)+'</b>';
-  renderProjectDocs(docs);
+  S.projDocs=docs;S.curDoc=null;
+  $("#crumbs").innerHTML='Projects · <b>'+esc(name)+'</b>';
+  drawProjectSidebar(docs,color,name,slug);
+  // auto-open most-recently-touched doc so the project reads like real docs;
+  // fall back to the project overview if there are no docs.
+  const sorted=docs.slice().sort((a,b)=>docTs(b)-docTs(a));
+  if(sorted.length){openDoc(sorted[0].id);}
+  else{renderOverview();}
 }
-function renderProjectDocs(docs){
-  $("#pdoccount").textContent=docs.length+" document"+(docs.length===1?"":"s");
-  if(!docs.length){$("#pdocs").innerHTML='<div style="color:var(--faint);font-size:13px;padding:18px 0">No docs indexed for this project yet.</div>';return;}
-  const byCat={};for(const d of docs)(byCat[d.cat]=byCat[d.cat]||[]).push(d);
-  const order=S.cats.filter(k=>byCat[k]);
-  $("#pdocs").innerHTML=order.map(k=>{
-    const c=CATCOLORS[k]||"#7d8aa8";
-    return '<div class="catgroup"><div class="cglabel" style="color:'+c+'"><span class="sw" style="background:'+c+'"></span>'+
-      esc(S.labels[k]||k)+' <span style="color:var(--faint);font-weight:600">· '+byCat[k].length+'</span></div>'+
-      '<div class="grid-in" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(282px,1fr));gap:12px">'+
-      byCat[k].map(docCard).join("")+'</div></div>';
-  }).join("");
-  wireDocs($("#pdocs"));
+
+/* project overview rendered as a doc-style page (hero header + description) */
+function renderOverview(){
+  const p=S.projMeta||{};const c=p.color||"#3a465f";
+  $("#dochead").innerHTML=
+    '<div class="crumb"><span class="cbico">'+projIcon(S.curProj,{size:14,color:c})+'</span>'+
+    '<a id="ovback">'+esc(p.name||"Project")+'</a><span class="sep">/</span><span>Overview</span></div>'+
+    '<h1>'+esc(p.name||"")+'</h1>'+
+    '<div class="dmeta">'+(p.status?statusPill(p.status):'')+
+    (p.repo?'<span class="sep">·</span><span class="sha" style="color:var(--faint)">'+esc(p.repo)+'</span>':'')+'</div>';
+  let body='';
+  if(p.tagline)body+='<p style="font-size:17px;color:#d6deef;line-height:1.6"><strong>'+esc(p.tagline)+'</strong></p>';
+  if(p.desc)body+='<p>'+esc(p.desc)+'</p>';
+  let links='';
+  if(p.url)links+='<a class="btn prime" href="'+esc(p.url)+'" target="_blank" rel="noopener">↗ Website</a>';
+  if(p.repo)links+='<span class="btn ghost" title="'+esc(p.repo)+'">⌥ '+esc(p.repo.split("/").pop())+'</span>';
+  if(links)body+='<div id="plinks" style="display:flex;gap:11px;flex-wrap:wrap;margin:22px 0 4px">'+links+'</div>';
+  const n=(S.projDocs||[]).length;
+  body+='<hr/><p style="color:var(--faint)">'+n+' document'+(n===1?'':'s')+' in this project — pick one from the sidebar to start reading.</p>';
+  $("#docbody").innerHTML=body;
+  $("#docwrap").classList.add("no-toc");$("#toc").innerHTML="";
+  const ob=document.getElementById("ovback");if(ob)ob.onclick=goHome;
+  window.scrollTo(0,0);
 }
 
 function showCategory(cat){
@@ -560,27 +819,79 @@ function renderFlat(){
   wireDocs($("#grid"));
 }
 
-/* ---- reader ---- */
+/* ---- inline doc reader (center prose + right-rail ToC) ---- */
+let tocObserver=null;
 function openDoc(id){
   const d=S.items.find(x=>x.id===id);if(!d)return;
+  S.curDoc=id;
+  // if the doc belongs to a project we aren't currently showing, switch into it
+  if(S.view!=="proj"){
+    const slug=S.projIndex[(d.project||"").toLowerCase()];
+    if(slug){showProject(slug);/* showProject auto-opens most recent; then open requested */}
+  }
+  // reflect active state in the project sidebar
+  for(const x of document.querySelectorAll(".psfile.on"))x.classList.remove("on");
+  const sideLink=document.querySelector('.psfile[data-id="'+CSS.escape(id)+'"]');
+  if(sideLink){sideLink.classList.add("on");
+    const bucket=sideLink.closest(".psbucket");if(bucket)bucket.classList.remove("collapsed");}
   const c=CATCOLORS[d.cat]||"#7d8aa8";
-  $("#rcat").innerHTML='<span class="cat" style="font-size:9px;letter-spacing:.9px;text-transform:uppercase;font-weight:800;padding:3px 7px;border-radius:5px;color:'+c+';background:'+c+'1f">'+
-    esc(S.labels[d.cat]||d.cat)+'</span> <span style="font-size:11px;color:var(--dim);margin-left:6px">'+esc(d.project)+'</span>';
-  $("#rtitle").textContent=d.title;$("#rpath").textContent=d.path;
-  $("#rcm").innerHTML=d.commit
-    ? 'Last changed by <span class="sha">'+esc(d.commit.sha)+'</span> — “'+esc(d.commit.subject)+'” · '+esc(d.commit.author)+' · '+ago(d.commit.ts)+' ago'
-    : 'Not tracked by a recent commit · edited '+ago(d.mtime)+' ago';
-  $("#rbody").innerHTML='<p style="color:var(--faint)">loading…</p>';
-  $("#reader").classList.add("on");$("#veil").classList.add("on");
+  const pm=S.projMeta||{};
+  const cm=d.commit
+    ? 'edited '+ago(d.commit.ts)+' ago<span class="sep">·</span><span class="sha">'+esc(d.commit.sha)+'</span> '+esc(d.commit.subject)
+    : 'uncommitted <span class="sep">·</span>edited '+ago(d.mtime)+' ago';
+  const w=d.words>999?(d.words/1000).toFixed(1)+"k":(d.words||0);
+  $("#dochead").innerHTML=
+    '<div class="crumb"><span class="cbico">'+projIcon(S.curProj,{size:14,color:(pm.color||c)})+'</span>'+
+    '<a id="ovback">'+esc(pm.name||d.project)+'</a><span class="sep">/</span>'+
+    '<span>'+esc(S.labels[d.cat]||d.cat)+'</span></div>'+
+    '<h1>'+esc(d.title)+'</h1>'+
+    '<div class="dmeta">'+
+      '<span class="pill" style="color:'+c+';background:'+c+'1f">'+esc(S.labels[d.cat]||d.cat)+'</span>'+
+      '<span>'+cm+'</span><span class="sep">·</span><span>'+w+' words</span>'+
+    '</div>';
+  const ob=document.getElementById("ovback");if(ob)ob.onclick=()=>renderOverview();
+  $("#docbody").innerHTML='<p class="docloading">loading…</p>';
+  $("#docwrap").classList.add("no-toc");$("#toc").innerHTML="";
+  window.scrollTo(0,0);
   fetch("/api/library/doc?id="+encodeURIComponent(id),{credentials:"same-origin"})
     .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text();})
-    .then(t=>{$("#rbody").innerHTML=md(t);$("#rbody").scrollTop=0;})
-    .catch(e=>{$("#rbody").innerHTML='<p style="color:#ff6b9d">could not read: '+esc(e.message)+'</p>';});
+    .then(t=>{
+      if(S.curDoc!==id)return; // stale
+      // drop a leading H1 — the doc header already shows the title (avoids dup)
+      t=t.replace(/^﻿?\s*#\s+.*(\r?\n)+/,"");
+      const res=md(t);
+      $("#docbody").innerHTML=res.html;
+      buildToc(res.toc);
+    })
+    .catch(e=>{if(S.curDoc===id)$("#docbody").innerHTML='<p style="color:#ff6b9d">could not read: '+esc(e.message)+'</p>';});
 }
-function closeReader(){$("#reader").classList.remove("on");$("#veil").classList.remove("on");}
-$("#rx").onclick=closeReader;$("#veil").onclick=closeReader;
+
+function buildToc(toc){
+  const rail=$("#toc");
+  if(tocObserver){tocObserver.disconnect();tocObserver=null;}
+  const narrow=window.innerWidth<1080;
+  if(!toc||toc.length<2||narrow){rail.innerHTML="";$("#docwrap").classList.add("no-toc");return;}
+  $("#docwrap").classList.remove("no-toc");
+  rail.innerHTML='<p class="tl">On this page</p>'+toc.map(h=>
+    '<a href="#'+h.id+'" class="'+(h.level===3?'h3':'')+'" data-id="'+h.id+'">'+esc(h.text)+'</a>').join("");
+  for(const a of rail.querySelectorAll("a")){
+    a.onclick=(e)=>{e.preventDefault();const el=document.getElementById(a.dataset.id);
+      if(el)el.scrollIntoView({behavior:"smooth",block:"start"});};
+  }
+  // scroll-spy
+  const links={};for(const a of rail.querySelectorAll("a"))links[a.dataset.id]=a;
+  const heads=toc.map(h=>document.getElementById(h.id)).filter(Boolean);
+  const setCur=(id)=>{for(const k in links)links[k].classList.toggle("cur",k===id);};
+  tocObserver=new IntersectionObserver((entries)=>{
+    // pick the topmost heading currently intersecting the top band
+    const vis=entries.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);
+    if(vis.length)setCur(vis[0].target.id);
+  },{rootMargin:"-80px 0px -70% 0px",threshold:0});
+  for(const h of heads)tocObserver.observe(h);
+  if(heads.length)setCur(heads[0].id);
+}
+
 addEventListener("keydown",e=>{
-  if(e.key==="Escape")closeReader();
   if(e.key==="/"&&e.target.tagName!=="INPUT"){e.preventDefault();$("#q").focus();}
 });
 $("#q").oninput=e=>{S.q=e.target.value.trim().toLowerCase();S.page=0;runSearch();};
@@ -604,7 +915,7 @@ fetch("/api/library",{credentials:"same-origin"})
   })
   .catch(e=>{
     $("#view").innerHTML='<div id="err">Library unavailable — '+esc(e.message)+
-      ". If this says 401, <a href='/unlock?next="+encodeURIComponent(location.pathname)+"' style='color:var(--accent)'>unlock this device</a>.</div>";
+      ". If this says 401, <a href='/unlock?next=/library-v2' style='color:var(--accent)'>unlock this device</a>.</div>";
   });
 </script>
 </body>
