@@ -5452,7 +5452,12 @@ function leagueEmblem(lg,size){
   </svg>`;
 }
 function bindNav(){document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>{if(b.dataset.tab==='journal'){jScreen='home';try{Sound.loadSfx();Sound.book();}catch(e){}}go(b.dataset.tab);};const s=b.querySelector('.ic');if(s)s.innerHTML=navEmblem(b.dataset.tab);});}
-function go(tab){try{_jnyClearFocus();}catch(e){}if(tab!=='journal'){try{Sound.ambientStop();}catch(e){}}TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
+function go(tab){try{_jnyClearFocus();}catch(e){}
+  // Any top-level navigation releases the skill-tree / journal-home scroll locks so
+  // ordinary pages scroll again; the journal renderer re-applies the tree lock only
+  // when it actually shows the tree.
+  try{document.documentElement.classList.remove('sktree-lock','jhome-lock');document.body.classList.remove('sktree-lock','jhome-lock');}catch(e){}
+  if(tab!=='journal'){try{Sound.ambientStop();}catch(e){}}TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
   if(window.speechSynthesis)speechSynthesis.cancel();try{stopNarration();}catch(e){}try{Sound.stop();}catch(e){}
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons}[tab])();}
@@ -12520,7 +12525,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v130';
+const CACHE = 'lumen-v131';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
