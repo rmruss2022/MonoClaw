@@ -3605,6 +3605,20 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .si-prev{display:inline-flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.1em;font-size:12px;font-weight:600;color:rgba(255,255,255,.6);background:transparent;border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:11px 16px;cursor:pointer}
 .si-prev-sp{width:1px}
 .si-next{flex:1 1 auto;display:flex;align-items:center;justify-content:center;margin:0!important}
+/* Becoming composer: gold-themed paged prompts + the write page */
+.si-screen-gold{background:radial-gradient(130% 90% at 50% 0%,#17140d 0%,#0c0a06 60%,#070603 100%)}
+.si-screen-gold .si-step-ic{color:var(--gold)}
+.bc-q{font-size:clamp(24px,6.6vw,34px);line-height:1.14}
+.bc-q-hint{color:rgba(255,255,255,.62);font-size:14.5px;margin-top:4px}
+.bc-write{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.bc-back-prompts{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.1em;font-size:11px;font-weight:600;color:rgba(255,255,255,.55);background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 12px;cursor:pointer}
+.bc-det{margin:12px 0 10px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.03);overflow:hidden}
+.bc-det>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:12px 14px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--gold);user-select:none}
+.bc-det>summary::-webkit-details-marker{display:none}
+.bc-det>summary .i{width:14px;height:14px;color:var(--gold);opacity:.9}
+.bc-det-cue{margin-left:auto;transition:transform .25s;font-size:15px;color:rgba(255,255,255,.5)}
+.bc-det[open]>summary .bc-det-cue{transform:rotate(90deg)}
+.bc-det .bc-prompts{margin:0;padding:0 12px 12px}
 /* Season map — the stages someone fills out */
 .sm-prog{display:flex;align-items:center;gap:10px;margin:2px 2px 14px}
 .sm-prog-bar{flex:1;height:8px;border-radius:999px;background:#171717;overflow:hidden;border:1px solid var(--line)}
@@ -7367,6 +7381,7 @@ let jRec=null;               // today's recommended mode {mode,pillar,title,reas
 let jWeek=null;              // weekly category coverage {counts:{deep,daily,season}}
 let jScreen='home';          // journal sub-screen: 'home' | 'compose' | 'pillars'
 let siStep=0;                // Season intro stepper: current step (0..N)
+let bcStep=0;                // Becoming stage composer: paged prompt step (0..qs.length = write page)
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
 function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;jScreen='compose';go('journal');}
 
@@ -8467,18 +8482,54 @@ function renderBecomingEntry(){
   const ed=$('#beEdit');if(ed)ed.onclick=()=>{becomingReturn='entry';jScreen='becomingstage';renderJournal();};
   const c=$('#beClose');if(c)c.onclick=back;const b2=$('#beBack');if(b2)b2.onclick=back;
 }
+let _bcStageKey=null;        // tracks which stage bcStep belongs to, so re-renders don't reset the page
 function renderBecomingStage(){
   const s=BECOMING_STAGES.find(x=>x.key===becomingStageKey);
   if(!s){jScreen='becomingmap';return renderJournal();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  // Entering a fresh stage: start at the first prompt page.
+  if(_bcStageKey!==s.key){_bcStageKey=s.key;bcStep=0;}
   const st=_bcStage(s.key);
-  const head=`<div class="ss-top"><button class="ss-x" id="bsX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div></div>`;
-  const pbox=`<div class="ss-prompt"><div class="ss-prompt-q">${esc(s.inv)}</div></div>`;
-  const prompts=`<div class="bc-prompts">`+s.qs.map(q=>`<div class="bc-prompt">${ic('spark')} ${esc(q)}</div>`).join('')+`</div>`;
-  const body=pbox+prompts+`<textarea class="ss-ta" id="bstx" placeholder="Take your time…">${esc(st.text||'')}</textarea>`;
-  $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap">${head}${body}<button class="ss-save" id="bsSave">${ic('seal','seal-ic')} Seal this stage</button></div>`;
+  const qs=s.qs||[];
+  const nQ=qs.length;
+  const total=nQ+1;                 // prompt pages + the write page
+  if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}"></span>`).join('');
+  const top=`<div class="si-top"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="bsX">${ic('close')} Close</button></div>`;
+
+  if(bcStep<nQ){
+    // ---- A single full-screen prompt page ----
+    const q=qs[bcStep];
+    $('#app').innerHTML=`<div class="si-screen si-screen-gold">${top}`
+      +`<div class="si-step">`
+        +`<div class="si-step-ic">${ic(s.ic)}</div>`
+        +`<div class="si-eye">${esc(s.title)} · Prompt ${bcStep+1} of ${nQ}</div>`
+        +`<h2 class="si-step-t bc-q">${esc(q)}</h2>`
+        +`<p class="si-step-d bc-q-hint">Sit with it. When you're ready, keep going — you'll write at the end.</p>`
+      +`</div>`
+      +`<div class="si-foot"><div class="si-dots">${dots}</div>`
+        +`<div class="si-nav">`
+          +(bcStep>0?`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Back</button>`:`<span class="si-prev-sp"></span>`)
+          +`<button class="btn gold si-next" id="bcNext">${bcStep===nQ-1?'Begin writing':'Next prompt'} ›</button>`
+        +`</div></div></div>`;
+    const x=$('#bsX');if(x)x.onclick=back;
+    const pv=$('#bcPrev');if(pv)pv.onclick=()=>{bcStep--;renderJournal();};
+    const nx=$('#bcNext');if(nx)nx.onclick=()=>{bcStep++;renderJournal();};
+    return;
+  }
+
+  // ---- The write page: invitation + textarea + collapsible prompt details ----
+  const details=`<details class="bc-det"><summary>${ic('spark')} Prompts to consider <span class="bc-det-cue">›</span></summary>`
+    +`<div class="bc-prompts">`+qs.map(q=>`<div class="bc-prompt">${ic('spark')} ${esc(q)}</div>`).join('')+`</div></details>`;
+  $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap bc-write">`
+    +`<div class="ss-top"><button class="ss-x" id="bsX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div><button class="bc-back-prompts" id="bsBack">${ic('chevL')||'‹'} Prompts</button></div>`
+    +`<div class="ss-prompt"><div class="ss-prompt-q">${esc(s.inv)}</div></div>`
+    +details
+    +`<textarea class="ss-ta" id="bstx" placeholder="Take your time…">${esc(st.text||'')}</textarea>`
+    +`<button class="ss-save" id="bsSave">${ic('seal','seal-ic')} Seal this stage</button></div>`;
   const x=$('#bsX');if(x)x.onclick=back;
+  const bp=$('#bsBack');if(bp)bp.onclick=()=>{bcStep=Math.max(0,nQ-1);renderJournal();};
   $('#bsSave').onclick=async()=>{
     const tx=(($('#bstx')||{}).value||'').trim();
     if(!tx){toast('Write a line first.');return;}
