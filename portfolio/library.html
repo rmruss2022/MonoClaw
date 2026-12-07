@@ -143,6 +143,14 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .prose th{background:rgba(255,255,255,.035);font-weight:700;color:#eaf0fb;white-space:nowrap}
 .prose td{color:#c0cbe0}
 .prose tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+/* Markdown images. Standalone ones breathe; ones inside a table cell are
+   part-photo thumbnails and must stay small or the BOM becomes a gallery.
+   Product shots arrive on white or light-grey backgrounds from five different
+   shops, so they get their own light plate rather than floating on the dark
+   page looking like cut-outs. */
+.prose .mdimg{max-width:100%;display:block;margin:18px 0;border:1px solid var(--line);border-radius:10px}
+.prose td .mdimg{width:104px;margin:0;border-radius:8px;background:#f4f6fa}
+.prose td:has(.mdimg){width:122px}
 .prose img{max-width:100%;border-radius:10px;border:1px solid var(--line)}
 
 /* ----- callouts (note/warning/info admonitions) ----- */
@@ -519,6 +527,19 @@ function ago(ts){if(!ts)return"";const s=Math.max(0,Date.now()/1000-ts);
 function slugify(s){return String(s).toLowerCase().replace(/<[^>]+>/g,"").replace(/&[a-z#0-9]+;/g,"")
   .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"section";}
 
+// A line that begins a non-paragraph construct. Kept beside md() because the
+// paragraph joiner has to agree exactly with the branches above it; if they
+// drift, a heading or a table gets swallowed into the preceding paragraph.
+function isBlockStart(t,lines,j){
+  if(/^\s*```/.test(t)) return true;
+  if(/^(#{1,6})\s+/.test(t)) return true;
+  if(/^\s*&gt;\s?/.test(t)) return true;
+  if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(t)) return true;
+  if(/^(\s*)([-*+])\s+/.test(t)||/^(\s*)(\d+[.)])\s+/.test(t)) return true;
+  if(/^\s*\|.*\|\s*$/.test(t) && j+1<lines.length
+     && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[j+1]) && lines[j+1].indexOf('-')>=0) return true;
+  return false;
+}
 function md(src){
   const lines=esc(src).split("\n");
   let out="",inPre=false,preLang="",row=[],toc=[],usedIds={};
@@ -527,6 +548,12 @@ function md(src){
     .replace(/`([^`]+)`/g,"<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
     .replace(/(^|[\s(])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,src)=>
+      // Only same-origin atlas assets and https. Doc text is trusted, but a
+      // renderer that will emit any src is one bad paste from javascript:.
+      (/^\/atlas\/img\/|^https:\/\//.test(src)
+        ? '<img class="mdimg" src="'+src+'" alt="'+alt+'" loading="lazy">'
+        : m))
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   const closeLists=()=>{while(listStack.length){out+="</"+listStack.pop().type+">";}};
   const closeTable=()=>{};
@@ -597,7 +624,21 @@ function md(src){
       out+="<li>"+inline(lm[3])+"</li>";i++;continue;
     }
     if(!t.trim()){closeLists();i++;continue;}
-    closeLists();out+="<p>"+inline(t)+"</p>";i++;
+    // Join soft-wrapped lines into one paragraph. Every plain line used to
+    // become its own <p>, so a normal 80-column markdown paragraph rendered
+    // as four stacked blocks with gaps between them -- which looked like
+    // deliberate spacing and was just the source file's line endings.
+    closeLists();
+    {
+      const para=[t]; let j=i+1;
+      while(j<lines.length){
+        const nx=lines[j].replace(/\s+$/,"");
+        if(!nx.trim()) break;                       // blank line ends it
+        if(isBlockStart(nx,lines,j)) break;         // a new construct begins
+        para.push(nx); j++;
+      }
+      out+="<p>"+inline(para.join(" "))+"</p>"; i=j; continue;
+    }
   }
   if(inPre)out+="</code></pre>";closeLists();
   return {html:out,toc};

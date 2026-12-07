@@ -108,48 +108,77 @@ JOURNAL_PATH = re.compile(
 JOURNAL_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}|night.?sweep)", re.I)
 
 
-# Short keywords have to match whole words, or they match inside other words
-# and quietly mis-file half the library. Measured: "ad " and "ads" fire on
-# "reads" and "threads", "press" fires on "compress", and between them they
-# scored a hardware research note as Marketing with three hits and zero real
-# ones. Long keywords stay substring matches on purpose -- "monetis" must
-# still catch "monetisation", "investigat" must catch "investigated".
-_SHORT = 6
+# Keywords match whole words plus ordinary English suffixes -- never as bare
+# substrings. The length threshold this replaces was the wrong idea twice over:
+# at six characters "launch" still substring-matched "LaunchAgents", filing the
+# service port map under Marketing, exactly like "ad" matching "threads" did
+# before it. Length was never the property that mattered.
+#
+# What the substring exemption was really for is deliberately truncated stems --
+# "monetis", "investigat", "service boundar" -- so that is what the suffix list
+# encodes. "monetis"+"ation", "investigat"+"ed", "boundar"+"ies" all match;
+# "launch"+"agents" does not, because "agents" is not a suffix, it is a word.
+# Strictly inflectional. An earlier draft of this list also had "d", "al",
+# "ly", "er" and "ity", which do not inflect a word so much as invent a new
+# one: "launch"+"d" is launchd the daemon, and "port"+"al" is a portal. Each
+# extra ending widens the false-positive surface faster than it catches a real
+# variant, and the real variants are all here.
+_SUFFIX = r"(?:s|es|ed|ing|ion|ions|ation|ations|ies)?"
+_WORD_CACHE = {}
 
 
 def _pattern(w):
     pat = _WORD_CACHE.get(w)
     if pat is None:
-        pat = re.compile(r"\b" + re.escape(w.strip()) + r"\b")
+        # Phrases: allow any separator run between words so "industrial design"
+        # matches "industrial-design" and "industrial_design" too.
+        parts = [re.escape(t) for t in w.strip().split()]
+        body = r"[\s\-_/.]+".join(parts)
+        pat = re.compile(r"\b" + body + _SUFFIX + r"\b")
         _WORD_CACHE[w] = pat
     return pat
 
 
-_WORD_CACHE = {}
-
-
 def _hit(w, text):
-    if len(w.strip()) >= _SHORT:
-        return w in text
     return _pattern(w).search(text) is not None
 
 
 def _count(w, text):
-    if len(w.strip()) >= _SHORT:
-        return text.count(w)
     return len(_pattern(w).findall(text))
 
 
-def classify(rel, title, head):
-    """Score every category over the path, the title and the opening text.
+def classify(rel, title, head, heads=()):
+    """Score every category over the path, the title, the sub-headings and the
+    opening text.
 
     Path and title are weighted far above body text: a file literally called
     `pricing-strategy.md` in a `marketing/` folder should not be reclassified
-    because the body happens to say "architecture" twice."""
+    because the body happens to say "architecture" twice.
+
+    Sub-headings sit between the two. They were already being extracted and
+    then thrown away here, which is why a document whose title is a plain
+    English sentence fell through to Working notes no matter how clearly its
+    section headings said what it was: `head` is only the first 4000 chars, so
+    a long document's vocabulary mostly never reaches the scorer. Headings are
+    the cheapest honest summary a document offers."""
     base = os.path.basename(rel)
     if JOURNAL_NAME.match(base) or JOURNAL_PATH.search(os.path.dirname(rel)):
         return "notes", 9.0
-    pl, tl, hl = rel.lower(), (title or "").lower(), head.lower()
+    # A README is the entry point to its project, whatever it talks about. It
+    # was already being special-cased, but only as a last resort when nothing
+    # scored -- so a README that links to its own architecture and hardware
+    # docs inherited their vocabulary and filed itself under Architecture.
+    # 52 of 55 READMEs land on implementation by keyword anyway; this just
+    # stops the other three drifting on the strength of a table of contents.
+    if base.lower().startswith("readme"):
+        return "implementation", 3.0
+    # Separators become spaces so multi-word keywords can match a filename:
+    # "industrial design" never matched `industrial-design.md`, which is how a
+    # document whose name IS the category name scored zero for it and got filed
+    # by the word "concept" in its headings instead.
+    pl = re.sub(r"[-_/.]+", " ", rel.lower())
+    tl, hl = (title or "").lower(), head.lower()
+    sl = " \n ".join(heads).lower()
     best, bestscore = None, 0.0
     for key, _label, words in CATS:
         sc = 0.0
@@ -158,13 +187,21 @@ def classify(rel, title, head):
                 sc += 3.0
             if _hit(w, tl):
                 sc += 2.5
+            # Capped: a doc with six sections all saying "hardware" is not six
+            # times more about hardware than one that says it twice.
+            sc += min(2, _count(w, sl)) * 1.1
             sc += min(2, _count(w, hl)) * 0.3
         if sc > bestscore:
             best, bestscore = key, sc
+    # Kept at 1.2 on evidence, not feel. Raising it to screen out weak ties
+    # was tried and measured across the whole corpus: 1.2 rescues 63 documents
+    # from Working notes and demotes 1; 1.5 rescues 25 and demotes 6; 2.0 is
+    # barely break-even. There is a cliff just under 1.4 because one heading
+    # hit plus one body hit scores exactly 1.4, and a great many real documents
+    # land there. The weak-tie problem is real but the floor is the wrong lever
+    # for it -- the fix that worked was making the keywords stop matching
+    # words they do not mean.
     if best is None or bestscore < 1.2:
-        # README at a project root is implementation even with no keyword hits.
-        if base.lower().startswith("readme"):
-            return "implementation", 3.0
         return "notes", 0.0
     return best, round(bestscore, 1)
 
@@ -184,7 +221,7 @@ def extract(fp):
             if h:
                 if not title:
                     title = h
-                elif len(heads) < 6:
+                elif len(heads) < 14:
                     heads.append(h)
         elif st and not title and len(st) > 12 and not st.startswith(("---", "```", "|", "<!--")):
             title = st[:90]
@@ -306,7 +343,7 @@ def main():
                 title, summary, heads, words, head, raw_full = ex
                 if not title:
                     title = re.sub(r"[-_]+", " ", os.path.splitext(fn)[0])
-                cat, score = classify(rel, title, head)
+                cat, score = classify(rel, title, head, heads)
                 digest = hashlib.sha1((a.side + "/" + rel).encode()).hexdigest()[:14]
                 if digest in seen:
                     continue
