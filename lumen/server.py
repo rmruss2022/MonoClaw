@@ -111,6 +111,14 @@ def init_db():
     CREATE TABLE IF NOT EXISTS season_archive(
       id INTEGER PRIMARY KEY, user_id INTEGER, data TEXT, started TEXT, ended TEXT);
     CREATE INDEX IF NOT EXISTS ix_season_archive ON season_archive(user_id);
+    -- Becoming: the structured arc of becoming the person you want to be. One live
+    -- doc per user (JSON blob of the seven sequenced stages), plus an archive of
+    -- past cycles that feeds the next cycle's look-back.
+    CREATE TABLE IF NOT EXISTS becoming_doc(
+      user_id INTEGER PRIMARY KEY, data TEXT, started TEXT, updated TEXT);
+    CREATE TABLE IF NOT EXISTS becoming_archive(
+      id INTEGER PRIMARY KEY, user_id INTEGER, data TEXT, started TEXT, ended TEXT);
+    CREATE INDEX IF NOT EXISTS ix_becoming_archive ON becoming_archive(user_id);
     CREATE TABLE IF NOT EXISTS companions(
       id INTEGER PRIMARY KEY, user_id INTEGER, code TEXT,
       fed INTEGER DEFAULT 0, created TEXT,
@@ -1600,9 +1608,60 @@ SEASON_PLAN = [
       "Write a short note to the you who's a little further along in this season. What do you want them to know?"]),
 ]
 
-# The three journaling modes. Deep = pillar work; Daily = a letter to today;
-# Season = where you are in the larger arc of your life right now.
-JOURNAL_KINDS = ("deep", "daily", "season")
+# Becoming = a guided arc of becoming the person you want to be. Seven sequenced
+# stages: understand who you want to become, analyze who you are now, see your
+# highest potential, feel how that self feels, think from that perspective,
+# meditate / embody it, then update how you act so you're living from that place.
+#   (key, title, blurb, invitation, [step prompts])
+BECOMING_ARC = [
+    ("understand", "Understand who you want to become",
+     "Before anything changes, get clear on who you're reaching for.",
+     "Name the person you want to become. Not a resume — the quality of them.",
+     ["Picture the person you want to become. Who are they — how do they carry themselves, treat people, meet hard days?",
+      "What do they value most? What have they refused to compromise on?",
+      "Why this, and why now? What is pulling you toward becoming them?"]),
+    ("analyze", "Analyze who you are now",
+     "The honest gap between here and there — named without flinching.",
+     "Look clearly at who you are today. No flattery, no cruelty — just the truth.",
+     ["Who are you right now, honestly? Where do you already live as that future self, and where do you fall short?",
+      "What's the real gap between who you are and who you want to become?",
+      "What patterns, fears, or habits keep pulling you back from them?"]),
+    ("see", "See your highest potential",
+     "Go deeper than goals — see the fullest version of you, vividly.",
+     "See your highest self in detail — not a wish, a vision clear enough to walk toward.",
+     ["See the highest version of yourself fully realized. Walk through an ordinary day as them — what are they doing, and how?",
+      "At your deepest potential, what are you capable of that you don't yet let yourself believe?",
+      "What would it mean — for you and the people around you — if you became this?"]),
+    ("feel", "Feel how it feels",
+     "Drop out of the head and into the body of that self.",
+     "Don't just picture it — feel it. Let your body know what being them feels like.",
+     ["Step into that highest self right now. What does it feel like in your body to be them — posture, breath, ease, steadiness?",
+      "What emotions are present when you're living as this person? Name the felt sense.",
+      "Let yourself stay in that feeling for a moment. What shifts when you do?"]),
+    ("think", "Think from this perspective",
+     "Borrow their mind — meet your real life as they would.",
+     "Think as that self would think. Run your actual life through their perspective.",
+     ["From inside that highest self, how do you see your current situation differently?",
+      "What would this version of you think about the thing you're worried about or avoiding?",
+      "What thoughts does this self refuse to entertain — and what do they think instead?"]),
+    ("meditate", "Meditate on this perspective",
+     "Sit with it until it stops being an idea and becomes you.",
+     "Sit in this self quietly. Let it settle past thinking, into being.",
+     ["Take a few slow breaths as this self. Sitting here as them — what do you notice?",
+      "What wants to be released to live from here? What wants to be held onto?",
+      "Let one word or image for this self rise and stay with you. What is it?"]),
+    ("act", "Update how you act",
+     "Translate it into one true change — so you're acting from this place.",
+     "Bring it down to earth. Decide how you'll act from this self, starting now.",
+     ["Knowing who you're becoming, what is one thing you'll start doing — or stop — so you're acting from this place?",
+      "What's the smallest action you can take today that your highest self would take?",
+      "Write a short promise to yourself about how you'll keep showing up as this person."]),
+]
+
+# The four journaling modes. Deep = pillar work; Daily = a letter to today;
+# Season = where you are in the larger arc of your life right now; Becoming =
+# the guided arc of becoming who you want to be.
+JOURNAL_KINDS = ("deep", "daily", "season", "becoming")
 
 def _gemini_key():
     k = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
@@ -1944,6 +2003,14 @@ def journal_reflect(prompt, text, kind="daily", pillar=None, place=None):
                "living through right now, not just today. Reflect on the season itself with "
                "warmth: what it is asking of them, what it is giving, and honour where they "
                "are in the arc without rushing them past it." % named)
+    elif kind == "becoming":
+        stage = (" — the '%s' stage" % place) if place else ""
+        ctx = ("This is a 'Becoming' sitting%s — part of a guided arc where they work toward "
+               "becoming the person they want to be: understanding that self, facing who they "
+               "are now, seeing their highest potential, feeling it, thinking from it, "
+               "meditating on it, then acting from it. Reflect with warmth on the version of "
+               "themselves they're reaching for and the honest step they just took toward it, "
+               "without flattery or rushing." % stage)
     else:
         ctx = "This is a daily journal letter — a check-in with themselves."
     p = ("You are the Keeper — a warm, grounded meditation companion inside Realized. "
@@ -3861,6 +3928,52 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jfull .jdnav{margin-top:12px}
 .jfull-foot{display:flex;justify-content:center;margin:12px 0 2px}
 @media(min-height:860px){.jfull .jdeck{max-height:58vh}}
+/* ---- Mode carousel: Season / Deep / Becoming ---- */
+.jcar{margin:12px -18px 0;padding:4px 0 2px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;cursor:grab;touch-action:pan-y}
+.jcar::-webkit-scrollbar{display:none}
+.jcar:active{cursor:grabbing}
+.jcar-track{display:flex;gap:12px;padding:0 calc(50% - 128px)}
+.jcar-card{position:relative;flex:0 0 256px;height:150px;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;scroll-snap-align:center;cursor:pointer;padding:0;font-family:inherit;text-align:left;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;transform:scale(.9);opacity:.6}
+.jcar-card .jcar-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
+.jcar-card .jcar-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.08) 0%,rgba(10,10,14,.46) 48%,rgba(10,10,14,.92) 100%)}
+.jcar-card .jcar-body{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:3px;padding:14px 16px 15px}
+.jcar-card .jcar-eye{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:var(--jacc,#9aa7c4)}
+.jcar-card .jcar-t{font-family:'Fraunces',Georgia,serif;font-size:23px;font-weight:700;color:#fff;letter-spacing:-.01em;line-height:1}
+.jcar-card .jcar-teaser{font-size:11px;color:rgba(255,255,255,.76);line-height:1.3;max-width:95%}
+.jcar-chev-hidden{display:none}
+/* centered (snapped) card pops forward */
+.jcar-card.jcar-active{transform:scale(1);opacity:1;border-color:color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);box-shadow:0 10px 34px -14px var(--jacc,#000)}
+.jcar-card.jcar-rec::after{content:'';position:absolute;top:11px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--jacc,#fff);box-shadow:0 0 0 3px rgba(255,255,255,.14)}
+.jcar-dots{display:flex;justify-content:center;gap:7px;margin:12px 0 0}
+.jcar-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
+.jcar-dot.on{background:#fff;transform:scale(1.25)}
+.jarch-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#6f6f78;cursor:pointer;opacity:.55;transition:.18s}
+.jarch-btn:hover{opacity:.85;color:#bdbdc6}
+.jarch-btn .i{width:17px;height:17px}
+/* ---- All entries (archive) list ---- */
+.jall-wrap{padding:4px 2px 24px}
+.jall-hdr{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
+.jall-title{font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:24px;color:#fff;letter-spacing:-.01em}
+.jall-sub{font-size:12px;color:var(--muted);margin:0 0 14px}
+.jall-filters{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 14px}
+.jall-chip{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#9a9a9a;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 12px;cursor:pointer;font-family:inherit;transition:.15s}
+.jall-chip.on{color:#0c0c10;background:#efefef;border-color:#efefef}
+.jall-list{display:flex;flex-direction:column;gap:9px}
+.jall-item{display:block;width:100%;text-align:left;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--jacc,#9aa7c4);border-radius:14px;padding:12px 14px;cursor:pointer;font-family:inherit;transition:.15s}
+.jall-item:active{transform:scale(.99)}
+.jall-meta{display:flex;align-items:center;gap:8px;margin:0 0 5px}
+.jall-kind{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--jacc,#9aa7c4)}
+.jall-date{font-size:10.5px;color:#6f6f78}
+.jall-ptext{font-size:11px;color:#9a9a9a;font-style:italic;margin:0 0 3px}
+.jall-body{font-size:13px;color:#dcdce0;line-height:1.42;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.jall-body.jall-open{display:block;-webkit-line-clamp:unset;overflow:visible}
+.jall-empty{text-align:center;color:var(--muted);font-size:13px;padding:40px 10px}
+.jall-back{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#cdcdd4;cursor:pointer}
+.jall-back .i{width:17px;height:17px}
+/* ---- Becoming stage prompts ---- */
+.bc-prompts{display:flex;flex-direction:column;gap:7px;margin:14px 0 4px}
+.bc-prompt{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.4;color:#d8d8dd;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px}
+.bc-prompt .i{width:14px;height:14px;flex:0 0 auto;margin-top:2px;color:#818cf8;opacity:.85}
 /* ---- Snappy entrance: cards bounce/cascade into place ---- */
 .jdcard.enter{opacity:0}
 @keyframes jdBounceIn{0%{opacity:0;transform:translateY(42px) scale(.86) rotate(-3deg)}55%{opacity:1;transform:translateY(-10px) scale(1.03) rotate(.6deg)}72%{transform:translateY(4px) scale(.995) rotate(0deg)}86%{transform:translateY(-2px) scale(1.004)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0deg)}}
@@ -7184,7 +7297,7 @@ let jScreen='home';          // journal sub-screen: 'home' | 'compose' | 'pillar
 function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;jScreen='compose';go('journal');}
 
 const J_MODES=[['deep','Deep','jdeep'],['daily','Daily','jdaily'],['season','Season','season']];
-const J_MODE_BLURB={deep:'Guided work on one of your eight life pillars.',daily:'A letter to yourself, about today.',season:'What chapter of life are you living through right now?'};
+const J_MODE_BLURB={deep:'Guided work on one of your eight life pillars.',daily:'A letter to yourself, about today.',season:'What chapter of life are you living through right now?',becoming:'Meet the person you are becoming — and learn to live from there.'};
 
 function jWeekRing(){
   const cts=(jWeek&&jWeek.counts)||{};
@@ -8149,6 +8262,126 @@ function renderSeasonStage(){
   }
   const x=$('#ssX');if(x)x.onclick=back;
 }
+// ===================== BECOMING: the guided arc of becoming who you want to be =====================
+// Seven sequenced stages. You walk them in order; each is a sitting with its own
+// invitation and prompts, sealed as a real journal entry (kind='becoming').
+let becomingDoc=null, becomingPrior=false, becomingStageKey=null, becomingReturn='map';
+const BECOMING_STAGES=[
+  {key:'understand', ic:'compass', title:'Understand who you want to become', blurb:'Get clear on the person you’re reaching for — the quality of them.',
+   inv:'Name the person you want to become. Not a resume — the quality of them.',
+   qs:['Picture the person you want to become. Who are they — how do they carry themselves, treat people, meet hard days?','What do they value most? What have they refused to compromise on?','Why this, and why now? What is pulling you toward becoming them?']},
+  {key:'analyze', ic:'seal', title:'Analyze who you are now', blurb:'The honest gap between here and there — named without flinching.',
+   inv:'Look clearly at who you are today. No flattery, no cruelty — just the truth.',
+   qs:['Who are you right now, honestly? Where do you already live as that future self, and where do you fall short?','What’s the real gap between who you are and who you want to become?','What patterns, fears, or habits keep pulling you back from them?']},
+  {key:'see', ic:'spark', title:'See your highest potential', blurb:'Go deeper than goals — see the fullest version of you, vividly.',
+   inv:'See your highest self in detail — not a wish, a vision clear enough to walk toward.',
+   qs:['See the highest version of yourself fully realized. Walk through an ordinary day as them — what are they doing, and how?','At your deepest potential, what are you capable of that you don’t yet let yourself believe?','What would it mean — for you and the people around you — if you became this?']},
+  {key:'feel', ic:'lumen', title:'Feel how it feels', blurb:'Drop out of the head and into the body of that self.',
+   inv:'Don’t just picture it — feel it. Let your body know what being them feels like.',
+   qs:['Step into that highest self right now. What does it feel like in your body to be them — posture, breath, ease, steadiness?','What emotions are present when you’re living as this person? Name the felt sense.','Let yourself stay in that feeling for a moment. What shifts when you do?']},
+  {key:'think', ic:'book', title:'Think from this perspective', blurb:'Borrow their mind — meet your real life as they would.',
+   inv:'Think as that self would think. Run your actual life through their perspective.',
+   qs:['From inside that highest self, how do you see your current situation differently?','What would this version of you think about the thing you’re worried about or avoiding?','What thoughts does this self refuse to entertain — and what do they think instead?']},
+  {key:'meditate', ic:'season', title:'Meditate on this perspective', blurb:'Sit with it until it stops being an idea and becomes you.',
+   inv:'Sit in this self quietly. Let it settle past thinking, into being.',
+   qs:['Take a few slow breaths as this self. Sitting here as them — what do you notice?','What wants to be released to live from here? What wants to be held onto?','Let one word or image for this self rise and stay with you. What is it?']},
+  {key:'act', ic:'sunrise', title:'Update how you act', blurb:'Translate it into one true change — so you’re acting from this place.',
+   inv:'Bring it down to earth. Decide how you’ll act from this self, starting now.',
+   qs:['Knowing who you’re becoming, what is one thing you’ll start doing — or stop — so you’re acting from this place?','What’s the smallest action you can take today that your highest self would take?','Write a short promise to yourself about how you’ll keep showing up as this person.']},
+];
+function _bcStage(k){return (becomingDoc&&becomingDoc.stages&&becomingDoc.stages[k])||{};}
+function _bcDone(k){const s=_bcStage(k);return !!(s&&s.done);}
+async function becomingSave(){ if(!becomingDoc)return; becomingDoc.updated=new Date().toISOString(); try{await api('becoming','POST',{becoming:becomingDoc});}catch(e){} }
+async function becomingBegin(){
+  try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){becomingDoc=null;becomingPrior=false;}
+  if(!becomingDoc){becomingDoc={started:new Date().toISOString(),stages:{}};await becomingSave();}
+  if(!becomingDoc.stages)becomingDoc.stages={};
+  jScreen='becomingmap';renderJournal();
+}
+function renderBecomingIntro(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  const stages=[
+    ['compass','See who you’re becoming','Begin by naming the person you want to become — and looking honestly at who you are now. The gap between them is the whole path.'],
+    ['spark','Feel it, think it, embody it','You don’t just picture your highest self — you step into how it feels, think from its perspective, and meditate until it stops being an idea and becomes you.'],
+    ['sunrise','Act from that place','The arc ends in your real life: one true change, so you start acting as the person you’re becoming — today.'],
+  ];
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="biHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="biBack">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic('spark')} Becoming journaling</div><h1 class="nh-greet">The person you’re becoming</h1><p class="nh-sub">A guided arc — understand who you want to be, see your highest potential, feel it, think from it, and update how you act so you’re living from that place.</p></div></div></section>`
+    +`<div class="si-stages">`+stages.map((s,i)=>`<div class="si-stage"><span class="si-num">${i+1}</span><span class="si-ic">${ic(s[0])}</span><div class="si-body"><div class="si-t">${s[1]}</div><div class="si-d">${s[2]}</div></div></div>`).join('')+`</div>`
+    +`<div class="card si-benefit"><div class="si-ben-h">${ic('spark')} Why it helps</div><p>Mentally rehearsing your <b>best possible self</b> — vividly imagining the person you’re becoming and acting from it — is one of the most reliable ways to <b>lift optimism and well-being</b>, and it makes real change feel within reach.<span class="si-cite">King, 2001 · Meevissen et al., 2011 — “Best Possible Self” research</span></p><p class="muted" style="margin-top:9px">Walking the arc in order — understand, see, feel, think, embody, act — turns an abstract wish into a self you can actually step into.</p></div>`
+    +`<button class="btn gold si-begin" id="biBegin">${ic('seal','seal-ic')} Begin becoming</button>`;
+  const back=$('#biBack');if(back)back.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
+  const begin=$('#biBegin');if(begin)begin.onclick=()=>becomingBegin();
+}
+async function renderBecomingMap(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  if(!becomingDoc){return becomingBegin();}
+  const stages=BECOMING_STAGES,done=stages.filter(s=>_bcDone(s.key)).length,tot=stages.length,pct=Math.round(100*done/tot);
+  const nextStage=stages.find(s=>!_bcDone(s.key));
+  const nextCard=nextStage
+    ? `<button class="sm-next" id="bmNext" data-k="${nextStage.key}"><span class="sm-next-bk" style="background-image:url('/art/season-book.jpg?v=123')"></span><span style="flex:1;min-width:0"><span class="sm-next-eye">${done?'Continue · next up':'Start here'}</span><span class="sm-next-t">${esc(nextStage.title)}</span><span class="sm-next-b">${nextStage.blurb}</span></span><span class="sm-next-go">›</span></button>`
+    : `<button class="sm-next" id="bmNext" data-k="done"><span class="sm-next-bk" style="background-image:url('/art/season-book-done.jpg?v=123')"></span><span style="flex:1;min-width:0"><span class="sm-next-eye">Arc complete ✦</span><span class="sm-next-t">You’ve walked the whole arc</span><span class="sm-next-b">Revisit any stage, or begin a new cycle of becoming.</span></span><span class="sm-next-go">›</span></button>`;
+  const locked=(i)=>{ for(let j=0;j<i;j++){ if(!_bcDone(stages[j].key)) return true; } return false; };
+  const row=(s,i)=>{const d=_bcDone(s.key);const lk=locked(i)&&!d;
+    return `<button class="sm-card${d?' done':''}" data-k="${s.key}"${lk?' data-lk="1"':''}><span class="sm-card-glow"></span>`
+      +`<span class="sm-card-no">${i+1}</span>`
+      +`<span class="sm-card-bk" style="background-image:url('/art/${d?'season-book-done':'season-book'}.jpg?v=112')"></span>`
+      +`<span class="sm-card-t">${esc(s.title)}</span>`
+      +`<span class="sm-card-b">${s.blurb}</span>`
+      +`<span class="sm-card-chk ${d?'d':'n'}">${d?'✓ Done':(lk?ic('lock'):'Begin')}</span></button>`;};
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="bmHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="bmBack">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic('spark')} Becoming</div><h1 class="nh-greet">Who you’re becoming</h1><p class="nh-sub">Walk the arc in order — each sitting draws you closer to living as your highest self.</p></div></div></section>`
+    +nextCard
+    +`<div class="sm-prog"><span class="sm-prog-n">${done}/${tot}</span><div class="sm-prog-bar"><i style="width:${pct}%"></i></div></div>`
+    +`<div class="sm-list">`+stages.map(row).join('')+`</div>`
+    +(done>=tot?`<button class="btn gold sm-new" id="bmNew">${ic('seal','seal-ic')} Begin a new cycle</button>`:'');
+  {const h=$('#bmHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
+  const bk=$('#bmBack');if(bk)bk.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
+  {const nx=$('#bmNext');if(nx)nx.onclick=()=>{const k=nx.dataset.k;if(k==='done'){return;}becomingReturn='map';becomingStageKey=k;jScreen='becomingstage';renderJournal();};}
+  document.querySelectorAll('.sm-card').forEach(b=>b.onclick=()=>{if(b.dataset.lk){toast('Walk the stages in order — finish the one before this first.');return;}const k=b.dataset.k;becomingStageKey=k;if(_bcDone(k)){jScreen='becomingentry';}else{becomingReturn='map';jScreen='becomingstage';}renderJournal();});
+  const nw=$('#bmNew');if(nw)nw.onclick=async()=>{try{await api('becoming/new','POST',{});}catch(e){}toast('A new cycle of becoming — a fresh page.');becomingDoc=null;becomingBegin();};
+}
+function renderBecomingEntry(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  if(!becomingDoc){return becomingBegin();}
+  const key=becomingStageKey;const s=BECOMING_STAGES.find(x=>x.key===key);
+  if(!s){jScreen='becomingmap';return renderJournal();}
+  const st=_bcStage(key);const num=BECOMING_STAGES.indexOf(s)+1;
+  const body=(st.text||'').trim();
+  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="beHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="beClose">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic(s.ic)} Becoming · Stage ${num}</div><h1 class="nh-greet">${esc(s.title)}</h1><p class="nh-sub">${s.blurb||''}</p></div></div></section>`
+    +`<div class="sr-wrap">`
+    +(body?`<div class="sr-sec"><div class="sr-sec-h"><span class="sr-sec-no">${ic('book')}</span><span class="sr-sec-t">What you wrote</span></div><div class="sr-txt">${esc(body)}</div></div>`
+      :`<div class="sr-sec"><div class="sr-empty">You haven’t written this stage yet.</div></div>`)
+    +`<button class="btn gold sr-done" id="beEdit">${ic('seal','seal-ic')} ${body?'Add to or edit this stage':'Begin this stage'}</button>`
+    +`<button class="jlink-btn" id="beBack">‹ Back to the arc</button></div>`;
+  {const h=$('#beHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
+  const back=()=>{jScreen='becomingmap';renderJournal();};
+  const ed=$('#beEdit');if(ed)ed.onclick=()=>{becomingReturn='entry';jScreen='becomingstage';renderJournal();};
+  const c=$('#beClose');if(c)c.onclick=back;const b2=$('#beBack');if(b2)b2.onclick=back;
+}
+function renderBecomingStage(){
+  const s=BECOMING_STAGES.find(x=>x.key===becomingStageKey);
+  if(!s){jScreen='becomingmap';return renderJournal();}
+  try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const st=_bcStage(s.key);
+  const head=`<div class="ss-top"><button class="ss-x" id="bsX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div></div>`;
+  const pbox=`<div class="ss-prompt"><div class="ss-prompt-q">${esc(s.inv)}</div></div>`;
+  const prompts=`<div class="bc-prompts">`+s.qs.map(q=>`<div class="bc-prompt">${ic('spark')} ${esc(q)}</div>`).join('')+`</div>`;
+  const body=pbox+prompts+`<textarea class="ss-ta" id="bstx" placeholder="Take your time…">${esc(st.text||'')}</textarea>`;
+  $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap">${head}${body}<button class="ss-save" id="bsSave">${ic('seal','seal-ic')} Seal this stage</button></div>`;
+  const x=$('#bsX');if(x)x.onclick=back;
+  $('#bsSave').onclick=async()=>{
+    const tx=(($('#bstx')||{}).value||'').trim();
+    if(!tx){toast('Write a line first.');return;}
+    const wasDone=_bcDone(s.key);
+    becomingDoc.stages[s.key]={done:true,text:tx,updated:new Date().toISOString()};
+    await becomingSave();
+    // Seal a real journal entry for this stage (first time through), so it shows in the archive.
+    if(!wasDone){ try{await api('journal','POST',{text:tx,prompt:s.title,kind:'becoming',place:s.title});}catch(e){} }
+    try{Haptics.medium();}catch(e){}
+    toast(wasDone?'Stage updated ✦':'Stage sealed ✦');
+    back();
+  };
+}
 async function renderJournal(){
   if(!_journalPledged()){renderJournalWelcome();return;}
   // The compose flow is a dedicated full-screen page — hide the bottom tab bar so
@@ -8156,10 +8389,13 @@ async function renderJournal(){
   try{const nv=document.getElementById('nav');if(nv){if(jScreen==='compose')nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
   try{if(jScreen!=='compose'){jStopTimer();Sound.bedStop();document.body.classList.remove('jw-gold','jw-writing');document.documentElement.classList.remove('jw-gold-h');document.body.classList.remove('jw-typing');}}catch(e){}
   // The free tier, enforced in the one place every door funnels through.
-  if(!_isPrem() && (jScreen==='compose'||jScreen==='plessons')){
+  if(!_isPrem() && (jScreen==='compose'||jScreen==='plessons'||jScreen==='becomingstage')){
     if(journalMode==='season')
       return renderPremiumGate('Season journaling',
         'Season takes a whole chapter of your life — names it, walks it, and writes it back to you over several sittings.');
+    if(journalMode==='becoming')
+      return renderPremiumGate('Becoming',
+        'Becoming is a guided arc toward your highest self — understand it, see it, feel it, think from it, and act from it, one sitting at a time.');
     if(journalMode==='deep' && journalPillar && journalPillar!==FREE_PILLAR)
       return renderPremiumGate('Deep · '+journalPillar,
         'Deep journaling walks each of your eight pillars in turn. '+FREE_PILLAR+' is open to everyone; the rest come with Premium.');
@@ -8169,32 +8405,73 @@ async function renderJournal(){
   if(jScreen==='seasonjourney')return renderSeasonJourney();
   if(jScreen==='seasonentry')return renderSeasonEntry();
   if(jScreen==='seasonstage')return renderSeasonStage();
+  if(jScreen==='becomingintro')return renderBecomingIntro();
+  if(jScreen==='becomingmap')return renderBecomingMap();
+  if(jScreen==='becomingentry')return renderBecomingEntry();
+  if(jScreen==='becomingstage')return renderBecomingStage();
   if(jScreen==='compose')return renderJournalCompose();
   if(jScreen==='plessons')return renderPillarLessons();
   if(jScreen==='pillars')return renderLifeOS();
   if(jScreen==='plan')return renderFivePlan();
+  if(jScreen==='allentries')return renderAllEntries();
   return renderJournalHome();
 }
 
 // Journal HOME — the three modes as full-width doors, then Life OS + pillars
 // links, then the community feed. "Opening your journal into each of these prompts."
+// The greyed archive icon's target: every sealed entry across all pathways
+// (Deep / Daily / Season / Becoming) in one reverse-chronological list, with
+// per-pathway filter chips. Reads GET /api/journal (no kind) = all entries.
+let _allEntriesCache=null, _allFilter='all';
+async function renderAllEntries(){
+  const ACC={deep:'#9aa7c4',daily:'#cbcbcb',season:'#cbb79a',becoming:'#818cf8'};
+  const LBL={deep:'Deep',daily:'Daily',season:'Season',becoming:'Becoming'};
+  let data=_allEntriesCache;
+  if(!data){try{data=await api('journal');}catch(e){data={entries:[]};}_allEntriesCache=data;}
+  const all=(data&&data.entries)||[];
+  const fmtDate=(s)=>{try{const d=new Date((s||'').replace(' ','T')+(/[zZ]|\+/.test(s||'')?'':'Z'));if(isNaN(d))return (s||'').slice(0,10);return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});}catch(e){return (s||'').slice(0,10);}};
+  const kinds=['all'].concat(['deep','daily','season','becoming'].filter(k=>all.some(e=>(e.kind||'daily')===k)));
+  const shown=all.filter(e=>_allFilter==='all'||(e.kind||'daily')===_allFilter);
+  const chip=(k)=>`<button class="jall-chip${_allFilter===k?' on':''}" data-k="${k}">${k==='all'?'All':LBL[k]||k}</button>`;
+  const label=(e)=>{const k=e.kind||'daily';let t=LBL[k]||k;if(k==='season'&&e.place)t='Season · '+esc(e.place);if(k==='becoming'&&e.place)t='Becoming · '+esc(e.place);if(k==='deep'&&e.pillar)t='Deep · '+esc(e.pillar);return t;};
+  const item=(e)=>`<button class="jall-item" data-id="${e.id}" style="--jacc:${ACC[e.kind||'daily']||'#9aa7c4'}">`
+    +`<span class="jall-meta"><span class="jall-kind">${label(e)}</span><span class="jall-date">${fmtDate(e.created)}</span></span>`
+    +(e.prompt?`<div class="jall-ptext">${esc(e.prompt)}</div>`:'')
+    +`<div class="jall-body">${esc(e.text||'')}</div></button>`;
+  $('#app').innerHTML=`<div class="jall-wrap">`
+    +`<div class="jall-hdr"><button class="jall-back" id="jallBack" aria-label="Back">${ic('chevL')}</button>`
+      +`<span class="jall-title">All entries</span></div>`
+    +`<div class="jall-sub">Everything you've sealed, across every pathway.</div>`
+    +`<div class="jall-filters">`+kinds.map(chip).join('')+`</div>`
+    +`<div class="jall-list">`+(shown.length?shown.map(item).join(''):`<div class="jall-empty">Nothing here yet. Your sealed entries will gather here.</div>`)+`</div>`
+  +`</div>`;
+  {const b=$('#jallBack');if(b)b.onclick=()=>{jScreen='home';renderJournal();};}
+  document.querySelectorAll('.jall-chip').forEach(c=>c.onclick=()=>{_allFilter=c.dataset.k;renderAllEntries();});
+  document.querySelectorAll('.jall-item').forEach(it=>it.onclick=()=>{
+    const bd=it.querySelector('.jall-body');if(bd)bd.classList.toggle('jall-open');
+  });
+}
+
 async function renderJournalHome(){
+  jScreen='home';
+  _allEntriesCache=null;
   try{jWeek=await api('journal/week');}catch(e){}
   try{jRec=await api('journal/recommend');}catch(e){jRec=null;}
   let pp=null;try{pp=await api('pillars');}catch(e){}
   let plan=null;try{plan=await api('plan');}catch(e){}
   listening=false;rec=null;
   const recMode=jRec&&jRec.mode;
-  const DOORS=[['deep','Deep','jdeep'],['daily','Daily','jdaily'],['season','Season','season']];
-  const JDOOR_COL={deep:['#e9e9e9','#efefef'],daily:['#cbcbcb','#969696'],season:['#cbcbcb','#cbcbcb']};
-  const JMODE_IMG={deep:'jmode-deep',daily:'jmode-daily',season:'jmode-season'};
-  const JMODE_EYE={deep:'Guided inner work',daily:"Today's letter",season:'This chapter of life'};
+  // Carousel order per Matthew: Season, Deep, Becoming.
+  const DOORS=[['season','Season','season'],['deep','Deep','jdeep'],['becoming','Becoming','becoming']];
+  const JMODE_IMG={deep:'jmode-deep',daily:'jmode-daily',season:'jmode-season',becoming:'jmode-becoming'};
+  const JMODE_EYE={deep:'Guided inner work',daily:"Today's letter",season:'This chapter of life',becoming:'Who you are becoming'};
+  const JMODE_ACC={season:'#cbb79a',deep:'#9aa7c4',becoming:'#818cf8'};
   const door=([k,lbl,icn])=>{const isRec=recMode===k;
     return `<button class="comm-letter jmodecard${isRec?' jmodecard-rec':''}" data-m="${k}">`
       +`<span class="comm-let-ic" style="background-image:url('/art/${JMODE_IMG[k]}.jpg?v=111')"></span>`
-      +`<span class="comm-let-body"><span class="comm-let-eye">${JMODE_EYE[k]||''}${isRec?' \u00b7 Today':''}</span>`
-      +`<span class="comm-let-t">${lbl}</span><span class="comm-let-teaser">${J_MODE_BLURB[k]||''}</span></span>`
-      +`<span class="comm-let-go jmode-chev">›</span></button>`;};
+      +`<span class="jcar-body"><span class="jcar-eye">${JMODE_EYE[k]||''}${isRec?' \u00b7 Today':''}</span>`
+      +`<span class="jcar-t">${lbl}</span><span class="jcar-teaser">${J_MODE_BLURB[k]||''}</span></span>`
+      +`<span class="jcar-chev-hidden">›</span></button>`;};
   const pillars=(pp&&pp.pillars)||[];
   const chosenNames=(pp&&pp.focus)||[];
   const chosen=chosenNames.map(nm=>pillars.find(p=>p.name===nm)).filter(Boolean);
@@ -8215,17 +8492,18 @@ async function renderJournalHome(){
   $('#app').innerHTML=`<div class="jfull" id="jfull">`
     +`<div class="jfull-hdr"><div class="jfull-brand"><span class="jfull-mark">${COMM_LOTUS}</span><span class="jfull-name">${firstName}</span></div>`
       +`<button class="jfull-talk" id="talkbtn">${ic('chat')} Talk</button></div>`
-    +`<div class="jfull-modes">`+DOORS.map(modeBtn).join('')+`</div>`
+    +`<div class="jcar" id="jcar"><div class="jcar-track" id="jcarTrack">`+DOORS.map(door).join('')+`</div></div>`
+    +`<div class="jcar-dots" id="jcarDots">`+DOORS.map((_,i)=>`<span class="jcar-dot${i===1?' on':''}" data-i="${i}"></span>`).join('')+`</div>`
     +`<div class="jfull-deckzone">`
-      +`<div class="jfull-title">Your journal paths</div>`
-      +`<div class="jfull-sub">Swipe through your eight pillars — tap a card to open its next sitting.</div>`
+      +`<div class="jfull-title">Your eight pillars</div>`
+      +`<div class="jfull-sub">Swipe through your pillars — tap a card to open its next Deep sitting.</div>`
       +`<div class="jdeck-wrap" id="jdeckWrap">`
         +`<div class="jdeck" id="jdeck"></div>`
         +`<div class="jddots" id="jddots"></div>`
         +`<div class="jdnav" id="jdnav"></div>`
       +`</div>`
     +`</div>`
-    +`<div class="jfull-foot"><button class="pcase-edit" id="loedit">${ic('compass')} Edit focus pillars</button></div>`
+    +`<div class="jfull-foot"><button class="jarch-btn" id="jarchBtn" title="All journal entries" aria-label="All journal entries">${ic('book')}</button></div>`
   +`</div>`;
   // The pillar to drop straight into when Deep is tapped: the server's deep
   // recommendation, else a focus pillar with the fewest sittings, else the least-
@@ -8241,16 +8519,44 @@ async function renderJournalHome(){
   };
   $('#talkbtn').onclick=renderChat;
   {const pb=$('#planband');if(pb)pb.onclick=()=>{jScreen='plan';renderJournal();};}
-  {const le=$('#loedit');if(le)le.onclick=(e)=>{e.stopPropagation();jScreen='pillars';renderJournal();};}
+  {const ab=$('#jarchBtn');if(ab)ab.onclick=(e)=>{e.stopPropagation();jScreen='allentries';renderJournal();};}
+  // Center the carousel on Deep (index 1) and wire swipe + dots.
+  mountModeCarousel();
   // Tinder-style journal-path deck: focus pillars first, then the rest.
   const deckPillars=chosen.concat(others);
   mountJournalDeck(deckPillars.length?deckPillars:pillars);
-  const openMode=(k)=>{journalMode=k;journalPillar=null;
+  window._openMode=(k)=>{journalMode=k;journalPillar=null;
     if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
     else if(k==='season'){jSeason='';jScreen='seasonintro';}   // explainer first, then compose
+    else if(k==='becoming'){jScreen='becomingintro';}          // explainer first; Begin loads the doc + map
     else{jScreen='compose';}
     renderJournal();};
-  document.querySelectorAll('.jfull-mode').forEach(b=>b.onclick=()=>openMode(b.dataset.m));
+}
+
+// Mode carousel (Season / Deep / Becoming): scroll-snap track with dots, drag/swipe,
+// and a tap-to-open on each card. Deep is centered on load.
+function mountModeCarousel(){
+  const car=document.getElementById('jcar');if(!car)return;
+  const track=document.getElementById('jcarTrack');
+  const cards=Array.from(track.querySelectorAll('.jcar-card'));
+  const dots=Array.from(document.querySelectorAll('#jcarDots .jcar-dot'));
+  let idx=1, dragging=false, startX=0, startScroll=0, moved=false;
+  const mark=(i)=>{cards.forEach((c,j)=>c.classList.toggle('jcar-active',j===i));dots.forEach((d,j)=>d.classList.toggle('on',j===i));};
+  const centerOn=(i,smooth)=>{idx=Math.max(0,Math.min(cards.length-1,i));
+    const c=cards[idx];if(!c)return;
+    const target=c.offsetLeft-(car.clientWidth-c.clientWidth)/2;
+    car.scrollTo({left:target,behavior:smooth?'smooth':'auto'});
+    mark(idx);};
+  const nearest=()=>{const cx=car.scrollLeft+car.clientWidth/2;let best=0,bd=1e9;
+    cards.forEach((c,j)=>{const mid=c.offsetLeft+c.clientWidth/2;const d=Math.abs(mid-cx);if(d<bd){bd=d;best=j;}});return best;};
+  cards.forEach((c)=>{c.onclick=()=>{if(moved)return;window._openMode(c.dataset.m);};});
+  dots.forEach((d)=>d.onclick=()=>centerOn(+d.dataset.i,true));
+  let st;car.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const n=nearest();idx=n;mark(n);},90);});
+  car.addEventListener('pointerdown',(e)=>{dragging=true;moved=false;startX=e.clientX;startScroll=car.scrollLeft;car.setPointerCapture?.(e.pointerId);});
+  car.addEventListener('pointermove',(e)=>{if(!dragging)return;const dx=e.clientX-startX;if(Math.abs(dx)>6)moved=true;car.scrollLeft=startScroll-dx;});
+  const endDrag=()=>{if(!dragging)return;dragging=false;centerOn(nearest(),true);setTimeout(()=>{moved=false;},40);};
+  car.addEventListener('pointerup',endDrag);car.addEventListener('pointercancel',endDrag);car.addEventListener('pointerleave',endDrag);
+  requestAnimationFrame(()=>centerOn(1,false));
 }
 
 // Tinder-style swipe deck of journal paths (pillars). Swipe/drag or tap the nav to
@@ -10051,6 +10357,31 @@ class H(BaseHTTPRequestHandler):
                     prior_out = None
             self._send(200, {"season": doc, "has_prior": bool(prior_out), "prior": prior_out}); return
 
+        if p == "/api/becoming":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            row = c.execute("SELECT data, started FROM becoming_doc WHERE user_id=?", (u["id"],)).fetchone()
+            doc = None
+            if row and row["data"]:
+                try:
+                    doc = json.loads(row["data"])
+                except Exception:
+                    doc = None
+            prior = c.execute("SELECT data, started, ended FROM becoming_archive WHERE user_id=? "
+                              "ORDER BY id DESC LIMIT 1", (u["id"],)).fetchone()
+            prior_out = None
+            if prior and prior["data"]:
+                try:
+                    pd = json.loads(prior["data"])
+                    prior_out = {"name": pd.get("name") or "", "started": prior["started"],
+                                 "ended": prior["ended"]}
+                except Exception:
+                    prior_out = None
+            arc = [{"key": k, "title": t, "blurb": bl} for (k, t, bl, _inv, _steps) in BECOMING_ARC]
+            self._send(200, {"becoming": doc, "arc": arc,
+                             "has_prior": bool(prior_out), "prior": prior_out}); return
+
         if p == "/api/achievements":
             u = self._me(c)
             have = {}
@@ -10359,6 +10690,32 @@ class H(BaseHTTPRequestHandler):
                 c.execute("INSERT INTO season_archive(user_id,data,started,ended) VALUES(?,?,?,?)",
                           (u["id"], cur["data"], cur["started"], now_iso()))
             c.execute("DELETE FROM season_doc WHERE user_id=?", (u["id"],)); c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/becoming":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            doc = d.get("becoming")
+            if not isinstance(doc, dict):
+                self._send(400, {"error": "bad becoming"}); return
+            started = (doc.get("started") or now_iso())[:40]
+            blob = json.dumps(doc)[:200000]
+            c.execute("INSERT INTO becoming_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
+                      "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
+                      (u["id"], blob, started, now_iso())); c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/becoming/new":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            cur = c.execute("SELECT data, started FROM becoming_doc WHERE user_id=?", (u["id"],)).fetchone()
+            if cur and cur["data"]:
+                c.execute("INSERT INTO becoming_archive(user_id,data,started,ended) VALUES(?,?,?,?)",
+                          (u["id"], cur["data"], cur["started"], now_iso()))
+            c.execute("DELETE FROM becoming_doc WHERE user_id=?", (u["id"],)); c.commit()
             self._send(200, {"ok": True}); return
 
         if p == "/api/letter/reply":
@@ -10904,7 +11261,7 @@ class H(BaseHTTPRequestHandler):
             pillar = (d.get("pillar") or "").strip()[:24]
             if kind != "deep" or pillar not in PILLARS:
                 pillar = None
-            place = (d.get("place") or "").strip()[:80] if kind == "season" else None
+            place = (d.get("place") or "").strip()[:80] if kind in ("season", "becoming") else None
             # Does this deep sitting land on the pillar's 'five years on' capstone? If so,
             # sealing it will write that pillar's 5-Year Plan slice. Honor an explicit
             # chapter from the client; otherwise infer from how far they've walked.
@@ -12745,6 +13102,7 @@ _JOURNAL_NUDGE = {
     "deep": ("Deep work is waiting", "Pick a pillar and sit with it for a few lines."),
     "daily": ("A moment for your journal", "A quick daily check-in with yourself tonight?"),
     "season": ("The season you're in", "What chapter of life are you living through right now?"),
+    "becoming": ("Becoming", "Sit with the person you're becoming for a few lines tonight?"),
 }
 
 
