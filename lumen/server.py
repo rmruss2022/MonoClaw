@@ -2813,6 +2813,9 @@ body{
   color:var(--text); font-family:ui-rounded,-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;
   overscroll-behavior:none;
 }
+/* Journal home is a full-screen takeover: lock the page so nothing scrolls behind it */
+html.jhome-lock,body.jhome-lock{height:100%;overflow:hidden;position:fixed;inset:0;width:100%;overscroll-behavior:none;touch-action:none}
+body.jhome-lock #app{min-height:0;height:100%;padding:0 !important;overflow:hidden}
 .stars{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5}
 #app{position:relative;z-index:1;max-width:620px;margin:0 auto;min-height:100%;
   padding:calc(env(safe-area-inset-top) + 8px) 16px calc(96px + env(safe-area-inset-bottom)) 16px}
@@ -3906,7 +3909,7 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jdeck-hint{font-size:11.5px;color:var(--muted);margin:2px 2px 12px}
 .jdeck{position:relative;width:100%;height:432px;touch-action:pan-y;perspective:1200px}
 /* ---- Full-screen journal deck (the deck IS the journal screen) ---- */
-.jfull{position:relative;display:flex;flex-direction:column;height:100svh;height:100vh;max-height:100svh;overflow:hidden;padding:0 18px calc(10px + env(safe-area-inset-bottom)) 18px}
+.jfull{position:relative;display:flex;flex-direction:column;height:100svh;height:100vh;max-height:100svh;overflow:hidden;padding:0 18px calc(78px + env(safe-area-inset-bottom)) 18px}
 .jfull .jfull-hdr{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 2px 4px}
 .jfull-brand{display:flex;align-items:center;gap:9px}
 .jfull-mark{width:26px;height:26px;display:grid;place-items:center;color:#f2f2f2}
@@ -3952,10 +3955,10 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jarch-btn:hover{opacity:1;color:#dcdce4}
 .jarch-btn .i{width:16px;height:16px}
 /* ---- Tinder-style 4-path stack: Season / Deep / Becoming / Daily (no scroll) ---- */
-.jpcar{position:relative;flex:1 1 auto;min-height:0;margin:8px 0 0;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
+.jpcar{position:relative;flex:1 1 auto;min-height:0;margin:8px 0 0;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;overscroll-behavior:none;outline:none;overflow:hidden}
 .jpcar:active{cursor:grabbing}
-.jpcar-track{position:relative;width:100%;height:100%;max-width:560px;margin:0 auto}
-.jpcard{position:absolute;inset:0;width:100%;height:100%;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;cursor:pointer;padding:0;font-family:inherit;text-align:left;will-change:transform,opacity;transform-origin:50% 100%;-webkit-tap-highlight-color:transparent}
+.jpcar-track{position:relative;width:100%;height:100%;max-width:560px;margin:0 auto;perspective:1400px;transform-style:preserve-3d}
+.jpcard{position:absolute;top:50%;left:50%;width:min(78vw,420px);height:min(100%,620px);margin:0;transform:translate(-50%,-50%);border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;cursor:pointer;padding:0;font-family:inherit;text-align:left;will-change:transform,opacity;backface-visibility:hidden;-webkit-tap-highlight-color:transparent}
 .jpcard .jpcard-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
 .jpcard .jpcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.06) 0%,rgba(10,10,14,.36) 42%,rgba(10,10,14,.9) 100%)}
 .jpcard .jpcard-body{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:7px;padding:22px 24px 26px}
@@ -8406,6 +8409,8 @@ async function renderJournal(){
   // The compose flow is a dedicated full-screen page — hide the bottom tab bar so
   // it covers the whole screen; restore it on every other journal screen.
   try{const nv=document.getElementById('nav');if(nv){if(jScreen==='compose')nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
+  // Scroll lock belongs to the journal home only; clear it on every other screen.
+  try{if(jScreen!=='home'){document.documentElement.classList.remove('jhome-lock');document.body.classList.remove('jhome-lock');}}catch(e){}
   try{if(jScreen!=='compose'){jStopTimer();Sound.bedStop();document.body.classList.remove('jw-gold','jw-writing');document.documentElement.classList.remove('jw-gold-h');document.body.classList.remove('jw-typing');}}catch(e){}
   // The free tier, enforced in the one place every door funnels through.
   if(!_isPrem() && (jScreen==='compose'||jScreen==='plessons'||jScreen==='becomingstage')){
@@ -8518,6 +8523,8 @@ async function renderJournalHome(){
     +`<div class="jpcar" id="jcar"><div class="jpcar-track" id="jcarTrack">`+DOORS.map(door).join('')+`</div></div>`
     +`<div class="jpcar-dots" id="jcarDots">`+DOORS.map((_,i)=>`<span class="jpcar-dot${i===0?' on':''}" data-i="${i}"></span>`).join('')+`</div>`
   +`</div>`;
+  // Lock the page so nothing scrolls behind the full-screen home.
+  document.documentElement.classList.add('jhome-lock');document.body.classList.add('jhome-lock');
   // The pillar to drop straight into when Deep is tapped: the server's deep
   // recommendation, else a focus pillar with the fewest sittings, else the least-
   // worked pillar overall. So "Deep" takes you right to the next suggested sitting.
@@ -8543,62 +8550,81 @@ async function renderJournalHome(){
     renderJournal();};
 }
 
-// Tinder-style path stack: one near-fullscreen card per journal path, stacked in a
-// fixed-height box (no page scroll). The top card follows your finger with rotation,
-// and a fling (or dot tap) advances to the next card. Index wraps around.
+// Circular coverflow carousel: the four path cards sit on a loop. The front card is
+// centered and large; neighbors fan out to the sides, scaled down and rotated in 3D;
+// the far card recedes to the back. Drag left/right spins the ring continuously and
+// it wraps infinitely in both directions. Release snaps (with momentum) to the
+// nearest card. A rAF loop eases the ring toward its target for buttery motion.
 function mountModeCarousel(){
   const car=document.getElementById('jcar');if(!car)return;
   const track=document.getElementById('jcarTrack');
   const cards=Array.from(track.querySelectorAll('.jpcard'));
   const dots=Array.from(document.querySelectorAll('#jcarDots .jpcar-dot'));
   const N=cards.length;if(!N)return;
-  let idx=0, dragging=false, startX=0, startY=0, dx=0, dy=0, moved=false, animating=false;
-  // Lay the cards out as a depth stack relative to the current top (idx).
-  const layout=()=>{
+  // pos = continuous ring position (which card is at front). target = snap goal.
+  let pos=0, target=0, vel=0, dragging=false, startX=0, startY=0, lastX=0, moved=false, raf=0;
+  const STEP=Math.max(150,(car.clientWidth||340)*0.52); // px of drag ≈ one card
+  // signed shortest offset of card j from the current front position, in [-N/2,N/2)
+  const offOf=(j,p)=>{let d=(j-p)%N;if(d>N/2)d-=N;if(d<-N/2)d+=N;return d;};
+  // Place every card for a given ring position.
+  const place=(p)=>{
+    const W=car.clientWidth||340;
+    const fanX=Math.min(W*0.46,230);   // how far neighbors slide out
     for(let j=0;j<N;j++){const c=cards[j];
-      let depth=(j-idx+N)%N;            // 0 = top, 1 = behind, ...
-      if(depth>2)depth=3;               // clamp far cards to the back
-      c.style.transition=animating?'transform .34s cubic-bezier(.2,.7,.3,1),opacity .34s':'none';
-      c.style.zIndex=String(50-depth);
-      if(depth===0){c.style.transform='translateY(0) scale(1)';c.style.opacity='1';c.classList.add('jpcard-active');}
-      else{const y=depth*14, s=1-depth*0.045, o=depth>=3?0:(1-depth*0.18);
-        c.style.transform=`translateY(${y}px) scale(${s})`;c.style.opacity=String(o);c.classList.remove('jpcard-active');}
+      const o=offOf(j,p);const a=Math.abs(o);
+      const x=o*fanX;                        // horizontal fan
+      const scale=Math.max(0.6,1-a*0.2);     // front biggest
+      const ry=-o*34;                        // 3D turn toward center
+      const depth=-a*120;                    // push neighbors back in Z
+      const op=a>=2?Math.max(0,1-(a-1)*0.9):(a<=1?1-a*0.22:0);
+      c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
+      c.style.opacity=String(op);
+      c.style.zIndex=String(100-Math.round(a*10));
+      c.style.pointerEvents=a<0.5?'auto':'none';
+      c.classList.toggle('jpcard-active',a<0.5);
     }
-    dots.forEach((d,j)=>d.classList.toggle('on',j===idx));
+    const front=((Math.round(p)%N)+N)%N;
+    dots.forEach((d,j)=>d.classList.toggle('on',j===front));
   };
-  const advance=(dir)=>{   // +1 next, -1 prev
-    const top=cards[idx];
-    animating=true;
-    const off=dir>0?1:-1;
-    top.style.transition='transform .42s cubic-bezier(.4,0,.2,1),opacity .42s';
-    top.style.transform=`translateX(${off*140}%) translateY(-24px) rotate(${off*16}deg)`;
-    top.style.opacity='0';
-    setTimeout(()=>{
-      idx=(idx+(dir>0?1:N-1))%N;
-      // reset the flung card instantly (it is now at the back)
-      top.style.transition='none';top.style.transform='translateY(42px) scale(.865)';top.style.opacity='0';
-      requestAnimationFrame(()=>{animating=true;layout();setTimeout(()=>{animating=false;},360);});
-    },300);
+  // Spring/ease the ring toward target each frame (used after release / dot tap).
+  const tick=()=>{
+    const diff=target-pos;
+    if(dragging){raf=0;return;}
+    pos+=diff*0.18+vel;
+    vel*=0.86;
+    if(Math.abs(diff)<0.002&&Math.abs(vel)<0.002){pos=target;place(pos);raf=0;return;}
+    place(pos);raf=requestAnimationFrame(tick);
   };
-  cards.forEach((c)=>{c.addEventListener('click',()=>{if(moved||animating)return;window._openMode(c.dataset.m);});});
-  dots.forEach((d)=>d.addEventListener('click',()=>{if(animating)return;const t=+d.dataset.i;if(t===idx)return;animating=true;idx=t;layout();setTimeout(()=>{animating=false;},360);}));
-  const onDown=(e)=>{if(animating)return;const top=cards[idx];const r=top.getBoundingClientRect();
-    const x=e.clientX,y=e.clientY;if(x<r.left||x>r.right||y<r.top||y>r.bottom)return;
-    dragging=true;moved=false;startX=x;startY=y;dx=0;dy=0;top.style.transition='none';car.setPointerCapture?.(e.pointerId);};
-  const onMove=(e)=>{if(!dragging)return;dx=e.clientX-startX;dy=e.clientY-startY;
-    if(Math.abs(dx)>6||Math.abs(dy)>6)moved=true;
-    const top=cards[idx];const rot=dx*0.05;top.style.transform=`translate(${dx}px,${dy*0.4}px) rotate(${rot}deg)`;
-    top.style.opacity=String(Math.max(0.3,1-Math.abs(dx)/520));};
-  const onUp=(e)=>{if(!dragging)return;dragging=false;const top=cards[idx];
-    const vw=car.clientWidth||window.innerWidth;
-    if(Math.abs(dx)>Math.min(110,vw*0.28)){advance(dx<0?1:-1);}
-    else{animating=true;top.style.transition='transform .3s cubic-bezier(.2,.7,.3,1),opacity .3s';top.style.transform='translateY(0) scale(1)';top.style.opacity='1';setTimeout(()=>{animating=false;},320);}
-    setTimeout(()=>{moved=false;},60);};
+  const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
+  const snap=(extra)=>{target=Math.round(pos+(extra||0));kick();};
+  const go=(delta)=>{target=Math.round(target)+delta;kick();};
+  // Tap the centered card to open it; tap a dot to rotate to that card.
+  cards.forEach((c,j)=>{c.addEventListener('click',()=>{if(moved)return;
+    if(Math.abs(offOf(j,pos))<0.5){window._openMode(c.dataset.m);}
+    else{const d=offOf(j,target);target=Math.round(target+d);kick();}});});
+  dots.forEach((d)=>d.addEventListener('click',()=>{const t=+d.dataset.i;const cur=((Math.round(target)%N)+N)%N;
+    let d2=t-cur;if(d2>N/2)d2-=N;if(d2<-N/2)d2+=N;target=Math.round(target)+d2;kick();}));
+  const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;lastX=e.clientX;vel=0;
+    if(raf){cancelAnimationFrame(raf);raf=0;}car.setPointerCapture?.(e.pointerId);};
+  const onMove=(e)=>{if(!dragging)return;const dxTot=e.clientX-startX;
+    if(Math.abs(dxTot)>6||Math.abs(e.clientY-startY)>6)moved=true;
+    const inst=e.clientX-lastX;lastX=e.clientX;
+    vel=-(inst/STEP)*0.6;                 // track flick velocity
+    pos=pos-(inst/STEP);                  // drag the ring with the finger
+    place(pos);};
+  const onUp=(e)=>{if(!dragging)return;dragging=false;
+    // carry momentum: project a little past, then snap to nearest card
+    const extra=Math.max(-2,Math.min(2,Math.round(vel*6)));
+    snap(extra);setTimeout(()=>{moved=false;},50);};
   car.addEventListener('pointerdown',onDown);
   car.addEventListener('pointermove',onMove);
   car.addEventListener('pointerup',onUp);
   car.addEventListener('pointercancel',onUp);
-  requestAnimationFrame(()=>{layout();});
+  car.addEventListener('pointerleave',onUp);
+  // keyboard affordance for desktop
+  car.setAttribute('tabindex','0');
+  car.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft'){go(-1);}else if(e.key==='ArrowRight'){go(1);}});
+  requestAnimationFrame(()=>{place(0);});
 }
 
 // Tinder-style swipe deck of journal paths (pillars). Swipe/drag or tap the nav to
