@@ -4057,6 +4057,10 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jpm-chip b{color:color-mix(in srgb,var(--jacc,#9aa7c4) 78%,#fff);font-weight:800}
 .jpm-go{display:block;width:100%;text-align:center;font-family:inherit;font-size:15px;font-weight:800;color:#0c0c10;background:color-mix(in srgb,var(--jacc,#9aa7c4) 88%,#fff);border:none;border-radius:14px;padding:14px;cursor:pointer;transition:.15s}
 .jpm-go:active{transform:scale(.985)}
+.jpm-details{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:12px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.72);background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:11px;cursor:pointer;font-family:inherit;user-select:none;transition:border-color .2s,color .2s}
+.jpm-details:active{transform:translateY(1px)}
+.jpm-details:hover{color:#fff;border-color:rgba(255,255,255,.42)}
+.jpm-details .i{width:14px;height:14px;opacity:.5}
 .jpm-soon{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.3);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px 7px;margin-left:2px}
 @media(prefers-reduced-motion:reduce){.jpm-ov,.jpm{transition:none}}
 /* ---- All entries (archive) list ---- */
@@ -7508,7 +7512,7 @@ let saStep=0;                // Season perarea stage: current focus-area page (0
 let _saStageKey=null;        // guard: reset saStep when the perarea stage key changes
 let _saPer={};               // in-flight per-area answers while paging
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
-function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;jScreen='compose';go('journal');}
+function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';go('journal');}
 
 const J_MODES=[['deep','Deep','jdeep'],['daily','Daily','jdaily'],['season','Season','season']];
 const J_MODE_BLURB={deep:'Guided work on one of your eight life pillars.',daily:'A letter to yourself, about today.',season:'What chapter of life are you living through right now?',becoming:'Meet the person you are becoming — and learn to live from there.'};
@@ -7938,6 +7942,7 @@ function sealHandler(payload){
 }
 
 function renderDailyCompose(){
+  _sealReturnTree=null; // daily entries return to the journal home, not a tree
   $('#jcompose').innerHTML=composerHTML({prompt:jPrompt,shuffle:false,title:'Daily Journal'});
   wireComposerCommon(()=>jPrompt);
   // Guarded: shuffle is no longer rendered on this card, and an unguarded
@@ -8017,6 +8022,8 @@ async function renderDeepCompose(){
     +(ex.opening?`<div class="keeper-note"><div class="keeper-lbl">${ic('lumen','g')} The Keeper</div><p class="keeper-refl">“${esc(ex.opening)}”</p></div>`:'')
     +(steps?`<ol class="deep-steps">${steps}</ol>`:'');
   const prompt=ex.invitation||ex.title||journalPillar;
+  // Any Deep sitting walks back to this pillar's skill tree once it's sealed.
+  _sealReturnTree={pillar:journalPillar};
   $('#jcompose').innerHTML=composerHTML({prompt,shuffle:false,topHTML:top,placeholder:'Take it one step at a time…'});
   wireComposerCommon(()=>composeSpeech(ex));
   const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();};
@@ -8933,6 +8940,7 @@ async function renderJournalHome(){
           +`<span class="jpm-chip">${esc(meta.tag)}</span>`
         +`</div>`
         +`<button class="jpm-go">Begin this sitting</button>`
+        +`<button class="jpm-details">${ic('compass')} See the full path &rarr;</button>`
       +`</div></div>`;
     document.body.appendChild(ov);
     requestAnimationFrame(()=>ov.classList.add('on'));
@@ -8942,6 +8950,15 @@ async function renderJournalHome(){
     ov.querySelector('.jpm-go').addEventListener('click',()=>{
       try{Sound.book();}catch(e){}
       close();try{window._playOpenAnim(route);}catch(e){route();}
+    });
+    // Open the skill tree for this path. Season & Becoming show their single-arc
+    // tree; Deep opens the circular pillar picker over the chosen pillar's tree.
+    ov.querySelector('.jpm-details').addEventListener('click',()=>{
+      close();
+      if(k==='season'){_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}
+      if(k==='becoming'){_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}
+      const pil=nextDeepPillar();
+      _skPathMode='deep';journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;_skPillar=pil;jScreen='trees';renderJournal();
     });
     const onEsc=(e)=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onEsc);}};
     document.addEventListener('keydown',onEsc);
@@ -9242,6 +9259,8 @@ let _skScrollH=null;      // (legacy) carousel scroll handler — unused by the 
 let _skPathMode='deep';   // which path the skill tree is showing: deep|season|becoming
 let _skPillar=null;       // currently-selected pillar in the Deep circular menu
 let _skSkipPicker=false;  // when true, land directly on the tree (skip the picker modal once)
+let _sealReturnTree=null; // {pillar} set when compose is opened from a skill-tree node; the
+                          // seal finale returns here instead of the journal home
 function _skClearScroll(){if(_skScrollH){const t=document.querySelector('.sktree-track');if(t)t.removeEventListener('scroll',_skScrollH);_skScrollH=null;}}
 // Build a tree-shaped object ({pillar,chapters:[{n,title,done,next}],arc,sittings,rounds})
 // for the Season or Becoming paths from their client-side stage definitions, so the
@@ -9410,7 +9429,7 @@ async function renderPillarTrees(){
     document.querySelectorAll('#skTreeWrap .sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
       try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
       journalPillar=trees[sel].pillar;journalChapter=+b.dataset.n;
-      journalMode='deep';jScreen='compose';renderJournal();});
+      journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();});
   };
   // ── Full-cover pillar picker modal ──────────────────────────────────────
   const openPicker=()=>{
@@ -9634,9 +9653,12 @@ function showJournalSealed(res,words,shared){
     </div></div>`);
   // After a Deep/pillar entry is sealed, walk back to the skill tree for that
   // pillar (where the user just advanced a chapter) instead of the journal home.
-  const wasDeep=(journalMode==='deep'&&journalPillar);
+  // Prefer the explicit skill-tree origin (set when compose was opened from a tree
+  // node); fall back to any active Deep pillar. Either way, walk back to the tree.
+  const retTree=_sealReturnTree||((journalMode==='deep'&&journalPillar)?{pillar:journalPillar}:null);
+  _sealReturnTree=null;
   const close=()=>{ov.remove();
-    if(wasDeep){_skPathMode='deep';_skPillar=journalPillar;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();return;}
+    if(retTree&&retTree.pillar){_skPathMode='deep';_skPillar=retTree.pillar;_skStart=retTree.pillar;_skSkipPicker=true;journalMode='deep';journalPillar=retTree.pillar;jScreen='trees';renderJournal();return;}
     jScreen='home';renderJournal();};
   ov.querySelector('#sdone').onclick=close;
   // Share-to-community toggle — the choice now lives here, after you've read it
