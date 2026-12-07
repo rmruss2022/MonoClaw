@@ -211,6 +211,7 @@ details[open] summary:before{content:"\25BE "}
 
 <script>
 var D = {};
+var IMGV = Date.now();
 function esc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
 function view(){ var r = document.querySelector("input[name=v]:checked"); return r ? r.value : "project"; }
@@ -300,14 +301,14 @@ function draw(){
       if (dm) m.push('<span class="tag due '+dm.cls+'">'+esc(dm.label)+'</span>');
       if (view() === "project" && (i.people || []).length)
         m = m.concat(i.people.map(function(p){ return '<span class="tag ppl">@' + esc(p) + '</span>'; }));
-      if (view() === "person" && i.project) m.push('<span class="tag projtag"><span class="ptagimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(i.project) + ')"></span>' + esc(i.project) + '</span>');
+      if (view() === "person" && i.project) m.push('<span class="tag projtag"><span class="ptagimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(i.project) + '&v=' + IMGV + ')"></span>' + esc(i.project) + '</span>');
       if (i.bucket) m.push('<span class="tag bkt">' + esc(i.bucket) + '</span>');
       return '<div class="it" data-prio="' + (pm?1:0) + '" data-proj="' + esc(i.project||"") + '"><input type="checkbox" data-act="toggle" data-id="' + esc(i.id) + '">' + dot +
              '<div class="tx">' + esc(i.text) + (m.length ? '<div class="meta">' + m.join("") + '</div>' : '') + '</div>' +
              '<button class="del" data-act="delete" data-id="' + esc(i.id) + '" title="Delete">&times;</button></div>';
     }).join("") : '<p class="empty" style="font-size:14px">Nothing open.</p>';
     var hdrImg = view() === "project"
-      ? '<span class="grpimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(k) + ')"></span>' : '';
+      ? '<span class="grpimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(k) + '&v=' + IMGV + ')"></span>' : '';
     return '<div class="grp' + (isC?' collapsed':'') + '" data-grp="' + esc(k) + '">' +
            '<h3 data-act="collapse" data-grp="' + esc(k) + '" style="--c1:' + gr[0] + ';--c2:' + gr[1] + '">' +
            '<span class="grphandle">\u2630</span>' + hdrImg + esc(k) + '<span class="n">' + items.length + '</span><span class="caret">&#9660;</span></h3>' +
