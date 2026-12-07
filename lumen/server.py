@@ -3584,6 +3584,27 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .si-benefit p{font-size:14px;line-height:1.55;color:#d4d4d4}
 .si-cite{display:block;font-size:11px;color:var(--muted);margin-top:5px;font-style:italic}
 .si-begin{width:100%;max-width:420px;margin:0 auto 26px;display:flex}
+/* Season intro stepper: one beat per screen, no scroll */
+.si-screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 22px calc(env(safe-area-inset-bottom,0px) + 20px);background:radial-gradient(130% 90% at 50% 0%,#15151c 0%,#0a0a0e 60%,#070709 100%);overflow:hidden}
+.si-top{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto}
+.si-step{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;max-width:460px;width:100%;margin:0 auto;gap:4px;animation:siIn .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes siIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.si-step-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--gold);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);margin-bottom:14px}
+.si-step-ic .i{width:26px;height:26px}
+.si-eye{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:6px}
+.si-step-t{font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:clamp(28px,8vw,38px);line-height:1.04;letter-spacing:-.01em;color:#fff;margin:0 0 14px}
+.si-step-d{font-size:16px;line-height:1.56;color:rgba(255,255,255,.82);margin:0}
+.si-why{margin-top:22px;padding:15px 16px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.03)}
+.si-why p{font-size:13.5px;line-height:1.55;color:#d4d4d4;margin:0}
+.si-foot{flex:0 0 auto;max-width:460px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.si-dots{display:flex;justify-content:center;gap:8px}
+.si-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);transition:.25s}
+.si-dot.on{background:#efefef;transform:scale(1.35);width:20px;border-radius:999px}
+.si-nav{display:flex;align-items:center;gap:12px}
+.si-prev,.si-prev-sp{flex:0 0 auto}
+.si-prev{display:inline-flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.1em;font-size:12px;font-weight:600;color:rgba(255,255,255,.6);background:transparent;border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:11px 16px;cursor:pointer}
+.si-prev-sp{width:1px}
+.si-next{flex:1 1 auto;display:flex;align-items:center;justify-content:center;margin:0!important}
 /* Season map — the stages someone fills out */
 .sm-prog{display:flex;align-items:center;gap:10px;margin:2px 2px 14px}
 .sm-prog-bar{flex:1;height:8px;border-radius:999px;background:#171717;overflow:hidden;border:1px solid var(--line)}
@@ -7345,6 +7366,7 @@ let jSeasonPrompt=null;      // current Season prompt
 let jRec=null;               // today's recommended mode {mode,pillar,title,reason,why}
 let jWeek=null;              // weekly category coverage {counts:{deep,daily,season}}
 let jScreen='home';          // journal sub-screen: 'home' | 'compose' | 'pillars'
+let siStep=0;                // Season intro stepper: current step (0..N)
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
 function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;jScreen='compose';go('journal');}
 
@@ -8094,19 +8116,55 @@ async function openShareLetter(){
 // evidence behind it. Shown when you open Season (before composing).
 function renderSeasonIntro(){
   try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
-  const stages=[
-    ['season','Name your season','Give the chapter of life you’re living through a name — “The Rebuild,” “Letting Go,” “The Long Wait.” Naming it is the first step to seeing it clearly.'],
-    ['book','Walk it, sitting by sitting','Season isn’t one entry. You return over several sittings, and each prompt widens the lens — what’s ending, what’s beginning, what this time is quietly asking of you.'],
-    ['lumen','Read it back','The Keeper gathers your sittings and reflects the throughline, so the shape of the chapter you’re living becomes something you can actually see.'],
+  // One screen per step: an intro, then the three how-it-works beats you page through.
+  const steps=[
+    {eye:'Season journaling',ic:'season',t:'The chapter you’re in',d:'Most journaling is about today. Season is about the arc — the whole stretch of life you’re moving through right now.',hero:true},
+    {eye:'Step 1 of 3',ic:'season',t:'Name your season',d:'Give the chapter of life you’re living through a name — “The Rebuild,” “Letting Go,” “The Long Wait.” Naming it is the first step to seeing it clearly.'},
+    {eye:'Step 2 of 3',ic:'book',t:'Walk it, sitting by sitting',d:'Season isn’t one entry. You return over several sittings, and each prompt widens the lens — what’s ending, what’s beginning, what this time is quietly asking of you.'},
+    {eye:'Step 3 of 3',ic:'lumen',t:'Read it back',d:'The Keeper gathers your sittings and reflects the throughline, so the shape of the chapter you’re living becomes something you can actually see.',
+      why:'Stepping back to write about your life’s larger arc and goals is one of the most striking findings in the research: it <b>lifted mood for months</b> afterward and even <b>cut illness-related doctor visits</b> later on.',
+      cite:'King, 2001 · “The Health Benefits of Writing about Life Goals”'},
   ];
-  $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="siHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="siBack">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic('season')} Season journaling</div><h1 class="nh-greet">The chapter you’re in</h1><p class="nh-sub">Most journaling is about today. Season is about the arc — the whole stretch of life you’re moving through right now.</p></div></div></section>`
-    +`<div class="si-stages">`+stages.map((s,i)=>`<div class="si-stage"><span class="si-num">${i+1}</span><span class="si-ic">${ic(s[0])}</span><div class="si-body"><div class="si-t">${s[1]}</div><div class="si-d">${s[2]}</div></div></div>`).join('')+`</div>`
-    +`<div class="card si-benefit"><div class="si-ben-h">${ic('spark')} Why it helps</div><p>Stepping back to write about your life’s larger arc and goals is one of the most striking findings in the research: it <b>lifted mood for months</b> afterward and even <b>cut illness-related doctor visits</b> later on.<span class="si-cite">King, 2001 · “The Health Benefits of Writing about Life Goals”</span></p><p class="muted" style="margin-top:9px">Naming a season gives you perspective, turns a blur of days into a story with meaning, and makes the hard stretches feel navigable instead of endless.</p></div>`
-    +`<button class="btn gold si-begin" id="siBegin">${ic('seal','seal-ic')} Begin your season</button>`;
-  const back=$('#siBack');if(back)back.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
-  const begin=$('#siBegin');if(begin)begin.onclick=()=>{journalMode='season';jSeason='';jScreen='compose';renderJournal();};
-  {const h=$('#siHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
-  const bg=$('#siBegin');if(bg)bg.onclick=()=>seasonBegin();
+  const N=steps.length;
+  if(siStep<0)siStep=0;if(siStep>N-1)siStep=N-1;
+  const s=steps[siStep];const last=siStep===N-1;
+  const dots=steps.map((_,i)=>`<span class="si-dot${i===siStep?' on':''}"></span>`).join('');
+  $('#app').innerHTML=`<section class="si-screen">`
+    +`<header class="si-top"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="siClose">${ic('close')} Close</button></header>`
+    +`<div class="si-step" key="${siStep}">`
+      +`<div class="si-step-ic">${ic(s.ic)}</div>`
+      +`<div class="si-eye">${esc(s.eye)}</div>`
+      +`<h1 class="si-step-t">${esc(s.t)}</h1>`
+      +`<p class="si-step-d">${s.d}</p>`
+      +(s.why?`<div class="si-why"><div class="si-ben-h">${ic('spark')} Why it helps</div><p>${s.why}<span class="si-cite">${esc(s.cite)}</span></p></div>`:'')
+    +`</div>`
+    +`<div class="si-foot">`
+      +`<div class="si-dots">${dots}</div>`
+      +`<div class="si-nav">`
+        +(siStep>0?`<button class="si-prev" id="siPrev">${ic('back')||''} Back</button>`:`<span class="si-prev-sp"></span>`)
+        +`<button class="btn gold si-next" id="siNext">${last?`${ic('seal','seal-ic')} Begin your season`:'Next ›'}</button>`
+      +`</div>`
+    +`</div>`
+  +`</section>`;
+  const close=$('#siClose');if(close)close.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
+  const prev=$('#siPrev');if(prev)prev.onclick=()=>{if(siStep>0){siStep--;renderJournal();}};
+  const next=$('#siNext');if(next)next.onclick=()=>{
+    if(!last){siStep++;renderJournal();return;}
+    // Final step: drop straight into the first season sitting (the actual lesson).
+    try{window._playBookCreak&&window._playBookCreak();}catch(e){}
+    journalMode='season';jSeason='';seasonBeginToStage();
+  };
+}
+// Load/seed the season doc, then jump straight to the first unfinished stage (the lesson),
+// instead of parking the user on the overview map.
+async function seasonBeginToStage(){
+  try{const r=await api('season');seasonDoc=r.season;seasonPrior=!!r.has_prior;}catch(e){seasonDoc=null;seasonPrior=false;}
+  if(!seasonDoc){seasonDoc={started:new Date().toISOString(),name:'',areas:[],stages:{},weekly:[]};await seasonSave();}
+  if(!seasonDoc.stages)seasonDoc.stages={};if(!seasonDoc.areas)seasonDoc.areas=[];if(!seasonDoc.weekly)seasonDoc.weekly=[];
+  const stages=seasonStages();const nextStage=stages.find(st=>!_stDone(st.key));
+  if(nextStage){seasonReturn='map';seasonStageKey=nextStage.key;jScreen='seasonstage';}
+  else{jScreen='seasonmap';}
+  renderJournal();
 }
 // ===================== SEASON: a structured season-of-life you fill out =====================
 let seasonDoc=null, seasonPrior=false, seasonStageKey=null, seasonReturn='map';
@@ -8640,7 +8698,7 @@ async function renderJournalHome(){
     const acc=JMODE_ACC[k]||'#9aa7c4';const meta=modeMeta(k);
     const route=()=>{journalMode=k;journalPillar=null;
       if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
-      else if(k==='season'){jSeason='';jScreen='seasonintro';}
+      else if(k==='season'){jSeason='';siStep=0;jScreen='seasonintro';}
       else if(k==='becoming'){jScreen='becomingintro';}
       else{jScreen='compose';}
       renderJournal();};
