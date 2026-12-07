@@ -1998,6 +1998,36 @@ def _shared_meta_save(d):
     os.replace(tmp, SHARED_META_FILE)
 
 
+def _normalize_subitems(raw, prior=None):
+    """Coerce a client sub-item list into [{id,text,done}]. Preserves done state
+    from a matching prior id when the client omits it; caps count/text length."""
+    if not isinstance(raw, list):
+        return []
+    prior_by_id = {}
+    for s in (prior or []):
+        if isinstance(s, dict) and s.get("id") is not None:
+            prior_by_id[str(s["id"])] = bool(s.get("done"))
+    out = []
+    for s in raw[:50]:
+        if isinstance(s, str):
+            txt, sid, done = s, None, False
+        elif isinstance(s, dict):
+            txt = s.get("text")
+            sid = s.get("id")
+            done = s.get("done")
+        else:
+            continue
+        txt = (str(txt) if txt is not None else "").strip()[:200]
+        if not txt:
+            continue
+        sid = str(sid) if sid not in (None, "") else (
+            "s" + hex(abs(hash((txt, len(out)))) & 0xFFFFFFFF)[2:])
+        if done is None:
+            done = prior_by_id.get(sid, False)
+        out.append({"id": sid, "text": txt, "done": bool(done)})
+    return out
+
+
 # Legacy local-meta priority strings map onto numeric P1..P3 so the UI has one
 # scheme. high=P1, normal=(none), low=P3.
 _PRIO_STR2NUM = {"high": 1, "low": 3}
@@ -2021,6 +2051,10 @@ def _overlay_item(it, meta):
     # Local text override (Railway has no edit endpoint, so edits live in the sidecar).
     if m.get("text"):
         it["text"] = m["text"]
+    # Sub-items live only in the local sidecar too; always surface them (even [])
+    # so the UI can render a checklist and the edit modal can prefill.
+    subs = m.get("subitems")
+    it["subitems"] = subs if isinstance(subs, list) else []
 
 
 # Group ordering (project/person) persisted server-side so it is stateful across
@@ -3693,6 +3727,93 @@ def memo_pending():
     return out
 
 
+
+# ------------------------------------------------------------------ sms ----
+# Inbound SMS from Twilio. The number is a real phone number on the public
+# internet, so the ONLY thing standing between this handler and anyone who
+# knows the URL is the signature check below. It is not optional and it does
+# not degrade to "allow" when the token is missing -- an unconfigured server
+# refuses rather than accepting everything, because the failure mode of the
+# other choice is silent and total.
+SMS_DIR = '/root/atlas/sms'
+TWILIO_ENV = '/root/.openclaw/credentials/twilio.env'
+_tw_cache = {'mtime': -1, 'vals': {}}
+
+
+def _twilio_env():
+    try:
+        st = os.stat(TWILIO_ENV)
+    except OSError:
+        return {}
+    if _tw_cache['mtime'] != st.st_mtime:
+        vals = {}
+        try:
+            with open(TWILIO_ENV) as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith('#') or '=' not in line:
+                        continue
+                    k, _, v = line.partition('=')
+                    vals[k.strip()] = v.strip().strip('"').strip("'")
+        except Exception as e:
+            print('[sms] could not read twilio env:', e, flush=True)
+        _tw_cache.update(mtime=st.st_mtime, vals=vals)
+    return _tw_cache['vals']
+
+
+def _twilio_signature_ok(handler, url, params):
+    """Twilio's scheme: HMAC-SHA1 over the full URL with POST params appended
+    in key order, base64. Compared with compare_digest so a wrong signature
+    cannot be recovered by timing."""
+    import base64
+    import hashlib
+    import hmac
+    import secrets as _s
+    tok = _twilio_env().get('TWILIO_AUTH_TOKEN')
+    if not tok:
+        return False, 'no auth token configured'
+    got = handler.headers.get('X-Twilio-Signature', '') or ''
+    if not got:
+        return False, 'no signature header'
+    base = url
+    for k in sorted(params):
+        base += k + (params[k][0] if isinstance(params[k], list) else params[k])
+    mac = hmac.new(tok.encode(), base.encode('utf-8'), hashlib.sha1).digest()
+    want = base64.b64encode(mac).decode()
+    return (_s.compare_digest(got, want), 'signature mismatch')
+
+
+def sms_store(rec):
+    os.makedirs(SMS_DIR, exist_ok=True)
+    path = os.path.join(SMS_DIR, time.strftime('%Y-%m.jsonl', time.localtime(rec['when'])))
+    with open(path, 'a') as f:
+        f.write(json.dumps(rec, separators=(',', ':')) + '\n')
+
+
+def sms_list(limit=200):
+    out = []
+    try:
+        names = sorted(os.listdir(SMS_DIR), reverse=True)
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith('.jsonl'):
+            continue
+        try:
+            with open(os.path.join(SMS_DIR, fn)) as f:
+                for line in f:
+                    try:
+                        out.append(json.loads(line))
+                    except Exception:
+                        continue
+        except OSError:
+            continue
+        if len(out) >= limit:
+            break
+    out.sort(key=lambda r: -(r.get('when') or 0))
+    return out[:limit]
+
+
 # ---------------------------------------------------------------- world ----
 WORLD_PATH = '/root/atlas/world.json'
 _world_cache = {'sig': None, 'body': None, 'built': 0, 'accesses': 0}
@@ -4387,6 +4508,11 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def do_GET(self):
         p = self._route()
+        if p == '/api/sms':
+            if not _authorised(self):
+                return _deny(self)
+            return self._send(json.dumps({'items': sms_list()}),
+                              'application/json; charset=utf-8')
         if p == '/api/memo/pending':
             if not _authorised(self):
                 return _deny(self)
@@ -4900,6 +5026,45 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = self._route()
+        # ---- Twilio inbound SMS: authenticated by signature, not by key ----
+        if p == '/api/sms':
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+            except ValueError:
+                n = 0
+            raw = self.rfile.read(min(n, 64 * 1024)) if n > 0 else b''
+            params = urllib.parse.parse_qs(raw.decode('utf-8', 'replace'))
+            flat = dict((k, v[0]) for k, v in params.items())
+            url = (_twilio_env().get('TWILIO_WEBHOOK_URL')
+                   or 'https://dash.bedrock.casa/api/sms')
+            ok, why = _twilio_signature_ok(self, url, flat)
+            if not ok:
+                print('[sms] REJECTED (%s) from %s' % (why, flat.get('From')), flush=True)
+                self.send_response(403)
+                self.send_header('Content-Type', 'text/plain')
+                self.end_headers()
+                self.wfile.write(b'forbidden')
+                return
+            rec = {'when': int(time.time()), 'dir': 'in',
+                   'from': flat.get('From', ''), 'to': flat.get('To', ''),
+                   'body': (flat.get('Body') or '')[:1600],
+                   'sid': flat.get('MessageSid', ''),
+                   'city': flat.get('FromCity', ''), 'state': flat.get('FromState', '')}
+            try:
+                sms_store(rec)
+            except Exception as e:
+                print('[sms] could not store:', e, flush=True)
+            print('[sms] in  %s: %s' % (rec['from'], rec['body'][:70]), flush=True)
+            # Empty TwiML: accepted, no auto-reply. Replying by default is how
+            # you end up paying to argue with a spam bot.
+            body = b'<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/xml; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         # ---- DEVICE upload: its own key, before the dash key gate ----
         if p == '/api/memo':
             if not _memo_authorised(self):
@@ -5214,6 +5379,36 @@ class H(BaseHTTPRequestHandler):
                         row["text"] = t
                     else:
                         row.pop("text", None)
+                if "subitems" in b:
+                    row["subitems"] = _normalize_subitems(b.get("subitems"),
+                                                           row.get("subitems"))
+                    if not row["subitems"]:
+                        row.pop("subitems", None)
+                meta[iid] = row
+                _shared_meta_save(meta)
+                self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
+            except Exception as e:
+                self.send_response(400); self.send_header('Content-Type', 'application/json'); self.end_headers()
+                self.wfile.write(json.dumps({"error": str(e)}).encode())
+            return
+        if p == '/api/shared/subtoggle':
+            # Flip the done state of one sub-item inline (no modal round-trip).
+            try:
+                b = self._body() or {}
+                iid = str(b.get("id") or "")
+                sid = str(b.get("sid") or "")
+                if not iid or not sid:
+                    raise RuntimeError("missing id/sid")
+                meta = _shared_meta_load()
+                row = meta.get(iid, {})
+                subs = row.get("subitems") or []
+                for s in subs:
+                    if str(s.get("id")) == sid:
+                        s["done"] = not s.get("done")
+                        break
+                row["subitems"] = subs
+                if not subs:
+                    row.pop("subitems", None)
                 meta[iid] = row
                 _shared_meta_save(meta)
                 self._send(json.dumps(shared_state()), 'application/json; charset=utf-8')
