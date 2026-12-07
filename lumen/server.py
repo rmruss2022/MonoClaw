@@ -4919,6 +4919,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-progress .pp-bar{flex:1}
 .sk-pcount{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-size:10px!important;color:var(--muted)!important;white-space:nowrap}
 .sk-dots{display:flex;justify-content:center;gap:7px;padding:14px 0 4px}
+/* Deep tree pillar pager — pinned above the nav; dots + swipe hint for moving between pillars */
+.sktree{display:flex;flex-direction:column;min-height:0;flex:1}
+.sk-pillarpager{flex:0 0 auto;padding:8px 2px calc(64px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--bg) 22%);position:relative;z-index:3}
+.sk-pdots{display:flex;justify-content:center;gap:7px;padding:2px 0 6px}
+.sk-pdot{width:7px;height:7px;border-radius:50%;background:#ffffff26;transition:background .18s,transform .18s;cursor:pointer}
+.sk-pdot.on{background:var(--gold);transform:scale(1.25)}
 .sk-dot{width:6px;height:6px;border-radius:50%;background:rgba(236,233,226,.22);transition:all .2s ease;cursor:pointer}
 .sk-dot.on{background:#ece9e2;width:18px;border-radius:3px}
 .sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding:10px 0 6px;position:relative;z-index:2}
@@ -4927,7 +4933,7 @@ html.sktree-lock,body.sktree-lock{height:100%;overflow:hidden;position:fixed;ins
 body.sktree-lock #app{min-height:0;height:100%;padding:0 16px !important;overflow:hidden;display:flex;flex-direction:column}
 body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
-.sk-treewrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-top:4px;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.sk-treewrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-top:4px;padding-bottom:12px}
 .sk-treewrap::-webkit-scrollbar{display:none}
 .sktree-single .sk-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:12px}
 .sktree-single{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -9516,12 +9522,16 @@ async function renderPillarTrees(){
   const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
   // The tree sits underneath; the pillar picker is a full-cover modal on top that
   // stays up until you pick a pillar to walk. Opening the ring again reopens it.
+  const pagerDots=()=>trees.map((t,i)=>`<span class="sk-pdot${i===sel?' on':''}" data-i="${i}" title="${esc(t.pillar)}"></span>`).join('');
   $('#app').innerHTML=head('Skill tree')
     +`<div class="sktree">`
       +`<div class="sk-treewrap" id="skTreeWrap">${drawTree(sel)}</div>`
+      +`<div class="sk-pillarpager" id="skPager"><div class="sk-pdots">${pagerDots()}</div><div class="sk-swipehint">‹ Swipe to switch pillars ›</div></div>`
     +`</div>`;
   $('#skback').onclick=back;
   const wrap=$('#skTreeWrap');
+  const paintPager=()=>{const p=$('#skPager');if(p)p.querySelector('.sk-pdots').innerHTML=pagerDots();
+    const pd=$('#skPager');if(pd)pd.querySelectorAll('.sk-pdot').forEach(d=>d.onclick=()=>gotoPillar(+d.dataset.i));};
   const bindNodes=()=>{
     document.querySelectorAll('#skTreeWrap .sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
       try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
@@ -9578,9 +9588,29 @@ async function renderPillarTrees(){
     pv.addEventListener('click',(e)=>{if(e.target===pv)closeOnly();});
     document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
   };
+  // Horizontal swipe on the tree itself changes pillar (left = next, right = prev),
+  // so you can move between the 8 Deep pillars without reopening the ring. Vertical
+  // drags still scroll the tree; we only switch when the gesture is clearly sideways.
+  const gotoPillar=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;
+    if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();paintPager();
+    try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}};
+  if(wrap){
+    let tdown=false,tx=0,ty=0,tsw=false;
+    wrap.addEventListener('touchstart',(e)=>{if(e.touches.length!==1){tdown=false;return;}tdown=true;tsw=false;tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+    wrap.addEventListener('touchmove',(e)=>{if(!tdown||tsw)return;const dx=e.touches[0].clientX-tx,dy=e.touches[0].clientY-ty;
+      if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.6){tsw=true;gotoPillar(dx<0?sel+1:sel-1);}},{passive:true});
+    wrap.addEventListener('touchend',()=>{tdown=false;},{passive:true});
+    // Pointer (mouse/trackpad) fallback for the same gesture.
+    let pdn=false,px=0,py=0,psw=false;
+    wrap.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch')return;pdn=true;psw=false;px=e.clientX;py=e.clientY;});
+    wrap.addEventListener('pointermove',(e)=>{if(!pdn||psw||e.pointerType==='touch')return;const dx=e.clientX-px,dy=e.clientY-py;
+      if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.6){psw=true;gotoPillar(dx<0?sel+1:sel-1);}});
+    const pend=()=>{pdn=false;};
+    wrap.addEventListener('pointerup',pend);wrap.addEventListener('pointercancel',pend);wrap.addEventListener('pointerleave',pend);
+  }
   // start the tree scrolled to the bottom (chapter 1), where the path begins
   requestAnimationFrame(()=>{if(wrap)wrap.scrollTop=wrap.scrollHeight;});
-  bindNodes();
+  bindNodes();paintPager();
   // open the picker modal over the tree on entry (covers until a pillar is chosen),
   // unless we were sent straight to a specific pillar's tree (e.g. after sealing).
   if(_skSkipPicker){_skSkipPicker=false;}else{openPicker();}
@@ -12536,7 +12566,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v132';
+const CACHE = 'lumen-v133';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
