@@ -4921,7 +4921,33 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-dots{display:flex;justify-content:center;gap:7px;padding:14px 0 4px}
 .sk-dot{width:6px;height:6px;border-radius:50%;background:rgba(236,233,226,.22);transition:all .2s ease;cursor:pointer}
 .sk-dot.on{background:#ece9e2;width:18px;border-radius:3px}
-.sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding-bottom:4px}
+.sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding:10px 0 6px;position:relative;z-index:2}
+/* ── Skill tree: lock the whole screen, scroll ONLY the tree component ───── */
+html.sktree-lock,body.sktree-lock{height:100%;overflow:hidden;position:fixed;inset:0;width:100%;overscroll-behavior:none}
+body.sktree-lock #app{min-height:0;height:100%;padding:0 16px !important;overflow:hidden;display:flex;flex-direction:column}
+body.sktree-lock #app .brand{flex:0 0 auto}
+.sktree{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
+.sk-treewrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-top:4px}
+.sk-treewrap::-webkit-scrollbar{display:none}
+.sktree-single .sk-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
+.sktree-single{display:flex;flex-direction:column;min-height:0;flex:1}
+.sktree-single .sk-scroll::-webkit-scrollbar{display:none}
+/* ── Circular pillar menu (Deep) ─ tap or swipe to choose; nodes glow on hover ─ */
+.sk-ringmenu{position:relative;width:min(88vw,330px);height:min(88vw,330px);margin:6px auto 2px;flex:0 0 auto;touch-action:pan-y}
+.sk-ringcore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(circle at 50% 42%,#17171b,#0b0b0e);border:1px solid rgba(236,233,226,.5);box-shadow:0 0 0 1px rgba(236,233,226,.14),0 0 34px -6px rgba(255,255,255,.4),inset 0 0 22px -8px rgba(255,255,255,.25);z-index:2;pointer-events:none;text-align:center;padding:0 8px}
+.sk-ringcoreic .i{width:26px;height:26px;color:#f2efe8}
+.sk-ringcorelbl{font-family:var(--display)!important;font-weight:360;font-size:14px;color:#f2efe8;line-height:1.1;max-width:92px}
+.sk-ringnode{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;transform:rotate(var(--ang)) translateY(calc(min(44vw,165px) * -1)) rotate(calc(var(--ang) * -1));background:transparent;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:inherit;transition:filter .2s ease}
+.sk-ringorb{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#0c0c0f;border:1px solid var(--line);transition:transform .18s ease,border-color .2s ease,box-shadow .25s ease}
+.sk-ringorb .i{width:22px;height:22px;color:#8f8c84;transition:color .2s ease}
+.sk-ringlbl{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.06em!important;font-size:7.5px!important;color:var(--muted)!important;max-width:66px;text-align:center;line-height:1.2}
+@media(hover:hover){.sk-ringnode:hover .sk-ringorb{transform:scale(1.1);border-color:#ece9e2;box-shadow:0 0 0 2px rgba(236,233,226,.25),0 0 26px -2px rgba(255,255,255,.75),0 0 52px -8px rgba(255,255,255,.5)}.sk-ringnode:hover .sk-ringorb .i{color:#fff}.sk-ringnode:hover .sk-ringlbl{color:#ddd9ce!important}}
+.sk-ringnode:active .sk-ringorb{transform:scale(1.04)}
+.sk-ringnode.on .sk-ringorb{border-color:#ece9e2;background:#ece9e2;box-shadow:0 0 0 3px rgba(236,233,226,.18),0 0 30px -2px rgba(255,255,255,.85),0 0 60px -8px rgba(255,255,255,.55)}
+.sk-ringnode.on .sk-ringorb .i{color:#0a0a0d}
+.sk-ringnode.on .sk-ringlbl{color:#f2efe8!important}
+/* glow the tree nodes too on hover / slide-over */
+@media(hover:hover){.sk-node:not(.locked):hover .sk-orb{transform:scale(1.08);border-color:#ece9e2!important;box-shadow:0 0 0 2px rgba(236,233,226,.22),0 0 24px -2px rgba(255,255,255,.7),0 0 48px -8px rgba(255,255,255,.45)!important}.sk-node:not(.locked):hover .sk-orb .i{color:#fff!important}.sk-node:not(.locked):hover .sk-lbl{color:#ece9e2!important}}
 </style>
 <!-- Sentry error monitoring (project loader auto-injects the DSN; buffers errors
      from first paint so onboarding/auth are covered). Release = deploy version. -->
@@ -8662,6 +8688,9 @@ async function renderJournal(){
   try{const nv=document.getElementById('nav');if(nv){const _fs=(jScreen==='compose'||jScreen==='seasonintro'||jScreen==='seasonstage'||jScreen==='becomingstage');if(_fs)nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
   // Scroll lock belongs to the journal home only; clear it on every other screen.
   try{if(jScreen!=='home'){document.documentElement.classList.remove('jhome-lock');document.body.classList.remove('jhome-lock');}}catch(e){}
+  // The skill-tree screen locks the page and scrolls only its own tree; clear the
+  // lock on every other screen so normal pages scroll again.
+  try{if(jScreen!=='trees'){document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}}catch(e){}
   try{if(jScreen!=='compose'){jStopTimer();Sound.bedStop();document.body.classList.remove('jw-gold','jw-writing');document.documentElement.classList.remove('jw-gold-h');document.body.classList.remove('jw-typing');}}catch(e){}
   // The free tier, enforced in the one place every door funnels through.
   if(!_isPrem() && (jScreen==='compose'||jScreen==='plessons'||jScreen==='becomingstage')){
@@ -8913,8 +8942,14 @@ async function renderJournalHome(){
     // The full path details page is the pillar skill-tree carousel. Deep opens on
     // the pillar you'd journal next; other paths open the carousel to browse all.
     ov.querySelector('.jpm-details').addEventListener('click',()=>{
-      const pil=(k==='deep')?nextDeepPillar():null;
-      close();journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;jScreen='trees';renderJournal();
+      close();
+      // The skill tree now serves every guided path. Season & Becoming show their
+      // own single-arc tree; Deep opens a circular pillar menu + the chosen tree.
+      if(k==='season'){_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}
+      if(k==='becoming'){_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}
+      // deep (and anything else) → pillar tree
+      const pil=nextDeepPillar();
+      _skPathMode='deep';journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;jScreen='trees';renderJournal();
     });
     const onEsc=(e)=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onEsc);}};
     document.addEventListener('keydown',onEsc);
@@ -9210,9 +9245,38 @@ async function renderPillarLessons(){
 // capstone rejoins the centre. Completed chapters carry a soft back-glow, and the
 // vine segment between two completed chapters lights white — your finished route
 // glows as a trail through the tree. Swipe left/right to move between pillar trees.
-let _skStart=null;        // pillar to open the carousel on
-let _skScrollH=null;
+let _skStart=null;        // pillar to open the menu on
+let _skScrollH=null;      // (legacy) carousel scroll handler — unused by the menu
+let _skPathMode='deep';   // which path the skill tree is showing: deep|season|becoming
+let _skPillar=null;       // currently-selected pillar in the Deep circular menu
 function _skClearScroll(){if(_skScrollH){const t=document.querySelector('.sktree-track');if(t)t.removeEventListener('scroll',_skScrollH);_skScrollH=null;}}
+// Build a tree-shaped object ({pillar,chapters:[{n,title,done,next}],arc,sittings,rounds})
+// for the Season or Becoming paths from their client-side stage definitions, so the
+// same _skSlide renderer draws them with no extra API call.
+function _skSeasonTree(){
+  const stgs=seasonStages();
+  let firstOpen=true;
+  const chapters=stgs.map((s,i)=>{
+    const done=_stDone(s.key);
+    const next=(!done&&firstOpen);if(next)firstOpen=false;
+    return {n:i, title:s.title, done, next, key:s.key};
+  });
+  const nm=(seasonDoc&&seasonDoc.name)?seasonDoc.name:'This season';
+  return {pillar:nm, _label:'Season', _icon:'season', chapters,
+    arc:'Name the chapter of life you’re living through and walk it, prompt by prompt, until its shape is something you can see.',
+    sittings:chapters.filter(c=>c.done).length, rounds:0};
+}
+function _skBecomingTree(){
+  let firstOpen=true;
+  const chapters=BECOMING_STAGES.map((s,i)=>{
+    const done=_bcDone(s.key);
+    const next=(!done&&firstOpen);if(next)firstOpen=false;
+    return {n:i, title:s.title, done, next, key:s.key};
+  });
+  return {pillar:'Becoming', _label:'Becoming', _icon:'spark', chapters,
+    arc:'Meet the person you’re becoming and learn to live from there — understand, see, feel, think, and act, one sitting at a time.',
+    sittings:chapters.filter(c=>c.done).length, rounds:0};
+}
 // Deterministic per-pillar branch layout. Returns, for each chapter index, a
 // column in {-1 left, 0 centre, +1 right} and the index of its vine-parent. The
 // capstone (last) always returns to centre so the path resolves.
@@ -9283,11 +9347,45 @@ function _skSlide(d){
       +`<span class="sk-pcount">${done} / ${n}${d.rounds>0?' · ×'+d.rounds:''}</span></div>`
     +`</div>`;
 }
+// Skill-tree screen. Dispatches on _skPathMode: 'deep' shows a circular pillar
+// menu (tap/swipe to choose) above one internally-scrolling tree; 'season' and
+// 'becoming' show their own single tree. The whole screen is locked — only the
+// tree canvas scrolls (class sktree-lock on <html>/<body>).
 async function renderPillarTrees(){
+  const back=()=>{
+    try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
+    journalPillar=null;journalChapter=null;jScreen='home';renderJournal();};
+  const head=(title)=>`<div class="brand"><button class="back-btn" id="skback" title="Back to journal">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(title)}</b></div>`;
+  try{document.documentElement.classList.add('sktree-lock');document.body.classList.add('sktree-lock');}catch(e){}
+
+  // ── Season & Becoming: a single client-side tree, no pillar menu ──────────
+  if(_skPathMode==='season'||_skPathMode==='becoming'){
+    if(_skPathMode==='season'){
+      // make sure the doc is loaded so done-state is accurate
+      if(!seasonDoc){try{const r=await api('season');seasonDoc=r.season;seasonPrior=!!r.has_prior;}catch(e){}}
+    } else {
+      if(typeof becomingDoc==='undefined'||!becomingDoc){try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){}}
+    }
+    const d=(_skPathMode==='season')?_skSeasonTree():_skBecomingTree();
+    $('#app').innerHTML=head(d._label+' · path')
+      +`<div class="sktree sktree-single">`
+        +`<div class="sk-scroll">${_skSlide(d)}</div>`
+      +`</div>`;
+    $('#skback').onclick=back;
+    const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
+    document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
+      const ch=chByN[+b.dataset.n];if(!ch)return;
+      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
+      if(_skPathMode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';jScreen='seasonstage';renderJournal();}
+      else{journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';jScreen='becomingstage';renderJournal();}
+    });
+    return;
+  }
+
+  // ── Deep: circular pillar menu + the selected pillar's tree ───────────────
   const list=(typeof PILLARS_JS!=='undefined'&&PILLARS_JS.length)?PILLARS_JS:
     ['Family','Relationships','Career','Finances','Health','Hobbies','Inner Growth','Purpose'];
-  const back=()=>{journalPillar=null;journalChapter=null;jScreen='home';renderJournal();};
-  $('#app').innerHTML=`<div class="brand"><button class="back-btn" id="skback" title="Back to journal">‹</button><span class="mark">${lumenMark('mark')}</span><b>Skill tree</b></div>`
+  $('#app').innerHTML=head('Skill tree')
     +`<div class="card center muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</div>`;
   $('#skback').onclick=back;
   let trees=[];
@@ -9295,32 +9393,54 @@ async function renderPillarTrees(){
     trees=await Promise.all(list.map(nm=>api('pillar?name='+encodeURIComponent(nm)).catch(()=>null)));
     trees=trees.filter(t=>t&&t.chapters&&t.chapters.length);
   }catch(e){trees=[];}
-  if(!trees.length){$('#app').innerHTML=`<div class="brand"><button class="back-btn" id="skb">‹</button><span class="mark">${lumenMark('mark')}</span><b>Skill tree</b></div><div class="card center muted">Couldn’t grow your tree right now.</div>`;$('#skb').onclick=back;return;}
-  let idx=Math.max(0,trees.findIndex(t=>t.pillar===_skStart));if(idx<0)idx=0;
-  const dots=trees.map((t,i)=>`<span class="sk-dot${i===idx?' on':''}" data-i="${i}" title="${esc(t.pillar)}"></span>`).join('');
-  $('#app').innerHTML=`<div class="brand"><button class="back-btn" id="skback2" title="Back to journal">‹</button><span class="mark">${lumenMark('mark')}</span><b>Skill tree</b></div>`
-    +`<div class="sktree"><div class="sk-swipehint">Swipe to walk between paths</div>`
-    +`<div class="sktree-track">${trees.map(_skSlide).join('')}</div>`
-    +`<div class="sk-dots">${dots}</div></div>`;
-  $('#skback2').onclick=back;
-  const track=$('.sktree-track');
-  // open to the requested pillar without animation
-  requestAnimationFrame(()=>{if(track)track.scrollLeft=idx*track.clientWidth;});
-  // sync dots to scroll position
-  _skClearScroll();
-  let raf=null;
-  _skScrollH=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=null;
-    const w=track.clientWidth||1;const cur=Math.round(track.scrollLeft/w);
-    document.querySelectorAll('.sk-dot').forEach((dEl,i)=>dEl.classList.toggle('on',i===cur));
-    _skStart=(trees[cur]||{}).pillar||_skStart;});};
-  if(track)track.addEventListener('scroll',_skScrollH,{passive:true});
-  document.querySelectorAll('.sk-dot').forEach(dEl=>dEl.onclick=()=>{
-    const i=+dEl.dataset.i;if(track)track.scrollTo({left:i*track.clientWidth,behavior:'smooth'});});
-  // open a chapter — funnels through the existing deep-journal gate/compose
-  document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
-    const w=track?track.clientWidth:1;const cur=track?Math.round(track.scrollLeft/w):idx;
-    journalPillar=(trees[cur]||trees[idx]).pillar;journalChapter=+b.dataset.n;
-    journalMode='deep';jScreen='compose';renderJournal();});
+  if(!trees.length){$('#app').innerHTML=head('Skill tree')+`<div class="card center muted">Couldn’t grow your tree right now.</div>`;$('#skback').onclick=back;return;}
+  let sel=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(sel<0)sel=0;
+  _skPillar=trees[sel].pillar;
+  const N=trees.length;
+  // circular picker: 8 pillars arranged on a ring, the selected one pulled to top-centre
+  const ringNodes=trees.map((t,i)=>{
+    const ang=(-90+i*(360/N));
+    return `<button class="sk-ringnode${i===sel?' on':''}" data-i="${i}" style="--ang:${ang}deg" title="${esc(t.pillar)}">`
+      +`<span class="sk-ringorb">${ic(picon(t.pillar))}</span>`
+      +`<span class="sk-ringlbl">${esc(t.pillar)}</span></button>`;
+  }).join('');
+  const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
+  $('#app').innerHTML=head('Skill tree')
+    +`<div class="sktree">`
+      +`<div class="sk-ringmenu" id="skRing">`
+        +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
+        +ringNodes
+      +`</div>`
+      +`<div class="sk-swipehint">Tap or swipe a pillar to walk it</div>`
+      +`<div class="sk-treewrap" id="skTreeWrap">${drawTree(sel)}</div>`
+    +`</div>`;
+  $('#skback').onclick=back;
+  const wrap=$('#skTreeWrap');
+  const bindNodes=()=>{
+    document.querySelectorAll('#skTreeWrap .sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
+      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
+      journalPillar=trees[sel].pillar;journalChapter=+b.dataset.n;
+      journalMode='deep';jScreen='compose';renderJournal();});
+  };
+  const select=(i)=>{
+    if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;
+    document.querySelectorAll('.sk-ringnode').forEach((el,j)=>el.classList.toggle('on',j===i));
+    const lbl=$('#skRingLbl');if(lbl)lbl.textContent=_skPillar;
+    const core=document.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(_skPillar));
+    if(wrap){wrap.innerHTML=drawTree(i);wrap.scrollTop=wrap.scrollHeight;}
+    bindNodes();
+  };
+  document.querySelectorAll('.sk-ringnode').forEach(el=>el.onclick=()=>select(+el.dataset.i));
+  // swipe the ring to rotate selection (horizontal swipe = next/prev pillar)
+  const ring=$('#skRing');
+  if(ring){
+    let sx=null;
+    ring.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;},{passive:true});
+    ring.addEventListener('touchend',e=>{if(sx==null)return;const dx=(e.changedTouches[0].clientX-sx);if(Math.abs(dx)>36){select(sel+(dx<0?1:-1));}sx=null;},{passive:true});
+  }
+  // start the tree scrolled to the bottom (chapter 1), where the path begins
+  requestAnimationFrame(()=>{if(wrap)wrap.scrollTop=wrap.scrollHeight;});
+  bindNodes();
 }
 
 // ── Your 5-Year Plan ─────────────────────────────────────────────────────────
