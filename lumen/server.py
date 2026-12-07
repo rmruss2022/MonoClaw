@@ -4057,10 +4057,6 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jpm-chip b{color:color-mix(in srgb,var(--jacc,#9aa7c4) 78%,#fff);font-weight:800}
 .jpm-go{display:block;width:100%;text-align:center;font-family:inherit;font-size:15px;font-weight:800;color:#0c0c10;background:color-mix(in srgb,var(--jacc,#9aa7c4) 88%,#fff);border:none;border-radius:14px;padding:14px;cursor:pointer;transition:.15s}
 .jpm-go:active{transform:scale(.985)}
-.jpm-details{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:12px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.72);background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:11px;cursor:pointer;font-family:inherit;user-select:none;transition:border-color .2s,color .2s}
-.jpm-details:active{transform:translateY(1px)}
-.jpm-details:hover{color:#fff;border-color:rgba(255,255,255,.42)}
-.jpm-details .i{width:14px;height:14px;opacity:.5}
 .jpm-soon{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.3);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px 7px;margin-left:2px}
 @media(prefers-reduced-motion:reduce){.jpm-ov,.jpm{transition:none}}
 /* ---- All entries (archive) list ---- */
@@ -4933,7 +4929,15 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree-single{display:flex;flex-direction:column;min-height:0;flex:1}
 .sktree-single .sk-scroll::-webkit-scrollbar{display:none}
 /* ── Circular pillar menu (Deep) ─ tap or swipe to choose; nodes glow on hover ─ */
-.sk-ringmenu{position:relative;width:min(88vw,330px);height:min(88vw,330px);margin:6px auto 2px;flex:0 0 auto;touch-action:pan-y}
+/* Full-cover picker modal: the ring takes the whole screen until a pillar is chosen. */
+.sk-picker{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(130% 90% at 50% 34%,#15151c 0%,#0a0a0e 62%,#060608 100%);opacity:0;transition:opacity .34s ease;padding:calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 26px)}
+.sk-picker.on{opacity:1}
+.sk-picker .sk-pickex{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:16px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(10,10,14,.5);color:#eee;font-size:18px;line-height:1;cursor:pointer}
+.sk-picktitle{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-size:10px!important;color:var(--muted)!important;margin-bottom:2px}
+.sk-pickgo{margin-top:6px;font-family:inherit;font-size:14px;font-weight:800;color:#0c0c10;background:#ece9e2;border:none;border-radius:13px;padding:13px 30px;cursor:pointer;letter-spacing:.01em;box-shadow:0 0 26px -6px rgba(255,255,255,.5);transition:transform .15s}
+.sk-pickgo:active{transform:scale(.97)}
+.sk-ringmenu{position:relative;width:min(88vw,340px);height:min(88vw,340px);margin:6px auto 2px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.sk-ringmenu.dragging{cursor:grabbing}
 .sk-ringcore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(circle at 50% 42%,#17171b,#0b0b0e);border:1px solid rgba(236,233,226,.5);box-shadow:0 0 0 1px rgba(236,233,226,.14),0 0 34px -6px rgba(255,255,255,.4),inset 0 0 22px -8px rgba(255,255,255,.25);z-index:2;pointer-events:none;text-align:center;padding:0 8px}
 .sk-ringcoreic .i{width:26px;height:26px;color:#f2efe8}
 .sk-ringcorelbl{font-family:var(--display)!important;font-weight:360;font-size:14px;color:#f2efe8;line-height:1.1;max-width:92px}
@@ -8003,7 +8007,7 @@ async function renderDeepCompose(){
   $('#jcompose').innerHTML=`<div class="card center muted"><span class="spinner"></span> Opening your ${esc(journalPillar)} sitting…</div>`;
   const chq=journalChapter?('&chapter='+journalChapter):'';
   let ex;try{ex=await api('journal/deep?pillar='+encodeURIComponent(journalPillar)+chq);}catch(e){ex=null;}
-  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;jScreen='trees';renderJournal();};return;}
+  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();};return;}
   const steps=(ex.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('');
   const top=`<div class="deep-head" style="--pc:${pcolor(journalPillar)}">`
     +`<button class="deep-back" id="pback" title="Back to chapters">${ic('compass')}</button>`
@@ -8015,7 +8019,7 @@ async function renderDeepCompose(){
   const prompt=ex.invitation||ex.title||journalPillar;
   $('#jcompose').innerHTML=composerHTML({prompt,shuffle:false,topHTML:top,placeholder:'Take it one step at a time…'});
   wireComposerCommon(()=>composeSpeech(ex));
-  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;jScreen='trees';renderJournal();};
+  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();};
   $('#jsave').onclick=sealHandler(()=>({kind:'deep',pillar:journalPillar,prompt,chapter:ex.chapter||journalChapter||null}));
 }
 
@@ -8906,8 +8910,9 @@ async function renderJournalHome(){
     return {lesson:'Today',tag:'Free write',count:0};
   };
   window._openMode=(k)=>{
-    // Tapping a path now opens a preview modal first (title, synopsis, metadata,
-    // lesson #, and a greyed-out link to the full path details page).
+    // Tapping a path opens a preview modal (title, synopsis, metadata, lesson #)
+    // and a single primary action to begin the sitting. The skill tree itself is
+    // the path screen now, so there is no separate "path details" link here.
     const acc=JMODE_ACC[k]||'#9aa7c4';const meta=modeMeta(k);
     const route=()=>{journalMode=k;journalPillar=null;
       if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
@@ -8928,7 +8933,6 @@ async function renderJournalHome(){
           +`<span class="jpm-chip">${esc(meta.tag)}</span>`
         +`</div>`
         +`<button class="jpm-go">Begin this sitting</button>`
-        +`<button class="jpm-details">${ic('book')} View full path details &rarr;</button>`
       +`</div></div>`;
     document.body.appendChild(ov);
     requestAnimationFrame(()=>ov.classList.add('on'));
@@ -8938,18 +8942,6 @@ async function renderJournalHome(){
     ov.querySelector('.jpm-go').addEventListener('click',()=>{
       try{Sound.book();}catch(e){}
       close();try{window._playOpenAnim(route);}catch(e){route();}
-    });
-    // The full path details page is the pillar skill-tree carousel. Deep opens on
-    // the pillar you'd journal next; other paths open the carousel to browse all.
-    ov.querySelector('.jpm-details').addEventListener('click',()=>{
-      close();
-      // The skill tree now serves every guided path. Season & Becoming show their
-      // own single-arc tree; Deep opens a circular pillar menu + the chosen tree.
-      if(k==='season'){_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}
-      if(k==='becoming'){_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}
-      // deep (and anything else) → pillar tree
-      const pil=nextDeepPillar();
-      _skPathMode='deep';journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;jScreen='trees';renderJournal();
     });
     const onEsc=(e)=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onEsc);}};
     document.addEventListener('keydown',onEsc);
@@ -9249,6 +9241,7 @@ let _skStart=null;        // pillar to open the menu on
 let _skScrollH=null;      // (legacy) carousel scroll handler — unused by the menu
 let _skPathMode='deep';   // which path the skill tree is showing: deep|season|becoming
 let _skPillar=null;       // currently-selected pillar in the Deep circular menu
+let _skSkipPicker=false;  // when true, land directly on the tree (skip the picker modal once)
 function _skClearScroll(){if(_skScrollH){const t=document.querySelector('.sktree-track');if(t)t.removeEventListener('scroll',_skScrollH);_skScrollH=null;}}
 // Build a tree-shaped object ({pillar,chapters:[{n,title,done,next}],arc,sittings,rounds})
 // for the Season or Becoming paths from their client-side stage definitions, so the
@@ -9405,13 +9398,10 @@ async function renderPillarTrees(){
       +`<span class="sk-ringlbl">${esc(t.pillar)}</span></button>`;
   }).join('');
   const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
+  // The tree sits underneath; the pillar picker is a full-cover modal on top that
+  // stays up until you pick a pillar to walk. Opening the ring again reopens it.
   $('#app').innerHTML=head('Skill tree')
     +`<div class="sktree">`
-      +`<div class="sk-ringmenu" id="skRing">`
-        +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
-        +ringNodes
-      +`</div>`
-      +`<div class="sk-swipehint">Tap or swipe a pillar to walk it</div>`
       +`<div class="sk-treewrap" id="skTreeWrap">${drawTree(sel)}</div>`
     +`</div>`;
   $('#skback').onclick=back;
@@ -9422,25 +9412,62 @@ async function renderPillarTrees(){
       journalPillar=trees[sel].pillar;journalChapter=+b.dataset.n;
       journalMode='deep';jScreen='compose';renderJournal();});
   };
-  const select=(i)=>{
-    if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;
-    document.querySelectorAll('.sk-ringnode').forEach((el,j)=>el.classList.toggle('on',j===i));
-    const lbl=$('#skRingLbl');if(lbl)lbl.textContent=_skPillar;
-    const core=document.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(_skPillar));
-    if(wrap){wrap.innerHTML=drawTree(i);wrap.scrollTop=wrap.scrollHeight;}
-    bindNodes();
+  // ── Full-cover pillar picker modal ──────────────────────────────────────
+  const openPicker=()=>{
+    const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
+      +`<div class="sk-picktitle">Choose a pillar to walk</div>`
+      +`<div class="sk-ringmenu" id="skRing">`
+        +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
+        +ringNodes
+      +`</div>`
+      +`<div class="sk-swipehint">Tap or swipe a pillar · then begin</div>`
+      +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
+      +`</div>`);
+    const paint=(i)=>{
+      pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
+      const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
+      const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
+    };
+    // pick(i) just highlights; confirm() commits the selection and closes.
+    const pick=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;paint(i);
+      try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}};
+    const confirm=()=>{if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();
+      try{Haptics.light&&Haptics.light();}catch(e){}
+      pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
+    const closeOnly=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
+    pv.querySelectorAll('.sk-ringnode').forEach(n=>n.addEventListener('click',(ev)=>{
+      if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
+    pv.querySelector('#skPickGo').onclick=confirm;
+    pv.querySelector('.sk-pickex').onclick=closeOnly;
+    // Robust pointer-drag swipe: horizontal drag rotates the selection. Works on
+    // mouse + touch; a real drag suppresses the node click that follows.
+    const ring=pv.querySelector('#skRing');
+    if(ring){
+      let down=false,sx=0,acc=0,moved=false;
+      const STEP=46; // px of drag per pillar step
+      ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;acc=0;
+        ring.classList.add('dragging');try{ring.setPointerCapture(e.pointerId);}catch(_){}});
+      ring.addEventListener('pointermove',(e)=>{if(!down)return;const dx=e.clientX-sx;sx=e.clientX;acc+=dx;
+        if(Math.abs(dx)>1)moved=true;
+        while(acc<=-STEP){pick(sel+1);acc+=STEP;}
+        while(acc>=STEP){pick(sel-1);acc-=STEP;}
+        e.preventDefault();});
+      const endDrag=(e)=>{if(!down)return;down=false;ring.classList.remove('dragging');
+        try{ring.releasePointerCapture(e.pointerId);}catch(_){}
+        if(moved){const blocker=(ev)=>{ev._fromDrag=true;};ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}
+      };
+      ring.addEventListener('pointerup',endDrag);
+      ring.addEventListener('pointercancel',endDrag);
+    }
+    pv.addEventListener('click',(e)=>{if(e.target===pv)closeOnly();});
+    document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
   };
-  document.querySelectorAll('.sk-ringnode').forEach(el=>el.onclick=()=>select(+el.dataset.i));
-  // swipe the ring to rotate selection (horizontal swipe = next/prev pillar)
-  const ring=$('#skRing');
-  if(ring){
-    let sx=null;
-    ring.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;},{passive:true});
-    ring.addEventListener('touchend',e=>{if(sx==null)return;const dx=(e.changedTouches[0].clientX-sx);if(Math.abs(dx)>36){select(sel+(dx<0?1:-1));}sx=null;},{passive:true});
-  }
   // start the tree scrolled to the bottom (chapter 1), where the path begins
   requestAnimationFrame(()=>{if(wrap)wrap.scrollTop=wrap.scrollHeight;});
   bindNodes();
+  // open the picker modal over the tree on entry (covers until a pillar is chosen),
+  // unless we were sent straight to a specific pillar's tree (e.g. after sealing).
+  if(_skSkipPicker){_skSkipPicker=false;}else{openPicker();}
 }
 
 // ── Your 5-Year Plan ─────────────────────────────────────────────────────────
@@ -9605,7 +9632,12 @@ function showJournalSealed(res,words,shared){
       ${res&&res.plan_slice?`<div class="plan-seal"><div class="plan-seal-eye">${ic('seal','g')} Added to your 5-Year Plan</div><div class="plan-seal-pill">${esc(res.plan_slice.pillar||'')}</div>${res.plan_slice.goal?`<p class="plan-seal-goal">“${esc(res.plan_slice.goal)}”</p>`:''}<button class="btn gold" id="sviewplan" style="margin-top:12px">${ic('compass')} View your 5-Year Plan</button></div>`:''}
       <button class="btn${res&&res.plan_slice?' ghost':' gold'}" id="sdone">Done</button>
     </div></div>`);
-  const close=()=>{ov.remove();jScreen='home';renderJournal();};
+  // After a Deep/pillar entry is sealed, walk back to the skill tree for that
+  // pillar (where the user just advanced a chapter) instead of the journal home.
+  const wasDeep=(journalMode==='deep'&&journalPillar);
+  const close=()=>{ov.remove();
+    if(wasDeep){_skPathMode='deep';_skPillar=journalPillar;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();return;}
+    jScreen='home';renderJournal();};
   ov.querySelector('#sdone').onclick=close;
   // Share-to-community toggle — the choice now lives here, after you've read it
   // back, instead of on the write screen. Flips the sealed entry's shared flag.
