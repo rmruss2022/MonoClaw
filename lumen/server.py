@@ -3608,6 +3608,13 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 /* Becoming composer: gold-themed paged prompts + the write page */
 .si-screen-gold{background:radial-gradient(130% 90% at 50% 0%,#17140d 0%,#0c0a06 60%,#070603 100%)}
 .si-screen-gold .si-step-ic{color:var(--gold)}
+/* perarea top bar: eyebrow + discrete progress dots aligned at the top */
+.sa-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sa-eye{flex:0 0 auto}
+.sa-dots{justify-content:flex-start;gap:6px;flex:1 1 auto}
+.sa-dots .si-dot{width:5px;height:5px;background:rgba(255,255,255,.18)}
+.sa-dots .si-dot.done{background:rgba(255,255,255,.4)}
+.sa-dots .si-dot.on{background:var(--gold);transform:none;width:16px;border-radius:999px;box-shadow:0 0 6px rgba(201,164,92,.5)}
 .sa-step{display:flex;flex-direction:column;gap:0;justify-content:flex-start;padding-top:6vh}
 .sa-ic{color:var(--gold);margin-bottom:14px}
 .sa-ic .si-step-ic{width:30px;height:30px}
@@ -8435,13 +8442,13 @@ function renderSeasonStage(){
     if(saStep>nA-1)saStep=nA-1;if(saStep<0)saStep=0;
     const area=areas[saStep];
     const promptIntro=(typeof s.q==='function')?'What you’re working toward':esc(s.q);
-    const dots=areas.map((a,i)=>`<span class="si-dot${i===saStep?' on':''}"></span>`).join('');
+    const dots=areas.map((a,i)=>`<span class="si-dot${i===saStep?' on':''}${i<saStep?' done':''}"></span>`).join('');
     const isLast=saStep===nA-1;
     const saveInFlight=()=>{const v=(($('#ssptx')||{}).value||'').trim();if(v){_saPer[area]=v;}else{delete _saPer[area];}};
     const commit=async()=>{let n=0;const per={};areas.forEach(a=>{const v=(_saPer[a]||'').trim();if(v){per[a]=v;n++;}});seasonDoc.stages[s.key]={done:n>0,per};await seasonSave();};
-    $('#app').innerHTML=`<div class="si-screen si-screen-gold"><div class="si-top"><button class="ss-x" id="ssX">${ic('close')}</button><div class="ss-eyebrow">${esc(s.title)} · ${saStep+1} of ${nA}</div></div>`
+    $('#app').innerHTML=`<div class="si-screen si-screen-gold"><div class="si-top"><button class="ss-x" id="ssX">${ic('close')}</button><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)} · ${saStep+1} of ${nA}</div><div class="si-dots sa-dots">${dots}</div></div></div>`
       +`<div class="si-step sa-step"><div class="sa-ic">${ic('spark','si-step-ic')}</div><div class="sa-sub">${promptIntro}</div><h2 class="si-step-t sa-area">${saStep+1}. ${esc(area)}</h2><div class="sa-hint">What does progress here look like this season? What would “working toward it” actually involve?</div><textarea class="ss-ta sa-ta" id="ssptx" placeholder="Take your time…">${esc(_saPer[area]||'')}</textarea></div>`
-      +`<div class="si-foot"><div class="si-dots">${dots}</div><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
+      +`<div class="si-foot"><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
     const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;renderSeasonStage();};
     $('#saNext').onclick=async()=>{saveInFlight();if(isLast){await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};back();}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
     const x=$('#ssX');if(x)x.onclick=()=>{_saStageKey=null;saStep=0;_saPer={};back();};
