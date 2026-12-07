@@ -280,8 +280,12 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
 
 const scene = new THREE.Scene();
+// The dome is capped at radius 480 by the far plane, so a low camera can see
+// over its apex. A scene background painted the sky-top colour fills that void
+// instead of the page's black clear colour. applySky keeps it in sync.
+scene.background = new THREE.Color(0x03050b);
 scene.fog = new THREE.FogExp2(0x08161c, 0.0062);
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 4000);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -553,11 +557,12 @@ function buildEnvironment() {
 
   // Sky. A dome rather than a flat clear colour, so the horizon can carry the
   // sodium-orange glow a real city throws onto the underside of the night.
-  // Radius must stay inside the camera far plane (500) or the whole dome is
-  // clipped and the sky renders black -- which is exactly what happened.
+  // Radius must stay inside the camera far plane (now 4000) or the dome is
+  // clipped and the sky renders black. A large radius keeps its edge far
+  // beyond anything the camera can see over, so there is no visible dome seam.
   // fog:false keeps the exponential fog from washing the dome to grey/black.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(480, 32, 20),
+    new THREE.SphereGeometry(3000, 48, 32),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
       uniforms: {
@@ -950,8 +955,10 @@ function assignArchetypes(names) {
    no plan behind it. `el` is the destination and `elShown` is what renders,
    so the framing maths solves for where the camera is going while the move
    itself glides. */
-const CITY_EL = 0.46, DRILL_EL = 0.26;
-const CAM = { az: 0.6, el: 0.46, elShown: 0.46, dist: 60, fit: 60,
+// Lowered from 0.46 so the lens looks toward the horizon and the sky fills
+// the top of the frame instead of staring straight down at the meadow.
+const CITY_EL = 0.24, DRILL_EL = 0.20;
+const CAM = { az: 0.6, el: 0.24, elShown: 0.24, dist: 60, fit: 60,
               target: new THREE.Vector3(0, 6, 0),
               auto: true, idle: 0, drag: null, zoom: 1,
               // spin is the CURRENT rate; it eases toward the target rate so
@@ -1006,11 +1013,11 @@ function worstNdc(d, pts) {
   return worst;
 }
 
-const probeCam = new THREE.PerspectiveCamera(42, 1, 0.1, 2000);
+const probeCam = new THREE.PerspectiveCamera(42, 1, 0.1, 4000);
 
 function fitCamera() {
   const sm = fitSamples();
-  CAM.target.set(0, sm.maxTop * 0.46, 0);
+  CAM.target.set(0, sm.maxTop * 0.30, 0);
   let lo = 8, hi = 600;
   for (let i = 0; i < 26; i++) {            // 26 halvings is sub-0.01 precision
     const mid = (lo + hi) / 2;
@@ -1158,6 +1165,9 @@ function applySky(whenHour) {
   skyMat.uniforms.cMid.value.copy(p.mid);
   skyMat.uniforms.cHor.value.copy(p.hor);
   skyMat.uniforms.cGlow.value.copy(p.glow);
+  // Paint the clear colour the same blue as the dome apex so no black void
+  // shows above the dome when the camera tilts toward the horizon.
+  if (scene.background && scene.background.copy) scene.background.copy(p.top);
   scene.fog.color.copy(p.fog);
   scene.fog.density = p.fogD;
   key.color.copy(p.key); key.intensity = p.keyI;
