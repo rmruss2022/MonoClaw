@@ -157,6 +157,8 @@ export class RingLink {
   private sub: any = null;
   private polling = false;
   private sampleTimes: number[] = [];
+  private sampleCount = 0;
+  private sampleWaiters = new Set<() => void>();
   private stopped = false;
   /** Fires when iOS drops the link. Without this nothing noticed a drop. */
   private disconnectSub: any = null;
@@ -348,6 +350,8 @@ export class RingLink {
         if (a) {
           const now = Date.now() / 1000;
           this.sampleTimes.push(now);
+          this.sampleCount += 1;
+          for (const w of [...this.sampleWaiters]) w();
           if (this.sampleTimes.length > 100) this.sampleTimes.shift();
           const s: Sample = { x: a[0], y: a[1], z: a[2], t: now };
           // Recorder first, so a clip holds exactly what the engine was given
@@ -376,18 +380,34 @@ export class RingLink {
    * is the number that decides whether a double tap is detectable — our own
    * harness measured 12 Hz catching one 10% of the time and 50 Hz every time.
    */
-  async startPolling(intervalMs = 10): Promise<void> {
+  async startPolling(intervalMs = 0): Promise<void> {
     if (this.polling) return;
     this.polling = true;
     this.stopped = false;
     let lastReport = 0;
     while (this.polling && !this.stopped) {
+      const before = this.sampleCount;
       try {
         await this.write(buildPacket(CMD_RAW_SENSOR, [SUB_POLL_ONCE]));
       } catch (e) {
         this.log(`poll write failed: ${(e as Error).message}`);
         break;
       }
+      // Wait for THIS request's reply rather than sleeping a guess.
+      //
+      // Measured against the real ring: it serves exactly one command at a
+      // time, and holding even two requests in flight collapses throughput
+      // from 6.5 Hz to 0.8. So pipelining is out and the rate is the round
+      // trip -- which means a fixed sleep on top of it is pure loss. A 10 ms
+      // guess either wastes time the link did not need or queues behind a
+      // reply that has not arrived.
+      //
+      // Also measured: when the ring is MOVING, unique samples equal
+      // delivered samples. The duplicates in every old recording were a
+      // stationary ring reading the same quantised value, not a stale
+      // register. So every bit of delivered rate recovered here is real data,
+      // and the sensor was never the bottleneck.
+      await this.waitForSample(before, 400);
       // Let the engine close a trailing burst even when samples stop.
       this.engine.tick(Date.now() / 1000);
 
@@ -402,9 +422,27 @@ export class RingLink {
           });
         }
       }
-      await new Promise((r) => setTimeout(r, intervalMs));
+      if (intervalMs > 0) await new Promise((r) => setTimeout(r, intervalMs));
     }
     this.polling = false;
+  }
+
+  /** Resolve when a new sample lands, or after `timeoutMs` so a dropped reply
+   *  cannot wedge the loop forever. */
+  private waitForSample(before: number, timeoutMs: number): Promise<void> {
+    if (this.sampleCount > before) return Promise.resolve();
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.sampleWaiters.delete(finish);
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      this.sampleWaiters.add(finish);
+    });
   }
 
   async stop(): Promise<void> {
