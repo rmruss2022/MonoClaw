@@ -303,20 +303,22 @@ setInterval(voice,25000);
 #mirrorGrid{flex:1;display:grid;gap:3px;background:rgba(255,255,255,.06);min-height:0}
 #mirrorGrid.g2{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
 #mirrorGrid.g2v{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+#mirrorGrid.g3{grid-template-columns:1fr 1fr;grid-template-rows:1.1fr 1fr}
+#mirrorGrid.g3 .mpane:first-child{grid-column:1 / -1}
 #mirrorGrid.g4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .mpane{display:flex;flex-direction:column;background:#07080f;min-width:0;min-height:0}
 .mpane .ph{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#0d0f1c;border-bottom:1px solid rgba(255,255,255,.07);flex:0 0 auto}
 .mpane select{background:#14152a;color:#ecebff;border:1px solid rgba(255,255,255,.12);border-radius:7px;font-size:12px;padding:4px 6px;font-weight:700}
 .mpane .pop{margin-left:auto;color:#8be4ff;font-size:11px;text-decoration:none;font-weight:700}
 .mpane iframe{flex:1;border:0;width:100%;background:#07080f}
-@media(max-width:700px){#mirrorGrid.g4{grid-template-columns:1fr;grid-template-rows:repeat(4,1fr)}#mirrorGrid.g2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#mirrorGrid.g2v{grid-template-rows:1fr 1fr}}
+@media(max-width:700px){#mirrorGrid.g4{grid-template-columns:1fr;grid-template-rows:repeat(4,1fr)}#mirrorGrid.g2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#mirrorGrid.g2v{grid-template-rows:1fr 1fr}#mirrorGrid.g3{grid-template-columns:1fr;grid-template-rows:repeat(3,1fr)}#mirrorGrid.g3 .mpane:first-child{grid-column:auto}}
 </style>
 <div id="mirror">
   <div id="mirrorBar">
     <span class="lbl">Mirror</span>
     <div class="seg" id="mirrorSeg">
-      <button type="button" data-lay="2h" class="on" title="Two side by side">2 ↔</button>
-      <button type="button" data-lay="2v" title="Two stacked">2 ↕</button>
+      <button type="button" data-lay="2" class="on" title="Two — click again to flip direction"><span id="m2lbl">2 ↔</span></button>
+      <button type="button" data-lay="3" title="One full-width + two columns">3</button>
       <button type="button" data-lay="4" title="Four (2×2)">4</button>
     </div>
     <button type="button" class="close" id="mirrorClose" title="Close">&times;</button>
@@ -335,11 +337,17 @@ setInterval(voice,25000);
       '<a class="pop" data-pop="'+i+'" href="#">open \u2197</a></div>'+
       '<iframe data-frame="'+i+'" src="'+saved+'"></iframe></div>';
   }
-  function layCount(lay){ return lay==="4"?4:2; }
-  function layClass(lay){ return lay==="4"?"g4":(lay==="2v"?"g2v":"g2"); }
+  var _2dir=localStorage.getItem("mirror2dir")||"h"; // h | v
+  function layCount(lay){ return lay==="4"?4:(lay==="3"?3:2); }
+  function layClass(lay){
+    if(lay==="4")return "g4";
+    if(lay==="3")return "g3";
+    return _2dir==="v"?"g2v":"g2";
+  }
   function build(lay){
     grid.className=layClass(lay);
     var n=layCount(lay);
+    var lbl=document.getElementById("m2lbl"); if(lbl)lbl.textContent=(_2dir==="v"?"2 ↕":"2 ↔");
     var html="";for(var i=0;i<n;i++)html+=pane(i);
     grid.innerHTML=html;
     grid.querySelectorAll("select").forEach(function(sel){
@@ -348,13 +356,18 @@ setInterval(voice,25000);
     });
     grid.querySelectorAll(".pop").forEach(function(a){a.onclick=function(e){e.preventDefault();var i=a.dataset.pop;window.open(grid.querySelector('iframe[data-frame="'+i+'"]').src,"_blank");};});
   }
+  var _curLay="2";
   document.getElementById("mirrorBtn").addEventListener("click",function(){
     document.getElementById("mirror").classList.add("on");
-    var lay=localStorage.getItem("mirrorLay")||"2h"; setSeg(lay); build(lay);
+    _curLay=localStorage.getItem("mirrorLay")||"2"; setSeg(_curLay); build(_curLay);
   });
   document.getElementById("mirrorClose").addEventListener("click",function(){document.getElementById("mirror").classList.remove("on");});
   function setSeg(lay){document.querySelectorAll("#mirrorSeg button").forEach(function(b){b.classList.toggle("on",b.dataset.lay===lay);});}
-  document.querySelectorAll("#mirrorSeg button").forEach(function(b){b.addEventListener("click",function(){var lay=b.dataset.lay;localStorage.setItem("mirrorLay",lay);setSeg(lay);build(lay);});});
+  document.querySelectorAll("#mirrorSeg button").forEach(function(b){b.addEventListener("click",function(){
+    var lay=b.dataset.lay;
+    if(lay==="2" && _curLay==="2"){ _2dir=(_2dir==="v"?"h":"v"); localStorage.setItem("mirror2dir",_2dir); } // click 2 again = flip
+    _curLay=lay; localStorage.setItem("mirrorLay",lay); setSeg(lay); build(lay);
+  });});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")document.getElementById("mirror").classList.remove("on");});
 })();
 </script>
