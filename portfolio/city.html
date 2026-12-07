@@ -277,7 +277,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 0.82;
 
 const scene = new THREE.Scene();
 // The dome is capped at radius 480 by the far plane, so a low camera can see
@@ -1103,14 +1103,14 @@ function skyPalette(now) {
       fogD: 0.0046,
       fog: 0x323c52, key: 0xffd8b2, keyI: 1.10, bounce: 0x9fd8ff, bounceI: 0.30,
       amb: 0x44526a, ambI: 1.95, star: 0.35 },
-    { at: 8,    name: "morning",  top: 0x2f6ec8, mid: 0x62a0e6, hor: 0xcfe6fb, glow: 0x8cc0f0,
-      fogD: 0.0019,
-      fog: 0x9cc4ec, key: 0xf6faff, keyI: 1.55, bounce: 0xbcd4ff, bounceI: 0.30,
-      amb: 0x8ab0d8, ambI: 2.55, star: 0.0 },
-    { at: 13,   name: "midday",   top: 0x1f6fd8, mid: 0x4f9cea, hor: 0xd6ecfb, glow: 0x9cc8f2,
-      fogD: 0.0015,
-      fog: 0xaccdef, key: 0xffffff, keyI: 1.85, bounce: 0xc8dcff, bounceI: 0.30,
-      amb: 0x9ec2e4, ambI: 3.00, star: 0.0 },
+    { at: 8,    name: "morning",  top: 0x1551b0, mid: 0x2f7fd4, hor: 0x8fc0ec, glow: 0x5a9ad8,
+      fogD: 0.0016,
+      fog: 0x6ba4de, key: 0xf6faff, keyI: 1.55, bounce: 0xbcd4ff, bounceI: 0.30,
+      amb: 0x7aa6d4, ambI: 2.55, star: 0.0 },
+    { at: 13,   name: "midday",   top: 0x0e4fc4, mid: 0x2277e0, hor: 0x7bb4ec, glow: 0x5a9ee4,
+      fogD: 0.0013,
+      fog: 0x63a2e8, key: 0xffffff, keyI: 1.70, bounce: 0xc8dcff, bounceI: 0.30,
+      amb: 0x8fb8e2, ambI: 2.70, star: 0.0 },
     { at: 17.5, name: "golden",   top: 0x2a4e86, mid: 0x9a6a80, hor: 0xf0944e, glow: 0xc06840,
       fogD: 0.0036,
       fog: 0x6a4a50, key: 0xffd79a, keyI: 1.55, bounce: 0xffb878, bounceI: 0.38,
