@@ -4927,9 +4927,9 @@ html.sktree-lock,body.sktree-lock{height:100%;overflow:hidden;position:fixed;ins
 body.sktree-lock #app{min-height:0;height:100%;padding:0 16px !important;overflow:hidden;display:flex;flex-direction:column}
 body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
-.sk-treewrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-top:4px}
+.sk-treewrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-top:4px;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .sk-treewrap::-webkit-scrollbar{display:none}
-.sktree-single .sk-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
+.sktree-single .sk-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .sktree-single{display:flex;flex-direction:column;min-height:0;flex:1}
 .sktree-single .sk-scroll::-webkit-scrollbar{display:none}
 /* ── Circular pillar menu (Deep) ─ tap or swipe to choose; nodes glow on hover ─ */
@@ -8393,6 +8393,7 @@ async function seasonBeginToStage(){
 }
 // ===================== SEASON: a structured season-of-life you fill out =====================
 let seasonDoc=null, seasonPrior=false, seasonStageKey=null, seasonReturn='map';
+let _pathStageFromTree=null; // 'season'|'becoming' when a stage was opened from the skill tree; routes Done/back to the tree
 const SEASON_DAYS=60;
 const SEASON_STAGES=[
   {key:'areas', kind:'areas', title:'Your five focus areas', blurb:'The five parts of your life that matter most right now — ranked.'},
@@ -8429,6 +8430,7 @@ function seasonRadialSVG(items){
 }
 function seasonVizURL(){const a=(seasonDoc&&seasonDoc.areas)||[];if(a.length<2)return '';return 'data:image/svg+xml;utf8,'+encodeURIComponent(seasonRadialSVG(a));}
 async function renderSeasonMap(){
+  _pathStageFromTree=null; // arriving at the map clears any tree-origin routing
   try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
   if(!seasonDoc){return seasonBegin();}
   const stages=seasonStages(),done=stages.filter(s=>_stDone(s.key)).length,tot=stages.length,pct=Math.round(100*done/tot);
@@ -8558,7 +8560,7 @@ function renderSeasonStage(){
   let s=seasonStageKey==='weekly'?{key:'weekly',kind:'weekly',title:'Weekly review & plan'}:seasonStages().find(x=>x.key===seasonStageKey);
   if(!s){jScreen='seasonmap';return renderJournal();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}if(seasonReturn==='tree'){seasonReturn='map';_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}if(_pathStageFromTree==='season'){_pathStageFromTree=null;seasonReturn='map';_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
   const st=(seasonDoc.stages&&seasonDoc.stages[s.key])||{};
   const viz=seasonVizURL();
   const head=`<div class="ss-top"><button class="ss-x" id="ssX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div></div>`;
@@ -8664,6 +8666,7 @@ function renderBecomingIntro(){
   const begin=$('#biBegin');if(begin)begin.onclick=()=>becomingBegin();
 }
 async function renderBecomingMap(){
+  _pathStageFromTree=null; // arriving at the map clears any tree-origin routing
   try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
   if(!becomingDoc){return becomingBegin();}
   const stages=BECOMING_STAGES,done=stages.filter(s=>_bcDone(s.key)).length,tot=stages.length,pct=Math.round(100*done/tot);
@@ -8720,7 +8723,7 @@ function renderBecomingStage(){
   const nQ=qs.length;
   const total=nQ+1;                 // prompt pages + the write page
   if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;if(becomingReturn==='tree'){becomingReturn='map';_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}${i<bcStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="bsX">${ic('close')}</button></div>`;
 
@@ -9466,8 +9469,8 @@ async function renderPillarTrees(){
     document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
       const ch=chByN[+b.dataset.n];if(!ch)return;
       try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
-      if(_skPathMode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='tree';jScreen='seasonstage';renderJournal();}
-      else{journalMode='becoming';becomingStageKey=ch.key;becomingReturn='tree';jScreen='becomingstage';renderJournal();}
+      if(_skPathMode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
+      else{journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
     });
     return;
   }
