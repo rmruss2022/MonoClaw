@@ -8551,12 +8551,60 @@ async function renderJournalHome(){
   {const ab=$('#jarchBtn');if(ab)ab.onclick=(e)=>{e.stopPropagation();jScreen='allentries';renderJournal();};}
   // Full-screen 4-path carousel: Season / Deep / Becoming / Daily. Wire swipe + dots.
   mountModeCarousel();
+  // --- Book-opening sound (synthesized via Web Audio: low creak + soft paper settle) ---
+  if(!window._jAudioCtx){try{window._jAudioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){window._jAudioCtx=null;}}
+  window._playBookCreak=()=>{
+    const ctx=window._jAudioCtx;if(!ctx)return;
+    try{if(ctx.state==='suspended')ctx.resume();}catch(e){}
+    const t0=ctx.currentTime;
+    // 1) the creak: a filtered sawtooth that bends down in pitch, slightly wobbly, like a spine flexing
+    const creak=ctx.createOscillator();creak.type='sawtooth';
+    creak.frequency.setValueAtTime(190,t0);
+    creak.frequency.exponentialRampToValueAtTime(96,t0+0.34);
+    creak.frequency.exponentialRampToValueAtTime(70,t0+0.62);
+    const wob=ctx.createOscillator();wob.type='sine';wob.frequency.value=11;
+    const wobGain=ctx.createGain();wobGain.gain.value=7;
+    wob.connect(wobGain).connect(creak.frequency);
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';
+    lp.frequency.setValueAtTime(900,t0);lp.frequency.exponentialRampToValueAtTime(380,t0+0.6);lp.Q.value=4;
+    const cg=ctx.createGain();
+    cg.gain.setValueAtTime(0.0001,t0);
+    cg.gain.exponentialRampToValueAtTime(0.16,t0+0.05);
+    cg.gain.exponentialRampToValueAtTime(0.09,t0+0.4);
+    cg.gain.exponentialRampToValueAtTime(0.0001,t0+0.72);
+    creak.connect(lp).connect(cg).connect(ctx.destination);
+    creak.start(t0);wob.start(t0);creak.stop(t0+0.75);wob.stop(t0+0.75);
+    // 2) the paper settle: a short filtered-noise swish as the cover falls open
+    const dur=0.5,sr=ctx.sampleRate,buf=ctx.createBuffer(1,Math.floor(sr*dur),sr),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2);}
+    const noise=ctx.createBufferSource();noise.buffer=buf;
+    const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=0.8;
+    const ng=ctx.createGain();ng.gain.setValueAtTime(0.0001,t0+0.18);
+    ng.gain.exponentialRampToValueAtTime(0.05,t0+0.26);
+    ng.gain.exponentialRampToValueAtTime(0.0001,t0+0.62);
+    noise.connect(bp).connect(ng).connect(ctx.destination);
+    noise.start(t0+0.18);noise.stop(t0+0.7);
+  };
+  // Visual: the tapped card swings open like a book cover, then we route to the mode.
+  window._playOpenAnim=(cb)=>{
+    const front=document.querySelector('.jpcard.jpcard-active')||document.querySelector('.jpcard');
+    if(!front){cb&&cb();return;}
+    front.style.transformOrigin='left center';
+    front.style.transition='transform .46s cubic-bezier(.34,.8,.3,1), opacity .46s ease';
+    front.style.zIndex='200';
+    requestAnimationFrame(()=>{front.style.transform='translate(-50%,-50%) perspective(1200px) rotateY(-78deg) scale(1.04)';front.style.opacity='0';});
+    setTimeout(()=>{cb&&cb();},360);
+  };
   window._openMode=(k)=>{journalMode=k;journalPillar=null;
+    try{window._playBookCreak();}catch(e){}
+    const route=()=>{
     if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
     else if(k==='season'){jSeason='';jScreen='seasonintro';}   // explainer first, then compose
     else if(k==='becoming'){jScreen='becomingintro';}          // explainer first; Begin loads the doc + map
     else{jScreen='compose';}
     renderJournal();};
+    try{window._playOpenAnim(route);}catch(e){route();}
+  };
 }
 
 // Circular coverflow carousel: the four path cards sit on a loop. The front card is
