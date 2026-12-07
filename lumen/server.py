@@ -4943,27 +4943,28 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-picktitle{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-size:10px!important;color:var(--muted)!important;margin-bottom:2px}
 .sk-pickgo{margin-top:6px;font-family:inherit;font-size:14px;font-weight:800;color:#0c0c10;background:#ece9e2;border:none;border-radius:13px;padding:13px 30px;cursor:pointer;letter-spacing:.01em;box-shadow:0 0 26px -6px rgba(255,255,255,.5);transition:transform .15s}
 .sk-pickgo:active{transform:scale(.97)}
-.sk-ringmenu{position:relative;width:min(88vw,340px);height:min(88vw,340px);margin:6px auto 2px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;--ringrot:0deg;transform:rotate(var(--ringrot));transition:transform .42s cubic-bezier(.22,.61,.36,1)}
-.sk-ringmenu.dragging{cursor:grabbing;transition:transform .14s linear}
-.sk-ringwrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
-.sk-ringarrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid rgba(236,233,226,.28);background:rgba(10,10,14,.55);color:#ece9e2;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .15s}
-.sk-ringarrow:active{transform:translateY(-50%) scale(.9)}
-.sk-ringprev{left:max(2px,calc(50% - min(44vw,176px)))}
-.sk-ringnext{right:max(2px,calc(50% - min(44vw,176px)))}
-.sk-ringcore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(circle at 50% 42%,#17171b,#0b0b0e);border:1px solid rgba(236,233,226,.5);box-shadow:0 0 0 1px rgba(236,233,226,.14),0 0 34px -6px rgba(255,255,255,.4),inset 0 0 22px -8px rgba(255,255,255,.25);z-index:2;pointer-events:none;text-align:center;padding:0 8px}
-.sk-ringcoreic .i{width:26px;height:26px;color:#f2efe8}
-.sk-ringcorelbl{font-family:var(--display)!important;font-weight:360;font-size:14px;color:#f2efe8;line-height:1.1;max-width:92px}
-.sk-ringnode{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;transform:rotate(var(--ang)) translateY(calc(min(44vw,165px) * -1)) rotate(calc(var(--ang) * -1));background:transparent;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:inherit;transition:filter .2s ease}
-.sk-ringnodeinner{display:flex;flex-direction:column;align-items:center;gap:3px;transform:rotate(calc(-1 * var(--ringrot,0deg)));transition:transform .42s cubic-bezier(.22,.61,.36,1)}
-.sk-ringmenu.dragging .sk-ringnodeinner{transition:transform .14s linear}
-.sk-ringorb{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#0c0c0f;border:1px solid var(--line);transition:transform .18s ease,border-color .2s ease,box-shadow .25s ease}
-.sk-ringorb .i{width:22px;height:22px;color:#8f8c84;transition:color .2s ease}
-.sk-ringlbl{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.06em!important;font-size:7.5px!important;color:var(--muted)!important;max-width:66px;text-align:center;line-height:1.2}
-@media(hover:hover){.sk-ringnode:hover .sk-ringorb{transform:scale(1.1);border-color:#ece9e2;box-shadow:0 0 0 2px rgba(236,233,226,.25),0 0 26px -2px rgba(255,255,255,.75),0 0 52px -8px rgba(255,255,255,.5)}.sk-ringnode:hover .sk-ringorb .i{color:#fff}.sk-ringnode:hover .sk-ringlbl{color:#ddd9ce!important}}
-.sk-ringnode:active .sk-ringorb{transform:scale(1.04)}
-.sk-ringnode.on .sk-ringorb{border-color:#ece9e2;background:#ece9e2;box-shadow:0 0 0 3px rgba(236,233,226,.18),0 0 30px -2px rgba(255,255,255,.85),0 0 60px -8px rgba(255,255,255,.55)}
-.sk-ringnode.on .sk-ringorb .i{color:#0a0a0d}
-.sk-ringnode.on .sk-ringlbl{color:#f2efe8!important}
+/* ── pillar card carousel (swipe like the path carousel) ── */
+.sk-cardstage{position:relative;width:100%;max-width:520px;height:min(62vh,460px);margin:4px auto 2px;flex:0 0 auto;touch-action:pan-y;perspective:1100px;-webkit-user-select:none;user-select:none;outline:none}
+.sk-pcard{position:absolute;left:50%;top:50%;width:min(74vw,290px);height:min(58vh,430px);border-radius:20px;overflow:hidden;background:#0c0c0f;border:1px solid rgba(236,233,226,.14);box-shadow:0 22px 60px -18px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.03);transform:translate3d(-50%,-50%,0);transform-style:preserve-3d;will-change:transform,opacity;transition:box-shadow .25s ease;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sk-pcard.front{box-shadow:0 26px 70px -16px rgba(0,0,0,.85),0 0 0 1px rgba(236,233,226,.22),0 0 40px -10px color-mix(in srgb,var(--pc,#8a7fff) 60%,transparent)}
+.sk-pcard-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.02)}
+.sk-pcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,6,9,.05) 0%,rgba(6,6,9,.28) 46%,rgba(6,6,9,.9) 100%)}
+.sk-pcard-tap{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-size:8px;color:rgba(242,239,232,.8);background:rgba(10,10,14,.5);padding:5px 10px;border-radius:40px;border:1px solid rgba(255,255,255,.14);opacity:0;transition:opacity .25s ease}
+.sk-pcard-tap .i{width:11px;height:11px}
+.sk-pcard.front .sk-pcard-tap{opacity:1}
+.sk-pcard-body{position:absolute;left:0;right:0;bottom:0;padding:16px 18px 20px;display:flex;flex-direction:column;gap:7px;z-index:2}
+.sk-pcard-eye{display:flex;align-items:center;gap:6px;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.12em;font-size:8px;color:color-mix(in srgb,var(--pc,#8a7fff) 70%,#ece9e2)}
+.sk-pcard-eye .i{width:12px;height:12px}
+.sk-pcard-nm{font-family:var(--display)!important;font-weight:380;font-size:24px;color:#f6f3ec;line-height:1.05}
+.sk-pcard-blurb{margin:0;font-size:12px;line-height:1.4;color:rgba(230,227,219,.78);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sk-pcard-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.sk-pchip{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;color:rgba(236,233,226,.82);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:40px;padding:3px 9px}
+.sk-pchip .i{width:11px;height:11px}
+.sk-pcard-bar{height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:3px}
+.sk-pcard-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--pc,#8a7fff) 85%,#fff),var(--pc,#8a7fff));transition:width .4s ease}
+.sk-cdots{display:flex;gap:7px;justify-content:center;margin:8px auto 0;flex-wrap:wrap;max-width:260px}
+.sk-cdot{width:7px;height:7px;border-radius:50%;background:rgba(236,233,226,.26);cursor:pointer;transition:background .2s ease,transform .2s ease}
+.sk-cdot.on{background:#ece9e2;transform:scale(1.25)}
 /* glow the tree nodes too on hover / slide-over */
 @media(hover:hover){.sk-node:not(.locked):hover .sk-orb{transform:scale(1.08);border-color:#ece9e2!important;box-shadow:0 0 0 2px rgba(236,233,226,.22),0 0 24px -2px rgba(255,255,255,.7),0 0 48px -8px rgba(255,255,255,.45)!important}.sk-node:not(.locked):hover .sk-orb .i{color:#fff!important}.sk-node:not(.locked):hover .sk-lbl{color:#ece9e2!important}}
 </style>
@@ -9545,14 +9546,25 @@ async function renderPillarTrees(){
   let sel=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(sel<0)sel=0;
   _skPillar=trees[sel].pillar;
   const N=trees.length;
-  // circular picker: 8 pillars arranged on a ring, the selected one pulled to top-centre
-  const ringNodes=trees.map((t,i)=>{
-    const ang=(-90+i*(360/N));
-    return `<button class="sk-ringnode${i===sel?' on':''}" data-i="${i}" style="--ang:${ang}deg" title="${esc(t.pillar)}">`
-      +`<span class="sk-ringnodeinner">`
-        +`<span class="sk-ringorb">${ic(picon(t.pillar))}</span>`
-        +`<span class="sk-ringlbl">${esc(t.pillar)}</span>`
-      +`</span></button>`;
+  // card picker: one Tinder-style card per pillar, swiped left/right like the path carousel
+  const pickCards=trees.map((t,i)=>{
+    const img=(typeof PILLAR_IMG!=='undefined'&&PILLAR_IMG[t.pillar])||'pil-purpose';
+    const chs=(t.chapters&&t.chapters.length)||0;
+    const done=(t.chapters||[]).filter(c=>c&&c.done).length;
+    const pct=chs?Math.round(100*done/chs):0;
+    const sub=(typeof plesson==='function'&&plesson(t.pillar))||(typeof pdesc==='function'&&pdesc(t.pillar))||'';
+    return `<div class="sk-pcard" data-i="${i}" style="--pc:${(typeof pcolor==='function'&&pcolor(t.pillar))||'#8a7fff'}">`
+      +`<div class="sk-pcard-art" style="background-image:url('/art/${img}.jpg?v=64')"></div>`
+      +`<div class="sk-pcard-scrim"></div>`
+      +`<span class="sk-pcard-tap">${ic('play')} Tap to walk</span>`
+      +`<div class="sk-pcard-body">`
+        +`<span class="sk-pcard-eye">${ic(picon(t.pillar))} Deep · life pillar</span>`
+        +`<span class="sk-pcard-nm">${esc(t.pillar)}</span>`
+        +(sub?`<p class="sk-pcard-blurb">${esc(sub)}</p>`:'')
+        +`<div class="sk-pcard-meta"><span class="sk-pchip">${ic('book')} ${chs} chapter${chs===1?'':'s'}</span>`
+          +`<span class="sk-pchip">${done>0?ic('check')+' '+done+' walked':ic('spark')+' Not started'}</span></div>`
+        +`<div class="sk-pcard-bar"><i style="width:${pct}%"></i></div>`
+      +`</div></div>`;
   }).join('');
   const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
   // Deep is a two-level screen: a circle selector (ring picker) and, once a pillar
@@ -9578,79 +9590,80 @@ async function renderPillarTrees(){
     _treeShown=false;
     const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
       +`<div class="sk-picktitle">Choose a pillar to walk</div>`
-      +`<div class="sk-ringwrap">`
-        +`<button class="sk-ringarrow sk-ringprev" id="skRingPrev" aria-label="Previous pillar">‹</button>`
-        +`<div class="sk-ringmenu" id="skRing">`
-          +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
-          +ringNodes
-        +`</div>`
-        +`<button class="sk-ringarrow sk-ringnext" id="skRingNext" aria-label="Next pillar">›</button>`
-      +`</div>`
-      +`<div class="sk-swipehint">Swipe or tap ‹ › to browse · tap a pillar to walk it</div>`
+      +`<div class="sk-cardstage" id="skCardStage">${pickCards}</div>`
+      +`<div class="sk-cdots" id="skCdots">${trees.map((_,i)=>`<span class="sk-cdot${i===sel?' on':''}" data-i="${i}"></span>`).join('')}</div>`
+      +`<div class="sk-swipehint">Swipe ‹ › between pillars · tap a card to walk it</div>`
       +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
       +`</div>`);
-    const ringEl=()=>pv.querySelector('#skRing');
-    const paint=(i)=>{
-      pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
-      // rotate the whole wheel so the selected pillar slides up to top-centre
-      const r=ringEl();if(r)r.style.setProperty('--ringrot',(-i*(360/N))+'deg');
-      const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
-      const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
+    const stage=pv.querySelector('#skCardStage');
+    const cards=Array.from(pv.querySelectorAll('.sk-pcard'));
+    const dots=Array.from(pv.querySelectorAll('.sk-cdot'));
+    // ── card-fan carousel physics (mirrors mountModeCarousel) ──
+    let pos=sel,target=sel,raf=0;
+    let dragging=false,moved=false,startX=0,startY=0,dxTot=0,prog=0,base=sel;
+    const W=()=>Math.max(220,(stage?stage.clientWidth:320));
+    const STEP=()=>Math.max(130,W()*0.62);
+    const offOf=(j,p)=>{let d=j-p;while(d>N/2)d-=N;while(d<-N/2)d+=N;return d;};
+    const place=(p,g)=>{
+      cards.forEach((c,j)=>{
+        const o=offOf(j,p),a=Math.abs(o);
+        const fanX=o*Math.min(62,W()*0.19);
+        const scale=Math.max(0.74,1-a*0.12);
+        const rot=Math.max(-16,Math.min(16,-o*9));
+        const depth=a*-34;
+        const lift=(g&&a<1)?(g*22):0;
+        const tilt=(g&&a<1)?(g*10):0;
+        c.style.transform=`translate3d(calc(-50% + ${fanX+lift}px),-50%,${depth}px) rotateZ(${rot+tilt}deg) scale(${scale})`;
+        c.style.opacity=a>2.4?'0':String(Math.max(0.2,1-a*0.26));
+        c.style.zIndex=String(100-Math.round(a*10));
+        c.classList.toggle('front',a<0.5);
+        c.style.pointerEvents=a<0.5?'auto':'none';
+      });
     };
-    // pick(i) just highlights; confirm() commits the selection and closes.
-    const pick=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;paint(i);
-      try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}};
-    const confirm=()=>{_treeShown=true;if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();
+    const paintDots=()=>{const cur=((Math.round(pos)%N)+N)%N;dots.forEach((d,j)=>d.classList.toggle('on',j===cur));};
+    const syncSel=()=>{const cur=((Math.round(pos)%N)+N)%N;if(cur!==sel){sel=cur;_skPillar=trees[sel].pillar;_skStart=_skPillar;
+      try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}}};
+    const tick=()=>{const diff=target-pos;if(Math.abs(diff)<0.001){pos=target;place(pos,0);paintDots();syncSel();raf=0;return;}
+      pos+=diff*0.2;place(pos,0);paintDots();raf=requestAnimationFrame(tick);};
+    const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
+    const go=(delta)=>{target=Math.round(target)+delta;kick();};
+    const confirm=()=>{syncSel();_treeShown=true;if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();
       try{Haptics.light&&Haptics.light();}catch(e){}
       pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
-    // Closing the ring with no pillar chosen: if a tree was already open keep it,
-    // otherwise step back out to the journal home.
     const closeOnly=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);if(!_treeShown)back();};
-    pv.querySelectorAll('.sk-ringnode').forEach(n=>n.addEventListener('click',(ev)=>{
-      if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
+    // tap the front card to walk it; tap an off card to bring it forward
+    cards.forEach((c,j)=>c.addEventListener('click',()=>{if(moved)return;
+      if(Math.abs(offOf(j,pos))<0.5){confirm();}
+      else{go(offOf(j,target)>0?1:-1);}}));
+    dots.forEach(d=>d.addEventListener('click',()=>{const t=+d.dataset.i;const cur=((Math.round(target)%N)+N)%N;
+      let d2=t-cur;if(d2>N/2)d2-=N;if(d2<-N/2)d2+=N;target=Math.round(target)+d2;kick();}));
     pv.querySelector('#skPickGo').onclick=confirm;
     pv.querySelector('.sk-pickex').onclick=closeOnly;
-    const pbtn=pv.querySelector('#skRingPrev');if(pbtn)pbtn.onclick=()=>pick(sel-1);
-    const nbtn=pv.querySelector('#skRingNext');if(nbtn)nbtn.onclick=()=>pick(sel+1);
-    // Nearest-node drag: as the finger moves anywhere over/around the ring, the
-    // highlighted pillar follows whichever node is closest to the finger. Works
-    // on mouse + touch; a real drag suppresses the node click that follows.
-    const ring=pv.querySelector('#skRing');
-    if(ring){
-      let down=false,moved=false,sx=0,sy=0;
-      // Index of the node whose on-screen center is nearest the point (x,y).
-      const nearestNode=(x,y)=>{
-        const nodes=ring.querySelectorAll('.sk-ringnode');let best=-1,bd=Infinity;
-        nodes.forEach((n,j)=>{const r=n.getBoundingClientRect();
-          const cx=r.left+r.width/2,cy=r.top+r.height/2;
-          const d=(cx-x)*(cx-x)+(cy-y)*(cy-y);
-          if(d<bd){bd=d;best=j;}});
-        return best;
-      };
-      ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;sy=e.clientY;
-        ring.classList.add('dragging');try{ring.setPointerCapture(e.pointerId);}catch(_){}});
-      ring.addEventListener('pointermove',(e)=>{if(!down)return;
-        if(Math.abs(e.clientX-sx)>3||Math.abs(e.clientY-sy)>3)moved=true;
-        if(!moved)return;
-        const i=nearestNode(e.clientX,e.clientY);
-        if(i>=0&&i!==sel)pick(i);
-        e.preventDefault();});
-      const endDrag=(e)=>{if(!down)return;down=false;ring.classList.remove('dragging');
-        try{ring.releasePointerCapture(e.pointerId);}catch(_){}
-        if(moved){ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}
-      };
-      ring.addEventListener('pointerup',endDrag);
-      ring.addEventListener('pointercancel',endDrag);
-    }
+    const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;dxTot=0;prog=0;
+      base=Math.round(target);pos=base;if(raf){cancelAnimationFrame(raf);raf=0;}
+      try{stage.setPointerCapture(e.pointerId);}catch(_){}};
+    const onMove=(e)=>{if(!dragging)return;dxTot=e.clientX-startX;
+      if(Math.abs(dxTot)>6||Math.abs(e.clientY-startY)>6)moved=true;
+      prog=Math.max(-1,Math.min(1,dxTot/STEP()));
+      pos=base-prog;place(pos,prog);};
+    const onUp=(e)=>{if(!dragging)return;dragging=false;
+      const thresh=0.28;
+      if(prog<=-thresh){target=base+1;}else if(prog>=thresh){target=base-1;}else{target=base;}
+      kick();setTimeout(()=>{moved=false;},50);};
+    stage.addEventListener('pointerdown',onDown);
+    stage.addEventListener('pointermove',onMove);
+    stage.addEventListener('pointerup',onUp);
+    stage.addEventListener('pointercancel',onUp);
+    stage.addEventListener('pointerleave',onUp);
+    stage.setAttribute('tabindex','0');
+    stage.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft'){go(-1);}else if(e.key==='ArrowRight'){go(1);}else if(e.key==='Enter'){confirm();}});
     pv.addEventListener('click',(e)=>{if(e.target===pv)closeOnly();});
-    // Allow switching between path trees (Season/Deep/Becoming) by swiping on the
-    // picker's empty / bottom area, same gesture as on the trees. Gestures that
-    // start inside the ring are for pillar selection, so they are ignored here.
-    bindPathSwipe(pv,(e)=>ring&&ring.contains(e.target));
+    // Switch between path trees (Season/Deep/Becoming) by swiping on the picker's
+    // empty / bottom area. Gestures that start on the card stage are for pillar
+    // selection, so they are ignored here.
+    bindPathSwipe(pv,(e)=>stage&&stage.contains(e.target));
     document.body.appendChild(pv);
-    // position the wheel on the current selection before fading in
-    {const r=ringEl();if(r)r.style.setProperty('--ringrot',(-sel*(360/N))+'deg');}
-    requestAnimationFrame(()=>pv.classList.add('on'));
+    requestAnimationFrame(()=>{place(pos,0);paintDots();pv.classList.add('on');});
   };
   // start the tree scrolled to the bottom (chapter 1), where the path begins
   requestAnimationFrame(()=>{if(wrap)wrap.scrollTop=wrap.scrollHeight;});
@@ -12610,7 +12623,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v138';
+const CACHE = 'lumen-v139';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
