@@ -214,6 +214,7 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .sp-live{color:#4ade80;background:rgba(74,222,128,.14)}
 .sp-dev{color:#fbbf24;background:rgba(251,191,36,.14)}
 .sp-archive{color:#94a3b8;background:rgba(148,163,184,.14)}
+.sp-proto{color:#22d3ee;background:rgba(34,211,238,.14)}
 .sp-realized{color:#eab308;background:rgba(234,179,8,.14)}
 
 /* ----- project detail ----- */
@@ -378,6 +379,10 @@ const ROSTER=[
    tagline:"The contacts app that remembers for you.",
    desc:"Rolodex is a relationship manager — contacts enriched with notes, context and reminders so you never lose a thread.",
    hero:null,aliases:["rolodex","rolodex-ios"]},
+  {slug:"pocket-memo",name:"Pocket Memo",color:"#22d3ee",url:null,repo:"/Users/matthew_1/.openclaw/workspace/pocket-memo",status:"proto",
+   tagline:"Hold a button, talk, let go.",
+   desc:"A hardware voice recorder on an ESP32. Audio hits its own storage the instant the button goes down and syncs later, because capture must never depend on the network. A local Whisper turns it into a dated note in the workspace. Software path proven end to end; no board on the desk yet.",
+   hero:null,aliases:["pocket-memo"]},
   {slug:"travelog",name:"Trip Sync",color:"#f59e0b",url:"https://travelog.bedrock.casa/",repo:"/root/MonoClaw/travelog",status:"live",
    tagline:"Every trip, synced and remembered.",
    desc:"Trip Sync keeps travel plans, itineraries and memories in one place, synced across the people on the journey.",
@@ -424,7 +429,7 @@ const ROSTER=[
    hero:null,aliases:["monoclaw","monoclaw-dashboard","portfolio-site"]},
 ];
 
-const STATUSLBL={live:"Live",dev:"In development",archive:"Archive",realized:"Realized"};
+const STATUSLBL={live:"Live",dev:"In development",proto:"Prototype",archive:"Archive",realized:"Realized"};
 
 /* ===================== ICON SYSTEM =====================
    One cohesive line-glyph language: viewBox 0 0 24 24, fill:none,
@@ -712,8 +717,10 @@ function drawProjectSidebar(docs,color,name,slug){
   const collapsed=S.psCollapsed||(S.psCollapsed={});
   const pcol=color||"#3a465f";
   let html='<div id="psback">← All projects</div>'+
-    '<div id="pshdr"><span class="pico" style="background:'+pcol+'24">'+projIcon(slug,{size:18,color:pcol})+'</span>'+
-    '<span class="nm">'+esc(name)+'</span><span class="ct">'+docs.length+'</span></div>';
+    '<div id="pshdr" style="cursor:pointer" title="Project overview">'+
+    '<span class="pico" style="background:'+pcol+'24">'+projIcon(slug,{size:18,color:pcol})+'</span>'+
+    '<span class="nm">'+esc(name)+'</span><span class="ct">'+docs.length+'</span></div>'+
+    '<a class="psfile" id="psoverview" style="margin-bottom:6px">Overview &amp; imagery</a>';
   if(!order.length){
     html+='<div style="color:var(--faint);font-size:12px;padding:10px 9px">No docs written up yet.</div>';
   }else{
@@ -730,6 +737,13 @@ function drawProjectSidebar(docs,color,name,slug){
   }
   const side=$("#projside");side.innerHTML=html;
   side.querySelector("#psback").onclick=goHome;
+  const toOverview=()=>{
+    for(const x of side.querySelectorAll(".psfile.on"))x.classList.remove("on");
+    const ov=side.querySelector("#psoverview"); if(ov)ov.classList.add("on");
+    renderOverview();
+  };
+  side.querySelector("#pshdr").onclick=toOverview;
+  const ovLink=side.querySelector("#psoverview"); if(ovLink)ovLink.onclick=toOverview;
   for(const b of side.querySelectorAll(".psbucket")){
     b.querySelector(".psblabel").onclick=()=>{
       const k=b.dataset.cat;b.classList.toggle("collapsed");
@@ -737,6 +751,7 @@ function drawProjectSidebar(docs,color,name,slug){
     };
   }
   for(const a of side.querySelectorAll(".psfile")){
+    if(a.id==="psoverview") continue;   // keeps its own handler, set above
     a.onclick=()=>{
       for(const x of side.querySelectorAll(".psfile.on"))x.classList.remove("on");
       a.classList.add("on");openDoc(a.dataset.id);
@@ -746,6 +761,48 @@ function drawProjectSidebar(docs,color,name,slug){
 function goHome(){S.curProj=null;S.curCat=null;S.q="";$("#q").value="";
   $("#crumbs").innerHTML="<b>Overview</b>";setView("landing");drawLanding();drawSidebar();window.scrollTo(0,0);}
 $("#home-item").onclick=goHome;
+
+
+/* ---- project imagery -------------------------------------------------- */
+/* The library index is documents only. Everything visual a project has --
+   concept drawings, renders, mockups -- is in the atlas index instead, keyed
+   by file path. Nothing was wrong with either collector; the two were just
+   never joined, so a project with six docs and four drawings showed six. */
+let ATLAS=null, atlasPending=null;
+async function atlasItems(){
+  if(ATLAS) return ATLAS;
+  if(!atlasPending){
+    atlasPending = fetch('/api/atlas',{credentials:'same-origin'})
+      .then(r=>r.ok?r.json():{items:[]})
+      .then(d=>{ATLAS=(d.items||[]);return ATLAS;})
+      .catch(()=>{ATLAS=[];return ATLAS;});
+  }
+  return atlasPending;
+}
+function imagesForProject(slug){
+  if(!ATLAS) return [];
+  const r=rosterBySlug(slug);
+  const names=(r&&r.aliases&&r.aliases.length)?r.aliases:[slug];
+  return ATLAS.filter(it=>{
+    const path='/'+String(it.path||'').replace(/^\/+/,'');
+    return names.some(n=>path.includes('/'+n+'/'));
+  });
+}
+function imageStrip(items,color){
+  if(!items.length) return '';
+  return '<hr/><h3 style="font-size:14px;margin:22px 0 10px">Imagery <span style="color:var(--faint);font-weight:400">'+
+    items.length+' file'+(items.length===1?'':'s')+'</span></h3>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">'+
+    items.map(it=>{
+      const nm=String(it.path||'').split('/').pop();
+      return '<a href="/atlas/img/l/'+encodeURIComponent(it.id)+'.webp" target="_blank" rel="noopener" '+
+        'style="display:block;border:1px solid var(--line,#1d2531);border-radius:10px;overflow:hidden;text-decoration:none">'+
+        '<img loading="lazy" src="/atlas/img/t/'+encodeURIComponent(it.id)+'.webp" alt="" '+
+        'style="width:100%;display:block;aspect-ratio:4/3;object-fit:cover;background:#0b0f16">'+
+        '<span style="display:block;padding:6px 8px;font-size:10.5px;color:var(--faint);'+
+        'overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(nm)+'</span></a>';
+    }).join('')+'</div>';
+}
 
 function showProject(slug){
   S.curProj=slug;S.curCat=null;setView("proj");window.scrollTo(0,0);
@@ -784,7 +841,16 @@ function renderOverview(){
   if(links)body+='<div id="plinks" style="display:flex;gap:11px;flex-wrap:wrap;margin:22px 0 4px">'+links+'</div>';
   const n=(S.projDocs||[]).length;
   body+='<hr/><p style="color:var(--faint)">'+n+' document'+(n===1?'':'s')+' in this project — pick one from the sidebar to start reading.</p>';
+  body+='<div id="projimgs"></div>';
   $("#docbody").innerHTML=body;
+  // Async so a slow atlas index never delays the text the reader came for.
+  (function(slug){
+    atlasItems().then(()=>{
+      const host=document.getElementById("projimgs");
+      if(!host||S.curProj!==slug) return;
+      host.innerHTML=imageStrip(imagesForProject(slug),c);
+    });
+  })(S.curProj);
   $("#docwrap").classList.add("no-toc");$("#toc").innerHTML="";
   const ob=document.getElementById("ovback");if(ob)ob.onclick=goHome;
   window.scrollTo(0,0);
