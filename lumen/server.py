@@ -4966,8 +4966,10 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree{will-change:transform}
 /* True path carousel: a clipping host holds a 3-wide track (prev|cur|next) */
 .sk-carohost,.sk-caroport{position:relative;overflow:hidden;flex:1 1 auto;min-height:0;width:100%;touch-action:pan-y}
-.sk-carotrack{display:flex;height:100%;width:300%;will-change:transform}
-.sk-caropanel{flex:0 0 33.3333%;width:33.3333%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.sk-carotrack{display:flex;height:100%;width:300%;will-change:transform;transform-style:preserve-3d}
+.sk-caropanel{flex:0 0 33.3333%;width:33.3333%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--bg);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+/* while a horizontal swipe is in progress, never flash the node tap/press scale */
+.sk-swiping .sk-node:not(.locked):active .sk-orb{transform:scale(1)!important}
 .sk-caropanel .sk-scroll,.sk-caropanel .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
 /* Deep pillar chip: tap to open the ring picker */
 .sk-pillchip{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:rgba(18,18,24,.82);border:1px solid rgba(230,227,219,.16);color:#e6e3db;font-size:12px;letter-spacing:.02em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px rgba(0,0,0,.45);cursor:pointer}
@@ -5351,7 +5353,30 @@ const Sound=(function(){
     }catch(e){fin(true);}
     return {stop:()=>{try{curVoice&&curVoice.stop();}catch(e){}curVoice=null;duck(0.5,0.4);}};
   }
-  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,ambient,ambientStop,ambientActive,loadSfx};
+  // Loud, satisfying page-flip: a short filtered-noise swoosh (paper sweeping
+  // past) capped by a quick low 'thack' as the page lands. Fully synthesized so
+  // it is always available and clearly audible — this is a deliberate, loud cue
+  // for turning between the path cards.
+  function pageturn(){ if(!_sfxOn)return; try{
+    const a=ctx(); if(a.state==='suspended')a.resume(); const T=a.currentTime;
+    // paper swoosh: bright noise swept down through a bandpass, fast attack/decay
+    const src=a.createBufferSource(); src.buffer=noiseBuf(a);
+    const bp=a.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=0.8;
+    bp.frequency.setValueAtTime(5200,T); bp.frequency.exponentialRampToValueAtTime(900,T+0.17);
+    const g=a.createGain(); g.gain.setValueAtTime(0.0001,T);
+    g.gain.linearRampToValueAtTime(0.42,T+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,T+0.2);
+    src.connect(bp); bp.connect(g); g.connect(a.destination);
+    src.start(T); src.stop(T+0.24);
+    // landing thack: short low sine thump just as the page settles
+    const o=a.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(210,T+0.12); o.frequency.exponentialRampToValueAtTime(90,T+0.22);
+    const og=a.createGain(); og.gain.setValueAtTime(0.0001,T+0.12);
+    og.gain.linearRampToValueAtTime(0.3,T+0.135);
+    og.gain.exponentialRampToValueAtTime(0.0001,T+0.26);
+    o.connect(og); og.connect(a.destination); o.start(T+0.12); o.stop(T+0.3);
+  }catch(e){} }
+  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,pageturn,ambient,ambientStop,ambientActive,loadSfx};
 })();
 // Haptics bridge: native expo-haptics via the WebView postMessage bridge
 // (window.__lumenHaptic set by the native shell); falls back to the Vibration
@@ -9582,51 +9607,76 @@ async function renderPillarTrees(){
     host.classList.add('sk-caroport');
     const track=document.createElement('div');track.className='sk-carotrack';
     const mk=(m,cls)=>{const p=document.createElement('div');p.className='sk-caropanel '+cls;const info=panelBody(m);p.innerHTML=info.html;p._info=info;return p;};
-    const pPrev=mk(prevMode,'is-prev'), pCur=mk(_skPathMode,'is-cur'), pNext=mk(nextMode,'is-next');
+    let pPrev=mk(prevMode,'is-prev'), pCur=mk(_skPathMode,'is-cur'), pNext=mk(nextMode,'is-next');
     track.appendChild(pPrev);track.appendChild(pCur);track.appendChild(pNext);
     host.innerHTML='';host.appendChild(track);
     bindPanelNodes(pCur,pCur._info);
     let width=host.getBoundingClientRect().width||window.innerWidth||360;
+    // While DRAGGING we translate the whole track flat so the real neighbour
+    // tracks the finger. On COMMIT we hand off to a page-turn animation: the
+    // current panel lifts and rotates about its outer edge like a page being
+    // turned, revealing the neighbour underneath.
     const place=(x,anim)=>{track.style.transition=anim?'transform .34s cubic-bezier(.22,.61,.36,1)':'none';track.style.transform=`translate3d(${-width+x}px,0,0)`;};
     const relayout=()=>{width=host.getBoundingClientRect().width||width;place(0,false);};
     requestAnimationFrame(relayout);window.addEventListener('resize',relayout);
-    let active=false,locked=false,decided=false,sx=0,sy=0,pid=null;
-    const begin=(x,y)=>{active=true;locked=false;decided=false;sx=x;sy=y;width=host.getBoundingClientRect().width||width;track.style.transition='none';};
+    let active=false,locked=false,decided=false,sx=0,sy=0,pid=null,turning=false;
+    const begin=(x,y)=>{if(turning)return;active=true;locked=false;decided=false;sx=x;sy=y;width=host.getBoundingClientRect().width||width;track.style.transition='none';};
     const move=(x,y)=>{if(!active)return false;const dx=x-sx,dy=y-sy;
-      if(!decided){if(Math.abs(dx)<8&&Math.abs(dy)<8)return false;decided=true;locked=Math.abs(dx)>Math.abs(dy)*1.2;if(!locked){active=false;return false;}}
+      if(!decided){if(Math.abs(dx)<8&&Math.abs(dy)<8)return false;decided=true;locked=Math.abs(dx)>Math.abs(dy)*1.2;
+        // a horizontal swipe is starting: suppress the node tap/press feedback so
+        // touching an orb to swipe never flashes the tap-scale animation.
+        if(locked)host.classList.add('sk-swiping');
+        if(!locked){active=false;return false;}}
       if(!locked)return false;
-      let d=dx; // light rubber-band at the edges is unnecessary (paths wrap), so allow full travel
-      place(d,false);return true;};
-    const settle=(dir)=>{ // dir: -1 go prev, +1 go next, 0 stay
+      place(dx,false);return true;};
+    // Commit by turning a page. dir:+1 -> next (turn current away to the LEFT,
+    // hinge on its left edge); dir:-1 -> prev (turn current away to the RIGHT).
+    const settle=(dir)=>{
+      host.classList.remove('sk-swiping');
       if(dir===0){place(0,true);return;}
-      place(dir>0?-width:width,true);
-      try{Sound.tick&&Sound.tick();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}
-      const after=()=>{track.removeEventListener('transitionend',after);
+      turning=true;
+      const outPanel=pCur, inMode=pathAt(dir);
+      // reveal the destination panel sitting flat underneath the turning page
+      const dest=(dir>0?pNext:pPrev);
+      // make the track static; animate panels individually
+      track.style.transition='none';track.style.transform=`translate3d(${-width}px,0,0)`;
+      dest.style.transition='none';dest.style.transform='none';dest.style.zIndex='1';dest.style.opacity='1';
+      outPanel.style.zIndex='3';outPanel.style.willChange='transform,opacity';
+      outPanel.style.transformOrigin=(dir>0?'left center':'right center');
+      outPanel.style.transition='transform .5s cubic-bezier(.33,.0,.2,1),opacity .5s ease';
+      // loud page-flip cue + haptic
+      try{Sound.pageturn&&Sound.pageturn();}catch(e){} try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(e){}
+      requestAnimationFrame(()=>{
+        outPanel.style.transform=`perspective(1400px) rotateY(${dir>0?-100:100}deg) translateZ(2px)`;
+        outPanel.style.opacity='0.15';
+      });
+      const after=()=>{
         _skPathMode=pathAt(dir);journalMode=_skPathMode;
-        if(_skPathMode==='deep'&&pNext._info&&pNext._info.deepSel!=null&&dir>0){ /* keep */ }
-        // rebuild the 3 panels around the new centre, snapped back to 0
         const np=pathAt(-1), nn=pathAt(1);
         const newPrev=mk(np,'is-prev'), newCur=mk(_skPathMode,'is-cur'), newNext=mk(nn,'is-next');
         track.innerHTML='';track.appendChild(newPrev);track.appendChild(newCur);track.appendChild(newNext);
+        [newPrev,newCur,newNext].forEach(p=>{p.style.transform='';p.style.transition='';p.style.opacity='';p.style.zIndex='';p.style.willChange='';});
         place(0,false);bindPanelNodes(newCur,newCur._info);
-        // if Deep just centred with no cached data yet, fetch then refresh it
+        pPrev=newPrev;pCur=newCur;pNext=newNext;turning=false;
         if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'){const info=panelBody('deep');newCur.innerHTML=info.html;newCur._info=info;bindPanelNodes(newCur,info);}});}
       };
-      track.addEventListener('transitionend',after,{once:true});
-      setTimeout(after,420); // fallback if transitionend doesn't fire
+      let done=false;const once=()=>{if(done)return;done=true;outPanel.removeEventListener('transitionend',onceWrap);after();};
+      const onceWrap=(e)=>{if(e.propertyName&&e.propertyName!=='transform')return;once();};
+      outPanel.addEventListener('transitionend',onceWrap);
+      setTimeout(once,560); // fallback if transitionend doesn't fire
     };
-    const finish=(x)=>{if(!active)return;active=false;if(!locked){return;}
+    const finish=(x)=>{if(!active)return;active=false;host.classList.remove('sk-swiping');if(!locked){return;}
       const dx=x-sx;const pass=Math.abs(dx)>width*0.22;
       if(!pass){settle(0);return;}
       settle(dx<0?1:-1);};
     host.addEventListener('touchstart',(e)=>{if(e.touches.length!==1)return;begin(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
     host.addEventListener('touchmove',(e)=>{if(!active)return;const moved=move(e.touches[0].clientX,e.touches[0].clientY);if(moved&&e.cancelable)e.preventDefault();},{passive:false});
     host.addEventListener('touchend',(e)=>{finish((e.changedTouches[0]||{}).clientX||sx);},{passive:true});
-    host.addEventListener('touchcancel',()=>{active=false;place(0,true);},{passive:true});
+    host.addEventListener('touchcancel',()=>{active=false;host.classList.remove('sk-swiping');if(!turning)place(0,true);},{passive:true});
     host.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch')return;pid=e.pointerId;begin(e.clientX,e.clientY);});
     host.addEventListener('pointermove',(e)=>{if(!active||e.pointerType==='touch')return;if(move(e.clientX,e.clientY)){try{host.setPointerCapture(pid);}catch(_){}}});
     host.addEventListener('pointerup',(e)=>{if(e&&e.pointerType==='touch')return;finish(e?e.clientX:sx);});
-    host.addEventListener('pointercancel',(e)=>{if(e&&e.pointerType==='touch')return;active=false;place(0,true);});
+    host.addEventListener('pointercancel',(e)=>{if(e&&e.pointerType==='touch')return;active=false;host.classList.remove('sk-swiping');if(!turning)place(0,true);});
   };
 
   // Make sure the per-path docs are loaded so done-state is accurate, and
@@ -12663,7 +12713,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v143';
+const CACHE = 'lumen-v144';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
