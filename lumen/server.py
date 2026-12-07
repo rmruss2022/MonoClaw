@@ -4943,20 +4943,19 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-picktitle{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-size:10px!important;color:var(--muted)!important;margin-bottom:2px}
 .sk-pickgo{margin-top:6px;font-family:inherit;font-size:14px;font-weight:800;color:#0c0c10;background:#ece9e2;border:none;border-radius:13px;padding:13px 30px;cursor:pointer;letter-spacing:.01em;box-shadow:0 0 26px -6px rgba(255,255,255,.5);transition:transform .15s}
 .sk-pickgo:active{transform:scale(.97)}
-.sk-ringmenu{position:relative;width:min(88vw,340px);height:min(88vw,340px);margin:6px auto 2px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
-.sk-ringmenu.dragging{cursor:grabbing}
+.sk-ringmenu{position:relative;width:min(88vw,340px);height:min(88vw,340px);margin:6px auto 2px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;--ringrot:0deg;transform:rotate(var(--ringrot));transition:transform .42s cubic-bezier(.22,.61,.36,1)}
+.sk-ringmenu.dragging{cursor:grabbing;transition:transform .14s linear}
 .sk-ringwrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .sk-ringarrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid rgba(236,233,226,.28);background:rgba(10,10,14,.55);color:#ece9e2;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .15s}
 .sk-ringarrow:active{transform:translateY(-50%) scale(.9)}
 .sk-ringprev{left:max(2px,calc(50% - min(44vw,176px)))}
 .sk-ringnext{right:max(2px,calc(50% - min(44vw,176px)))}
-.sk-ringdots{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:8px 0 2px;max-width:220px}
-.sk-rdot{width:7px;height:7px;border-radius:50%;background:rgba(236,233,226,.22);transition:background .18s,transform .18s;cursor:pointer}
-.sk-rdot.on{background:var(--gold,#cbb79a);transform:scale(1.3)}
 .sk-ringcore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(circle at 50% 42%,#17171b,#0b0b0e);border:1px solid rgba(236,233,226,.5);box-shadow:0 0 0 1px rgba(236,233,226,.14),0 0 34px -6px rgba(255,255,255,.4),inset 0 0 22px -8px rgba(255,255,255,.25);z-index:2;pointer-events:none;text-align:center;padding:0 8px}
 .sk-ringcoreic .i{width:26px;height:26px;color:#f2efe8}
 .sk-ringcorelbl{font-family:var(--display)!important;font-weight:360;font-size:14px;color:#f2efe8;line-height:1.1;max-width:92px}
 .sk-ringnode{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;transform:rotate(var(--ang)) translateY(calc(min(44vw,165px) * -1)) rotate(calc(var(--ang) * -1));background:transparent;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:inherit;transition:filter .2s ease}
+.sk-ringnodeinner{display:flex;flex-direction:column;align-items:center;gap:3px;transform:rotate(calc(-1 * var(--ringrot,0deg)));transition:transform .42s cubic-bezier(.22,.61,.36,1)}
+.sk-ringmenu.dragging .sk-ringnodeinner{transition:transform .14s linear}
 .sk-ringorb{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#0c0c0f;border:1px solid var(--line);transition:transform .18s ease,border-color .2s ease,box-shadow .25s ease}
 .sk-ringorb .i{width:22px;height:22px;color:#8f8c84;transition:color .2s ease}
 .sk-ringlbl{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.06em!important;font-size:7.5px!important;color:var(--muted)!important;max-width:66px;text-align:center;line-height:1.2}
@@ -9550,8 +9549,10 @@ async function renderPillarTrees(){
   const ringNodes=trees.map((t,i)=>{
     const ang=(-90+i*(360/N));
     return `<button class="sk-ringnode${i===sel?' on':''}" data-i="${i}" style="--ang:${ang}deg" title="${esc(t.pillar)}">`
-      +`<span class="sk-ringorb">${ic(picon(t.pillar))}</span>`
-      +`<span class="sk-ringlbl">${esc(t.pillar)}</span></button>`;
+      +`<span class="sk-ringnodeinner">`
+        +`<span class="sk-ringorb">${ic(picon(t.pillar))}</span>`
+        +`<span class="sk-ringlbl">${esc(t.pillar)}</span>`
+      +`</span></button>`;
   }).join('');
   const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
   // Deep is a two-level screen: a circle selector (ring picker) and, once a pillar
@@ -9585,13 +9586,14 @@ async function renderPillarTrees(){
         +`</div>`
         +`<button class="sk-ringarrow sk-ringnext" id="skRingNext" aria-label="Next pillar">›</button>`
       +`</div>`
-      +`<div class="sk-ringdots" id="skRingDots">${trees.map((t,i)=>`<span class="sk-rdot${i===sel?' on':''}" data-i="${i}"></span>`).join('')}</div>`
       +`<div class="sk-swipehint">Swipe or tap ‹ › to browse · tap a pillar to walk it</div>`
       +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
       +`</div>`);
+    const ringEl=()=>pv.querySelector('#skRing');
     const paint=(i)=>{
       pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
-      pv.querySelectorAll('.sk-rdot').forEach((n,j)=>n.classList.toggle('on',j===i));
+      // rotate the whole wheel so the selected pillar slides up to top-centre
+      const r=ringEl();if(r)r.style.setProperty('--ringrot',(-i*(360/N))+'deg');
       const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
       const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
     };
@@ -9610,7 +9612,6 @@ async function renderPillarTrees(){
     pv.querySelector('.sk-pickex').onclick=closeOnly;
     const pbtn=pv.querySelector('#skRingPrev');if(pbtn)pbtn.onclick=()=>pick(sel-1);
     const nbtn=pv.querySelector('#skRingNext');if(nbtn)nbtn.onclick=()=>pick(sel+1);
-    pv.querySelectorAll('.sk-rdot').forEach(d=>d.addEventListener('click',()=>pick(+d.dataset.i)));
     // Nearest-node drag: as the finger moves anywhere over/around the ring, the
     // highlighted pillar follows whichever node is closest to the finger. Works
     // on mouse + touch; a real drag suppresses the node click that follows.
@@ -9646,7 +9647,10 @@ async function renderPillarTrees(){
     // picker's empty / bottom area, same gesture as on the trees. Gestures that
     // start inside the ring are for pillar selection, so they are ignored here.
     bindPathSwipe(pv,(e)=>ring&&ring.contains(e.target));
-    document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
+    document.body.appendChild(pv);
+    // position the wheel on the current selection before fading in
+    {const r=ringEl();if(r)r.style.setProperty('--ringrot',(-sel*(360/N))+'deg');}
+    requestAnimationFrame(()=>pv.classList.add('on'));
   };
   // start the tree scrolled to the bottom (chapter 1), where the path begins
   requestAnimationFrame(()=>{if(wrap)wrap.scrollTop=wrap.scrollHeight;});
@@ -12606,7 +12610,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v137';
+const CACHE = 'lumen-v138';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
