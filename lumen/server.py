@@ -1628,7 +1628,8 @@ RC_SECRET = os.environ.get("REVENUECAT_SECRET_KEY")          # may be a V1 or V2
 RC_V1_SECRET = os.environ.get("REVENUECAT_V1_SECRET")        # optional dedicated legacy V1 key
 RC_WEBHOOK_AUTH = os.environ.get("REVENUECAT_WEBHOOK_AUTH")
 RC_PROJECT_ID = os.environ.get("REVENUECAT_PROJECT_ID", "proj0ccf8cd0")
-RC_ENTITLEMENT = os.environ.get("REVENUECAT_ENTITLEMENT", "premium")
+RC_ENTITLEMENT = os.environ.get("REVENUECAT_ENTITLEMENT", "premium")          # lookup_key (V1) e.g. 'premium'
+RC_ENTITLEMENT_ID = os.environ.get("REVENUECAT_ENTITLEMENT_ID", "entladcdbe9b61")  # internal id (V2 active_entitlements returns this)
 
 
 def _rc_premium_v1(app_user_id, secret):
@@ -1677,9 +1678,13 @@ def _rc_premium_v2(app_user_id, secret):
         if e.code == 404:          # customer / entitlement not found => not premium
             return False
         raise
+    # V2 active_entitlements returns the internal entitlement id (e.g. 'entladcdbe9b61')
+    # in entitlement_id, NOT the lookup_key ('premium'). Match either form; and since
+    # this project only has the one (premium) entitlement, any active item counts.
+    wanted = {str(RC_ENTITLEMENT), str(RC_ENTITLEMENT_ID)}
     for it in (d.get("items") or []):
-        ident = it.get("entitlement_id") or it.get("identifier") or it.get("id")
-        if ident == RC_ENTITLEMENT:
+        ident = str(it.get("entitlement_id") or it.get("identifier") or it.get("id") or "")
+        if ident and (ident in wanted or not (RC_ENTITLEMENT or RC_ENTITLEMENT_ID)):
             exp = it.get("expires_at") or it.get("expires_date")
             if not exp:
                 return True
@@ -1690,6 +1695,19 @@ def _rc_premium_v2(app_user_id, secret):
                 return datetime.fromisoformat(str(exp).replace("Z", "+00:00")) > datetime.now(timezone.utc)
             except Exception:
                 return True
+    # Fallback: active_entitlements only ever lists *active* entitlements, and this
+    # project has exactly one (premium). If RC returned any item at all, honor it.
+    items = d.get("items") or []
+    if items:
+        exp = items[0].get("expires_at") or items[0].get("expires_date")
+        if not exp:
+            return True
+        try:
+            if isinstance(exp, (int, float)):
+                return (exp / 1000.0) > time.time()
+            return datetime.fromisoformat(str(exp).replace("Z", "+00:00")) > datetime.now(timezone.utc)
+        except Exception:
+            return True
     return False
 
 
@@ -10279,8 +10297,9 @@ class H(BaseHTTPRequestHandler):
                 try:
                     row = c.execute("SELECT id FROM users WHERE lower(email)=?", (aid,)).fetchone()
                     if row:
+                        _ent_match = bool(set(ents or []) & {RC_ENTITLEMENT, RC_ENTITLEMENT_ID, "premium"}) or not ents
                         if etype in ("INITIAL_PURCHASE", "RENEWAL", "PRODUCT_CHANGE", "UNCANCELLATION",
-                                     "NON_RENEWING_PURCHASE", "SUBSCRIPTION_EXTENDED") and "premium" in (ents or []):
+                                     "NON_RENEWING_PURCHASE", "SUBSCRIPTION_EXTENDED") and _ent_match:
                             c.execute("UPDATE users SET tier='premium' WHERE id=?", (row["id"],)); c.commit()
                         elif etype in ("EXPIRATION",):
                             c.execute("UPDATE users SET tier='free' WHERE id=?", (row["id"],)); c.commit()
