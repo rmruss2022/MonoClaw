@@ -345,9 +345,9 @@ function stepBounce(){
     if(!document.body.contains(el)){ _bounceIdx++; _bounceTimer=setTimeout(stepBounce,100); return; }
     el.classList.remove('bouncing'); void el.offsetWidth; el.classList.add('bouncing');
     n++;
-    if(n<3){ _bounceTimer=setTimeout(one, 720); }
+    if(n<3){ _bounceTimer=setTimeout(one, 2000); }
     else { el.addEventListener('animationend',function _h(){el.classList.remove('bouncing');el.removeEventListener('animationend',_h);});
-      _bounceIdx++; _bounceTimer=setTimeout(stepBounce, 900); }
+      _bounceIdx++; _bounceTimer=setTimeout(stepBounce, 3500); }
   }
   one();
 }
