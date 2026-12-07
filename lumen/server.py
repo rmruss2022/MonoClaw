@@ -4962,15 +4962,27 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-ringnode.on .sk-ringorb{border-color:#ece9e2;background:#ece9e2;box-shadow:0 0 0 3px rgba(236,233,226,.18),0 0 30px -2px rgba(255,255,255,.85),0 0 60px -8px rgba(255,255,255,.55)}
 .sk-ringnode.on .sk-ringorb .i{color:#0a0a0d}
 .sk-ringnode.on .sk-ringlbl{color:#f2efe8!important}
-/* ── path drag carousel (slide between Season / Deep / Becoming) ── */
+/* ── path carousel — native scroll-snap, same mechanic as the journal tab's
+   .jcar path carousel. A horizontal scroll container snaps between the real
+   Season / Deep / Becoming panels; vertical scroll inside each tree is native
+   (perpendicular axis). Cards are a touch wider than one screen so neighbours
+   peek at the edges. ── */
 .sktree{will-change:transform}
-/* True path carousel: a clipping host holds a 3-wide track (prev|cur|next) */
-.sk-carohost,.sk-caroport{position:relative;overflow:hidden;flex:1 1 auto;min-height:0;width:100%;touch-action:pan-y}
-.sk-carotrack{display:flex;height:100%;width:300%;will-change:transform;transform-style:preserve-3d}
-.sk-caropanel{flex:0 0 33.3333%;width:33.3333%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--bg);backface-visibility:hidden;-webkit-backface-visibility:hidden}
-/* while a horizontal swipe is in progress, never flash the node tap/press scale */
-.sk-swiping .sk-node:not(.locked):active .sk-orb{transform:scale(1)!important}
+.sk-carohost,.sk-caroport{position:relative;flex:1 1 auto;min-height:0;width:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.sk-carohost::-webkit-scrollbar,.sk-caroport::-webkit-scrollbar{display:none}
+.sk-carotrack{display:flex;height:100%;flex:0 0 auto;gap:14px;padding:0 3vw;align-items:stretch}
+/* Each path is a CARD — same visual language as the journal .jcar cards:
+   rounded, bordered, inset so neighbours peek, inactive scaled-down & dimmed,
+   the centred (snapped) card pops forward. The tree scrolls inside the card. */
+.sk-caropanel{flex:0 0 90%;width:90%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-radius:24px;border:1px solid rgba(255,255,255,.12);background:#121218;scroll-snap-align:center;scroll-snap-stop:always;transform:scale(.93);opacity:.5;transition:transform .24s ease,opacity .24s ease,border-color .24s ease,box-shadow .24s ease;box-shadow:0 10px 30px -18px rgba(0,0,0,.7)}
+.sk-caropanel.is-cur{transform:scale(1);opacity:1;border-color:color-mix(in srgb,var(--skacc,#9aa7c4) 55%,transparent);box-shadow:0 16px 44px -18px var(--skacc,#000)}
 .sk-caropanel .sk-scroll,.sk-caropanel .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.sk-cardhdr{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;padding:16px 18px 8px}
+.sk-cardhdr .sk-cardeye{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:var(--skacc,#9aa7c4)}
+.sk-cardhdr .sk-cardt{font-family:'Fraunces',Georgia,serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:-.01em;line-height:1}
+.sk-carodots{flex:0 0 auto;display:flex;justify-content:center;gap:7px;padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px))}
+.sk-carodot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
+.sk-carodot.on{background:#fff;transform:scale(1.25)}
 /* Deep pillar chip: tap to open the ring picker */
 .sk-pillchip{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:rgba(18,18,24,.82);border:1px solid rgba(230,227,219,.16);color:#e6e3db;font-size:12px;letter-spacing:.02em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px rgba(0,0,0,.45);cursor:pointer}
 .sk-pillchip .i{width:14px;height:14px}
@@ -9568,6 +9580,7 @@ async function renderPillarTrees(){
   };
   const SK_LABEL={season:'Season',deep:'Deep',becoming:'Becoming'};
   const SK_SUB={season:'This season’s path',deep:'Your life pillars',becoming:'The person you’re becoming'};
+  const SK_ACC={season:'#cbb79a',deep:'#9aa7c4',becoming:'#818cf8'};
   const pathAt=(dir)=>{const cur=SK_PATHS.indexOf(_skPathMode);if(cur<0)return null;let ni=cur+dir;if(ni<0)ni=SK_PATHS.length-1;if(ni>=SK_PATHS.length)ni=0;return SK_PATHS[ni];};
   // Build the inner HTML for a path panel (Season/Becoming are synchronous;
   // Deep uses cached pillar trees — _skDeepTrees — so neighbours are instant).
@@ -9594,89 +9607,75 @@ async function renderPillarTrees(){
     });
     // Deep: the pillar chip opens the ring picker to switch pillars
     if(mode==='deep'){const chip=panel.querySelector('.sk-pillchip');if(chip)chip.onclick=(e)=>{e.stopPropagation();try{openDeepPicker();}catch(_){}};}
-    // start each tree scrolled to the bottom (chapter 1, where the path begins)
-    const sc=panel.querySelector('.sk-scroll');if(sc)requestAnimationFrame(()=>{sc.scrollTop=sc.scrollHeight;});
+    // start each tree scrolled to the TOP (chapter 1 at the top, reading top-down)
+    const sc=panel.querySelector('.sk-scroll');if(sc)requestAnimationFrame(()=>{sc.scrollTop=0;});
   };
-  // TRUE horizontal carousel: a 3-wide track (prev | current | next) holds real
-  // path panels. Dragging slides the whole track with the finger; on release it
-  // snaps to the nearest panel. No ghost, no loader — you scroll between the
-  // actual Season / Deep / Becoming screens. Vertical drags still scroll a tree.
+  // Native scroll-snap carousel — same mechanic as the journal tab's .jcar path
+  // carousel. A 3-wide track (prev | current | next) of REAL path panels lives
+  // inside a horizontally scroll-snapping host. You flick between the actual
+  // Season / Deep / Becoming screens; when a neighbour lands centred we commit
+  // the path and rebuild the three panels around the new centre, re-centring so
+  // you can keep flicking in either direction. No drag engine, no page-turn.
   const bindPathSwipe=(host)=>{
     if(!host)return;
-    const prevMode=pathAt(-1), nextMode=pathAt(1);
     host.classList.add('sk-caroport');
     const track=document.createElement('div');track.className='sk-carotrack';
-    const mk=(m,cls)=>{const p=document.createElement('div');p.className='sk-caropanel '+cls;const info=panelBody(m);p.innerHTML=info.html;p._info=info;return p;};
-    let pPrev=mk(prevMode,'is-prev'), pCur=mk(_skPathMode,'is-cur'), pNext=mk(nextMode,'is-next');
-    track.appendChild(pPrev);track.appendChild(pCur);track.appendChild(pNext);
-    host.innerHTML='';host.appendChild(track);
-    bindPanelNodes(pCur,pCur._info);
-    let width=host.getBoundingClientRect().width||window.innerWidth||360;
-    // While DRAGGING we translate the whole track flat so the real neighbour
-    // tracks the finger. On COMMIT we hand off to a page-turn animation: the
-    // current panel lifts and rotates about its outer edge like a page being
-    // turned, revealing the neighbour underneath.
-    const place=(x,anim)=>{track.style.transition=anim?'transform .34s cubic-bezier(.22,.61,.36,1)':'none';track.style.transform=`translate3d(${-width+x}px,0,0)`;};
-    const relayout=()=>{width=host.getBoundingClientRect().width||width;place(0,false);};
-    requestAnimationFrame(relayout);window.addEventListener('resize',relayout);
-    let active=false,locked=false,decided=false,sx=0,sy=0,pid=null,turning=false;
-    const begin=(x,y)=>{if(turning)return;active=true;locked=false;decided=false;sx=x;sy=y;width=host.getBoundingClientRect().width||width;track.style.transition='none';};
-    const move=(x,y)=>{if(!active)return false;const dx=x-sx,dy=y-sy;
-      if(!decided){if(Math.abs(dx)<8&&Math.abs(dy)<8)return false;decided=true;locked=Math.abs(dx)>Math.abs(dy)*1.2;
-        // a horizontal swipe is starting: suppress the node tap/press feedback so
-        // touching an orb to swipe never flashes the tap-scale animation.
-        if(locked)host.classList.add('sk-swiping');
-        if(!locked){active=false;return false;}}
-      if(!locked)return false;
-      place(dx,false);return true;};
-    // Commit by turning a page. dir:+1 -> next (turn current away to the LEFT,
-    // hinge on its left edge); dir:-1 -> prev (turn current away to the RIGHT).
-    const settle=(dir)=>{
-      host.classList.remove('sk-swiping');
-      if(dir===0){place(0,true);return;}
-      turning=true;
-      const outPanel=pCur, inMode=pathAt(dir);
-      // reveal the destination panel sitting flat underneath the turning page
-      const dest=(dir>0?pNext:pPrev);
-      // make the track static; animate panels individually
-      track.style.transition='none';track.style.transform=`translate3d(${-width}px,0,0)`;
-      dest.style.transition='none';dest.style.transform='none';dest.style.zIndex='1';dest.style.opacity='1';
-      outPanel.style.zIndex='3';outPanel.style.willChange='transform,opacity';
-      outPanel.style.transformOrigin=(dir>0?'left center':'right center');
-      outPanel.style.transition='transform .5s cubic-bezier(.33,.0,.2,1),opacity .5s ease';
-      // loud page-flip cue + haptic
-      try{Sound.pageturn&&Sound.pageturn();}catch(e){} try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(e){}
-      requestAnimationFrame(()=>{
-        outPanel.style.transform=`perspective(1400px) rotateY(${dir>0?-100:100}deg) translateZ(2px)`;
-        outPanel.style.opacity='0.15';
-      });
-      const after=()=>{
-        _skPathMode=pathAt(dir);journalMode=_skPathMode;
-        const np=pathAt(-1), nn=pathAt(1);
-        const newPrev=mk(np,'is-prev'), newCur=mk(_skPathMode,'is-cur'), newNext=mk(nn,'is-next');
-        track.innerHTML='';track.appendChild(newPrev);track.appendChild(newCur);track.appendChild(newNext);
-        [newPrev,newCur,newNext].forEach(p=>{p.style.transform='';p.style.transition='';p.style.opacity='';p.style.zIndex='';p.style.willChange='';});
-        place(0,false);bindPanelNodes(newCur,newCur._info);
-        pPrev=newPrev;pCur=newCur;pNext=newNext;turning=false;
-        if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'){const info=panelBody('deep');newCur.innerHTML=info.html;newCur._info=info;bindPanelNodes(newCur,info);}});}
-      };
-      let done=false;const once=()=>{if(done)return;done=true;outPanel.removeEventListener('transitionend',onceWrap);after();};
-      const onceWrap=(e)=>{if(e.propertyName&&e.propertyName!=='transform')return;once();};
-      outPanel.addEventListener('transitionend',onceWrap);
-      setTimeout(once,560); // fallback if transitionend doesn't fire
+    // Dots: one per path, in the fixed SK_PATHS order, like the journal .jcar dots.
+    const dotsWrap=document.createElement('div');dotsWrap.className='sk-carodots';
+    SK_PATHS.forEach((m,i)=>{const d=document.createElement('span');d.className='sk-carodot';d.dataset.m=m;dotsWrap.appendChild(d);});
+    const dots=Array.from(dotsWrap.children);
+    const syncDots=()=>dots.forEach(d=>d.classList.toggle('on',d.dataset.m===_skPathMode));
+    // Build one path CARD: an accent-tinted header (eye + title) above the tree.
+    const mk=(m,cls)=>{
+      const p=document.createElement('div');p.className='sk-caropanel '+cls;
+      p.style.setProperty('--skacc',SK_ACC[m]||'#9aa7c4');
+      const info=panelBody(m);
+      p.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardeye">${esc(SK_SUB[m]||'')}</span><span class="sk-cardt">${esc(SK_LABEL[m]||'')}</span></div>`+info.html;
+      p._info=info;p._mode=m;return p;
     };
-    const finish=(x)=>{if(!active)return;active=false;host.classList.remove('sk-swiping');if(!locked){return;}
-      const dx=x-sx;const pass=Math.abs(dx)>width*0.22;
-      if(!pass){settle(0);return;}
-      settle(dx<0?1:-1);};
-    host.addEventListener('touchstart',(e)=>{if(e.touches.length!==1)return;begin(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
-    host.addEventListener('touchmove',(e)=>{if(!active)return;const moved=move(e.touches[0].clientX,e.touches[0].clientY);if(moved&&e.cancelable)e.preventDefault();},{passive:false});
-    host.addEventListener('touchend',(e)=>{finish((e.changedTouches[0]||{}).clientX||sx);},{passive:true});
-    host.addEventListener('touchcancel',()=>{active=false;host.classList.remove('sk-swiping');if(!turning)place(0,true);},{passive:true});
-    host.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch')return;pid=e.pointerId;begin(e.clientX,e.clientY);});
-    host.addEventListener('pointermove',(e)=>{if(!active||e.pointerType==='touch')return;if(move(e.clientX,e.clientY)){try{host.setPointerCapture(pid);}catch(_){}}});
-    host.addEventListener('pointerup',(e)=>{if(e&&e.pointerType==='touch')return;finish(e?e.clientX:sx);});
-    host.addEventListener('pointercancel',(e)=>{if(e&&e.pointerType==='touch')return;active=false;host.classList.remove('sk-swiping');if(!turning)place(0,true);});
+    let pPrev,pCur,pNext;
+    let snapping=false; // true while we programmatically re-centre (ignore scroll)
+    const centerNow=()=>{host.scrollLeft=pCur.offsetLeft-(host.clientWidth-pCur.clientWidth)/2;};
+    const build=()=>{
+      const prevMode=pathAt(-1), nextMode=pathAt(1);
+      pPrev=mk(prevMode,'is-prev');pCur=mk(_skPathMode,'is-cur');pNext=mk(nextMode,'is-next');
+      track.innerHTML='';track.appendChild(pPrev);track.appendChild(pCur);track.appendChild(pNext);
+      bindPanelNodes(pCur,pCur._info);syncDots();
+      // the deep panel may still be cold-loading its trees
+      if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'){const info=panelBody('deep');pCur.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardeye">${esc(SK_SUB['deep'])}</span><span class="sk-cardt">${esc(SK_LABEL['deep'])}</span></div>`+info.html;pCur._info=info;bindPanelNodes(pCur,info);}});}
+      snapping=true;requestAnimationFrame(()=>{centerNow();requestAnimationFrame(()=>{snapping=false;});});
+    };
+    host.innerHTML='';host.appendChild(track);
+    // the dots live just below the scroll host, inside the same .sktree wrapper
+    if(host.parentNode)host.parentNode.appendChild(dotsWrap);
+    build();
+    window.addEventListener('resize',()=>{if(pCur){snapping=true;centerNow();requestAnimationFrame(()=>{snapping=false;});}});
+    // Live: while scrolling, pop whichever card is nearest centre (scale/accent).
+    const liveActive=()=>{const mid=host.scrollLeft+host.clientWidth/2;
+      [pPrev,pCur,pNext].forEach(p=>{if(!p)return;const c=p.offsetLeft+p.clientWidth/2;p.classList.toggle('is-cur',Math.abs(c-mid)<p.clientWidth*0.5);});};
+    // Detect which panel settled in the centre once scrolling stops, then commit.
+    let settleT=null;
+    const onSettle=()=>{
+      if(snapping||!pCur)return;
+      const mid=host.scrollLeft+host.clientWidth/2;
+      let dir=0;
+      if(mid<pCur.offsetLeft+pCur.clientWidth*0.25)dir=-1;        // landed on prev
+      else if(mid>pCur.offsetLeft+pCur.clientWidth*0.75)dir=1;     // landed on next
+      if(dir===0){liveActive();return;}
+      _skPathMode=pathAt(dir);journalMode=_skPathMode;
+      try{Sound.pop&&Sound.pop();}catch(e){}
+      try{Haptics.light?Haptics.light():(Haptics.select&&Haptics.select());}catch(e){}
+      build();
+    };
+    host.addEventListener('scroll',()=>{
+      if(snapping)return;liveActive();
+      if('onscrollend' in host)return; // prefer the precise scrollend event
+      if(settleT)clearTimeout(settleT);
+      settleT=setTimeout(onSettle,120);
+    },{passive:true});
+    if('onscrollend' in host)host.addEventListener('scrollend',onSettle,{passive:true});
+    // Tap a dot to jump to that path.
+    dots.forEach(d=>d.addEventListener('click',()=>{const m=d.dataset.m;if(m===_skPathMode)return;_skPathMode=m;journalMode=m;try{Sound.pop&&Sound.pop();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}build();}));
   };
 
   // Make sure the per-path docs are loaded so done-state is accurate, and
@@ -12713,7 +12712,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v145';
+const CACHE = 'lumen-v146';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
