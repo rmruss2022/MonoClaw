@@ -8983,6 +8983,11 @@ async function renderJournalHome(){
   let pp=null;try{pp=await api('pillars');}catch(e){}
   let plan=null;try{plan=await api('plan');}catch(e){}
   listening=false;rec=null;
+  // Preload the Paths screen data in the background so opening Paths is instant
+  // (no “Growing your paths…” loader flash). Fire-and-forget; errors are ignored.
+  try{if(typeof loadDeepTrees==='function'&&!(_skDeepTrees&&_skDeepTrees.length))loadDeepTrees();}catch(e){}
+  try{if(!seasonDoc)api('season').then(r=>{if(r){seasonDoc=r.season;seasonPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
+  try{if(typeof becomingDoc==='undefined'||!becomingDoc)api('becoming').then(r=>{if(r){becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
   const recMode=jRec&&jRec.mode;
   // Full-screen path carousel: one near-fullscreen card per journal path.
   // Order: Season, Deep, Becoming, Daily.
@@ -9625,7 +9630,7 @@ async function renderPillarTrees(){
     // deep
     const trees=_skDeepTrees;
     if(trees&&trees.length){let si=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(si<0)si=0;
-      const d=trees[si];return {html:`<div class="sk-treewrap sk-scroll">${_skSlide(d)}</div><button class="sk-pillchip" type="button">${ic(picon(d.pillar))}<span>${esc(d.pillar)}</span><span class="sk-pillchip-x">⌨</span></button>`,mode,d,deepSel:si};}
+      const d=trees[si];return {html:`<div class="sk-treewrap sk-scroll">${_skSlide(d)}</div><button class="sk-pillchip" type="button">${ic(picon(d.pillar))}<span>${esc(d.pillar)}</span><span class="sk-pillchip-x">⌨</span></button><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d,deepSel:si};}
     return {html:`<div class="sk-scroll" style="display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</span></div>`,mode,d:null};
   };
   // Wire tap handlers for the nodes inside whichever panel is centred.
@@ -12924,7 +12929,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v153';
+const CACHE = 'lumen-v154';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
