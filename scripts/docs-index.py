@@ -48,7 +48,12 @@ CATS = [
         "architecture", "system design", "data model", "schema", "erd",
         "infrastructure", "deployment topology", "adr", "decision record",
         "sequence diagram", "component", "service boundar", "scaling",
-        "database design", "api design", "state machine", "data flow"]),
+        "database design", "api design", "state machine", "data flow",
+        # Hardware is design too. Before these, a wiring table and an
+        # enclosure study both scored 0.0 and fell through to Working notes.
+        "hardware", "pinout", "wiring", "schematic", "enclosure",
+        "form factor", "industrial design", "bill of materials",
+        "mechanical", "firmware"]),
     ("research-market", "Market research", [
         "market research", "competitor", "competitive landscape", "user research",
         "user interview", "survey", "persona", "customer discovery", "tam",
@@ -56,7 +61,11 @@ CATS = [
     ("research-tech", "Technical research", [
         "spike", "evaluation", "prior art", "benchmark", "comparison of",
         "feasibility", "prototype", "experiment", "proof of concept", "poc",
-        "literature", "paper", "trade-off", "tradeoff", "investigat"]),
+        "literature", "paper", "trade-off", "tradeoff", "investigat",
+        # A category named "Technical research" that did not match the phrase
+        # "technical research" scored such a document 0.0 and filed it as
+        # Working notes.
+        "technical research", "what was measured", "measurement", "teardown"]),
     ("ideas-future", "Future ideas", [
         "backlog", "roadmap", "idea", "someday", "wishlist", "proposal",
         "rfc", "future", "next steps", "todo", "planned", "upcoming",
@@ -99,6 +108,38 @@ JOURNAL_PATH = re.compile(
 JOURNAL_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}|night.?sweep)", re.I)
 
 
+# Short keywords have to match whole words, or they match inside other words
+# and quietly mis-file half the library. Measured: "ad " and "ads" fire on
+# "reads" and "threads", "press" fires on "compress", and between them they
+# scored a hardware research note as Marketing with three hits and zero real
+# ones. Long keywords stay substring matches on purpose -- "monetis" must
+# still catch "monetisation", "investigat" must catch "investigated".
+_SHORT = 6
+
+
+def _pattern(w):
+    pat = _WORD_CACHE.get(w)
+    if pat is None:
+        pat = re.compile(r"\b" + re.escape(w.strip()) + r"\b")
+        _WORD_CACHE[w] = pat
+    return pat
+
+
+_WORD_CACHE = {}
+
+
+def _hit(w, text):
+    if len(w.strip()) >= _SHORT:
+        return w in text
+    return _pattern(w).search(text) is not None
+
+
+def _count(w, text):
+    if len(w.strip()) >= _SHORT:
+        return text.count(w)
+    return len(_pattern(w).findall(text))
+
+
 def classify(rel, title, head):
     """Score every category over the path, the title and the opening text.
 
@@ -113,11 +154,11 @@ def classify(rel, title, head):
     for key, _label, words in CATS:
         sc = 0.0
         for w in words:
-            if w in pl:
+            if _hit(w, pl):
                 sc += 3.0
-            if w in tl:
+            if _hit(w, tl):
                 sc += 2.5
-            sc += min(2, hl.count(w)) * 0.3
+            sc += min(2, _count(w, hl)) * 0.3
         if sc > bestscore:
             best, bestscore = key, sc
     if best is None or bestscore < 1.2:
