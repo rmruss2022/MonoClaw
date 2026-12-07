@@ -1096,14 +1096,14 @@ function skyPalette(now) {
       fogD: 0.0046,
       fog: 0x323c52, key: 0xffd8b2, keyI: 1.10, bounce: 0x9fd8ff, bounceI: 0.30,
       amb: 0x44526a, ambI: 1.95, star: 0.35 },
-    { at: 8,    name: "morning",  top: 0x3f73b8, mid: 0x6ba0d8, hor: 0xbcdcf2, glow: 0x7aa6c8,
-      fogD: 0.0030,
-      fog: 0x4a6a86, key: 0xf6faff, keyI: 1.55, bounce: 0xcfe0d4, bounceI: 0.30,
-      amb: 0x6e90ac, ambI: 2.55, star: 0.0 },
-    { at: 13,   name: "midday",   top: 0x2f78c8, mid: 0x62a2de, hor: 0xd0e8f8, glow: 0x86b4d8,
-      fogD: 0.0024,
-      fog: 0x5a86a8, key: 0xffffff, keyI: 1.85, bounce: 0xdcecdf, bounceI: 0.30,
-      amb: 0x82a6c2, ambI: 3.00, star: 0.0 },
+    { at: 8,    name: "morning",  top: 0x2f6ec8, mid: 0x62a0e6, hor: 0xcfe6fb, glow: 0x8cc0f0,
+      fogD: 0.0019,
+      fog: 0x9cc4ec, key: 0xf6faff, keyI: 1.55, bounce: 0xbcd4ff, bounceI: 0.30,
+      amb: 0x8ab0d8, ambI: 2.55, star: 0.0 },
+    { at: 13,   name: "midday",   top: 0x1f6fd8, mid: 0x4f9cea, hor: 0xd6ecfb, glow: 0x9cc8f2,
+      fogD: 0.0015,
+      fog: 0xaccdef, key: 0xffffff, keyI: 1.85, bounce: 0xc8dcff, bounceI: 0.30,
+      amb: 0x9ec2e4, ambI: 3.00, star: 0.0 },
     { at: 17.5, name: "golden",   top: 0x2a4e86, mid: 0x9a6a80, hor: 0xf0944e, glow: 0xc06840,
       fogD: 0.0036,
       fog: 0x6a4a50, key: 0xffd79a, keyI: 1.55, bounce: 0xffb878, bounceI: 0.38,
@@ -1168,8 +1168,10 @@ function applySky(whenHour) {
     // The meadow's green self-glow is a night look; by day sunlight lights it
     // instead, so fade the emissive toward neutral as the stars fade out.
     const day = 1 - p.star;                       // 0 at deep night, 1 at full day
-    groundMat.emissiveIntensity = 0.22 - 0.20 * day;   // 0.22 night -> 0.02 day
-    groundMat.emissive.setHex(0x3c7a5c).lerp(new THREE.Color(0x6a6f66), day);
+    groundMat.emissiveIntensity = 0.22 - 0.205 * day; // 0.22 night -> 0.015 day
+    // Night: green bioluminescent glow. Day: fade to a cool blue-grey so the
+    // field reflects the sky instead of self-glowing green/teal.
+    groundMat.emissive.setHex(0x3c7a5c).lerp(new THREE.Color(0x8296a8), day);
   }
   if (moonGrp) {
     // The moon fades out with the stars; by day the same anchor carries a sun.
