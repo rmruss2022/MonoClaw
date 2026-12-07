@@ -8547,7 +8547,7 @@ async function renderJournal(){
   if(!_journalPledged()){renderJournalWelcome();return;}
   // The compose flow is a dedicated full-screen page — hide the bottom tab bar so
   // it covers the whole screen; restore it on every other journal screen.
-  try{const nv=document.getElementById('nav');if(nv){if(jScreen==='compose')nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
+  try{const nv=document.getElementById('nav');if(nv){const _fs=(jScreen==='compose'||jScreen==='seasonintro'||jScreen==='seasonstage'||jScreen==='becomingstage');if(_fs)nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
   // Scroll lock belongs to the journal home only; clear it on every other screen.
   try{if(jScreen!=='home'){document.documentElement.classList.remove('jhome-lock');document.body.classList.remove('jhome-lock');}}catch(e){}
   try{if(jScreen!=='compose'){jStopTimer();Sound.bedStop();document.body.classList.remove('jw-gold','jw-writing');document.documentElement.classList.remove('jw-gold-h');document.body.classList.remove('jw-typing');}}catch(e){}
