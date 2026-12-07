@@ -222,7 +222,8 @@ function getOrder(){
 }
 function saveOrder(arr){
   localStorage.setItem(orderKey(), JSON.stringify(arr));
-  try{ post("/api/shared/order", {view:view(), order:arr}); }catch(e){}
+  // Fire-and-forget; must NOT call load() or it clobbers D with {ok:true}.
+  try{ fetch("/api/shared/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({view:view(),order:arr})}); }catch(e){}
 }
 // Merge saved order with current keys: keep saved sequence, append NEW keys
 // (added since) by their default sort, drop keys that no longer exist.
@@ -575,5 +576,20 @@ function endEdit(){
   resetPickers();
 }
 
-fetch("/api/shared").then(function(r){ return r.json(); }).then(load);
+(function initLoad(){
+  var tries=0;
+  function attempt(){
+    tries++;
+    fetch("/api/shared",{cache:"no-store"}).then(function(r){return r.json();}).then(function(d){
+      var n=Object.keys((d&&d.by_project)||{}).length;
+      if(n===0 && (d&&(d.open_count||((d.items||[]).length))) ) {
+        // data exists but grouping empty -> transient; retry shortly
+        if(tries<4){ setTimeout(attempt, 800*tries); return; }
+      }
+      if(n===0 && tries<4){ setTimeout(attempt, 800*tries); return; }
+      load(d);
+    }).catch(function(){ if(tries<4) setTimeout(attempt, 800*tries); });
+  }
+  attempt();
+})();
 </script></body></html>
