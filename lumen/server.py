@@ -8607,6 +8607,7 @@ function openPillarCard(dir,paintDirs,paintFocus){
         <div class="lo-lesson-b">${esc(plesson(p))}</div>
         <button class="btn gold" id="plearn" style="width:auto;padding:9px 16px;margin-top:10px">${ic('book')} Write this</button>
       </div>
+      <button class="lo-btn" id="ptree" style="margin:10px auto 0">${ic('compass')} View full path details &rarr;</button>
       <div class="ach-meta" style="margin-top:4px">
         <span class="ach-chip">${isFocus?ic('check','g')+' A daily focus':'Tap it on the compass to make it a daily focus'}</span>
       </div>
@@ -8616,6 +8617,7 @@ function openPillarCard(dir,paintDirs,paintFocus){
       </div>`;
     wire();
     ov.querySelector('#plearn').onclick=()=>{ov.remove();openJournalDaily(plesson(p));};
+    ov.querySelector('#ptree').onclick=()=>{ov.remove();journalMode='deep';journalPillar=p;journalChapter=null;_skStart=p;jScreen='trees';renderJournal();};
     ov.querySelector('#pchange').onclick=()=>chooser();
     ov.querySelector('#premove').onclick=()=>{clear();chooser();};
   }
