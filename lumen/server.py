@@ -3955,7 +3955,7 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jarch-btn:hover{opacity:1;color:#dcdce4}
 .jarch-btn .i{width:16px;height:16px}
 /* ---- Tinder-style 4-path stack: Season / Deep / Becoming / Daily (no scroll) ---- */
-.jpcar{position:relative;flex:1 1 auto;min-height:0;margin:8px 0 0;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;overscroll-behavior:none;outline:none;overflow:hidden}
+.jpcar{position:relative;flex:1 1 auto;min-height:0;margin:8px 0 10px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;overscroll-behavior:none;outline:none;overflow:visible}
 .jpcar:active{cursor:grabbing}
 .jpcar-track{position:relative;width:100%;height:100%;max-width:560px;margin:0 auto;perspective:1400px;transform-style:preserve-3d}
 .jpcard{position:absolute;top:50%;left:50%;width:min(78vw,420px);height:min(100%,620px);margin:0;transform:translate(-50%,-50%);border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;cursor:pointer;padding:0;font-family:inherit;text-align:left;will-change:transform,opacity;backface-visibility:hidden;-webkit-tap-highlight-color:transparent}
@@ -3968,8 +3968,17 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jpcard .jpcard-go{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin-top:8px;font-size:13px;font-weight:700;color:#fff;background:color-mix(in srgb,var(--jacc,#9aa7c4) 30%,rgba(255,255,255,.06));border:1px solid color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);border-radius:999px;padding:9px 17px}
 .jpcard .jpcard-go .i{width:15px;height:15px}
 .jcar-chev-hidden{display:none}
-.jpcard.jpcard-active{border-color:color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);box-shadow:0 20px 56px -18px var(--jacc,#000)}
-.jpcar-dots{display:flex;justify-content:center;gap:8px;margin:12px 0 2px;flex:0 0 auto}
+.jpcard.jpcard-active{border-color:color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);animation:jpglow 5.4s ease-in-out infinite}
+/* Slow breathing glow + a faint lifting drift on the front card — calm, on-brand */
+@keyframes jpglow{
+  0%,100%{box-shadow:0 18px 44px -20px color-mix(in srgb,var(--jacc,#9aa7c4) 60%,#000),0 0 0 0 color-mix(in srgb,var(--jacc,#9aa7c4) 0%,transparent)}
+  50%{box-shadow:0 26px 70px -16px color-mix(in srgb,var(--jacc,#9aa7c4) 85%,#000),0 0 46px -6px color-mix(in srgb,var(--jacc,#9aa7c4) 40%,transparent)}
+}
+/* subtle inner shimmer sweep across the active card's art */
+.jpcard-active .jpcard-art::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,color-mix(in srgb,var(--jacc,#9aa7c4) 16%,transparent) 50%,transparent 62%);transform:translateX(-120%);animation:jpshimmer 6.2s ease-in-out 1.2s infinite}
+@keyframes jpshimmer{0%{transform:translateX(-120%)}22%,100%{transform:translateX(120%)}}
+@media(prefers-reduced-motion:reduce){.jpcard.jpcard-active{animation:none;box-shadow:0 20px 56px -18px var(--jacc,#000)}.jpcard-active .jpcard-art::after{animation:none;display:none}}
+.jpcar-dots{display:flex;justify-content:center;gap:8px;margin:14px 0 2px;flex:0 0 auto}
 .jpcar-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
 .jpcar-dot.on{background:#fff;transform:scale(1.3)}
 /* ---- All entries (archive) list ---- */
@@ -8493,7 +8502,7 @@ async function renderJournalHome(){
   const JMODE_ACC={season:'#cbb79a',deep:'#9aa7c4',becoming:'#818cf8',daily:'#cbcbcb'};
   const door=([k,lbl,icn])=>{const isRec=recMode===k;
     return `<button class="jpcard" data-m="${k}" style="--jacc:${JMODE_ACC[k]||'#9aa7c4'}">`
-      +`<span class="jpcard-art" style="background-image:url('/art/${JMODE_IMG[k]}.jpg?v=112')"></span>`
+      +`<span class="jpcard-art" style="background-image:url('/art/${JMODE_IMG[k]}.jpg?v=113')"></span>`
       +`<span class="jpcard-scrim"></span>`
       +`<span class="jpcard-body"><span class="jpcard-eye">${JMODE_EYE[k]||''}${isRec?' \u00b7 Today':''}</span>`
       +`<span class="jpcard-t">${lbl}</span><span class="jpcard-teaser">${J_MODE_BLURB[k]||''}</span>`
