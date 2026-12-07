@@ -304,7 +304,9 @@ buildEnvironment();
 applySky();
 window.__applySky = applySky;
 window.__skyPal = skyPalette;
-window.__skyDiag = () => ({ mat: !!skyMat, stars: !!starPts, moon: !!moonGrp, now: SKY && SKY.name });
+window.__skyDiag = () => ({ mat: !!skyMat, stars: !!starPts, moon: !!moonGrp, now: SKY && SKY.name,
+  groundEI: groundMat ? groundMat.emissiveIntensity : null,
+  groundEm: groundMat ? '#' + groundMat.emissive.getHexString() : null });
 setInterval(applySky, 120000);   // the sky follows the clock
 // Timers freeze while the tab/app is backgrounded (iOS suspends setInterval),
 // so the sky can get stuck at a stale hour -- showing day after you return at
@@ -646,6 +648,7 @@ function buildEnvironment() {
     })()
   );
   ground.position.y = -0.02;
+  groundMat = ground.material;   // so the field's green glow can follow the clock
   /* 1400 units across, tiled so one repeat spans ~25 units: a blade drawn at
      ~6px of a 1024 tile lands at roughly 0.15 world units, against buildings
      about 2 units wide. The previous single stretched copy made every blade
@@ -1091,11 +1094,11 @@ function skyPalette(now) {
       amb: 0x44526a, ambI: 1.95, star: 0.35 },
     { at: 8,    name: "morning",  top: 0x3f73b8, mid: 0x6ba0d8, hor: 0xbcdcf2, glow: 0x7aa6c8,
       fogD: 0.0030,
-      fog: 0x4a6a86, key: 0xf6faff, keyI: 1.55, bounce: 0xa8e6c8, bounceI: 0.34,
+      fog: 0x4a6a86, key: 0xf6faff, keyI: 1.55, bounce: 0xcfe0d4, bounceI: 0.30,
       amb: 0x6e90ac, ambI: 2.55, star: 0.0 },
     { at: 13,   name: "midday",   top: 0x2f78c8, mid: 0x62a2de, hor: 0xd0e8f8, glow: 0x86b4d8,
       fogD: 0.0024,
-      fog: 0x5a86a8, key: 0xffffff, keyI: 1.85, bounce: 0xb2eed2, bounceI: 0.36,
+      fog: 0x5a86a8, key: 0xffffff, keyI: 1.85, bounce: 0xdcecdf, bounceI: 0.30,
       amb: 0x82a6c2, ambI: 3.00, star: 0.0 },
     { at: 17.5, name: "golden",   top: 0x2a4e86, mid: 0x9a6a80, hor: 0xf0944e, glow: 0xc06840,
       fogD: 0.0036,
@@ -1135,7 +1138,7 @@ function skyPalette(now) {
   };
 }
 
-var SKY, skyMat, starPts, moonGrp;   // no initialisers: see note above
+var SKY, skyMat, starPts, moonGrp, groundMat;   // no initialisers: see note above
 
 function applySky(whenHour) {
   const now = new Date();
@@ -1157,6 +1160,13 @@ function applySky(whenHour) {
   bounce.color.copy(p.bounce); bounce.intensity = p.bounceI;
   amb.color.copy(p.amb); amb.intensity = p.ambI;
   if (starPts) starPts.material.opacity = 0.9 * p.star;
+  if (groundMat) {
+    // The meadow's green self-glow is a night look; by day sunlight lights it
+    // instead, so fade the emissive toward neutral as the stars fade out.
+    const day = 1 - p.star;                       // 0 at deep night, 1 at full day
+    groundMat.emissiveIntensity = 0.22 - 0.20 * day;   // 0.22 night -> 0.02 day
+    groundMat.emissive.setHex(0x3c7a5c).lerp(new THREE.Color(0x6a6f66), day);
+  }
   if (moonGrp) {
     // The moon fades out with the stars; by day the same anchor carries a sun.
     moonGrp.visible = p.star > 0.05;
