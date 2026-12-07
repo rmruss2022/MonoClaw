@@ -3914,6 +3914,7 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jfull-name{font-family:'Fraunces',Georgia,serif;font-weight:700;font-size:18px;letter-spacing:.01em;color:#f3f3f3}
 .jfull-talk{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#e9e9e9;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 13px;cursor:pointer;font-family:inherit}
 .jfull-talk .i{width:13px;height:13px}
+.jfull-hdr-r{display:flex;align-items:center;gap:9px}
 .jfull-modes{display:flex;gap:8px;margin:12px 0 4px}
 .jfull-mode{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);cursor:pointer;font-family:inherit;text-align:left;transition:.18s}
 .jfull-mode:active{transform:scale(.97)}
@@ -3947,9 +3948,28 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jcar-dots{display:flex;justify-content:center;gap:7px;margin:12px 0 0}
 .jcar-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
 .jcar-dot.on{background:#fff;transform:scale(1.25)}
-.jarch-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#6f6f78;cursor:pointer;opacity:.55;transition:.18s}
-.jarch-btn:hover{opacity:.85;color:#bdbdc6}
-.jarch-btn .i{width:17px;height:17px}
+.jarch-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#8a8a93;cursor:pointer;opacity:.7;transition:.18s}
+.jarch-btn:hover{opacity:1;color:#dcdce4}
+.jarch-btn .i{width:16px;height:16px}
+/* ---- Full-screen 4-path carousel: Season / Deep / Becoming / Daily ---- */
+.jpcar{flex:1 1 auto;margin:10px -18px 0;padding:2px 0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;cursor:grab;touch-action:pan-y;min-height:0}
+.jpcar::-webkit-scrollbar{display:none}
+.jpcar:active{cursor:grabbing}
+.jpcar-track{display:flex;gap:14px;height:100%;padding:0 14px}
+.jpcard{position:relative;flex:0 0 calc(100vw - 48px);max-width:560px;height:100%;min-height:62vh;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;scroll-snap-align:center;cursor:pointer;padding:0;font-family:inherit;text-align:left;transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease;transform:scale(.955);opacity:.72}
+.jpcard .jpcard-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
+.jpcard .jpcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.06) 0%,rgba(10,10,14,.36) 42%,rgba(10,10,14,.9) 100%)}
+.jpcard .jpcard-body{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:7px;padding:22px 24px 26px}
+.jpcard .jpcard-eye{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--jacc,#9aa7c4)}
+.jpcard .jpcard-t{font-family:'Fraunces',Georgia,serif;font-size:38px;font-weight:700;color:#fff;letter-spacing:-.015em;line-height:1}
+.jpcard .jpcard-teaser{font-size:13.5px;color:rgba(255,255,255,.82);line-height:1.4;max-width:94%}
+.jpcard .jpcard-go{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin-top:8px;font-size:13px;font-weight:700;color:#fff;background:color-mix(in srgb,var(--jacc,#9aa7c4) 30%,rgba(255,255,255,.06));border:1px solid color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);border-radius:999px;padding:9px 17px}
+.jpcard .jpcard-go .i{width:15px;height:15px}
+.jcar-chev-hidden{display:none}
+.jpcard.jpcard-active{transform:scale(1);opacity:1;border-color:color-mix(in srgb,var(--jacc,#9aa7c4) 55%,transparent);box-shadow:0 18px 50px -20px var(--jacc,#000)}
+.jpcar-dots{display:flex;justify-content:center;gap:8px;margin:14px 0 2px}
+.jpcar-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
+.jpcar-dot.on{background:#fff;transform:scale(1.3)}
 /* ---- All entries (archive) list ---- */
 .jall-wrap{padding:4px 2px 24px}
 .jall-hdr{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
@@ -8461,16 +8481,19 @@ async function renderJournalHome(){
   let plan=null;try{plan=await api('plan');}catch(e){}
   listening=false;rec=null;
   const recMode=jRec&&jRec.mode;
-  // Carousel order per Matthew: Season, Deep, Becoming.
-  const DOORS=[['season','Season','season'],['deep','Deep','jdeep'],['becoming','Becoming','becoming']];
+  // Full-screen path carousel: one near-fullscreen card per journal path.
+  // Order: Season, Deep, Becoming, Daily.
+  const DOORS=[['season','Season','season'],['deep','Deep','jdeep'],['becoming','Becoming','becoming'],['daily','Daily','daily']];
   const JMODE_IMG={deep:'jmode-deep',daily:'jmode-daily',season:'jmode-season',becoming:'jmode-becoming'};
   const JMODE_EYE={deep:'Guided inner work',daily:"Today's letter",season:'This chapter of life',becoming:'Who you are becoming'};
-  const JMODE_ACC={season:'#cbb79a',deep:'#9aa7c4',becoming:'#818cf8'};
+  const JMODE_ACC={season:'#cbb79a',deep:'#9aa7c4',becoming:'#818cf8',daily:'#cbcbcb'};
   const door=([k,lbl,icn])=>{const isRec=recMode===k;
-    return `<button class="comm-letter jmodecard${isRec?' jmodecard-rec':''}" data-m="${k}">`
-      +`<span class="comm-let-ic" style="background-image:url('/art/${JMODE_IMG[k]}.jpg?v=111')"></span>`
-      +`<span class="jcar-body"><span class="jcar-eye">${JMODE_EYE[k]||''}${isRec?' \u00b7 Today':''}</span>`
-      +`<span class="jcar-t">${lbl}</span><span class="jcar-teaser">${J_MODE_BLURB[k]||''}</span></span>`
+    return `<button class="jpcard" data-m="${k}" style="--jacc:${JMODE_ACC[k]||'#9aa7c4'}">`
+      +`<span class="jpcard-art" style="background-image:url('/art/${JMODE_IMG[k]}.jpg?v=112')"></span>`
+      +`<span class="jpcard-scrim"></span>`
+      +`<span class="jpcard-body"><span class="jpcard-eye">${JMODE_EYE[k]||''}${isRec?' \u00b7 Today':''}</span>`
+      +`<span class="jpcard-t">${lbl}</span><span class="jpcard-teaser">${J_MODE_BLURB[k]||''}</span>`
+      +`<span class="jpcard-go">${ic('seal','seal-ic')} Open ${lbl}</span></span>`
       +`<span class="jcar-chev-hidden">›</span></button>`;};
   const pillars=(pp&&pp.pillars)||[];
   const chosenNames=(pp&&pp.focus)||[];
@@ -8491,19 +8514,10 @@ async function renderJournalHome(){
       +`<span class="jfull-mode-t">${lbl}</span></button>`;};
   $('#app').innerHTML=`<div class="jfull" id="jfull">`
     +`<div class="jfull-hdr"><div class="jfull-brand"><span class="jfull-mark">${COMM_LOTUS}</span><span class="jfull-name">${firstName}</span></div>`
-      +`<button class="jfull-talk" id="talkbtn">${ic('chat')} Talk</button></div>`
-    +`<div class="jcar" id="jcar"><div class="jcar-track" id="jcarTrack">`+DOORS.map(door).join('')+`</div></div>`
-    +`<div class="jcar-dots" id="jcarDots">`+DOORS.map((_,i)=>`<span class="jcar-dot${i===1?' on':''}" data-i="${i}"></span>`).join('')+`</div>`
-    +`<div class="jfull-deckzone">`
-      +`<div class="jfull-title">Your eight pillars</div>`
-      +`<div class="jfull-sub">Swipe through your pillars — tap a card to open its next Deep sitting.</div>`
-      +`<div class="jdeck-wrap" id="jdeckWrap">`
-        +`<div class="jdeck" id="jdeck"></div>`
-        +`<div class="jddots" id="jddots"></div>`
-        +`<div class="jdnav" id="jdnav"></div>`
-      +`</div>`
-    +`</div>`
-    +`<div class="jfull-foot"><button class="jarch-btn" id="jarchBtn" title="All journal entries" aria-label="All journal entries">${ic('book')}</button></div>`
+      +`<div class="jfull-hdr-r"><button class="jarch-btn" id="jarchBtn" title="All journal entries" aria-label="All journal entries">${ic('book')}</button>`
+      +`<button class="jfull-talk" id="talkbtn">${ic('chat')} Talk</button></div></div>`
+    +`<div class="jpcar" id="jcar"><div class="jpcar-track" id="jcarTrack">`+DOORS.map(door).join('')+`</div></div>`
+    +`<div class="jpcar-dots" id="jcarDots">`+DOORS.map((_,i)=>`<span class="jpcar-dot${i===0?' on':''}" data-i="${i}"></span>`).join('')+`</div>`
   +`</div>`;
   // The pillar to drop straight into when Deep is tapped: the server's deep
   // recommendation, else a focus pillar with the fewest sittings, else the least-
@@ -8520,11 +8534,8 @@ async function renderJournalHome(){
   $('#talkbtn').onclick=renderChat;
   {const pb=$('#planband');if(pb)pb.onclick=()=>{jScreen='plan';renderJournal();};}
   {const ab=$('#jarchBtn');if(ab)ab.onclick=(e)=>{e.stopPropagation();jScreen='allentries';renderJournal();};}
-  // Center the carousel on Deep (index 1) and wire swipe + dots.
+  // Full-screen 4-path carousel: Season / Deep / Becoming / Daily. Wire swipe + dots.
   mountModeCarousel();
-  // Tinder-style journal-path deck: focus pillars first, then the rest.
-  const deckPillars=chosen.concat(others);
-  mountJournalDeck(deckPillars.length?deckPillars:pillars);
   window._openMode=(k)=>{journalMode=k;journalPillar=null;
     if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
     else if(k==='season'){jSeason='';jScreen='seasonintro';}   // explainer first, then compose
@@ -8538,10 +8549,10 @@ async function renderJournalHome(){
 function mountModeCarousel(){
   const car=document.getElementById('jcar');if(!car)return;
   const track=document.getElementById('jcarTrack');
-  const cards=Array.from(track.querySelectorAll('.jcar-card'));
-  const dots=Array.from(document.querySelectorAll('#jcarDots .jcar-dot'));
-  let idx=1, dragging=false, startX=0, startScroll=0, moved=false;
-  const mark=(i)=>{cards.forEach((c,j)=>c.classList.toggle('jcar-active',j===i));dots.forEach((d,j)=>d.classList.toggle('on',j===i));};
+  const cards=Array.from(track.querySelectorAll('.jpcard'));
+  const dots=Array.from(document.querySelectorAll('#jcarDots .jpcar-dot'));
+  let idx=0, dragging=false, startX=0, startScroll=0, moved=false;
+  const mark=(i)=>{cards.forEach((c,j)=>c.classList.toggle('jpcard-active',j===i));dots.forEach((d,j)=>d.classList.toggle('on',j===i));};
   const centerOn=(i,smooth)=>{idx=Math.max(0,Math.min(cards.length-1,i));
     const c=cards[idx];if(!c)return;
     const target=c.offsetLeft-(car.clientWidth-c.clientWidth)/2;
@@ -8556,7 +8567,7 @@ function mountModeCarousel(){
   car.addEventListener('pointermove',(e)=>{if(!dragging)return;const dx=e.clientX-startX;if(Math.abs(dx)>6)moved=true;car.scrollLeft=startScroll-dx;});
   const endDrag=()=>{if(!dragging)return;dragging=false;centerOn(nearest(),true);setTimeout(()=>{moved=false;},40);};
   car.addEventListener('pointerup',endDrag);car.addEventListener('pointercancel',endDrag);car.addEventListener('pointerleave',endDrag);
-  requestAnimationFrame(()=>centerOn(1,false));
+  requestAnimationFrame(()=>centerOn(0,false));
 }
 
 // Tinder-style swipe deck of journal paths (pillars). Swipe/drag or tap the nav to
