@@ -553,10 +553,13 @@ function buildEnvironment() {
 
   // Sky. A dome rather than a flat clear colour, so the horizon can carry the
   // sodium-orange glow a real city throws onto the underside of the night.
+  // Radius must stay inside the camera far plane (500) or the whole dome is
+  // clipped and the sky renders black -- which is exactly what happened.
+  // fog:false keeps the exponential fog from washing the dome to grey/black.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(900, 32, 20),
+    new THREE.SphereGeometry(480, 32, 20),
     new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false,
+      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
       uniforms: {
         cTop: { value: new THREE.Color(0x03050b) },
         cMid: { value: new THREE.Color(0x0a1424) },
@@ -574,6 +577,7 @@ function buildEnvironment() {
         "  gl_FragColor = vec4(c, 1.0); }"
     })
   );
+  sky.renderOrder = -1;   // draw the dome first, behind everything (depthTest off)
   env.add(sky);
   skyMat = sky.material;
 
