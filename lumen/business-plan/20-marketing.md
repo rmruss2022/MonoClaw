@@ -65,7 +65,7 @@ A Fraunces line on a black-and-white image, pushed daily and designed to be post
 The repeatable, non-ad-feeling creator narrative is the *compounding* arc: "I've been journaling in this for three months — here's what it's become." It works because it's a before/after a creator actually lived, not a feature claim. Seed it with the right creators (see Partner Ops) and let the arc tell itself; never hand them a line about the output being "real" or "in my own words," which asserts quality the viewer can't verify.
 
 ### Review volume as growth
-Prompt the rating right after a felt win or a league-up, never randomly. This drives ASO rank and social proof, the same mechanic that worked for Finch.
+Prompt the App Store rating right after a strong session — the moment the user feels good — never randomly or on app-open. This drives ASO rank and social proof, the same mechanic that worked for Finch.
 
 ---
 

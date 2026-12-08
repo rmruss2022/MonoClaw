@@ -68,7 +68,7 @@ There is no salesperson here. Conversion is a function of one thing: did the fre
 
 **The ladder, and why each rung exists:**
 - **Free ($0).** Core practice plus a real, usable slice of the deeper system. The free tier isn't a demo — it's the habit factory. People pay to extend something they already do daily, not to try something they haven't.
-- **Monthly ($12.99).** Deliberately a mediocre deal. Its job is to make the annual look like the obvious choice — classic anchoring.
+- **Monthly ($12.99, 7-day trial).** Deliberately a mediocre deal. Its job is to make the annual look like the obvious choice — classic anchoring — but it carries the same 7-day trial, so no one is blocked from trying.
 - **Annual ($69.99/yr, 7-day trial).** The headline. This is roughly the Calm/Headspace annual price, which matters: the category has already trained this buyer to accept ~$70/year for a wellness app, so we don't have to educate them on the number.
 - **Founder's annual ($39.99–$49.99, A/B).** A time-boxed "founding member" launch price. Early, the goal isn't margin — it's a loyal first cohort, 5-star reviews, and clean retention data. Win the believer cheaply, then step the price up to $69.99 once payback is proven.
 - **Lifetime ($199).** For superfans; a cash-now, founding-supporter moment.

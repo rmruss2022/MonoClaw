@@ -7,7 +7,7 @@ For a consumer subscription app, "sales" is the monetization and conversion engi
 | Tier | Price | Rationale |
 |---|---|---|
 | **Free** | $0 | One free Deep pillar plus core meditation and Light/leagues/map. Enough to build the habit and feel one win. The habit is the funnel. |
-| **Monthly** | **$12.99/mo** | Anchors the annual; set just above Calm/Headspace monthly. Deliberately a worse deal than annual, to push annual. |
+| **Monthly** | **$12.99/mo** (7-day trial) | Anchors the annual; set just above Calm/Headspace monthly. Deliberately a worse deal than annual, to push annual — but it carries the same 7-day trial so no one is blocked from trying. |
 | **Annual (headline)** | **$69.99/yr** (7-day trial) | The Calm benchmark — the number the category has trained buyers to accept. Roughly 55% off vs monthly. **This is the headline price.** |
 | **Annual (founder's, A/B)** | **$39.99–$49.99/yr** | Tested to win the identity-buyer early and lift trial→paid; trades ARPU for conversion, reviews, and word-of-mouth. |
 | **Lifetime** | **$199** | For superfans; strong with aesthetic/identity audiences (one-time, no churn, instant cash). Cap availability or frame it as a "founding member" moment. |
@@ -29,7 +29,7 @@ All eight Deep pillars and the full 5-Year Plan, the Season journal, the full Jo
 1. **Onboarding** names the identity ("Who are you becoming?") and ends in a 60–90-second *felt win*, not a measurement gate. Set the daily ritual and push permission here, in session 1.
 2. **Habit build (free).** Light, streak, map, and leagues make progress visible. Notifications bring them back. No pressure yet.
 3. **Paywall trigger — after the first felt win and a taste of a Journey**, not on launch. Sell the *identity* ("keep becoming"), not a feature list. Authoring all eight pillars and a locked Journey lesson are the strongest natural gates.
-4. **7-day free trial** on the annual. Fire a value reminder mid-trial and a "trial ending" nudge.
+4. **7-day free trial on both monthly and annual.** Whichever plan they pick, the trial is the same — the annual stays the better value, so the trial doesn't cannibalize it. Fire a value reminder mid-trial and a "trial ending" nudge.
 5. **Recover.** Win-back notifications for churned or expired users; the plan is the sunk-cost anchor ("your 5-year plan is waiting").
 
 **Paywall placement rule:** the moment of *felt value*, never a cold launch gate. Triggers: after a strong session, on opening a locked pillar or Season, on a league-up celebration, or on the 5-year-plan screen.

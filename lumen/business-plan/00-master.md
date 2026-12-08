@@ -46,7 +46,7 @@ A high-volume content-and-paid flywheel. We produce slideshows, videos, and phot
 The practical playbook for working with marketers, branders, and UGC creators: sourcing (micro vs mid-tier), vetting, rate ranges (flat UGC vs whitelisting/Spark Ads vs affiliate), a brief template with a filled sample, deal structures, usage rights, FTC disclosure, a lightweight tracking setup, and an outreach workflow. Organic stays primary; this amplifies the aesthetic.
 
 ### 40 · Sales & Monetization
-The consumer-subscription conversion engine. Tiers: **$12.99/mo**, **$69.99/yr** headline with a 7-day trial (Calm benchmark), and a **$199 lifetime** for superfans. Free→paid funnel with the paywall placed *after the first felt win*. B2B2C channels (therapists, coaches, corporate wellness, studios) as Phase 3. An illustrative revenue model at 1k / 10k / 100k MAU.
+The consumer-subscription conversion engine. Tiers: **$12.99/mo** and **$69.99/yr** (headline, the Calm benchmark), both with a 7-day free trial, plus a **$199 lifetime** for superfans. Free→paid funnel with the paywall placed *after the first felt win*. B2B2C channels (therapists, coaches, corporate wellness, studios) as Phase 3. An illustrative revenue model at 1k / 10k / 100k MAU.
 
 ### 50 · Brand
 In a category of interchangeable pastel calm-apps, a brand that stands for one specific idea *is* the differentiation. Realized stands for **becoming who you're meant to be**. Tagline *Become who you're meant to be*; mantra *See it. Feel it. Become it.*; the **Gateway** logo (a threshold onto light); austere monochrome with no accent color — a strategic choice that signals seriousness, reads instantly in a crowded feed, and is cheap to execute consistently. Fraunces + IBM Plex Mono + Inter. The **Brand Guide is canonical** — this doc references it, it does not replace it.
@@ -74,7 +74,7 @@ Line items and unit economics: hosting, domain, Apple Developer Program, subscri
 Submit the finished-v1 update — paid subscriptions are already on, so this is a completion push, not a cold launch (the exact delivery checklist lives in the Cost doc). In parallel: stand up @realized on Instagram and TikTok, bank roughly three weeks of content, put up the Gateway-branded landing page, and seed the two warm creators plus a handful of micro-creators with gifted access.
 
 ### Phase 2 — Launch (weeks 3–6)
-Product Hunt plus an "anti-Calm" PR beat. Daily short-form (1–2/day across four content pillars). Turn on the daily state-card push and the in-app share card. Fire the review prompt right after a felt win or a league-up. Start ASO keyword tests (icon and screenshots). Open the paywall *after* the first felt win with a 7-day trial on the headline annual.
+Product Hunt plus an "anti-Calm" PR beat. Daily short-form (1–2/day across four content pillars). Turn on the daily state-card push and the in-app share card. Fire the App Store review prompt right after a strong session — the moment the user feels good — to drive 5-star volume and store rank. Start ASO keyword tests (icon and screenshots). Place the paywall *after* the first felt win, with a 7-day free trial on both the monthly and the annual.
 
 ### Phase 3 — Compound (weeks 7–12)
 Double down on the 2–3 short-form formats that hit. Iterate onboarding to lift D1/D7. Launch the first Leagues season. Run paywall and price experiments and measure trial→paid and payback. Only after D7 and payback are proven: switch on small paid UA scaling the winning organic creatives, and begin the first 1–2 B2B2C pilots.
@@ -83,4 +83,4 @@ Double down on the 2–3 short-form formats that hit. Iterate onboarding to lift
 App Store live with working purchases · at least 60 short-form posts shipped · D1 ≥ 35% / D7 ≥ 15% measured · a first paying cohort and a read on trial→paid · a repeatable content format identified · the headline-price decision locked.
 
 ### The single most important open decision
-**The headline price point.** Lock **$69.99/yr with a 7-day trial** (the Calm benchmark) versus a lower founder's annual (around $39.99–$49.99) to win the identity-buyer early. Everything in the revenue model and paywall design flows from this.
+**The headline price point.** Lock **$69.99/yr** (the Calm benchmark, with a 7-day trial) versus a lower founder's annual (around $39.99–$49.99) to win the identity-buyer early — the monthly carries the same 7-day trial either way. Everything in the revenue model and paywall design flows from this.
