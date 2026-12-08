@@ -1,0 +1,5 @@
+# Anything the build does not need. .openclaw holds Chromium/Playwright temp
+# dirs containing unix sockets, which tar cannot copy.
+.openclaw/
+**/.openclaw/
+node_modules/.cache/

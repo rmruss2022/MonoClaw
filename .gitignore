@@ -77,3 +77,9 @@ portfolio/.data/
 /sk-shots/
 portfolio/*.before-icons-*.html
 portfolio/library.old.html
+
+# Headless-browser runtime junk. Not source, and it broke an EAS build: the
+# shallow clone tried to tar a Chromium SingletonSocket and cp returned EINVAL
+# ("cannot copy a socket file"). Untracked was not enough -- it has to be
+# IGNORED for the archiver to skip it.
+.openclaw/
