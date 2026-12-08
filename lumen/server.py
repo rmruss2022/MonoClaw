@@ -5155,6 +5155,40 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .jrny-tree .sk-treecard{height:auto}
 .jrny-tree .sk-scroll{flex:none;overflow:visible;min-height:0;padding-bottom:8px}
 .jrny-tree .sk-cardfoot{margin:10px auto 0}
+/* ---- spirit guide (Three.js ghost-dog walk) ---- */
+.jr-guide-btn{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:rgba(236,233,226,.06);border:1px solid rgba(236,233,226,.14);color:#ece9e2;cursor:pointer;transition:transform .15s,background .2s}
+.jr-guide-btn:active{transform:scale(.92)}
+.jr-guide-btn:hover{background:rgba(236,233,226,.12)}
+.guide-screen{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 10%,#10131b 0%,#070809 70%,#050607 100%);overflow:hidden}
+.guide-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.guide-ov{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column}
+.guide-top{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0) + 14px) 16px 0;pointer-events:auto}
+.guide-x{width:40px;height:40px;border-radius:50%;background:rgba(10,12,16,.55);border:1px solid rgba(236,233,226,.16);color:#ece9e2;font-size:24px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
+.guide-x:active{transform:scale(.92)}
+.guide-ttl{display:flex;flex-direction:column;line-height:1.2}
+.guide-ttl b{color:#f2efe9;font-size:16px;font-weight:600}
+.guide-ttl span{color:rgba(236,233,226,.55);font-size:12px;margin-top:2px}
+.guide-hint{margin-top:auto;margin-bottom:calc(env(safe-area-inset-bottom,0) + 22px);align-self:center;color:rgba(236,233,226,.55);font-size:12.5px;background:rgba(10,12,16,.5);padding:8px 16px;border-radius:999px;backdrop-filter:blur(8px);transition:opacity .8s;text-align:center;max-width:86vw}
+.guide-hint.fade{opacity:0}
+.guide-card{pointer-events:auto;position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0) + 22px);transform:translateX(-50%) translateY(14px);width:min(360px,88vw);background:rgba(13,16,22,.82);border:1px solid rgba(236,233,226,.14);border-radius:18px;padding:16px 18px 18px;backdrop-filter:blur(14px);box-shadow:0 18px 50px -12px rgba(0,0,0,.7);opacity:0;transition:opacity .25s,transform .25s}
+.guide-card.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.guide-card-eye{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,233,226,.5);margin-bottom:6px}
+.guide-card-ttl{font-size:18px;color:#f2efe9;font-weight:600}
+.guide-card-sub{font-size:13.5px;color:rgba(236,233,226,.62);margin-top:3px;margin-bottom:14px}
+.guide-card-go{width:100%;padding:12px;border-radius:12px;background:#ece9e2;color:#111;font-size:14.5px;font-weight:600;border:none;cursor:pointer;transition:transform .12s,opacity .2s}
+.guide-card-go:active{transform:scale(.97)}
+.guide-card-go:disabled{background:rgba(236,233,226,.12);color:rgba(236,233,226,.4);cursor:default}
+.guide-fallback{position:absolute;inset:0;overflow-y:auto;padding:90px 20px 40px;display:flex;flex-direction:column}
+.gfb-path{display:flex;flex-direction:column;gap:14px;align-items:center;max-width:440px;margin:0 auto;width:100%}
+.gfb-arch{width:100%;padding:16px 18px;border-radius:16px;border:1px solid rgba(236,233,226,.14);background:rgba(13,16,22,.6);color:#f2efe9;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;transition:transform .12s}
+.gfb-arch:active{transform:scale(.98)}
+.gfb-arch span{font-size:15.5px;font-weight:600}
+.gfb-arch em{font-size:12.5px;color:rgba(236,233,226,.55);font-style:normal}
+.gfb-arch.done{border-color:rgba(236,233,226,.4);box-shadow:0 0 22px -8px rgba(255,255,255,.4)}
+.gfb-arch.next{border-color:#ece9e2;box-shadow:0 0 30px -6px rgba(255,255,255,.6)}
+.gfb-arch.locked{opacity:.4;cursor:default}
+.gfb-dog{font-size:30px;text-align:center;margin-top:6px}
+@media (prefers-reduced-motion:reduce){.jr-guide-btn,.guide-x,.guide-card-go,.gfb-arch{transition:none}}
 .sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:transparent}
 .sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
 .sk-treecard .sk-footprog{flex:0 0 auto}
@@ -5207,6 +5241,9 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
+<!-- Three.js (spirit-guide walk). Loaded as an ES module shim so the inline
+     script can lazily import it only when the guide screen is first opened. -->
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script src="/assets/orb.js?v=4" defer></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
@@ -6885,7 +6922,7 @@ function renderJourney(key){
   // itself carries navigation, so no separate Continue button or Coming-soon list.
   const d=_journeyTree(key);
   $('#app').innerHTML=`
-  <div class="brand"><button class="back-btn" id="jrback" title="All journeys">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(t.name)}</b></div>
+  <div class="brand"><button class="back-btn" id="jrback" title="All journeys">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(t.name)}</b><button class="jr-guide-btn" id="jrGuide" title="Walk with your guide" aria-label="Walk with your guide">${_pawIcon()}</button></div>
   <div class="sktree sktree-single sktree-card jrny-tree" style="--skacc:${t.accent}">
     <div class="sk-treecard sk-ringcard" id="jrTree" style="--skacc:${t.accent}">
       <div class="sk-scroll">${_skSlide(d,true)}</div>
@@ -6893,6 +6930,7 @@ function renderJourney(key){
     <div class="sk-cardfoot">${_skProgressHTML(d)}</div>
   </div>`;
   $('#jrback').onclick=()=>go('lessons');
+  {const gb=$('#jrGuide');if(gb)gb.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}renderGuideWalk(key);};}
   // Wire node taps straight to the lesson (no modal) — the data-n index maps
   // back to the lesson code via the tree's _codes array.
   document.querySelectorAll('#jrTree .sk-node:not(.locked)').forEach(nd=>{
@@ -6900,6 +6938,265 @@ function renderJourney(key){
       try{Haptics.light&&Haptics.light();}catch(e){}lessonFrom='journey';lessonDetail(code);};
   });
 }
+
+/* ============================================================================
+   SPIRIT GUIDE — a Three.js ghost dog that walks your journey.
+   A translucent, moonlit low-poly dog pads along a misty path of stone arches,
+   one arch per lesson. Completed lessons are lit arches behind the dog; the
+   next-up lesson is the glowing arch ahead; locked ones fade into fog. Tap an
+   arch to open that lesson. The dog idles/breathes, walks forward, wags, and
+   does a happy spin-howl at milestones. Drag to orbit, tap the dog to pet.
+   Three.js is imported lazily (ES module) only when this screen opens.
+   ========================================================================== */
+function _pawIcon(){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="16" rx="4.2" ry="3.4"/><ellipse cx="6.6" cy="10" rx="1.7" ry="2.3"/><ellipse cx="17.4" cy="10" rx="1.7" ry="2.3"/><ellipse cx="9.4" cy="6.6" rx="1.5" ry="2"/><ellipse cx="14.6" cy="6.6" rx="1.5" ry="2"/></svg>';}
+let _guide=null; // live scene handle so we can dispose on leave
+function _guideDispose(){
+  if(!_guide)return;
+  try{if(_guide.raf)cancelAnimationFrame(_guide.raf);}catch(e){}
+  try{window.removeEventListener('resize',_guide.onResize);}catch(e){}
+  try{if(_guide.renderer){_guide.renderer.dispose();const el=_guide.renderer.domElement;if(el&&el.parentNode)el.parentNode.removeChild(el);}}catch(e){}
+  try{if(_guide.renderer&&_guide.renderer.forceContextLoss)_guide.renderer.forceContextLoss();}catch(e){}
+  _guide=null;
+}
+async function renderGuideWalk(key){
+  const t=TRACKS.find(x=>x.key===key);if(!t)return;
+  if(window.speechSynthesis)speechSynthesis.cancel();try{Sound.stop();}catch(e){}
+  _guideDispose();
+  try{$('#nav').classList.add('hidden');}catch(e){}
+  const ls=LESSONS.filter(l=>l.track===key);
+  const next=_journeyNext(ls);
+  const nodes=ls.map((l,i)=>{const p=lessonProg(l.code);const done=!!(p&&p.count>0);
+    return {i, code:l.code, title:l.title, sub:l.subtitle, done, next:!!(next&&l.code===next.code)};});
+  const doneN=nodes.filter(n=>n.done).length;
+  const nextIdx=Math.max(0, nodes.findIndex(n=>n.next));
+  const acc=t.accent||'#dcdcdc';
+  $('#app').innerHTML=`
+  <div class="guide-screen" id="guideScreen">
+    <canvas id="guideCanvas" class="guide-canvas"></canvas>
+    <div class="guide-ov">
+      <div class="guide-top">
+        <button class="guide-x" id="guideBack" aria-label="Back">‹</button>
+        <div class="guide-ttl"><b>${esc(t.name)}</b><span>${doneN} of ${nodes.length} lessons walked</span></div>
+      </div>
+      <div class="guide-card" id="guideCard" hidden>
+        <div class="guide-card-eye" id="gcEye"></div>
+        <div class="guide-card-ttl" id="gcTtl"></div>
+        <div class="guide-card-sub" id="gcSub"></div>
+        <button class="guide-card-go" id="gcGo">Open lesson</button>
+      </div>
+      <div class="guide-hint" id="guideHint">Drag to look around · tap an arch to open · tap your guide to pet</div>
+    </div>
+    <div class="guide-fallback" id="guideFallback" hidden></div>
+  </div>`;
+  $('#guideBack').onclick=()=>{_guideDispose();renderJourney(key);};
+  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let THREE;
+  try{THREE=await import('three');}catch(e){THREE=null;}
+  if(!THREE){
+    // Graceful fallback: a flat glowing-arch path, still tappable.
+    const fb=$('#guideFallback');fb.hidden=false;
+    fb.innerHTML=`<div class="gfb-path">`+nodes.map(n=>`<button class="gfb-arch ${n.done?'done':(n.next?'next':'locked')}" data-code="${n.code}"><span>${esc(n.title)}</span><em>${esc(n.sub)}</em></button>`).join('')+`<div class="gfb-dog">🐾</div></div>`;
+    fb.querySelectorAll('.gfb-arch').forEach(b=>b.onclick=()=>{if(b.classList.contains('locked'))return;lessonFrom='journey';lessonDetail(b.dataset.code);});
+    return;
+  }
+  _buildGuideScene(THREE,{key,acc,nodes,nextIdx,reduce});
+}
+function _buildGuideScene(THREE,cfg){
+  const {acc,nodes,nextIdx,reduce}=cfg;
+  const canvas=$('#guideCanvas');const screen=$('#guideScreen');if(!canvas)return;
+  const accRGB=_hexToRGB(acc);
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x0b0d12,0.028);
+  const W=()=>screen.clientWidth||innerWidth, H=()=>screen.clientHeight||innerHeight;
+  const cam=new THREE.PerspectiveCamera(52,W()/H(),0.1,200);
+  // ---- lights (cool moonlight + a warm accent rim) ----
+  scene.add(new THREE.HemisphereLight(0x9fb4d6,0x0a0c10,0.65));
+  const key=new THREE.DirectionalLight(0xcfe0ff,0.9);key.position.set(-4,9,6);scene.add(key);
+  const rim=new THREE.PointLight(new THREE.Color(accRGB.r,accRGB.g,accRGB.b),1.1,40);rim.position.set(3,3,-4);scene.add(rim);
+  // ---- ground: a soft fading disc of mist ----
+  const groundGeo=new THREE.PlaneGeometry(60,220,1,1);
+  const groundMat=new THREE.MeshStandardMaterial({color:0x12151c,roughness:1,metalness:0,transparent:true,opacity:0.9});
+  const ground=new THREE.Mesh(groundGeo,groundMat);ground.rotation.x=-Math.PI/2;ground.position.z=-80;scene.add(ground);
+  // the path: a lighter ribbon down the center
+  const pathMat=new THREE.MeshStandardMaterial({color:0x1c2230,roughness:0.9,emissive:0x0a0e16,emissiveIntensity:0.4});
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(3.2,220),pathMat);path.rotation.x=-Math.PI/2;path.position.set(0,0.01,-80);scene.add(path);
+  // ---- arches: one per lesson, marching into the distance ----
+  const SPACING=7;const archGroup=new THREE.Group();scene.add(archGroup);
+  const arches=[];
+  nodes.forEach((n,i)=>{
+    const z=-i*SPACING;
+    const col=n.done?new THREE.Color(accRGB.r,accRGB.g,accRGB.b)
+      :(n.next?new THREE.Color(1,1,1):new THREE.Color(0x3a4150));
+    const emiss=n.done?0.9:(n.next?1.2:0.06);
+    const arch=_makeArch(THREE,col,emiss,n);
+    arch.position.z=z;arch.userData={node:n};
+    archGroup.add(arch);arches.push(arch);
+  });
+  // ---- the ghost dog (procedural low-poly, translucent) ----
+  const dog=_makeGhostDog(THREE,accRGB);
+  scene.add(dog.group);
+  // light-motes drifting up (reused for milestone bursts)
+  const motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
+  // ---- walk state: dog travels from start toward the next-up arch ----
+  const startZ=2;                       // just in front of the first arch
+  const targetZ=-nextIdx*SPACING+2.4;   // stop a touch ahead of the next lesson
+  let dogZ=startZ;const walkFrom=startZ;const walkTo=targetZ;
+  let walkT=0;const walkDur=reduce?0.0001:Math.max(1.6,Math.min(4.5,nextIdx*0.6+1.2));
+  let arrived=false, celebrateT=-1;
+  // ---- camera: third-person chase, orbitable by drag ----
+  let orbit=0, orbitTarget=0, pitch=0.16;
+  const camFollow=()=>{
+    const r=7.2;const ox=Math.sin(orbit)*r, oz=Math.cos(orbit)*r;
+    cam.position.set(dog.group.position.x+ox, 3.1+pitch*6, dogZ+oz+1.5);
+    cam.lookAt(dog.group.position.x, 1.1, dogZ-1.5);
+  };
+  // ---- interaction: drag-orbit + tap (arch open / pet dog) ----
+  const ray=new THREE.Raycaster();const ndc=new THREE.Vector2();
+  let down=null, moved=0;
+  const pxy=(e)=>{const t=e.touches?e.touches[0]:e;return {x:t.clientX,y:t.clientY};};
+  canvas.addEventListener('pointerdown',(e)=>{down=pxy(e);moved=0;canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointermove',(e)=>{if(!down)return;const p=pxy(e);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));down=p;});
+  const endTap=(e)=>{
+    if(down&&moved<8){ // a tap, not a drag
+      const p=pxy(e);const r=canvas.getBoundingClientRect();
+      ndc.x=((p.x-r.left)/r.width)*2-1;ndc.y=-((p.y-r.top)/r.height)*2+1;
+      ray.setFromCamera(ndc,cam);
+      const dHit=ray.intersectObject(dog.group,true);
+      if(dHit.length){_petDog(dog);try{Haptics.light&&Haptics.light();}catch(_){}}
+      else{const aHit=ray.intersectObjects(archGroup.children,true);
+        if(aHit.length){let o=aHit[0].object;while(o&&!o.userData.node)o=o.parent;
+          if(o&&o.userData.node)_guideShowCard(o.userData.node);}
+        else _guideHideCard();}
+    }
+    down=null;
+  };
+  canvas.addEventListener('pointerup',endTap);
+  canvas.addEventListener('pointercancel',()=>{down=null;});
+  // ---- render loop ----
+  const clock=new THREE.Clock();let hintFaded=false;
+  function frame(){
+    const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
+    // walk
+    if(!arrived){walkT+=dt/walkDur;if(walkT>=1){walkT=1;arrived=true;celebrateT=0;}
+      const e=_easeInOut(walkT);dogZ=walkFrom+(walkTo-walkFrom)*e;_dogWalk(dog,tm,walkT<1&&!reduce);}
+    else{_dogIdle(dog,tm,reduce);}
+    dog.group.position.z=dogZ;
+    // arch glow pulse on the next-up arch
+    arches.forEach((a,i)=>{if(nodes[i].next){a.userData.glow&&(a.userData.glow.material.emissiveIntensity=reduce?1.1:1.0+0.45*Math.sin(tm*2.2));}});
+    // arrival celebration: happy spin + mote burst + arch ignite
+    if(celebrateT>=0&&!reduce){celebrateT+=dt;_dogCelebrate(dog,celebrateT);
+      motes.burst(dog.group.position.x,1.2,dogZ,celebrateT);
+      if(celebrateT>2.0){celebrateT=-1;try{Haptics.success&&Haptics.success();}catch(_){}}}
+    else{motes.drift(dt,tm);}
+    camFollow();
+    // orbit ease
+    orbit+=(orbitTarget-orbit)*Math.min(1,dt*6);
+    if(!hintFaded&&tm>3.2){const h=$('#guideHint');if(h){h.classList.add('fade');}hintFaded=true;}
+    renderer.render(scene,cam);
+    _guide.raf=requestAnimationFrame(frame);
+  }
+  const onResize=()=>{renderer.setSize(W(),H(),false);cam.aspect=W()/H();cam.updateProjectionMatrix();};
+  window.addEventListener('resize',onResize);onResize();
+  _guide={renderer,scene,cam,onResize,raf:0};
+  frame();
+}
+// ---- geometry + animation helpers ---------------------------------------
+function _hexToRGB(h){h=(h||'#dddddd').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return {r:((n>>16)&255)/255,g:((n>>8)&255)/255,b:(n&255)/255};}
+function _easeInOut(x){return x<0.5?2*x*x:1-Math.pow(-2*x+2,2)/2;}
+function _makeArch(THREE,col,emiss,node){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:emiss,roughness:0.5,metalness:0.1,transparent:true,opacity:node.next?0.96:(node.done?0.9:0.55)});
+  const pillarGeo=new THREE.CylinderGeometry(0.16,0.2,2.6,6);
+  const pL=new THREE.Mesh(pillarGeo,mat);pL.position.set(-1.5,1.3,0);g.add(pL);
+  const pR=new THREE.Mesh(pillarGeo,mat);pR.position.set(1.5,1.3,0);g.add(pR);
+  // the arch top: a torus half
+  const top=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.17,8,24,Math.PI),mat);
+  top.position.set(0,2.6,0);g.add(top);
+  // glowing keystone orb (the part that pulses for the next-up arch)
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(0.26,16,16),new THREE.MeshStandardMaterial({color:0xffffff,emissive:col,emissiveIntensity:emiss+0.3,transparent:true,opacity:0.95}));
+  orb.position.set(0,4.0,0);g.add(orb);g.userData.glow=orb;
+  // a faint light ring on the ground for lit arches
+  if(node.done||node.next){const ring=new THREE.Mesh(new THREE.RingGeometry(1.1,1.5,32),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.3,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=0.02;g.add(ring);}
+  return g;
+}
+function _makeGhostDog(THREE,accRGB){
+  const group=new THREE.Group();group.position.y=0;
+  const ghost=(c=0xe8edf6,op=0.42,emiss=0.25)=>new THREE.MeshStandardMaterial({color:c,emissive:new THREE.Color(accRGB.r,accRGB.g,accRGB.b),emissiveIntensity:emiss,transparent:true,opacity:op,roughness:0.35,metalness:0.0,depthWrite:false});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.95,6,12),ghost());body.rotation.z=Math.PI/2;body.position.set(0,1.0,0);group.add(body);
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(0.46,14,12),ghost());chest.position.set(0.6,1.05,0);group.add(chest);
+  // head
+  const headG=new THREE.Group();headG.position.set(1.05,1.35,0);group.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.4,16,14),ghost());headG.add(head);
+  const snout=new THREE.Mesh(new THREE.CapsuleGeometry(0.16,0.28,4,8),ghost());snout.rotation.z=Math.PI/2;snout.position.set(0.36,-0.06,0);headG.add(snout);
+  const earL=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.42,4),ghost(0xeef2fb,0.5,0.3));earL.position.set(-0.08,0.42,0.24);earL.rotation.set(0.2,0,-0.2);headG.add(earL);
+  const earR=earL.clone();earR.position.z=-0.24;earR.rotation.x=-0.2;headG.add(earR);
+  // glowing eyes
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:new THREE.Color(accRGB.r,accRGB.g,accRGB.b),emissiveIntensity:1.4});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),eyeMat);eyeL.position.set(0.28,0.08,0.17);headG.add(eyeL);
+  const eyeR=eyeL.clone();eyeR.position.z=-0.17;headG.add(eyeR);
+  // legs (simple tapered; animated by rotation)
+  const legGeo=new THREE.CapsuleGeometry(0.11,0.6,4,8);
+  const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,ghost(0xe8edf6,0.4,0.2));l.position.set(x,0.5,z);group.add(l);return l;};
+  const legs=[mkLeg(0.55,0.28),mkLeg(0.55,-0.28),mkLeg(-0.45,0.28),mkLeg(-0.45,-0.28)];
+  // tail (wisp)
+  const tailG=new THREE.Group();tailG.position.set(-0.85,1.1,0);group.add(tailG);
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.9,6),ghost(0xeef2fb,0.45,0.35));tail.rotation.z=-0.9;tail.position.set(-0.3,0.2,0);tailG.add(tail);
+  group.scale.setScalar(0.85);
+  // orient the dog to face -z (into the path)
+  group.rotation.y=Math.PI/2;
+  return {group,headG,tailG,legs,earL,earR,body,_pet:0};
+}
+function _makeMotes(THREE,accRGB){
+  const N=120;const pos=new Float32Array(N*3);const vel=new Float32Array(N);
+  for(let i=0;i<N;i++){pos[i*3]= (Math.random()-0.5)*18; pos[i*3+1]=Math.random()*8; pos[i*3+2]=-Math.random()*60; vel[i]=0.2+Math.random()*0.5;}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const mat=new THREE.PointsMaterial({color:new THREE.Color(accRGB.r,accRGB.g,accRGB.b),size:0.09,transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending});
+  const points=new THREE.Points(geo,mat);
+  return {points,
+    drift:(dt)=>{const p=geo.attributes.position.array;for(let i=0;i<N;i++){p[i*3+1]+=vel[i]*dt;if(p[i*3+1]>8){p[i*3+1]=0;p[i*3]=(Math.random()-0.5)*18;p[i*3+2]=-Math.random()*60;}}geo.attributes.position.needsUpdate=true;},
+    burst:(x,y,z,t)=>{if(t<0.05){const p=geo.attributes.position.array;for(let i=0;i<40;i++){p[i*3]=x+(Math.random()-0.5)*1.4;p[i*3+1]=y+Math.random()*0.5;p[i*3+2]=z+(Math.random()-0.5)*1.4;vel[i]=1.2+Math.random()*1.8;}geo.attributes.position.needsUpdate=true;}
+      const p=geo.attributes.position.array;for(let i=0;i<40;i++){p[i*3+1]+=vel[i]*0.03;}geo.attributes.position.needsUpdate=true;}};
+}
+function _dogWalk(dog,tm,moving){
+  const s=moving?tm*9:0;
+  dog.legs[0].rotation.x=Math.sin(s)*0.6;dog.legs[3].rotation.x=Math.sin(s)*0.6;
+  dog.legs[1].rotation.x=-Math.sin(s)*0.6;dog.legs[2].rotation.x=-Math.sin(s)*0.6;
+  dog.group.position.y=Math.abs(Math.sin(s*1.0))*0.06;
+  dog.tailG.rotation.z=Math.sin(tm*6)*0.3;
+  dog.headG.rotation.z=Math.sin(tm*2)*0.05;
+}
+function _dogIdle(dog,tm,reduce){
+  if(reduce){dog.group.position.y=0;return;}
+  dog.group.position.y=Math.sin(tm*1.6)*0.04;           // breathing
+  dog.tailG.rotation.z=Math.sin(tm*2.2)*0.5+0.1;        // slow wag
+  dog.headG.rotation.y=Math.sin(tm*0.7)*0.12;           // gentle look
+  dog.body.material.opacity=0.42+Math.sin(tm*1.6)*0.05; // soft glow pulse
+  dog.legs.forEach(l=>l.rotation.x*= 0.9);
+}
+function _dogCelebrate(dog,ct){
+  dog.group.rotation.y=Math.PI/2+Math.sin(ct*6)*0.5;    // happy wiggle-spin
+  dog.group.position.y=Math.abs(Math.sin(ct*7))*0.35;   // little hops
+  dog.tailG.rotation.z=Math.sin(ct*18)*0.8;             // frantic wag
+  dog.headG.rotation.x=-0.35+Math.sin(ct*4)*0.1;        // head up (howl)
+  if(ct>1.9)dog.group.rotation.y=Math.PI/2;
+}
+function _petDog(dog){
+  dog._pet=1;const start=performance.now();
+  const anim=()=>{const e=(performance.now()-start)/600;if(e>=1){dog.group.scale.setScalar(0.85);dog.headG.rotation.x=0;return;}
+    const w=Math.sin(e*Math.PI);dog.group.scale.setScalar(0.85+0.06*w);dog.tailG.rotation.z=Math.sin(e*30)*0.9;dog.headG.rotation.x=-0.2*w;requestAnimationFrame(anim);};
+  requestAnimationFrame(anim);
+}
+function _guideShowCard(node){
+  const card=$('#guideCard');if(!card)return;card.hidden=false;card.classList.add('on');
+  $('#gcEye').textContent=node.done?'Completed':(node.next?'Up next':'Locked');
+  $('#gcTtl').textContent=node.title;$('#gcSub').textContent=node.sub;
+  const go=$('#gcGo');go.textContent=node.done?'Revisit lesson':(node.next?'Begin lesson':'Locked');
+  go.disabled=(!node.done&&!node.next);
+  go.onclick=()=>{if(go.disabled)return;_guideDispose();lessonFrom='journey';lessonDetail(node.code);};
+}
+function _guideHideCard(){const card=$('#guideCard');if(card){card.hidden=true;card.classList.remove('on');}}
 
 let timerInt=null;
 // Entry point for a sit. If the user has an anchor, offer to ground with it
@@ -13653,7 +13950,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v172';
+const CACHE = 'lumen-v173';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
