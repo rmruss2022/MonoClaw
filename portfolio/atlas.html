@@ -393,6 +393,11 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 .btile .pin{position:absolute;left:7px;top:7px;font-size:8.5px;letter-spacing:1.2px;
   text-transform:uppercase;font-weight:800;color:#04212a;background:#2fd4e8;
   padding:2px 6px;border-radius:4px}
+.btile .bdel{position:absolute;right:6px;top:6px;width:22px;height:22px;padding:0;
+  border:none;border-radius:6px;cursor:pointer;font-size:15px;line-height:22px;
+  color:#fff;background:rgba(10,14,22,.7);opacity:0;transition:opacity .15s,background .15s}
+.btile:hover .bdel{opacity:1}
+.btile .bdel:hover{background:#ef4444}
 
 /* ---- hand control ------------------------------------------------------- */
 #handsUI{position:fixed;right:22px;bottom:92px;z-index:120;display:none;
@@ -559,6 +564,7 @@ body.cloudHalf #cloudFoot{right:0;left:auto;width:54vw}
       <button class="btool" id="bClear">Clear</button>
     </div>
     <div id="bRight">
+      <button class="btool" id="bDelete" style="display:none;color:#f87171;border-color:rgba(248,113,113,.4)">Delete</button>
       <button class="btool" id="bCancel">Cancel</button>
       <button class="btool go" id="bSave">Pin to atlas</button>
     </div>
@@ -2431,6 +2437,8 @@ function openBoard(existing) {
       BOARD.srcIds = [...S.sel];
       BOARD.editing = null;
     }
+    // Delete is only meaningful for a board that has already been pinned.
+    $("#bDelete").style.display = BOARD.editing ? "" : "none";
     updateHint();
   });
 }
@@ -2438,6 +2446,23 @@ function closeBoard() {
   BOARD.on = false;
   $("#board").classList.remove("on");
 }
+
+// Remove a pinned board from the map and from storage.
+function deleteBoard(id) {
+  if (!id) return;
+  BOARDS = BOARDS.filter((b) => b.id !== id);
+  saveBoards();
+  renderBoards();
+}
+$("#bDelete").onclick = () => {
+  const id = BOARD.editing;
+  if (!id) { closeBoard(); return; }
+  const b = BOARDS.find((x) => x.id === id);
+  if (!confirm("Delete “" + ((b && b.title) || "this board") + "”? This cannot be undone.")) return;
+  deleteBoard(id);
+  closeBoard();
+  botSay("Deleted “" + ((b && b.title) || "board") + "”.", "sys");
+};
 function updateHint() {
   const cv = $("#bInk");
   const blank = BOARD.objs.length === 0;
@@ -2459,7 +2484,7 @@ function addObj(kind, data, quiet) {
     el: el
   };
   if (kind === "photo") {
-    el.innerHTML = '<img src="' + o.src + '" alt=""/>';
+    el.innerHTML = '<img crossorigin="anonymous" src="' + o.src + '" alt=""/>';
   } else {
     el.innerHTML = '<div class="bnote"><b class="bh">' + esc(o.label || "note") +
       '</b><div class="bt" contenteditable="true">' + esc(o.text) + "</div></div>";
@@ -2744,8 +2769,16 @@ function renderBoards() {
     d.style.cssText = "left:" + b.x + "px;top:" + b.y + "px;width:" + b.vw +
       "px;height:" + b.vh + "px;z-index:9500";
     d.innerHTML = '<img src="' + b.png + '" alt=""/><span class="pin">board</span>' +
-      '<span class="cap">' + esc(b.title) + "</span>";
+      '<span class="cap">' + esc(b.title) + "</span>" +
+      '<button class="bdel" title="Delete board">×</button>';
     d.onclick = (e) => { e.stopPropagation(); openBoard(b); };
+    const del = d.querySelector(".bdel");
+    del.onclick = (e) => {
+      e.stopPropagation();
+      if (!confirm("Delete “" + (b.title || "this board") + "”? This cannot be undone.")) return;
+      deleteBoard(b.id);
+      botSay("Deleted “" + (b.title || "board") + "”.", "sys");
+    };
     world.appendChild(d);
   }
 }
@@ -2830,8 +2863,24 @@ async function generateImage(prompt, kind, refPng, place) {
       if (st.state === "done" && st.file) {
         const url = (bridgeUp ? BRIDGE + "/genfile?name=" : "/api/agent/genfile?name=") +
           encodeURIComponent(st.file);
+        // Fetch the bytes and inline them as a same-origin data URL. If the
+        // image is loaded from the (cross-origin) bridge, drawing it onto the
+        // board canvas would taint it and break “Pin to atlas” (toDataURL).
+        let src = url;
+        try {
+          const ir = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+          if (ir.ok) {
+            const blob = await ir.blob();
+            src = await new Promise((res, rej) => {
+              const fr = new FileReader();
+              fr.onload = () => res(fr.result);
+              fr.onerror = () => rej(new Error("read failed"));
+              fr.readAsDataURL(blob);
+            });
+          }
+        } catch (_) { /* fall back to the URL; worst case pin still warns */ }
         hideProg();
-        const o = addObj("photo", Object.assign({ src: url }, place || {}));
+        const o = addObj("photo", Object.assign({ src: src }, place || {}));
         o.el.classList.add("gen");
         o.el.insertAdjacentHTML("beforeend", '<span class="genbadge">ai</span>');
         selectObj(o);
