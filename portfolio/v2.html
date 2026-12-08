@@ -697,6 +697,10 @@ setInterval(voice,25000);
     { const ov=document.getElementById("ohOxVal");
       if(ov) ov.innerHTML = typeof L.spo2==="number" ? Math.round(L.spo2)+"<sup>%</sup>" : "—"; }
     window.__ohLive = hrLive;
+    // Timestamp, not the count: a count read for the first time on page load
+    // would look like a change and fire a glint for a tap from hours ago.
+    { const lg = ring && ring.lastGesture;
+      window.__ohGestureAt = lg && typeof lg.at === "number" ? lg.at : undefined; }
 
     /* ECG strip card. Every value here is read from the same L/U/ring objects
        the heart card uses - nothing is recomputed, so the two cards cannot
@@ -1367,6 +1371,40 @@ if (oxHost) {
      * the pulse ring breathes once per ~4s normally and hurries under 20%.
    ===================================================================== */
 (function(){
+  /* ===================================================================
+     GOLD RING. The panel draws the object it is measuring.
+
+     Still canvas 2D, and still on purpose: two WebGL contexts (the heart and
+     the SpO2 swarm) already live on this page and browsers cap how many one
+     document may hold. Spending the third on jewellery would risk the heart,
+     which is the thing nobody would trade.
+
+     The band IS the gauge - there is no progress bar painted on top of a
+     picture of a ring. Charge is how much of the gold is POLISHED; the rest
+     is drawn as the same metal tarnished. That way the scale is a property of
+     the object instead of an annotation beside it.
+
+     Everything that moves is a reading:
+       * polished arc length = charge
+       * tarnish on the remainder = the charge that is gone
+       * two drifting speculars = nothing, and they are the only ornament
+         here, because metal that does not move its highlights reads as
+         plastic
+       * travelling warm sparks = current. Forward and quick while charging,
+         a slow backward drift while draining, so direction reads without a
+         word.
+       * the inner sensor window glows green while a PPG reading is actually
+         fresh, and is dark when nothing is measuring - the same `live` fact
+         the heart and the ECG strip use, so the three cannot disagree
+       * a tap on the real ring sends a glint travelling round the band
+
+     LOW CHARGE IS ADDITIVE, NOT A RECOLOUR. The lesson from the heart was
+     that a liveness cue must not overwrite the identity of the object - a
+     heart is red whether or not the reading is fresh. So the gold stays gold
+     at 5%, and the danger arrives as embers in the tarnish plus a red halo.
+     A dial that simply turns red has thrown away which ring it is; a dial
+     that stays serenely gold has thrown away the warning. This keeps both.
+     =================================================================== */
   const cv = document.getElementById("ohBattCv");
   if(!cv) return;
   const ctx = cv.getContext("2d");
@@ -1384,17 +1422,22 @@ if (oxHost) {
   size();
   addEventListener("resize", size);
 
-  // Eased display value: the ring reports in whole percent and jumps, and an
-  // instant jump on a dial reads as a glitch rather than a measurement.
+  // Eased display value: the ring reports whole percent and jumps, and an
+  // instant jump on a dial reads as a glitch rather than as a measurement.
   let shown = null;
-  const SPARKS = 26;
+  const SPARKS = 22;
   const sparks = Array.from({length:SPARKS}, (_,i)=>({u:i/SPARKS, s:0.6+Math.random()*0.9}));
 
-  function band(p){
-    if(p < 20) return {a:"#ff5f6d", b:"#ff9e6b", glow:"rgba(255,95,109,.55)"};
-    if(p < 40) return {a:"#ffd166", b:"#ffb347", glow:"rgba(255,209,102,.45)"};
-    return {a:"#2fd4e8", b:"#48e39b", glow:"rgba(72,227,155,.45)"};
-  }
+  /* Gold, as four stops rather than one fill. A single flat yellow is the
+     difference between "gold" and "mustard": real metal has a warm shadow,
+     a pale near-white specular and a red-brown core. */
+  const GOLD = {
+    deep:  "#6b4a12",
+    mid:   "#c9962f",
+    bright:"#ffe9a8",
+    spec:  "#fffdf2",
+  };
+  const TARNISH = { deep:"#241a08", mid:"#3a2c13", bright:"#54401d" };
 
   // Demo override, for verifying the visual without a live snapshot (the page
   // is device-gated, so a headless check otherwise only ever sees the empty
@@ -1406,6 +1449,7 @@ if (oxHost) {
       window.__ohBattPct = Math.max(0, Math.min(100, Math.round(+d)));
       window.__ohBattCharging = q.get("battcharge") === "1";
       window.__ohBattLinked = q.get("battlinked") !== "0";
+      if(q.get("battlive") === "1") window.__ohLive = true;
       const bv = document.getElementById("ohBattVal");
       if(bv) bv.innerHTML = window.__ohBattPct + "<sup>%</sup>";
       const bw = document.getElementById("ohBattWord");
@@ -1413,105 +1457,196 @@ if (oxHost) {
     }
   }
 
+  /* A real tap on the real ring throws a glint round the drawn one. The hub
+     already counts gestures; render() publishes the timestamp of the last
+     one. Keyed on the TIMESTAMP rather than the count because a count that
+     arrives pre-incremented on first load would fire a phantom glint for a
+     tap that happened hours ago. */
+  let lastGestureSeen = null, glint = 0;
+  function pollGesture(){
+    const at = window.__ohGestureAt;
+    if(typeof at !== "number") return;
+    if(lastGestureSeen === null){ lastGestureSeen = at; return; }  // arm, don't fire
+    if(at !== lastGestureSeen){ lastGestureSeen = at; glint = 1; }
+  }
+
+  /** Stroke one arc of the band in a metal, as three concentric passes:
+   *  shadowed inner edge, body, bright outer edge. Three passes is what
+   *  turns a stroked line into something with a cross-section. */
+  function metalArc(cx, cy, R, LW, a0, a1, m, alpha){
+    if(a1 - a0 <= 0.0001) return;
+    ctx.save();
+    ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+    ctx.lineCap = "butt";
+    ctx.beginPath(); ctx.arc(cx, cy, R + LW*0.30, a0, a1);
+    ctx.strokeStyle = m.deep; ctx.lineWidth = LW*0.42; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1);
+    ctx.strokeStyle = m.mid;  ctx.lineWidth = LW*0.74; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R - LW*0.30, a0, a1);
+    ctx.strokeStyle = m.bright; ctx.lineWidth = LW*0.30; ctx.stroke();
+    ctx.restore();
+  }
+
   let t0 = performance.now();
   function frame(now){
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - t0)/1000); t0 = now;
     const t = now/1000;
+    pollGesture();
+    glint = Math.max(0, glint - dt*0.75);
 
     const target = (typeof window.__ohBattPct === "number") ? window.__ohBattPct : null;
-    if(target === null){ shown = null; } 
+    if(target === null){ shown = null; }
     else if(shown === null){ shown = target; }
     else { shown += (target - shown) * Math.min(1, dt*2.2); }
 
     ctx.clearRect(0,0,W,H);
     const cx = W/2, cy = H/2;
     const R  = Math.max(26, Math.min(W,H)*0.335);
-    const LW = Math.max(7, R*0.17);
+    const LW = Math.max(9, R*0.26);          // a ring is a chunky band, not a hairline
     const p  = shown === null ? 0 : shown/100;
-    const col = band(shown === null ? 100 : shown);
     const charging = window.__ohBattCharging === true;
-    const linked = window.__ohBattLinked === true;
+    const linked   = window.__ohBattLinked === true;
+    const live     = window.__ohLive === true;
+    const low      = shown !== null && shown < 20;
+    const a0 = -Math.PI/2, a1 = a0 + Math.PI*2*p;
 
-    // --- tick ring: 60 marks, one per percent-and-a-bit, dim ---
+    // --- the shadow the ring casts, so it sits on the card rather than in it
     ctx.save();
-    for(let i=0;i<60;i++){
-      const a = -Math.PI/2 + i/60*Math.PI*2;
-      const lit = (i/60) <= p;
-      const r1 = R + LW*0.92, r2 = r1 + (i%5===0 ? 7 : 4);
-      ctx.beginPath();
-      ctx.moveTo(cx+Math.cos(a)*r1, cy+Math.sin(a)*r1);
-      ctx.lineTo(cx+Math.cos(a)*r2, cy+Math.sin(a)*r2);
-      ctx.strokeStyle = lit ? "rgba(190,230,245,.30)" : "rgba(120,140,170,.11)";
-      ctx.lineWidth = i%5===0 ? 1.6 : 1;
-      ctx.stroke();
-    }
+    ctx.beginPath(); ctx.ellipse(cx, cy + R*0.96, R*0.86, R*0.20, 0, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(0,0,0,.34)"; ctx.filter = "blur(7px)"; ctx.fill();
     ctx.restore();
 
-    // --- unfilled track ---
-    ctx.beginPath();
-    ctx.arc(cx,cy,R,0,Math.PI*2);
-    ctx.strokeStyle = "rgba(255,255,255,.055)";
-    ctx.lineWidth = LW; ctx.lineCap = "round";
-    ctx.stroke();
+    // --- tarnished remainder: the charge that is gone, in the same metal ---
+    metalArc(cx, cy, R, LW, a1, a0 + Math.PI*2, TARNISH);
 
-    if(shown !== null){
-      // --- charge arc ---
-      const a0 = -Math.PI/2, a1 = a0 + Math.PI*2*p;
-      const g = ctx.createLinearGradient(cx-R, cy-R, cx+R, cy+R);
-      g.addColorStop(0, col.a); g.addColorStop(1, col.b);
+    // --- embers in the tarnish when the charge is low ---------------------
+    //     Additive: the gold is untouched, so the ring is still recognisably
+    //     this ring, but 5% can no longer be mistaken for fine.
+    if(low && !reduce){
+      const pul = 0.45 + 0.55*Math.sin(t*3.4);
       ctx.save();
-      ctx.shadowColor = col.glow; ctx.shadowBlur = 18;
-      ctx.beginPath(); ctx.arc(cx,cy,R,a0,a1);
-      ctx.strokeStyle = g; ctx.lineWidth = LW; ctx.lineCap = "round";
+      ctx.globalCompositeOperation = "lighter";
+      ctx.beginPath(); ctx.arc(cx, cy, R, a1, a0 + Math.PI*2);
+      ctx.strokeStyle = "rgba(255,74,58," + (0.16 + 0.22*pul).toFixed(3) + ")";
+      ctx.lineWidth = LW*0.66;
+      ctx.shadowColor = "rgba(255,74,58,.65)"; ctx.shadowBlur = 16 + 12*pul;
       ctx.stroke();
       ctx.restore();
+    }
 
-      // --- travelling current ---
+    if(shown !== null){
+      // --- polished gold: the charge that remains ---
+      metalArc(cx, cy, R, LW, a0, a1, GOLD);
+
+      // --- two speculars, drifting. Metal with static highlights is plastic.
+      if(!reduce){
+        for(let k=0;k<2;k++){
+          const ang = t*0.22 + k*Math.PI*0.92;
+          const span = 0.30;
+          // only where there is polished metal to catch the light
+          const rel = ((ang - a0) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+          if(rel > Math.PI*2*p) continue;
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.beginPath(); ctx.arc(cx, cy, R - LW*0.18, ang - span, ang + span);
+          ctx.strokeStyle = "rgba(255,253,242,.42)";
+          ctx.lineWidth = LW*0.26; ctx.lineCap = "round";
+          ctx.shadowColor = "rgba(255,230,170,.75)"; ctx.shadowBlur = 14;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // --- travelling current, warm rather than cyan: it is moving THROUGH
+      //     gold now, and a cold spark on a gold band reads as a rendering
+      //     mistake rather than as charge.
       if(!reduce && p > 0.01){
         const dir = charging ? 1 : -1;
         const spd = charging ? 0.22 : 0.055;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
         for(const sp of sparks){
           sp.u = (sp.u + dir*spd*sp.s*dt + 1) % 1;
           const a = a0 + Math.PI*2*p*sp.u;
           const x = cx + Math.cos(a)*R, y = cy + Math.sin(a)*R;
           const head = charging ? sp.u : 1-sp.u;
-          const al = 0.10 + 0.55*Math.pow(head, 2.2);
+          const al = 0.08 + 0.42*Math.pow(head, 2.2);
           ctx.beginPath();
-          ctx.arc(x, y, LW*0.17 + LW*0.1*head, 0, Math.PI*2);
-          ctx.fillStyle = "rgba(235,255,250," + al.toFixed(3) + ")";
+          ctx.arc(x, y, LW*0.12 + LW*0.08*head, 0, Math.PI*2);
+          ctx.fillStyle = "rgba(255,241,200," + al.toFixed(3) + ")";
           ctx.fill();
         }
-        // bright head at the charge boundary
+        ctx.restore();
+
+        // bright head at the charge boundary - the edge of the polish
         const hx = cx + Math.cos(a1)*R, hy = cy + Math.sin(a1)*R;
-        const pul = 0.5 + 0.5*Math.sin(t*(shown<20?5.2:2.0));
+        const pul = 0.5 + 0.5*Math.sin(t*(low?5.2:2.0));
         ctx.save();
-        ctx.shadowColor = col.glow; ctx.shadowBlur = 20 + 14*pul;
-        ctx.beginPath(); ctx.arc(hx,hy, LW*0.30 + LW*0.10*pul, 0, Math.PI*2);
-        ctx.fillStyle = "#f2fffb"; ctx.fill();
+        ctx.shadowColor = low ? "rgba(255,120,90,.8)" : "rgba(255,226,150,.85)";
+        ctx.shadowBlur = 18 + 12*pul;
+        ctx.beginPath(); ctx.arc(hx, hy, LW*0.22 + LW*0.08*pul, 0, Math.PI*2);
+        ctx.fillStyle = GOLD.spec; ctx.fill();
         ctx.restore();
       }
 
-      // --- breathing halo, faster when the charge is low ---
+      // --- tap glint: a real gesture on the real ring, travelling round ----
+      if(glint > 0 && !reduce){
+        const sweep = (1 - glint) * Math.PI*2 + a0;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.beginPath(); ctx.arc(cx, cy, R, sweep - 0.34, sweep + 0.10);
+        ctx.strokeStyle = "rgba(255,255,255," + (0.85*glint).toFixed(3) + ")";
+        ctx.lineWidth = LW*0.80; ctx.lineCap = "round";
+        ctx.shadowColor = "rgba(255,240,200,.95)"; ctx.shadowBlur = 26;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // --- the PPG sensor window, on the inside of the band where it is on
+      //     the real ring. Green ONLY while a reading is genuinely fresh, off
+      //     otherwise, from the same `live` fact the heart and the ECG use.
+      {
+        const sa = Math.PI/2;                        // bottom of the band
+        const sx = cx + Math.cos(sa)*(R - LW*0.52);
+        const sy = cy + Math.sin(sa)*(R - LW*0.52);
+        ctx.save();
+        ctx.translate(sx, sy); ctx.rotate(sa + Math.PI/2);
+        const w = LW*0.86, h = LW*0.40;
+        ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(-w/2, -h/2, w, h, h*0.45);
+        else ctx.rect(-w/2, -h/2, w, h);
+        ctx.fillStyle = "#120d05"; ctx.fill();
+        if(live){
+          const bl = 0.55 + 0.45*Math.sin(t*4.6);
+          ctx.shadowColor = "rgba(72,227,155,.9)"; ctx.shadowBlur = 10 + 10*bl;
+          ctx.fillStyle = "rgba(72,227,155," + (0.45 + 0.45*bl).toFixed(3) + ")";
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // --- breathing halo, faster and red when the charge is low -----------
       if(!reduce){
-        const per = shown < 20 ? 1.5 : 4.0;
+        const per = low ? 1.5 : 4.0;
         const ph = (t % per)/per;
         ctx.beginPath();
-        ctx.arc(cx,cy, R + LW*0.6 + ph*R*0.42, 0, Math.PI*2);
-        ctx.strokeStyle = col.glow.replace(/[\d.]+\)$/, (0.26*(1-ph)).toFixed(3)+")");
+        ctx.arc(cx, cy, R + LW*0.6 + ph*R*0.42, 0, Math.PI*2);
+        ctx.strokeStyle = (low ? "rgba(255,74,58," : "rgba(255,214,140,")
+                        + (0.26*(1-ph)).toFixed(3) + ")";
         ctx.lineWidth = 1.4; ctx.stroke();
       }
     }
 
-    // --- an unlinked ring is shown as a dashed, drifting track: the number is
-    //     the last thing we heard, not a live measurement, and it should not
-    //     look like one. ---
+    // --- an unlinked ring is drawn as a dashed, drifting inner track: the
+    //     number is the last thing we heard, not a live measurement, and it
+    //     must not look like one. ---
     if(!linked){
       ctx.save();
       ctx.setLineDash([3, 9]);
       ctx.lineDashOffset = -t*14;
-      ctx.beginPath(); ctx.arc(cx,cy,R - LW*0.95, 0, Math.PI*2);
-      ctx.strokeStyle = "rgba(160,180,205,.30)"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R - LW*0.95, 0, Math.PI*2);
+      ctx.strokeStyle = "rgba(205,180,120,.34)"; ctx.lineWidth = 1.2; ctx.stroke();
       ctx.restore();
     }
   }
