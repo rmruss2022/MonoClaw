@@ -61,8 +61,8 @@ Each session lights a pin; the map screenshot *is* the ad, in our exact brand. T
 ### The daily state card
 A Fraunces line on a black-and-white image, pushed daily and designed to be posted. Each share is a free, brand-perfect ad. This is the primary referral loop.
 
-### The 5-year plan as a creator story
-"Realized built me a real 5-year plan, in my own words" is a credible, repeatable creator narrative — not an ad read. Seed it with the right creators (see Partner Ops) and let the before/after arc tell itself.
+### The accumulating journal as a creator story
+The repeatable, non-ad-feeling creator narrative is the *compounding* arc: "I've been journaling in this for three months — here's what it's become." It works because it's a before/after a creator actually lived, not a feature claim. Seed it with the right creators (see Partner Ops) and let the arc tell itself; never hand them a line about the output being "real" or "in my own words," which asserts quality the viewer can't verify.
 
 ### Review volume as growth
 Prompt the rating right after a felt win or a league-up, never randomly. This drives ASO rank and social proof, the same mechanic that worked for Finch.

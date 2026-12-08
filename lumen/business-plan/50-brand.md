@@ -69,6 +69,6 @@ Two facets of one intelligence, never blurred: **the Oracle** narrates every ses
 One black-and-white celestial image · one Fraunces line · one mono tag · silence around it. Hook (a Fraunces statement on a dark image) → Proof (one screen of the practice, mono label visible) → Ask (the mark plus a single line, e.g. `Begin · raise your state`). Do: restraint, confidence, space. Don't: emoji spray, hype, pastel wellness.
 
 ## Why the brand is an unfair advantage
-Most wellness apps look identical; a distinctive, ownable, austere aesthetic is a *distribution asset* — every screen and share-card is screenshot-bait that earns organic reach, as Co-Star proved. Combined with depth, real traditions, and identity positioning, it gives Realized higher emotional pricing power and a category to own.
+Most wellness apps look identical, which makes the shelf a commodity. A distinctive, ownable, austere aesthetic does three concrete jobs: it's instantly recognizable in a feed full of gradients (free organic reach, the way Co-Star's look traveled); it acts as a *filter*, signaling "for people who take this seriously" to attract the right buyer and repel the casual one who'd churn; and because it stands for a specific idea, it supports higher emotional pricing power than a generic calm-app. The restraint isn't a style preference — it's the distribution and positioning strategy made visible.
 
 > Canonical source of truth: the **Realized Brand Guide** (and the Brand Direction note). Update those first; keep this condensed mirror in sync.

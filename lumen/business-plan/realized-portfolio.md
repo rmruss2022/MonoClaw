@@ -1,99 +1,108 @@
 # Realized Business Portfolio
 
-*One page, seven plans.* The complete Realized business plan, synthesized into tabs — read the summary of any plan here, then jump to the full doc for depth. **Thesis:** Realized is an identity practice, not a meditation app. Calm and Headspace sell *relief*; Realized sells *becoming* — a daily ritual to see, feel, and operate from your highest self. *Become who you're meant to be.*
+*One page, seven plans.* The full Realized business plan, synthesized into tabs — read any plan's argument here, then open the source doc for depth.
+
+**The one-line thesis:** The meditation category sells *relief from a bad state*. That is a painkiller — people take it when they hurt and stop when they feel fine, which is why these apps have brutal retention. Realized sells *a daily identity practice* — a vitamin people take when they're already fine, to become who they're trying to be. Vitamins are habits; painkillers are not. That difference is the entire business.
 
 ## Overview
-### Thesis, stage, and the one metric that matters
+### What we're building, and the one bet underneath it
 
-Realized is a gamified identity-practice app: guided meditation with a breath orb and live-synthesized soundscapes, a Light/XP + streak + weekly-league progression (Ember → Spark → Glow → Flare → Beacon → Nova → Supernova), a **living world map** that lights a pin for every session, guided Journeys through real traditions, and a **Self-Authoring 5-Year Plan** across eight life pillars.
+**The problem with the category, not just the user.** Calm and Headspace are ~$100M+ revenue businesses, so the demand is real. But their own disclosed numbers tell the story: meditation apps bleed users because they're positioned as a treatment. You open Calm when you're anxious or can't sleep; the moment the acute problem passes, the reason to open it passes too. Industry wellness-app D30 retention sits around 3–8%. You cannot build a durable subscription on a product people are *trying* to stop needing.
 
-We win two ways. First, we own a category the incumbents can't follow us into — **state-raising / self-concept practice**. Second, the brand itself is the growth engine: an austere monochrome aesthetic where every screen is screenshot-bait, a map that lights up with every session, and a 5-Year Plan that gives users and creators a credible, repeatable story.
+**The bet.** Reposition the exact same daily act — sit, breathe, reflect — from *fixing a bad day* to *building the person you want to be*. A gym membership and a hospital visit involve similar motions; only one is a lifestyle you're proud of. Duolingo did this to language learning (a chore → a streak you protect). Strava did it to running (exercise → an identity you post). Finch did it to mental health (therapy homework → a pet you keep alive). Realized does it to the inner life.
 
-**Stage.** Built and live in production as an installable PWA (offline-capable). Subscription plumbing is wired; the Apple-side keys still need uploading before purchases validate. Push and SMS services are built (SMS gated on carrier registration). The 5-Year Plan system is live.
+**Why now.** The 20–35 self-development audience already treats identity work as a public, aesthetic practice — Co-Star made astrology a personality, Stoic and journaling apps made reflection a habit, "that girl" / discipline content normalized daily rituals. There is no premium, serious-feeling product that owns *becoming* as a category. The shelf is empty.
 
-**The goal.** Ship the App Store build, stand up the organic content engine, and prove D7 retention and trial→paid payback before spending on paid acquisition.
+**Stage.** Live in production as an installable PWA (offline-capable). Subscription plumbing is wired; Apple-side keys need uploading before purchases validate. Push and SMS are built (SMS gated on carrier registration). The journal and progression systems are live.
 
-**North Star.** Weekly **practices completed** (felt reps), not installs. Retention targets: D1 ≥ 35% / D7 ≥ 15% / D30 ≥ 7% — beating Headspace's roughly 30/12/6.
+**The one metric that matters.** Not installs — **weekly practices completed per active user**. If the practice is genuinely a habit, that number is stable or rising and everything else (retention, LTV, word-of-mouth) follows. If it isn't, no amount of marketing saves us. Targets: D1 ≥ 35% / D7 ≥ 15% / D30 ≥ 7% — ahead of the category's ~30/12/6, because our product is designed to be used when you *don't* have a problem.
 
 Full doc: [00 · Business Plan (Master)](00-master.md)
 
 ## Product
-### Practice → visible progress → identity reinforcement → return tomorrow
+### The product is one loop; every feature either earns a return visit or earns the subscription
 
-Realized runs one loop. Meditation raises your state; Light, leagues, and the map make the progress visible and shareable; the journal turns reflection into a concrete 5-year plan; notifications bring you back. Every feature earns its place on two axes — **retention** (does it bring the user back?) and **monetization** (does it justify or trigger the subscription?).
+Most wellness apps are content libraries — a big catalog you graze until you're bored. That's a losing structure: the catalog is their cost and their churn. Realized is not a library; it's a single daily loop, and the loop is the product.
 
-- **Meditation + breath orb + soundscapes** — the core felt win; soundscapes synthesized live in-browser (nothing to stream or download). The activation moment the paywall hangs off.
-- **Light / XP + streaks + multipliers** — makes an invisible payoff visible; the strongest retention lever after notifications.
-- **Weekly leagues + leaderboards** — a reason to come back tomorrow; league-ups are the ideal review-prompt moment.
-- **The living world map** — the signature mechanic and most shareable artifact; every screenshot is a free brand ad.
-- **The Self-Authoring 5-Year Plan** — the deepest retention moat and clearest premium gate; eight sealed capstones build a complete plan in the user's own words.
-- **Guided narration — the Oracle** — one consistent teacher, not a content library; the journal's co-writer, the Keeper, is a separate facet.
+**The loop:** you practice → the practice produces visible, earned progress → the progress reinforces an identity ("I'm someone who does this") → that identity brings you back tomorrow.
+
+Each piece exists to serve one of two jobs — **bring the user back** (retention) or **justify the payment** (monetization). If a feature does neither, it's cut.
+
+- **The sit — guided practice.** The core act. Soundscapes are synthesized live on-device, so there's no audio catalog to license or stream. This is the daily rep everything else hangs off.
+- **Earned progress (Light, streaks, leagues).** The honest problem with inner work is that it's *invisible* — you can't see yourself getting better, so you quit. This is the fix: it makes an intangible payoff legible, the same mechanic that makes Duolingo's streak and Strava's stats addictive. Strongest retention lever after notifications.
+- **The journal → a plan over time.** Reflection that accumulates into something. The deepest retention moat — the longer you use it, the more you've built and the more you'd lose by leaving — and the clearest thing worth paying for.
+- **One narrator, not a catalog.** A single consistent guiding voice instead of an endless content shelf. Lower cost, stronger brand, and it makes the product feel like a *teacher* you return to rather than a library you exhaust.
+
+**Why this beats a catalog.** Our marginal cost per user is near zero (no licensing, on-device audio), our churn driver (catalog fatigue) doesn't exist, and our moat (accumulated personal history) compounds with use. A library gets weaker as you consume it; this gets stronger.
 
 Full doc: [10 · Product & Features](10-product.md)
 
 ## Marketing
-### Own the category, don't compete in it
+### Don't win "best meditation app" — make a shelf where we're the only item on it
 
-*For people becoming who they're meant to be, Realized is the daily practice that raises your state and lets you act from your highest self.* We don't compete on "best meditation app" — we create and own the **state-raising / self-concept practice** shelf, the way Co-Star did to horoscopes and Oura to sleep.
+Competing head-on with Calm and Headspace on "meditation" is a paid-acquisition war against companies with nine-figure marketing budgets. We'd lose. So we don't enter that race.
 
-**Beachhead:** 20–35, self-development-native (astrology, journaling, Stoicism, manifestation), aesthetic-driven, on TikTok and Instagram. They buy *identity*, not features.
+**Category design.** Co-Star didn't make a better horoscope app — it made astrology a *personality*, and owned that frame. Oura didn't make a better fitness tracker — it made *sleep* the thing, and owned it. We do the same for the inner life: Realized is not meditation, it's a **daily identity practice**. When you define the category, you're the default answer inside it, and comparison shopping stops.
 
-**Distribution priority:** short-form organic (~60%, the engine), ASO (~15%, compounding), in-app share loop + reviews (~10%), creator seeding (~10%), paid UA (~5%, only after D7 and payback are proven).
+**Who we're for.** 20–35, already fluent in self-development (astrology, journaling, Stoicism, discipline content), aesthetically discerning, lives on TikTok and Instagram. This buyer doesn't want *features* — they buy things that say something about who they are. Our austere, serious, un-pastel look is a filter: it signals "this is for people who take themselves seriously," which both attracts the right buyer and repels the casual one who'd churn anyway.
 
-The signature format is **"The Sit"**: the founder meditates in a new real place, ending on the app's world map lighting that location's pin. The austere monochrome screenshot set is a differentiator in a sea of pastel. Launch beat: **"the anti-Calm."**
+**Why organic, not paid.** This buyer distrusts ads and rewards authenticity, and our economics can't fund a paid war early. So the channel mix is weighted to things that compound: short-form organic content (~60%, the engine), ASO (~15%, compounds for free), an in-app share + review loop (~10%), creator seeding (~10%), and paid UA held to ~5% until D7 retention and trial→paid payback are *proven* — never before.
+
+**The repeatable format.** A founder-led series where the practice happens in a real place and the app visibly records it — a concrete, repeatable, screenshot-able artifact that others can copy. The point isn't any one viral hit; it's a format that keeps producing. Launch framing: *the anti-Calm* — serious where they're soft, a practice where they're a pill.
 
 Full doc: [20 · Marketing Plan](20-marketing.md)
 
 ## Partners
-### Buy reach, trust, and ad creative you can't produce solo
+### Creators buy us reach and trust we can't manufacture — but only the right tier
 
-Founder-led organic comes first — it's free and it's the brand. Creators amplify the aesthetic; they don't replace the content engine. Start with **seeding** (gift access, no fee) before paying anyone — the cheapest signal of who actually resonates.
+Founder-led organic is first because it's free and it *is* the brand voice. Creators amplify that voice; they never replace it. The sequencing matters: before paying anyone, **seed** — gift access and watch who posts unprompted. That's the cheapest, truest signal of who actually resonates, and it tells you exactly who to pay later.
 
-**The micro sweet spot:** nano (1k–10k) for seeding and affiliate, **micro (10k–100k) as the primary tier** — niche authority, affordable, native feel. Avoid macro and celebrity early: expensive, low trust, off-brand for an austere identity app.
+**The tier logic.** Celebrity and macro creators are expensive, low-trust, and tonally wrong for an austere identity brand — their audiences are too broad and their endorsements read as paid. **Micro creators (10k–100k)** are the sweet spot: enough authority in a niche to be believed, cheap enough to run many bets, and native enough to not read as an ad. Nano (1k–10k) feed the seeding and affiliate layer.
 
-**Vetting:** audience fit (20–35, self-dev niche), engagement rate over follower count, authenticity, and brand fit — can they do *restraint*? Rate ranges (US estimates): UGC flat-rate $75–$300/video, UGC bundle $250–$1,200, sponsored post $100–$500 micro, whitelisting +20–100% on top.
+**How we vet.** Audience fit (is it actually our 20–35 self-dev buyer?), engagement rate over raw follower count, genuine authenticity, and — critically — *can they do restraint?* A creator who can't match our quiet tone will make us look like everyone else. Working US rate ranges: UGC flat $75–$300/video, UGC bundles $250–$1,200, micro sponsored posts $100–$500, whitelisting adds 20–100%.
 
 Full doc: [30 · Partner Ops](30-partners.md)
 
 ## Sales
-### The habit is the funnel; sell identity, not features
+### For a consumer subscription, the habit is the sales team — you only get paid if the product already earned it
 
-For a consumer subscription app, "sales" is the monetization and conversion engine.
+There is no salesperson here. Conversion is a function of one thing: did the free product create enough felt value that paying feels obvious? So the entire monetization design is about *placing the ask at the moment value is felt*, never before.
 
-- **Free** ($0) — one free Deep pillar plus core meditation and Light/leagues/map. The habit is the funnel.
-- **Monthly** ($12.99/mo) — anchors the annual; deliberately a worse deal.
-- **Annual (headline)** ($69.99/yr, 7-day trial) — the Calm benchmark the category has trained buyers to accept.
-- **Annual (founder's, A/B)** ($39.99–$49.99/yr) — tested to win the identity-buyer early and lift trial→paid.
-- **Lifetime** ($199) — for superfans; a "founding member" moment.
+**The ladder, and why each rung exists:**
+- **Free ($0).** Core practice plus a real, usable slice of the deeper system. The free tier isn't a demo — it's the habit factory. People pay to extend something they already do daily, not to try something they haven't.
+- **Monthly ($12.99).** Deliberately a mediocre deal. Its job is to make the annual look like the obvious choice — classic anchoring.
+- **Annual ($69.99/yr, 7-day trial).** The headline. This is roughly the Calm/Headspace annual price, which matters: the category has already trained this buyer to accept ~$70/year for a wellness app, so we don't have to educate them on the number.
+- **Founder's annual ($39.99–$49.99, A/B).** A time-boxed "founding member" launch price. Early, the goal isn't margin — it's a loyal first cohort, 5-star reviews, and clean retention data. Win the believer cheaply, then step the price up to $69.99 once payback is proven.
+- **Lifetime ($199).** For superfans; a cash-now, founding-supporter moment.
 
-**Recommendation:** launch the founder's annual as a time-boxed "founding member" price to win the first cohort and reviews, then step up to $69.99 once retention and payback are proven.
-
-**Paywall placement rule:** the moment of *felt value* — after a strong session, on opening a locked pillar or Season, on a league-up, or on the 5-year-plan screen — never a cold launch gate.
+**The one hard rule.** The paywall appears at the moment of *felt value* — right after a strong session, when opening a locked depth, on a progression milestone, on the plan screen — and *never* as a cold gate at launch. Ask when they're convinced, not when they walk in.
 
 Full doc: [40 · Sales & Monetization](40-sales.md)
 
 ## Brand
-### The practice of becoming — austere monochrome, no accent color
+### The brand is the product's main moat — and the reason the aesthetic is this severe
 
-Realized helps people become who they're meant to be — not a meditation app, an **identity practice**. Tagline: *Become who you're meant to be.* Mantra: *See it. Feel it. Become it.*
+In a category of interchangeable pastel calm-apps, a brand that stands for something specific *is* the differentiation. Realized stands for one idea: **becoming who you're meant to be.** Not a meditation app — an identity practice. Tagline: *Become who you're meant to be.* Mantra: *See it. Feel it. Become it.*
 
-**The logo — the Gateway:** a threshold opening onto the light. App icon is a rendered stone arch at dawn; the mark is a minimal arch-doorway glyph — a semicircle arch on two legs, a base line, one point of light. Never recolor, add glow, or set it on busy imagery.
+**The logo — the Gateway.** A threshold opening onto light. App icon: a rendered stone arch at dawn. The mark: a minimal arch-doorway glyph — a semicircle on two legs, a base line, one point of light. Never recolored, glowed, or set on busy imagery.
 
-**Color — austere monochrome.** Light does the work; there is no accent color. Ink `#08080a` (background), Panel `#0b0b0e` (cards, tab bar), Bone `#ece9e2` (body, the mark), Bone-bright `#f2efe8` (headlines), Muted `#7b7971` (labels). No gold, no purple, no gradient candy, no glows. The only warmth allowed is a faint dawn-glow *inside* a photo — never in the UI.
+**The color decision is a strategy, not a taste.** Austere monochrome, *no accent color*. Ink `#08080a` (background), Panel `#0b0b0e` (cards), Bone `#ece9e2` (body), Bone-bright `#f2efe8` (headlines), Muted `#7b7971` (labels). The restraint does real work: it signals seriousness to a buyer who's tired of soft wellness kitsch, it's instantly recognizable in a feed full of gradients, and it's cheap to execute consistently. The only warmth permitted is a faint dawn glow *inside a photo* — never in the UI.
 
-The **Brand Guide is canonical** — where the two disagree, the Brand Guide wins.
+Where this page and the full **Brand Guide** disagree, the Brand Guide wins.
 
 Full doc: [50 · Brand](50-brand.md)
 
 ## Costs
-### Structurally low fixed cost; marketing is the dominant line at scale
+### Structurally cheap to run — which is the real competitive edge, not a footnote
 
-- **No audio licensing** — soundscapes are synthesized live in-browser, killing the single biggest cost most meditation apps carry.
-- **Lightweight backend** — a small Python server with SQLite on one modest host; no managed-database bill at low scale.
-- **PWA-first** — phones install the app today; the App Store is an upgrade, not a prerequisite.
+Our cost structure isn't just lean; it's a strategic advantage, because it lets us survive the slow organic build that our positioning requires.
 
-**Baseline (lean, pre-growth):** roughly **$30–$75/month** all-in, or **$400–$900/year** — hosting, domain, the amortized Apple fee ($99/yr), a live SMS number, and occasional AI usage. Push notifications, analytics, and billing infra are $0 at baseline.
+- **No audio licensing.** Soundscapes synthesize live on-device. This kills the single largest recurring cost most meditation apps carry — their content catalog — which is also their biggest churn driver. We removed both at once.
+- **Lightweight backend.** A small Python server with SQLite on one modest host. No managed-database bill at low scale.
+- **PWA-first.** The app installs on phones today; the App Store is an upgrade, not a dependency, so we're not blocked on Apple to grow.
 
-As usage grows (10k–100k MAU), infra scales gently; marketing becomes the dominant line. Pre-launch security item on the books: rotate the SMS/Twilio auth token.
+**Baseline (pre-growth):** roughly **$30–$75/month**, or **$400–$900/year** — hosting, domain, the amortized $99/yr Apple fee, an SMS number, occasional AI usage. Push, analytics, and billing infra are $0 at baseline.
+
+**Why it matters.** Because fixed costs are this low, a single annual subscriber ($69.99) covers months of baseline operation. We don't need scale to be solvent, which means we can afford to grow via slow, compounding organic instead of burning cash on paid acquisition we can't yet justify. As usage grows (10k–100k MAU), infra scales gently and marketing becomes the dominant line. Open pre-launch security item: rotate the SMS/Twilio auth token.
 
 Full doc: [60 · Cost Breakdown & Unit Economics](60-costs.md)

@@ -13,18 +13,20 @@ This is the overview and index of the Realized business plan. Read this alone an
 ---
 
 ## The thesis
-### Realized is an identity practice, not a meditation app
+### The category sells a painkiller. We sell a vitamin.
 
-Calm and Headspace sell *relief* — stress, sleep, anxiety. Realized sells *becoming*: a daily ritual to see, feel, and operate from your highest self. Tagline: *Become who you're meant to be.* Mantra: *See it. Feel it. Become it.*
+Meditation apps are a real, proven market — Calm and Headspace are each nine-figure-revenue businesses — so the demand is not in doubt. The *durability* is. These products are positioned as treatment: you open Calm when you're anxious or can't sleep, and the moment the acute problem eases, the reason to open it eases with it. That's why wellness-app D30 retention sits around 3–8%; you cannot build a lasting subscription on a product people are actively trying to stop needing. It's a painkiller — taken under duress, abandoned on recovery.
 
-We win two ways. First, we own a category the incumbents can't follow us into — **state-raising / self-concept practice**. Second, the brand itself is the growth engine: an austere monochrome aesthetic where every screen is screenshot-bait, a living world map that lights up with every session, and a Self-Authoring 5-Year Plan that gives users and creators a credible, repeatable story — "it built me a real 5-year plan, in my own words."
+Realized reframes the identical daily act — sit, breathe, reflect — from *fixing a bad day* to *becoming the person you're trying to be*. That's a vitamin: taken when you're already fine, as part of who you are. Vitamins are habits; painkillers aren't. Duolingo did this to language (a chore → a streak you defend), Strava to running (exercise → an identity you post), Finch to mental-health homework (a chore → a pet you keep alive). We do it to the inner life. Tagline: *Become who you're meant to be.* Mantra: *See it. Feel it. Become it.*
+
+This cashes out in two advantages the incumbents can't easily copy. First, we **create and own a category** — a daily identity practice — rather than fight a paid-ad war on "best meditation app" against companies with nine-figure budgets. Second, our **cost structure is a weapon**: no audio licensing (sound is synthesized on-device) and near-zero marginal cost per user, which lets us survive the slow, compounding organic growth the positioning requires without burning cash we don't have.
 
 ## Executive summary
 ### What Realized is and where it stands
 
-Realized is a gamified identity-practice app: guided meditation with a breath orb, live-synthesized soundscapes, a Light/XP + streak + weekly-league progression (Ember → Spark → Glow → Flare → Beacon → Nova → Supernova), a **living world map** that lights a pin for every session, guided Journeys through real traditions (Stoics, Deities & Devotion, Foundations), and a **Self-Authoring 5-Year Plan journal** across eight life pillars.
+**The product is a single daily loop, not a content library.** You practice; the practice produces visible, earned progress; that progress reinforces an identity ("I'm someone who does this"); the identity brings you back tomorrow. Everything in the app serves one of two jobs — bring the user back, or justify the subscription — or it's cut. The pieces: a guided sit with on-device synthesized sound; an earned-progress system (streaks, levels, weekly leagues) that makes an otherwise invisible payoff legible; a reflective journal that accumulates, over time, into a concrete long-term plan; and one consistent guiding voice instead of an endless catalog. The moat is that unlike a library — which gets weaker the more you consume it — this gets *stronger* with use, because your accumulated history is the thing you'd lose by leaving.
 
-**Stage.** The product is built and live in production as an installable PWA (offline-capable). Subscription plumbing is wired (a key bug was fixed; the Apple-side keys still need uploading before purchases validate). An intelligent push-notification service is built. SMS is built and gated on carrier registration. The 5-Year Plan system is live.
+**Stage.** Built and live in production as an installable PWA (offline-capable). Subscription plumbing is wired (a key bug was fixed; the Apple-side keys still need uploading before purchases validate). An intelligent push-notification service is built. SMS is built and gated on carrier registration. The long-term-plan journal system is live.
 
 **The goal.** Ship the App Store build, stand up the organic content engine, and prove D7 retention and trial→paid payback before spending on paid acquisition. This plan is the operating manual for that run.
 
@@ -35,7 +37,7 @@ Realized is a gamified identity-practice app: guided meditation with a breath or
 ## The six sub-plans at a glance
 
 ### 10 · Product & Features
-Realized runs one loop: *practice → visible progress → identity reinforcement → return tomorrow.* Meditation with a breath orb and live-synthesized soundscapes; Light/XP with streak and time-of-day multipliers; weekly leagues and leaderboards; the living world map; the Self-Authoring 5-Year Plan across eight pillars; a single consistent guided-narration voice; an intelligent notification service; profile, achievements, and a community feed. Roadmap spans App Store launch, social share-cards and B2B2C pilots, then AI-personalized journeys.
+The product is one loop: *practice → visible progress → identity reinforcement → return tomorrow.* Every feature earns its place by doing one of two jobs — bringing the user back or justifying the subscription. The core is a guided sit with on-device synthesized sound; progress is made legible by streaks, levels and weekly leagues (the fix for inner work being invisible); the journal accumulates into a concrete long-term plan (the deepest moat — it compounds with use); and a single guiding voice replaces the churn-prone content catalog. Roadmap spans App Store launch, a sharper share loop, B2B2C pilots, then personalization grounded in the user's own history.
 
 ### 20 · Marketing
 Organic-first go-to-market built on category design and the founder-meditating-around-the-world mechanic — every session lights up the map. Primary engine is short-form video at 1–2 posts/day; secondary is ASO on under-contested keywords (higher self, stoic, manifest, visualization, self-concept, shadow work, become). Growth loops are the world map and the daily state card as shareable artifacts, plus the 5-year plan as a creator story.
@@ -47,7 +49,7 @@ The practical playbook for working with marketers, branders, and UGC creators: s
 The consumer-subscription conversion engine. Tiers: **$12.99/mo**, **$69.99/yr** headline with a 7-day trial (Calm benchmark), and a **$199 lifetime** for superfans. Free→paid funnel with the paywall placed *after the first felt win*. B2B2C channels (therapists, coaches, corporate wellness, studios) as Phase 3. An illustrative revenue model at 1k / 10k / 100k MAU.
 
 ### 50 · Brand
-Name Realized; tagline *Become who you're meant to be*; mantra *See it. Feel it. Become it.*; the **Gateway** logo (a threshold opening onto light); austere monochrome palette (Ink/Bone, no accent color); Fraunces + IBM Plex Mono + Inter; an oracle-that-empowers voice. The **Brand Guide is canonical** — this doc references it, it does not replace it.
+In a category of interchangeable pastel calm-apps, a brand that stands for one specific idea *is* the differentiation. Realized stands for **becoming who you're meant to be**. Tagline *Become who you're meant to be*; mantra *See it. Feel it. Become it.*; the **Gateway** logo (a threshold onto light); austere monochrome with no accent color — a strategic choice that signals seriousness, reads instantly in a crowded feed, and is cheap to execute consistently. Fraunces + IBM Plex Mono + Inter. The **Brand Guide is canonical** — this doc references it, it does not replace it.
 
 ### 60 · Cost Breakdown
 Line items and unit economics: hosting, domain, Apple Developer Program, subscription infra, map tiles, SMS, push, AI/narration, analytics, design tools, and a marketing budget band. A **lean baseline** of roughly $30–75/mo and a **growth scenario** of roughly $600–2,000/mo, most of it discretionary marketing.

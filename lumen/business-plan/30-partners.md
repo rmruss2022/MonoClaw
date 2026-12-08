@@ -80,7 +80,7 @@ Every paid or incentivized post (including gifted lifetime access) must carry a 
 6. **Double down** on the 2–3 creators and formats that convert; drop the rest.
 
 **Sample outreach DM:**
-> Hey [name] — I built Realized, an identity-practice app (not another calm/sleep app — it's about becoming who you're meant to be, and it literally builds you a 5-year plan in your own words). Your [specific post] is exactly the headspace it's for. I'd love to gift you lifetime access, no strings — if it resonates I'd value your honest take. Either way, keep making what you make.
+> Hey [name] — I built Realized, a daily identity-practice app (not another calm/sleep app — it's about becoming who you're trying to be, and the journaling side quietly builds up into a long-term plan the more you use it). Your [specific post] is exactly the headspace it's for. I'd love to gift you lifetime access, no strings — if it resonates I'd value your honest take. Either way, keep making what you make.
 
 ---
 
@@ -100,7 +100,7 @@ Hand every paid creator this one-pager:
 **Sample filled brief (micro creator, flat UGC + 90-day whitelist):**
 > **Job:** make a self-dev viewer feel "this is the app for who I'm becoming."
 > **Hook:** "Day 7 of meditating somewhere new until Realized hits #1."
-> **Beat:** sit in an unexpected spot → cut to the app → your pin lights up on the world map.
+> **Beat:** sit in an unexpected spot → cut to the app → the session lands and the progress registers on screen.
 > **CTA:** "Where should I sit next? Link in bio." Code: `REALIZED-[NAME]`.
 > **Do:** slow, golden hour, one Fraunces-style line of calm text, natural sound. **Don't:** hype, emoji, pastel.
 > **Specs:** 9:16 4K, 25–35s, raw + captioned, 2 revisions, due [date].
