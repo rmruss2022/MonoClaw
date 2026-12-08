@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>dash · open home</title>
+<style>
+  :root{
+    --bg:#06070d; --card:rgba(255,255,255,.035); --line:rgba(255,255,255,.08);
+    --ink:#eef2fb; --dim:#8793ad; --faint:#5a6278;
+    --hr:#ff4d6d; --ox:#39d0ff; --hrv:#a97bff; --step:#45e0a0; --warn:#ffc53d; --sky:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden}
+  body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       -webkit-font-smoothing:antialiased;position:relative;min-height:100vh}
+  body::before{content:"";position:fixed;inset:-30%;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(40% 36% at 16% 18%,rgba(255,77,109,.13),transparent 60%),
+      radial-gradient(36% 32% at 84% 26%,rgba(57,208,255,.11),transparent 62%),
+      radial-gradient(42% 38% at 52% 94%,rgba(169,123,255,.10),transparent 64%);
+    filter:blur(44px);animation:drift 44s ease-in-out infinite alternate}
+  @keyframes drift{to{transform:translate3d(3%,-3%,0) scale(1.1)}}
+
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:26px 22px 60px}
+  h1{margin:0;font-size:30px;letter-spacing:-.025em;font-weight:800}
+  .kick{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);font-weight:800}
+  .sub{color:var(--dim);font-size:13px;margin-top:3px}
+  .xnav{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 22px}
+  .xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;
+    color:#9aa0c0;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
+  .xnav a:hover,.xnav a.on{color:#8be4ff;border-color:#8be4ff}
+
+  .glass{background:var(--card);border:1px solid var(--line);border-radius:18px;
+    backdrop-filter:blur(16px);position:relative;overflow:hidden}
+  .glass::after{content:"";position:absolute;inset:0 0 auto;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent)}
+  .pad{padding:18px 20px}
+  .k{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);font-weight:800}
+  .row{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g2{grid-template-columns:1.25fr .75fr}
+  @media(max-width:880px){.g2{grid-template-columns:1fr}}
+
+  .big{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1;
+    font-variant-numeric:tabular-nums;margin-top:9px}
+  .big small{font-size:13px;color:var(--dim);font-weight:700;margin-left:3px}
+  .note{font-size:11.5px;color:var(--faint);margin-top:7px}
+  .warn{color:var(--warn)}
+
+  /* hero ECG */
+  .hero{padding:20px 22px 8px}
+  .bpm{display:flex;align-items:baseline;gap:9px}
+  .bpm .n{font-size:66px;font-weight:800;line-height:.9;letter-spacing:-.04em;
+    font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff,#ff8da3);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 20px rgba(255,77,109,.33))}
+  #ecg{display:block;width:100%;height:112px}
+  .chip{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;
+    padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#4a4458;flex:none}
+  .dot.live{background:var(--step);animation:ping 2.4s ease-in-out infinite}
+  .dot.down{background:var(--hr)}
+  @keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(69,224,160,.5)}50%{box-shadow:0 0 0 8px rgba(69,224,160,0)}}
+
+  /* rooms */
+  .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
+  .room{border:1px solid var(--line);border-radius:14px;padding:13px 14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
+  .room.here{border-color:#4f8cff;box-shadow:0 0 0 1px rgba(79,140,255,.33),0 10px 34px rgba(79,140,255,.12)}
+  .rn{font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pill{font-size:9.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+    padding:2px 7px;border-radius:999px;border:1px solid currentColor;color:#6ea8ff}
+  .dev{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;
+    padding:5px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:6px;color:var(--dim)}
+
+  /* rings + charts */
+  .ringwrap{position:relative;width:108px;height:108px;margin:8px auto 0}
+  .ringwrap svg{transform:rotate(-90deg)}
+  .ringwrap circle{fill:none;stroke-width:9;stroke-linecap:round}
+  .ringwrap .bg{stroke:rgba(255,255,255,.07)}
+  .ringwrap .fg{transition:stroke-dashoffset 1.1s cubic-bezier(.22,.9,.26,1)}
+  .ringwrap .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ringwrap .mid b{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
+  svg.spark{display:block;width:100%;height:56px;margin-top:10px}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:11px}
+  .bar i{display:block;height:100%;border-radius:99px;transition:width 1s cubic-bezier(.22,.9,.26,1);
+    background:linear-gradient(90deg,var(--step),#9ef7c9);box-shadow:0 0 12px rgba(69,224,160,.4)}
+  .tabs{display:flex;gap:6px;margin-left:auto}
+  .tab{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--line);color:var(--dim);background:transparent}
+  .tab.on{color:#0a0912;background:var(--sky);border-color:var(--sky)}
+  .ch{display:flex;align-items:center;gap:10px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--dim)}
+  th{color:var(--faint);font-size:10px;letter-spacing:.09em;text-transform:uppercase}
+  td b{color:var(--ink);font-variant-numeric:tabular-nums}
+  @media (prefers-reduced-motion:reduce){body::before,.dot.live{animation:none}}
+</style>
+</head>
+<body><div class="wrap">
+  <div class="kick">dash · open home</div>
+  <h1>Open Home</h1>
+  <div class="sub" id="sub">loading…</div>
+  <nav class="xnav">
+    <a href="/v2">v2</a><a href="/openhome" class="on">open home</a><a href="/">dash v1</a>
+    <a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a>
+    <a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a>
+  </nav>
+
+  <section class="glass hero" style="margin-bottom:16px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div><div class="k">Heart rate</div>
+        <div class="bpm"><span class="n" id="hr">—</span><span style="font-size:13px;color:var(--dim);font-weight:700">bpm</span></div></div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <span class="chip"><span class="dot" id="dot"></span><span id="link">—</span></span>
+        <span class="chip" id="rangechip" style="display:none"></span>
+        <span class="chip" id="agechip">—</span>
+      </div>
+    </div>
+    <canvas id="ecg"></canvas>
+    <div class="note" id="hrsub" style="padding-bottom:12px">waiting…</div>
+  </section>
+
+  <section class="glass pad" style="margin-bottom:16px">
+    <div class="ch"><div class="k">Rooms &amp; nodes</div></div>
+    <div id="rooms" class="rooms"></div>
+    <div class="note" id="presrc">—</div>
+  </section>
+
+  <section class="row g4" style="margin-bottom:16px">
+    <div class="glass pad">
+      <div class="k">Blood oxygen</div>
+      <div class="ringwrap"><svg viewBox="0 0 120 120" width="108" height="108">
+        <defs><linearGradient id="gox" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#39d0ff"/><stop offset="1" stop-color="#7af0ff"/></linearGradient></defs>
+        <circle class="bg" cx="60" cy="60" r="50"></circle>
+        <circle class="fg" id="oxarc" cx="60" cy="60" r="50" stroke="url(#gox)"
+                stroke-dasharray="314" stroke-dashoffset="314"></circle></svg>
+        <div class="mid"><div><b id="spo2">—</b><div class="k" style="margin-top:2px">SpO₂</div></div></div></div>
+      <div class="note" id="spo2sub" style="text-align:center">no reading</div>
+    </div>
+    <div class="glass pad"><div class="k">HRV</div><div class="big" id="hrv">—<small>ms</small></div>
+      <svg class="spark" id="hrvspark" viewBox="0 0 220 56" preserveAspectRatio="none"></svg></div>
+    <div class="glass pad"><div class="k">Steps today</div><div class="big" id="steps">—</div>
+      <div class="bar"><i id="stepbar" style="width:0%"></i></div>
+      <div class="note" id="stepsub">goal 8,000</div></div>
+    <div class="glass pad"><div class="k">Ring battery</div><div class="big" id="batt">—<small>%</small></div>
+      <div class="bar"><i id="battbar" style="width:0%"></i></div>
+      <div class="note" id="ringsub">—</div></div>
+  </section>
+
+  <section class="glass pad" style="margin-bottom:16px">
+    <div class="ch"><div class="k">History</div>
+      <div class="tabs" id="htabs">
+        <button class="tab on" data-h="6">6h</button>
+        <button class="tab" data-h="24">24h</button>
+        <button class="tab" data-h="72">72h</button>
+      </div></div>
+    <svg class="spark" id="histHr" style="height:150px" viewBox="0 0 1100 150" preserveAspectRatio="none"></svg>
+    <div class="note" id="histsub">—</div>
+    <div class="row g4" style="margin-top:14px">
+      <div><div class="k">SpO₂</div><svg class="spark" id="histOx" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+      <div><div class="k">HRV</div><svg class="spark" id="histHrv" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+      <div><div class="k">Ring battery</div><svg class="spark" id="histBatt" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+      <div><div class="k">Sample rate</div><svg class="spark" id="histHz" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+    </div>
+  </section>
+
+  <section class="row g2">
+    <div class="glass pad">
+      <div class="k">Ring link</div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:10px">
+        <div><div class="big" style="font-size:24px" id="hz">—</div><div class="k">sample rate</div></div>
+        <div><div class="big" style="font-size:24px" id="rssi">—</div><div class="k">signal</div></div>
+        <div><div class="big" style="font-size:24px" id="wakes">—</div><div class="k">wakes</div></div>
+      </div>
+      <div class="note" id="gsub">—</div>
+    </div>
+    <div class="glass pad">
+      <div class="k">Archive</div>
+      <table><thead><tr><th>metric</th><th>rows</th><th>window</th></tr></thead>
+        <tbody id="arch"><tr><td colspan="3" class="note">loading…</td></tr></tbody></table>
+      <div class="note">Every push is appended to a daily JSONL on the droplet, so a hub
+        restart cannot lose the record.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const esc=(t)=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago=(ms)=>{if(!ms)return"never";const s=Math.round((Date.now()-ms)/1000);
+  return s<60?s+"s ago":s<3600?Math.round(s/60)+"m ago":Math.round(s/3600)+"h ago";};
+
+/* ---- ECG: one PQRST complex per beat at 60/bpm, flatline when not live ---- */
+const ecg=$("ecg"), g=ecg.getContext("2d");
+let W=0,H=0,trace=[],phase=0,bpm=null,liveHR=false;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=ecg.clientWidth;H=ecg.clientHeight;
+  ecg.width=W*d;ecg.height=H*d;g.setTransform(d,0,0,d,0,0);}
+addEventListener("resize",size);
+function wave(t){const G=(c,w,a)=>a*Math.exp(-((t-c)*(t-c))/(2*w*w));
+  return G(.18,.022,.11)+G(.375,.007,-.16)+G(.40,.0075,1)+G(.425,.009,-.28)+G(.62,.034,.30);}
+function frame(){requestAnimationFrame(frame);if(!W)size();
+  const SP=2.0,cols=Math.ceil(W/SP),beat=bpm?60/Math.max(30,Math.min(210,bpm)):1;
+  phase=(phase+1/(beat*60))%1; trace.push(liveHR?wave(phase):0);
+  while(trace.length>cols)trace.shift();
+  g.clearRect(0,0,W,H);
+  g.strokeStyle="rgba(255,255,255,.055)";g.lineWidth=1;
+  g.beginPath();g.moveTo(0,H*.62);g.lineTo(W,H*.62);g.stroke();
+  if(trace.length<2)return;
+  const mid=H*.62,amp=H*.42,p=new Path2D();
+  trace.forEach((v,i)=>{const x=i*SP,y=mid-v*amp;i?p.lineTo(x,y):p.moveTo(x,y);});
+  g.save();g.shadowColor="rgba(255,77,109,.85)";g.shadowBlur=15;
+  g.strokeStyle="rgba(255,77,109,.95)";g.lineWidth=2;g.lineJoin="round";g.lineCap="round";
+  g.stroke(p);g.restore();
+  const lx=(trace.length-1)*SP,ly=mid-trace[trace.length-1]*amp;
+  g.fillStyle="#fff";g.shadowColor="rgba(255,77,109,1)";g.shadowBlur=12;
+  g.beginPath();g.arc(lx,ly,2.4,0,7);g.fill();g.shadowBlur=0;}
+size();frame();
+
+/* ---- charts ---- */
+function curve(pts,w,h,pad){
+  if(pts.length<2)return null;
+  let xs=pts.map(p=>p.t),ys=pts.map(p=>p.v);
+  let x0=Math.min(...xs),x1=Math.max(...xs);
+  // Readings that all arrived at once would otherwise collapse to one column
+  // and draw a cliff that is not in the data.
+  if(x1-x0<30000){pts=pts.map((p,i)=>({t:i,v:p.v}));x0=0;x1=pts.length-1;}
+  let y0=Math.min(...ys),y1=Math.max(...ys);
+  // A series with no variation is a real state, but filling it to the baseline
+  // draws a solid slab that reads as a chart rendering bug. Centre it as a
+  // thin line instead and let the caption carry the number.
+  const flat = (y1-y0) < 1e-6;
+  if(flat){y0-=1;y1+=1;}
+  const sx=t=>((t-x0)/(x1-x0||1))*w, sy=v=>h-pad-((v-y0)/(y1-y0))*(h-pad*2);
+  let d="";pts.forEach((p,i)=>{d+=(i?"L":"M")+sx(p.t).toFixed(1)+","+sy(p.v).toFixed(1);});
+  return {line:d, area: flat ? null : d+`L${w},${h}L0,${h}Z`,
+          min:Math.min(...ys), max:Math.max(...ys), flat};
+}
+function spark(el,pts,colour,id){
+  const vb=el.viewBox.baseVal,c=curve(pts||[],vb.width,vb.height,5);
+  if(!c){el.innerHTML="";return null;}
+  el.innerHTML=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${colour}" stop-opacity=".38"/>
+      <stop offset="1" stop-color="${colour}" stop-opacity="0"/></linearGradient></defs>
+    ${c.area?`<path d="${c.area}" fill="url(#${id})"></path>`:""}
+    <path d="${c.line}" fill="none" stroke="${colour}" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round"
+      style="filter:drop-shadow(0 0 6px ${colour}55)"></path>`;
+  return c;
+}
+function countTo(el,to,dp,suffix){
+  const from=parseFloat(el.dataset.v||"0"),t0=performance.now();
+  el.dataset.v=to;
+  (function s(now){const k=Math.min(1,(now-t0)/650),e=1-Math.pow(1-k,3);
+    el.innerHTML=(from+(to-from)*e).toFixed(dp||0)+(suffix||"");
+    if(k<1)requestAnimationFrame(s);})(t0);
+}
+
+/* ---- live snapshot ---- */
+async function live(){
+  let d; try{const r=await fetch("/api/openhome",{credentials:"same-origin"});
+    if(!r.ok)throw 0; d=await r.json();}catch(e){$("sub").textContent="could not reach /api/openhome";return;}
+  if(d.seen===false||!d.nodes){$("sub").textContent="no snapshot yet — the Pi pushes one every 30s";return;}
+
+  $("sub").innerHTML = (d.stale?'<span class="warn">snapshot stale · ':'<span>last push ')+ago(Date.now()-d.ageS*1000)+"</span>";
+  $("agechip").textContent = (d.stale?"stale · ":"")+ago(Date.now()-d.ageS*1000);
+  $("agechip").className = "chip"+(d.stale?" warn":"");
+
+  const L=(d.health&&d.health.latest)||{}, U=(d.health&&d.health.updated)||{}, ring=d.ring||{};
+  const hrAge=U.hr?Date.now()-U.hr:Infinity;
+  liveHR = hrAge<10*60*1000 && typeof L.hr==="number";
+  if(typeof L.hr==="number"){bpm=L.hr;countTo($("hr"),L.hr,0);
+    $("hrsub").innerHTML = liveHR?("updated "+ago(U.hr))
+      :'<span class="warn">last reading '+ago(U.hr)+" — not live, trace flatlined</span>";}
+  else {bpm=null;$("hrsub").textContent="no reading yet";}
+
+  $("dot").className="dot"+(ring.connected?" live":" down");
+  $("link").textContent=ring.connected?"ring connected":"ring not connected";
+  const sum=(d.health&&d.health.summary||{}).hr;
+  if(sum){$("rangechip").style.display="";$("rangechip").textContent=`${sum.min}–${sum.max} bpm · med ${sum.median}`;}
+
+  if(typeof L.spo2==="number"){countTo($("spo2"),L.spo2,0);
+    $("oxarc").style.strokeDashoffset=String(314-314*Math.max(0,Math.min(1,(L.spo2-70)/30)));
+    $("spo2sub").textContent=ago(U.spo2);}
+  if(typeof L.hrv==="number")countTo($("hrv"),L.hrv,0,"<small>ms</small>");
+  if(typeof L.steps==="number"){countTo($("steps"),L.steps,0);
+    $("stepbar").style.width=Math.min(100,(L.steps/8000)*100)+"%";$("stepsub").textContent="goal 8,000 · "+ago(U.steps);}
+  if(typeof ring.battery==="number"){countTo($("batt"),ring.battery,0,"<small>%</small>");
+    $("battbar").style.width=ring.battery+"%";$("ringsub").textContent=ring.charging?"charging":"on battery";}
+
+  $("hz").textContent=ring.hz?ring.hz.toFixed(1)+" Hz":"—";
+  $("rssi").textContent=ring.rssi?ring.rssi+" dBm":"—";
+  $("wakes").textContent=ring.wakesFired??"—";
+  const gl=Object.entries(ring.gestures||{}).map(([k,v])=>k.replace("_"," ")+" "+v);
+  $("gsub").textContent=gl.length?gl.join(" · "):"no gestures recorded";
+
+  // rooms — presence must be FRESH, and we name who claimed it
+  const fresh=(d.presence||[]).filter(p=>p.room&&(Date.now()-p.at)/1000<120).sort((a,b)=>b.at-a.at);
+  const here=fresh[0]||null;
+  let html="";
+  for(const r of (d.rooms||[])){
+    const devs=(d.nodes||[]).filter(n=>n.room===r), isHere=here&&here.room===r;
+    html+='<div class="room'+(isHere?" here":"")+'"><div class="rn">'+esc(r)+(isHere?' <span class="pill">you are here</span>':"")+"</div>";
+    for(const n of devs){
+      const st=n.up===true?"online":n.up===false?"offline":"beacon";
+      const col=n.up===true?"var(--step)":n.up===false?"var(--hr)":"#5b6479";
+      html+='<div class="dev"><span><span class="dot" style="background:'+col+'"></span> '+esc(n.name||n.id)+"</span><span>"+st+(n.ip?" · "+esc(n.ip):"")+"</span></div>";
+    }
+    if(!devs.length)html+='<div class="note">no devices</div>';
+    html+="</div>";
+  }
+  $("rooms").innerHTML=html||'<div class="note">no rooms registered</div>';
+  $("presrc").innerHTML = here
+    ? "presence from <b>"+esc(here.client)+"</b> · "+ago(here.at)
+    : "no device is reporting presence — rooms shown, location unknown.";
+}
+
+/* ---- history ---- */
+let hours=6;
+async function history(){
+  let d; try{const r=await fetch("/api/openhome/history?hours="+hours,{credentials:"same-origin"});
+    if(!r.ok)throw 0; d=await r.json();}catch(e){$("histsub").textContent="history unavailable";return;}
+  const rows=d.rows||[];
+  /* The archive stores t in SECONDS (it is written from python time.time()),
+     while every chart helper here works in milliseconds. Reading it raw made
+     a 66-minute span look like 3,972 ms, which tripped the clustered-sample
+     guard and reported a window of "0 min". Normalise once, at the boundary,
+     rather than leaving two units loose in the same file. */
+  const ms=(t)=> t>1e12 ? t : t*1000;
+  const pick=(k)=>rows.filter(r=>typeof r[k]==="number").map(r=>({t:ms(r.t),v:r[k]}));
+  const hr=pick("hr");
+  const c=spark($("histHr"),hr,"#ff4d6d","ghh");
+  spark($("histOx"),pick("spo2"),"#39d0ff","gho");
+  spark($("histHrv"),pick("hrv"),"#a97bff","ghv");
+  spark($("histBatt"),pick("batt"),"#45e0a0","ghb");
+  spark($("histHz"),pick("hz"),"#ffc53d","ghz");
+  $("histsub").textContent = c
+    ? `${hr.length} heart-rate rows over ${hours}h · ${c.min.toFixed(0)}–${c.max.toFixed(0)} bpm · ${rows.length} snapshots archived`
+    : `${rows.length} snapshots archived, no heart-rate rows in this window`;
+
+  const win=(k)=>{const p=pick(k);return p.length?Math.round((p[p.length-1].t-p[0].t)/60000)+" min":"—";};
+  $("arch").innerHTML=[["heart rate","hr"],["SpO₂","spo2"],["HRV","hrv"],
+      ["ring battery","batt"],["sample rate","hz"],["wakes","wakes"]]
+    .map(([lab,k])=>`<tr><td>${lab}</td><td><b>${pick(k).length}</b></td><td>${win(k)}</td></tr>`).join("");
+}
+$("htabs").addEventListener("click",e=>{
+  const b=e.target.closest(".tab"); if(!b)return;
+  [...$("htabs").children].forEach(x=>x.classList.toggle("on",x===b));
+  hours=Number(b.dataset.h); history();
+});
+
+live(); history();
+setInterval(live,5000); setInterval(history,60000);
+</script>
+</body></html>

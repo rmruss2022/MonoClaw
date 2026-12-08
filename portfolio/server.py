@@ -3658,6 +3658,71 @@ OPENHOME_FILE = '/root/atlas/openhome.json'
 # LAN is a different blast radius from a recorder on a keyring, and sharing a
 # credential between them means losing one costs you both.
 OPENHOME_KEY_FILE = '/root/atlas/openhome-key'
+# Durable history, one JSONL per day.
+#
+# The hub's own health store is in-memory by design, and a hub restart
+# already wiped an hour of readings tonight. The droplet is the side that
+# stays up, so the archive belongs here: every pushed snapshot is appended,
+# gaps included, because a gap is itself a fact about the system.
+OPENHOME_HIST_DIR = '/root/atlas/openhome-history'
+
+
+def _openhome_append(d):
+    """Flatten a snapshot to one compact row. Never raises -- a failed
+    archive write must not fail the live push the dashboard depends on."""
+    try:
+        os.makedirs(OPENHOME_HIST_DIR, exist_ok=True)
+        L = (d.get('health') or {}).get('latest') or {}
+        ring = d.get('ring') or {}
+        pres = (d.get('presence') or [])
+        row = {
+            't': d.get('at'),
+            'hr': L.get('hr'), 'spo2': L.get('spo2'),
+            'hrv': L.get('hrv'), 'steps': L.get('steps'),
+            'batt': ring.get('battery'), 'hz': ring.get('hz'),
+            'rssi': ring.get('rssi'), 'wakes': ring.get('wakesFired'),
+            'linked': ring.get('connected'),
+            'room': (pres[0].get('room') if pres else None),
+            'up': sum(1 for n in (d.get('nodes') or []) if n.get('up')),
+            'nodes': sum(1 for n in (d.get('nodes') or []) if n.get('kind') == 'node'),
+        }
+        day = time.strftime('%Y-%m-%d', time.localtime(row['t'] or time.time()))
+        with open(os.path.join(OPENHOME_HIST_DIR, day + '.jsonl'), 'a') as f:
+            f.write(json.dumps(row, separators=(',', ':')) + '\n')
+    except Exception as _e:
+        print('[openhome] history append failed:', _e, flush=True)
+
+
+def _openhome_history(hours=24, cap=1500):
+    """Rows newest-last across however many daily files the window spans."""
+    want = time.time() - hours * 3600
+    rows = []
+    try:
+        days = sorted(os.listdir(OPENHOME_HIST_DIR))
+    except OSError:
+        return []
+    for name in days[-3:]:
+        if not name.endswith('.jsonl'):
+            continue
+        try:
+            with open(os.path.join(OPENHOME_HIST_DIR, name)) as f:
+                for line in f:
+                    try:
+                        r = json.loads(line)
+                    except Exception:
+                        continue
+                    if (r.get('t') or 0) >= want:
+                        rows.append(r)
+        except OSError:
+            continue
+    rows.sort(key=lambda r: r.get('t') or 0)
+    # Downsample by striding rather than averaging: an average invents values
+    # that were never measured, and this is a record, not a smoothing.
+    if len(rows) > cap:
+        step = len(rows) // cap + 1
+        rows = rows[::step]
+    return rows
+
 
 
 def _openhome_key():
@@ -4871,6 +4936,29 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send(json.dumps({'error': str(e)[:200], 'projects': {}}),
                            'application/json; charset=utf-8')
+        elif p == '/api/openhome/history':
+            if not _authorised(self):
+                return _deny(self)
+            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1]
+                                       if '?' in self.path else '')
+            try:
+                hrs = max(1, min(72, int((qs.get('hours') or ['24'])[0])))
+            except ValueError:
+                hrs = 24
+            rows = _openhome_history(hrs)
+            self._send(json.dumps({'hours': hrs, 'count': len(rows),
+                                   'rows': rows}, separators=(',', ':')).encode(),
+                       'application/json; charset=utf-8')
+        elif p == '/openhome':
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'openhome.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
         elif p == '/api/openhome':
             if not _authorised(self):
                 return _deny(self)
@@ -5089,6 +5177,7 @@ class H(BaseHTTPRequestHandler):
             with open(tmp, 'w') as f:
                 json.dump(d, f, separators=(',', ':'))
             os.replace(tmp, OPENHOME_FILE)
+            _openhome_append(d)
             self._send(json.dumps({'ok': True}).encode(),
                        'application/json; charset=utf-8')
             return
