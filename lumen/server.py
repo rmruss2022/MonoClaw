@@ -4770,6 +4770,10 @@ nav button.on .ic .i{color:#e9e9e9;filter:drop-shadow(0 0 9px rgba(233,233,233,.
 .ach.on .e .i{filter:drop-shadow(0 0 6px var(--gold))}
 /* journal intelligence: Keeper reflections + insights */
 .keeper-note{margin-top:12px;padding:12px 14px;border:1px solid rgba(233,233,233,.28);border-radius:14px;background:rgba(233,233,233,.06);text-align:left}
+.dp-keeper{margin:14px 0 2px}
+.dp-steps{margin-top:14px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.dp-steps .bc-prompt{align-items:center}
+.dp-step-no{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--gold) 26%,transparent);border:1px solid color-mix(in srgb,var(--gold) 50%,transparent);color:var(--gold);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .keeper-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);display:flex;align-items:center;gap:6px}
 .keeper-lbl .i{width:14px;height:14px}
 .keeper-refl{margin:6px 0 0;font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--text)}
@@ -7743,6 +7747,8 @@ let bcStep=0;                // Becoming stage composer: paged prompt step (0..q
 let saStep=0;                // Season perarea stage: current focus-area page (0..areas.length-1)
 let _saStageKey=null;        // guard: reset saStep when the perarea stage key changes
 let _saPer={};               // in-flight per-area answers while paging
+let dpStep=0;                // Deep sitting composer: paged step (0 = guide/opening page, 1 = write page)
+let _dpKey=null;             // guard: reset dpStep when the pillar+chapter changes
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
 function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';go('journal');}
 
@@ -8245,21 +8251,65 @@ async function renderDeepCompose(){
   const chq=journalChapter?('&chapter='+journalChapter):'';
   let ex;try{ex=await api('journal/deep?pillar='+encodeURIComponent(journalPillar)+chq);}catch(e){ex=null;}
   if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};return;}
-  const steps=(ex.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('');
-  const top=`<div class="deep-head" style="--pc:${pcolor(journalPillar)}">`
-    +`<button class="deep-back" id="pback" title="Back to chapters">${ic('compass')}</button>`
-    +`<div><div class="deep-pill">${ic(picon(journalPillar),'g')} ${esc(journalPillar)}</div>`
-    +`<div class="deep-title">${esc(ex.title||'')}</div></div></div>`
-    +planBar(ex,journalPillar)
-    +(ex.opening?`<div class="keeper-note"><div class="keeper-lbl">${ic('lumen','g')} The Keeper</div><p class="keeper-refl">“${esc(ex.opening)}”</p></div>`:'')
-    +(steps?`<ol class="deep-steps">${steps}</ol>`:'');
-  const prompt=ex.invitation||ex.title||journalPillar;
   // Any Deep sitting walks back to this pillar's skill tree once it's sealed.
   _sealReturnTree={pillar:journalPillar};
-  $('#jcompose').innerHTML=composerHTML({prompt,shuffle:false,topHTML:top,placeholder:'Take it one step at a time…'});
-  wireComposerCommon(()=>composeSpeech(ex));
-  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};
-  $('#jsave').onclick=sealHandler(()=>({kind:'deep',pillar:journalPillar,prompt,chapter:ex.chapter||journalChapter||null}));
+  renderDeepStage(ex);
+}
+// Deep sitting, in the same paginated gold aesthetic as Season & Becoming:
+// a guide page (Keeper opening + the steps to walk) then the write page.
+function renderDeepStage(ex){
+  const pillar=journalPillar;
+  const dpKey=pillar+'::'+(ex.chapter||journalChapter||'');
+  if(_dpKey!==dpKey){_dpKey=dpKey;dpStep=0;}
+  if(dpStep>1)dpStep=1;if(dpStep<0)dpStep=0;
+  try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
+  const title=ex.title||pillar;
+  const steps=(ex.steps||[]);
+  const prompt=ex.invitation||ex.title||pillar;
+  const eye=esc(pillar);
+  const toTree=()=>{try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_dpKey=null;dpStep=0;journalChapter=null;_skPathMode='deep';_skStart=pillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};
+  const dots=[0,1].map(i=>`<span class="si-dot${i===dpStep?' on':''}${i<dpStep?' done':''}"></span>`).join('');
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(picon(pillar),'g')} ${eye}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="dpX">${ic('close')}</button></div>`;
+  if(dpStep===0){
+    // ---- Guide page: pillar + chapter progress, the Keeper's opening, the steps to walk ----
+    const stepsHTML=steps.length?`<div class="bc-prompts dp-steps">`+steps.map((s,i)=>`<div class="bc-prompt"><span class="dp-step-no">${i+1}</span>${esc(s)}</div>`).join('')+`</div>`:'';
+    $('#app').innerHTML=`<div class="si-screen si-screen-gold">${top}`
+      +`<div class="si-step">`
+        +`<div class="si-step-ic">${ic(picon(pillar))}</div>`
+        +`<div class="si-eye">${esc(pillar)} sitting</div>`
+        +`<h2 class="si-step-t">${esc(title)}</h2>`
+        +planBar(ex)
+        +(ex.opening?`<div class="keeper-note dp-keeper"><div class="keeper-lbl">${ic('lumen','g')} The Keeper</div><p class="keeper-refl">“${esc(ex.opening)}”</p></div>`:'')
+        +stepsHTML
+      +`</div>`
+      +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="dpNext">Begin writing ›</button></div></div></div>`;
+    const x=$('#dpX');if(x)x.onclick=toTree;
+    const nx=$('#dpNext');if(nx)nx.onclick=()=>{dpStep=1;try{Haptics.light&&Haptics.light();}catch(e){}renderDeepStage(ex);};
+    return;
+  }
+  // ---- Write page: invitation + textarea + collapsible steps, sealed as a deep entry ----
+  const details=steps.length?(`<details class="bc-det"><summary>${ic('spark')} Steps to walk <span class="bc-det-cue">›</span></summary>`
+    +`<div class="bc-prompts">`+steps.map((s,i)=>`<div class="bc-prompt"><span class="dp-step-no">${i+1}</span>${esc(s)}</div>`).join('')+`</div></details>`):'';
+  $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap bc-write">`
+    +`<div class="ss-top"><button class="ss-x" id="dpX">${ic('close')}</button><div><div class="ss-eyebrow">${ic(picon(pillar),'g')} ${eye}</div></div><button class="bc-back-prompts" id="dpBack">${ic('chevL')||'‹'} Guide</button></div>`
+    +`<div class="ss-prompt"><div class="ss-prompt-q">${esc(prompt)}</div></div>`
+    +details
+    +`<textarea class="ss-ta" id="dptx" placeholder="Take it one step at a time…"></textarea>`
+    +`<button class="ss-save" id="dpSave">${ic('seal','seal-ic')} Seal this sitting</button></div>`;
+  const x=$('#dpX');if(x)x.onclick=toTree;
+  const bp=$('#dpBack');if(bp)bp.onclick=()=>{dpStep=0;renderDeepStage(ex);};
+  $('#dpSave').onclick=async()=>{
+    const t=(($('#dptx')||{}).value||'').trim();if(!t){toast('Write a few words first');return;}
+    const words=(t.match(/\S+/g)||[]).length;
+    const btn=$('#dpSave');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing & reflecting…`;
+    try{
+      const r=await api('journal','POST',{text:t,prompt,share:false,kind:'deep',pillar,place:'',chapter:ex.chapter||journalChapter||null});
+      try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(_){}
+      if(r&&r.week)jWeek={counts:r.week.counts};
+      try{Haptics.medium();}catch(e){}
+      showJournalSealed(r,words,false);
+    }catch(e){toast(e);btn.disabled=false;btn.innerHTML=orig;}
+  };
 }
 
 async function renderJournalBody(){
@@ -13015,7 +13065,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v161';
+const CACHE = 'lumen-v162';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
