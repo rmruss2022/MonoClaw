@@ -36,6 +36,21 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 /* ---- hero ---- */
 #hero{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;
   height:330px;margin-bottom:16px;background:#04060b}
+
+/* ---- top deck ----
+   Left column reads the way a body does: heart, then oxygen, then the ring is
+   own charge, then the context (rooms, link, rates) that is not a vital sign.
+   The city keeps the whole right-hand side and stretches to match. */
+#topdeck{display:grid;grid-template-columns:400px minmax(0,1fr);gap:14px;
+  align-items:stretch;margin-bottom:16px}
+#tdLeft{display:flex;flex-direction:column;gap:14px;min-width:0}
+#tdRight{min-width:0;display:flex}
+#tdRight #hero{flex:1;height:auto;min-height:460px;margin-bottom:0}
+#tdRight #heroOv p{max-width:none}
+@media(max-width:1150px){
+  #topdeck{grid-template-columns:1fr}
+  #tdRight #hero{min-height:330px}
+}
 #hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;
   opacity:0;transition:opacity .9s ease}
 #hero iframe.on{opacity:1}
@@ -119,48 +134,61 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 /* Open Home room board. The layout is deliberately a row of rooms rather than
    a table of devices: the question this answers is "where am I and what is
    alive there", not "list my hardware". */
-#ohCard .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-#ohCard .room{border:1px solid var(--line,#23283a);border-radius:12px;padding:13px 14px;
+.ohx .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.ohx .room{border:1px solid var(--line,#23283a);border-radius:12px;padding:13px 14px;
   background:linear-gradient(180deg,rgba(255,255,255,.03),transparent);position:relative;overflow:hidden}
-#ohCard .room.here{border-color:#4f8cff;box-shadow:0 0 0 1px rgba(79,140,255,.35),0 8px 30px rgba(79,140,255,.13)}
-#ohCard .rname{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
-#ohCard .pill{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+.ohx .room.here{border-color:#4f8cff;box-shadow:0 0 0 1px rgba(79,140,255,.35),0 8px 30px rgba(79,140,255,.13)}
+.ohx .rname{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
+.ohx .pill{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
   padding:2px 7px;border-radius:999px;border:1px solid currentColor;opacity:.95}
-#ohCard .pill.here{color:#4f8cff}
-#ohCard .dev{display:flex;align-items:center;justify-content:space-between;gap:8px;
+.ohx .pill.here{color:#4f8cff}
+.ohx .dev{display:flex;align-items:center;justify-content:space-between;gap:8px;
   font-size:12.5px;padding:5px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:6px}
-#ohCard .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;margin-right:7px}
-#ohCard .dot.up{background:#5ddfa0;box-shadow:0 0 0 0 rgba(93,223,160,.55);animation:ohb 2.6s ease-in-out infinite}
-#ohCard .dot.down{background:#ef5350}
-#ohCard .dot.na{background:#5b6479}
+.ohx .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;margin-right:7px}
+.ohx .dot.up{background:#5ddfa0;box-shadow:0 0 0 0 rgba(93,223,160,.55);animation:ohb 2.6s ease-in-out infinite}
+.ohx .dot.down{background:#ef5350}
+.ohx .dot.na{background:#5b6479}
 @keyframes ohb{50%{box-shadow:0 0 0 6px rgba(93,223,160,0)}}
-#ohCard .muted{color:var(--dim,#8793ad);font-size:12px;font-weight:600}
-#ohCard .vitals{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;
+.ohx .muted{color:var(--dim,#8793ad);font-size:12px;font-weight:600}
+.ohx .vitals{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;
   border-top:1px solid rgba(255,255,255,.06);padding-top:11px}
-#ohCard .v{font-size:12.5px}
-#ohCard .v b{font-size:17px;font-variant-numeric:tabular-nums}
-#ohCard .stale{color:#e6b800}
-#ohOrbWrap{position:relative;margin:4px -18px 10px;border-radius:14px;overflow:hidden;
-  background:#06070d}
-#orb{width:100%;height:360px;display:block}
+.ohx .v{font-size:12.5px}
+.ohx .v b{font-size:17px;font-variant-numeric:tabular-nums}
+.ohx .stale{color:#e6b800}
+#ohOrbWrap{position:relative;margin:2px -17px -16px;border-radius:0 0 14px 14px;
+  overflow:hidden;background:#06070d}
+#orb{width:100%;height:330px;display:block}
 #orb canvas{display:block;width:100%!important;height:100%!important}
-#ohOrbHud{position:absolute;left:18px;bottom:14px;pointer-events:none}
-#ohOxWrap{position:absolute;right:14px;top:14px;width:150px;height:150px;border-radius:12px;
-  overflow:hidden;background:rgba(5,4,12,.6);border:1px solid rgba(255,255,255,.07)}
+#ohOrbHud{position:absolute;left:16px;bottom:12px;pointer-events:none}
+#ohOxWrap{position:relative;width:auto;height:210px;margin:2px -17px -16px;
+  border-radius:0 0 14px 14px;overflow:hidden;background:#06070d;
+  border-top:1px solid rgba(255,255,255,.06)}
 #orbOx{width:100%;height:100%;display:block}
 #orbOx canvas{display:block;width:100%!important;height:100%!important}
 #ohOxMid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
   pointer-events:none;line-height:1.1}
-#ohOxMid b{font-size:34px;font-weight:200;letter-spacing:-.045em;line-height:1;
+#ohOxMid b{font-size:52px;font-weight:200;letter-spacing:-.045em;line-height:1;
   font-family:"SF Pro Display",-apple-system,"Helvetica Neue",Inter,system-ui,sans-serif;
   font-variant-numeric:tabular-nums lining-nums;color:#eafaff;
   text-shadow:0 0 20px rgba(63,232,255,.55),0 0 48px rgba(63,232,255,.22)}
-#ohOxMid b sup{font-size:13px;font-weight:400;top:-.75em;position:relative;
+#ohOxMid b sup{font-size:19px;font-weight:400;top:-.75em;position:relative;
   color:#8fd9ea;text-shadow:none;margin-left:1px}
-#ohOxMid span{display:block;margin-top:5px;font-size:10px;font-weight:800;
-  letter-spacing:.2em;text-transform:uppercase;color:#cfeff9;
+#ohOxMid span{display:block;margin-top:7px;font-size:11.5px;font-weight:800;
+  letter-spacing:.26em;text-transform:uppercase;color:#cfeff9;
   text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 14px rgba(63,232,255,.4)}
-@media(max-width:700px){#ohOxWrap{width:108px;height:108px}}
+@media(max-width:700px){#ohOxWrap{height:180px}#ohOxMid b{font-size:44px}}
+
+/* ---- ring battery, promoted out of the vitals strip into its own panel ---- */
+#ohBattVal{font-size:42px;font-weight:200;letter-spacing:-.042em;line-height:1;
+  font-family:"SF Pro Display",-apple-system,"Helvetica Neue",Inter,system-ui,sans-serif;
+  font-variant-numeric:tabular-nums lining-nums;color:#eafaff}
+#ohBattVal sup{font-size:16px;font-weight:400;top:-.8em;position:relative;color:#8fd9ea}
+#ohBattBar{height:11px;border-radius:999px;background:rgba(255,255,255,.06);
+  border:1px solid var(--line);overflow:hidden;margin-top:11px}
+#ohBattBar i{display:block;height:100%;border-radius:999px;transition:width .9s ease}
+#ohBattSub{font-size:11px;color:var(--dim);margin-top:9px;line-height:1.5}
+.ohx .rooms{grid-template-columns:1fr}
+#ohMetaCard .vitals{gap:14px}
 #ohBpm{display:inline-block;transform-origin:left bottom;
   transform:scale(calc(1 + var(--beat,0)*0.075));font-size:46px;font-weight:800;line-height:1;letter-spacing:-.03em;
   font-variant-numeric:tabular-nums;
@@ -170,8 +198,8 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
   -webkit-text-fill-color:#8793ad}
 #ohOrbNote{font-size:11.5px;margin-top:3px}
 @media(max-width:700px){#orb{height:260px}}
-#ohCard .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
-@media (prefers-reduced-motion: reduce){#ohCard .dot.up{animation:none}}
+.ohx .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
+@media (prefers-reduced-motion: reduce){.ohx .dot.up{animation:none}}
 </style>
 </head>
 <body>
@@ -192,34 +220,56 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 
 <div id="stats"></div>
 
-<div id="hero">
-  <div id="heroSkel">building the skyline…</div>
-  <iframe id="heroFrame" title="Activity city" loading="lazy"></iframe>
-  <div id="heroOv">
-    <h2>Activity City</h2>
-    <p id="heroP">Every project is a Manhattan tower. Distance from the centre is how long
-      ago you touched it; floors light when a commit lands.</p>
+<div id="topdeck">
+  <div id="tdLeft">
+
+    <section class="card ohx" id="ohCard">
+      <div class="ch"><b>Heart</b>
+        <span id="ohage" class="muted"></span>
+        <a href="/openhome" style="margin-left:auto">open home →</a></div>
+      <div id="ohOrbWrap">
+        <div id="orb"></div>
+        <div id="ohOrbHud">
+          <div id="ohBpm">—<span>bpm</span></div>
+          <div id="ohOrbNote" class="muted">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card ohx" id="ohOxCard">
+      <div class="ch"><b>Blood oxygen</b><span id="ohOxAge" class="muted"></span></div>
+      <div id="ohOxWrap"><div id="orbOx"></div>
+        <div id="ohOxMid"><div><b id="ohOxVal">—</b><span>SpO₂</span></div></div></div>
+    </section>
+
+    <section class="card ohx" id="ohBattCard">
+      <div class="ch"><b>Ring battery</b><span id="ohBattState" class="muted"></span></div>
+      <div id="ohBatt"><div class="muted">loading…</div></div>
+    </section>
+
+    <section class="card ohx" id="ohMetaCard">
+      <div class="ch"><b>Rooms &amp; link</b>
+        <a href="/openhome" style="margin-left:auto">open home →</a></div>
+      <div id="ohbody">loading…</div>
+    </section>
+
   </div>
-  <a id="heroGo" href="/city">Open city</a>
+
+  <div id="tdRight">
+    <div id="hero">
+      <div id="heroSkel">building the skyline…</div>
+      <iframe id="heroFrame" title="Activity city" loading="lazy"></iframe>
+      <div id="heroOv">
+        <h2>Activity City</h2>
+        <p id="heroP">Every project is a Manhattan tower. Distance from the centre is how long
+          ago you touched it; floors light when a commit lands.</p>
+      </div>
+      <a id="heroGo" href="/city">Open city</a>
+    </div>
+  </div>
 </div>
 
 <div id="grid">
-  <section class="card sp12" id="ohCard">
-    <div class="ch"><b>Open Home · vitals &amp; rooms</b>
-      <span id="ohage" class="muted"></span>
-      <a href="/openhome" style="margin-left:auto">open home →</a></div>
-    <div id="ohOrbWrap">
-      <div id="orb"></div>
-      <div id="ohOxWrap"><div id="orbOx"></div>
-        <div id="ohOxMid"><div><b id="ohOxVal">—</b><span>SpO₂</span></div></div></div>
-      <div id="ohOrbHud">
-        <div id="ohBpm">—<span>bpm</span></div>
-        <div id="ohOrbNote" class="muted">—</div>
-      </div>
-    </div>
-    <div id="ohbody">loading…</div>
-  </section>
-
   <section class="card sp4" id="voiceCard">
     <div class="ch"><b>Voice</b><a href="/voice">open →</a></div>
     <div id="vstat">
@@ -462,6 +512,8 @@ setInterval(voice,25000);
   function render(d){
     if(!d || d.seen===false || !d.nodes){
       $("ohbody").innerHTML='<div class="muted">No snapshot yet. The Pi pushes one every 30s.</div>';
+      const b0=document.getElementById("ohBatt");
+      if(b0) b0.innerHTML='<div class="muted">no snapshot</div>';
       return;
     }
     $("ohage").className = d.stale ? "stale" : "muted";
@@ -526,10 +578,38 @@ setInterval(voice,25000);
     const bits=[];
     if(ring.connected!==undefined) bits.push('<span class="v"><b>'+(ring.connected?"yes":"no")+'</b><br><span class="muted">ring linked</span></span>');
     if(ring.hz) bits.push('<span class="v"><b>'+ring.hz.toFixed(1)+'</b><br><span class="muted">Hz</span></span>');
-    if(typeof ring.battery==="number") bits.push('<span class="v"><b>'+ring.battery+'%</b><br><span class="muted">ring battery</span></span>');
     if(typeof ring.wakesFired==="number") bits.push('<span class="v"><b>'+ring.wakesFired+'</b><br><span class="muted">wakes</span></span>');
-    if(typeof L.hr==="number") bits.push('<span class="v"><b>'+Math.round(L.hr)+'</b><br><span class="muted">bpm</span></span>');
-    if(typeof L.spo2==="number") bits.push('<span class="v"><b>'+Math.round(L.spo2)+'%</b><br><span class="muted">SpO2</span></span>');
+    if(typeof d.speakers==="number") bits.push('<span class="v"><b>'+d.speakers+'</b><br><span class="muted">speakers</span></span>');
+
+    /* Ring battery, as a panel rather than one number in a strip of six.
+       Colour is the only thing that changes with level: a bar that stays cyan
+       at 8% reads as "fine" to anyone glancing at it. */
+    const bt=document.getElementById("ohBatt");
+    if(bt){
+      if(typeof ring.battery==="number"){
+        const b=Math.max(0,Math.min(100,Math.round(ring.battery)));
+        const fill = b<20 ? "linear-gradient(90deg,#ff5f6d,#ff9e6b)"
+                   : b<40 ? "linear-gradient(90deg,#ffd166,#ffb347)"
+                          : "linear-gradient(90deg,#2fd4e8,#48e39b)";
+        const glow = b<20 ? "rgba(255,95,109,.5)" : b<40 ? "rgba(255,209,102,.45)"
+                                                         : "rgba(72,227,155,.45)";
+        bt.innerHTML = '<div id="ohBattVal">'+b+'<sup>%</sup></div>'
+          + '<div id="ohBattBar"><i style="width:'+b+'%;background:'+fill
+          + ';box-shadow:0 0 14px '+glow+'"></i></div>'
+          + '<div id="ohBattSub">'+(ring.connected
+              ? "reported over BLE by the phone app"
+              : "last known value \u2014 ring is not linked right now")+'</div>';
+      } else {
+        bt.innerHTML = '<div class="muted">no battery reading yet \u2014 the ring answers '
+          + '0x03 only while the app is linked</div>';
+      }
+    }
+    const bs=document.getElementById("ohBattState");
+    if(bs) bs.textContent = typeof ring.battery==="number" ? "" : "unknown";
+
+    const oa=document.getElementById("ohOxAge");
+    if(oa) oa.textContent = typeof U.spo2==="number"
+      ? ago(Math.round((Date.now()-U.spo2)/1000)) : "no reading";
     if(bits.length) html += '<div class="vitals">'+bits.join("")+'</div>';
 
     html += '<div class="src">' + (here
