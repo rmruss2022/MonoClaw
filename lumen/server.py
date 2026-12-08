@@ -5113,6 +5113,9 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree-single.sktree-card .sk-cardfoot .sk-footprog .sk-progress{margin-top:0}
 .sk-treecard{min-height:0;position:relative;display:flex;flex-direction:column;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
 .sk-treering .sk-ringcard.sk-treecard{height:100%}
+/* Inner tree scroller only pans vertically; horizontal gestures belong to the
+   coverflow swipe engine (JS freezes it mid-swipe too). */
+.sk-treering .sk-ringcard .sk-scroll{touch-action:pan-y}
 /* Header image removed — the slide's own header shows the path name again. */
 .sk-treecard .sktree-slide .sktree-head{display:block;padding:18px 20px 4px}
 /* Starfield card background: layered static star dots + a faint top glow. */
@@ -10483,20 +10486,28 @@ async function renderPillarTrees(){
      };
      const tick=()=>{if(dragging){raf=0;return;}const diff=base-pos;pos+=diff*0.2;if(Math.abs(diff)<0.0015){pos=base;place(pos);raf=0;if(committed)swapContent();return;}place(pos);raf=requestAnimationFrame(tick);};
      const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
+     // Freeze/unfreeze the inner tree scroller while a horizontal swipe is in
+     // progress, so a little vertical drift during the swipe can't scroll the
+     // tree and steal the gesture. We pin scrollTop and kill overflow, then
+     // restore it when the gesture ends.
+     let _frozenScr=null,_frozenTop=0;
+     const freezeScroll=()=>{const c=car.children[Math.round(pos)]||car.children[CENTER];const scr=c&&c.querySelector('.sk-scroll');if(!scr)return;_frozenScr=scr;_frozenTop=scr.scrollTop;scr.style.overflowY='hidden';scr.style.touchAction='none';};
+     const thawScroll=()=>{if(_frozenScr){try{_frozenScr.style.overflowY='';_frozenScr.style.touchAction='';_frozenScr.scrollTop=_frozenTop;}catch(_){}_frozenScr=null;}};
      const onDown=(e)=>{if(committed)return;dragging=true;moved=false;axis=0;startX=e.clientX;startY=e.clientY;prog=0;base=CENTER;pos=CENTER;if(raf){cancelAnimationFrame(raf);raf=0;}};
      const onMove=(e)=>{if(!dragging)return;const dxTot=e.clientX-startX,dyTot=e.clientY-startY;
        const ax=Math.abs(dxTot),ay=Math.abs(dyTot);
        if(axis===0){
-         // Lock axis once the gesture has clearly committed (>10px on one axis).
-         // Bias HORIZONTAL: treat as a card swipe unless the motion is clearly
-         // vertical (dy must beat dx by ~40%). Small diagonal flicks → swipe.
-         if(ax>10 && ax>=ay*0.9){axis=1;car.setPointerCapture?.(e.pointerId);}
-         else if(ay>12 && ay>ax*1.4){axis=-1;}
+         // Lock axis as soon as the gesture tips either way. Bias HORIZONTAL:
+         // a card swipe wins unless the motion is clearly vertical. Catch the
+         // horizontal intent EARLY (>6px) so the native scroller can't claim it
+         // first, and freeze the inner scroll the instant we go horizontal.
+         if(ax>6 && ax>=ay){axis=1;car.setPointerCapture?.(e.pointerId);freezeScroll();}
+         else if(ay>10 && ay>ax*1.3){axis=-1;}
          else return; // ambiguous: wait for a clearer intent before committing
        }
        if(axis!==1)return; // vertical: let the tree scroll natively
        moved=true;if(e.cancelable)e.preventDefault();prog=Math.max(-1,Math.min(1,dxTot/STEP));pos=CENTER-prog;place(pos);};
-     const onUp=(e)=>{if(!dragging)return;dragging=false;if(axis!==1){base=CENTER;return;}const thresh=0.28;
+     const onUp=(e)=>{if(!dragging)return;dragging=false;const wasH=axis===1;thawScroll();if(!wasH){base=CENTER;return;}const thresh=0.22;
        if(prog<=-thresh){base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
        else if(prog>=thresh){base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
        else{base=CENTER;}
@@ -10504,7 +10515,7 @@ async function renderPillarTrees(){
      car.addEventListener('pointerdown',onDown);
      car.addEventListener('pointermove',onMove);
      car.addEventListener('pointerup',onUp);
-     car.addEventListener('pointercancel',()=>{if(dragging){dragging=false;base=CENTER;kick();}});
+     car.addEventListener('pointercancel',()=>{if(dragging){dragging=false;thawScroll();base=CENTER;kick();}});
      place(pos);
     }
     // Deep may be cold on first open — fill the centre card once trees arrive.
@@ -13633,7 +13644,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v170';
+const CACHE = 'lumen-v171';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
