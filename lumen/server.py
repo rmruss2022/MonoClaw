@@ -4779,6 +4779,60 @@ nav button.on .ic .i{color:#e9e9e9;filter:drop-shadow(0 0 9px rgba(233,233,233,.
 @media (prefers-reduced-motion:reduce){.dp-pop{animation:none;opacity:1;transform:none}}
 .dp-qno{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);opacity:.9;margin-bottom:6px;font-weight:700}
 .dp-wdots{margin-left:auto}
+/* ── Anchors ── */
+.an-screen .an-intro{padding-bottom:4px}
+.an-lede{color:var(--ink-2,#b9b3a6);font-size:14px;line-height:1.6;margin:10px 0 0;max-width:34em}
+.an-list{display:flex;flex-direction:column;gap:12px;padding:16px 0 8px}
+.an-card{display:flex;align-items:stretch;gap:13px;text-align:left;width:100%;padding:15px 14px;border-radius:16px;background:color-mix(in srgb,var(--gold) 6%,rgba(255,255,255,.015));border:1px solid color-mix(in srgb,var(--gold) 18%,transparent);color:inherit;cursor:pointer;transition:transform .15s,border-color .2s,background .2s}
+.an-card:active{transform:scale(.985)}
+.an-card:hover{border-color:color-mix(in srgb,var(--gold) 36%,transparent);background:color-mix(in srgb,var(--gold) 9%,rgba(255,255,255,.02))}
+.an-ic{flex:0 0 auto;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--gold) 16%,transparent);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);color:var(--gold)}
+.an-ic .i{width:21px;height:21px}
+.an-body{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.an-name{font-size:15.5px;font-weight:700;color:var(--ink,#efe9dc);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.an-badge{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gold);background:color-mix(in srgb,var(--gold) 18%,transparent);border:1px solid color-mix(in srgb,var(--gold) 34%,transparent);border-radius:999px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px}
+.an-badge .i{width:11px;height:11px}
+.an-trad{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);opacity:.82}
+.an-blurb{font-size:13px;line-height:1.5;color:var(--ink-2,#b9b3a6)}
+.an-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:3px}
+.an-tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-2,#b9b3a6);opacity:.9}
+.an-tag .i{width:12px;height:12px}
+.an-chev{flex:0 0 auto;display:flex;align-items:center;color:var(--gold);opacity:.6}
+.an-chev .i{width:18px;height:18px}
+.an-own .an-ic{background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.an-howlbl{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);display:flex;align-items:center;gap:7px;margin:18px 0 10px;font-weight:700}
+.an-howlbl .i{width:14px;height:14px}
+.an-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}
+.an-steps li{display:flex;align-items:flex-start;gap:11px;font-size:14px;line-height:1.55;color:var(--ink,#efe9dc)}
+.an-pers{font-size:13px;line-height:1.55;color:var(--ink-2,#b9b3a6);margin:18px 0 0;padding:12px 14px;border-radius:13px;background:color-mix(in srgb,var(--gold) 6%,transparent);border:1px solid color-mix(in srgb,var(--gold) 16%,transparent)}
+.an-pers .i{width:14px;height:14px;vertical-align:-2px}
+.an-foot-btns{display:flex;flex-direction:column;gap:10px;width:100%}
+.an-foot-btns .btn{width:100%}
+.an-back{align-self:center;margin-top:2px;opacity:.75;display:inline-flex;align-items:center;gap:6px}
+.an-back .i{width:15px;height:15px}
+.an-wrap .an-input{width:100%;background:rgba(255,255,255,.03);border:1px solid color-mix(in srgb,var(--gold) 22%,transparent);border-radius:12px;color:var(--ink,#efe9dc);font-size:15px;padding:13px 14px;outline:none}
+.an-wrap .an-input:focus{border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
+.an-sub{font-size:12px;color:var(--ink-2,#b9b3a6);margin-top:5px;line-height:1.5}
+/* practice walkthrough */
+.an-practice .an-pstep{display:flex;flex-direction:column;align-items:center;text-align:center;flex:1;justify-content:center;padding:24px 10px;gap:20px}
+.an-pno{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--gold);opacity:.85;font-weight:700}
+.an-ptext{font-size:20px;line-height:1.55;color:var(--ink,#efe9dc);max-width:20em;font-weight:500;margin:0}
+.an-pbreath{width:84px;height:84px;display:flex;align-items:center;justify-content:center}
+.an-pulse{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gold) 55%,transparent),transparent 70%);box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 32%,transparent);animation:anBreath 8s ease-in-out infinite}
+@keyframes anBreath{0%,100%{transform:scale(.72);box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 28%,transparent)}50%{transform:scale(1.18);box-shadow:0 0 0 22px rgba(0,0,0,0)}}
+.an-gate .si-step{text-align:center;align-items:center}
+/* home card */
+.an-home{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:14px;border-radius:16px;background:color-mix(in srgb,var(--gold) 7%,rgba(255,255,255,.015));border:1px solid color-mix(in srgb,var(--gold) 20%,transparent);color:inherit;cursor:pointer;transition:transform .15s,border-color .2s}
+.an-home:active{transform:scale(.99)}
+.an-home-ic{flex:0 0 auto;width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--gold) 16%,transparent);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);color:var(--gold)}
+.an-home-ic .i{width:22px;height:22px}
+.an-home-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.an-home-t{font-size:15px;font-weight:700;color:var(--ink,#efe9dc)}
+.an-home-s{font-size:12.5px;color:var(--ink-2,#b9b3a6);line-height:1.45;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.an-home-go{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap}
+.an-home-go .i{width:14px;height:14px}
+.an-home-empty .an-home-ic{background:color-mix(in srgb,var(--gold) 10%,transparent)}
+@media (prefers-reduced-motion:reduce){.an-pulse{animation:none}}
 .keeper-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);display:flex;align-items:center;gap:6px}
 .keeper-lbl .i{width:14px;height:14px}
 .keeper-refl{margin:6px 0 0;font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--text)}
@@ -6370,6 +6424,138 @@ function wireGroupSit(gs){
   }
 }
 function nhAgo(iso){try{var d=new Date(iso);var s=(Date.now()-d.getTime())/1000;if(s<3600)return Math.max(1,Math.round(s/60))+'m ago';if(s<86400)return Math.round(s/3600)+'h ago';var dy=Math.round(s/86400);return dy===1?'1 day ago':dy+' days ago';}catch(e){return'recently';}}
+
+// ─── Anchor screens ──────────────────────────────────────────────────────────────
+// Home-screen card: shows your chosen anchor (tap to practice) or invites you
+// to pick one.
+function anchorCardHTML(){
+  const a=getAnchor();
+  if(a){
+    return `<div class="nh-sec"><div class="nh-sec-h"><h2>Your Anchor</h2><button class="nh-link" id="anChange">Change →</button></div>`
+      +`<button class="an-home" id="anHome" type="button"><span class="an-home-ic">${ic(a.ic)}</span>`
+      +`<span class="an-home-body"><span class="an-home-t">${esc(a.name)}</span>`
+      +`<span class="an-home-s">${esc(a.custom?(a.blurb||'Your practice'):(a.tag||''))}</span></span>`
+      +`<span class="an-home-go">${ic('play')} Practice</span></button></div>`;
+  }
+  return `<div class="nh-sec"><div class="nh-sec-h"><h2>Your Anchor</h2></div>`
+    +`<button class="an-home an-home-empty" id="anHome" type="button"><span class="an-home-ic">${ic('lotus')}</span>`
+    +`<span class="an-home-body"><span class="an-home-t">Choose an anchor</span>`
+    +`<span class="an-home-s">A small daily practice that grounds you — a breath, a word, a ritual.</span></span>`
+    +`<span class="an-home-go">${ic('chevR')}</span></button></div>`;
+}
+
+let _anFromSit=false;        // true when the anchor flow was opened on the way into a sit
+let _anStep=0;               // step index inside the anchor practice walkthrough
+function _anClose(){try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}}
+function _anExit(){_anClose();_anFromSit=false;_anStep=0;try{$('#nav').classList.remove('hidden');}catch(e){}renderMeditate();}
+function _anGold(){try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}}
+
+// The picker — choose (or change) your anchor.
+function renderAnchorPicker(fromSit){
+  if(fromSit!=null)_anFromSit=!!fromSit;
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const cur=_anchorRaw();
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic('compass','g')} Your anchor</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  const cards=ANCHORS.map((a,i)=>`<button class="an-card dp-pop" data-k="${a.key}" style="--d:${i*0.07}s">`
+    +`<span class="an-ic">${ic(a.ic)}</span>`
+    +`<span class="an-body"><span class="an-name">${esc(a.name)}${cur&&cur.key===a.key?` <span class="an-badge">${ic('check')} yours</span>`:''}</span>`
+    +`<span class="an-trad">${esc(a.tradition)}</span>`
+    +`<span class="an-blurb">${esc(a.blurb)}</span>`
+    +`<span class="an-tags"><span class="an-tag">${ic('leaf','g')} ${esc(a.tag)}</span><span class="an-tag">${ic('clock','g')} ${esc(a.len)}</span></span></span>`
+    +`<span class="an-chev">${ic('chevR')}</span></button>`).join('');
+  const own=`<button class="an-card an-own dp-pop" data-k="custom" style="--d:${ANCHORS.length*0.07}s">`
+    +`<span class="an-ic">${ic('spark')}</span>`
+    +`<span class="an-body"><span class="an-name">Write your own${cur&&cur.key==='custom'?` <span class="an-badge">${ic('check')} yours</span>`:''}</span>`
+    +`<span class="an-blurb">A prayer, a breath, a word, a ritual — shape an anchor that is entirely yours.</span></span>`
+    +`<span class="an-chev">${ic('chevR')}</span></button>`;
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen">${top}`
+    +`<div class="si-step an-intro"><div class="si-step-ic">${ic('lotus')}</div><div class="si-eye">Grounding practice</div>`
+    +`<h2 class="si-step-t">Choose an anchor</h2>`
+    +`<p class="an-lede">An anchor is one small practice you return to — the thing that tethers you to your path. Pick one that meshes with your day and feels like you. You can change it anytime.</p></div>`
+    +`<div class="an-list">${cards}${own}</div>`
+    +(_anFromSit?`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn ghost si-next" id="anSkip">Skip, just sit ›</button></div></div>`:'')
+    +`</div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const sk=$('#anSkip');if(sk)sk.onclick=()=>{_anClose();_startSitCore();};
+  document.querySelectorAll('.an-card').forEach(b=>b.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}if(b.dataset.k==='custom')renderAnchorCustom();else renderAnchorDetail(ANCHORS.find(a=>a.key===b.dataset.k));});
+}
+
+// Detail — the why, the steps, and the two choices: make it mine / practice now.
+function renderAnchorDetail(a){
+  if(!a)return renderAnchorPicker();
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const isMine=(()=>{const c=_anchorRaw();return c&&c.key===a.key;})();
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  const steps=`<ol class="an-steps">`+a.steps.map((s,i)=>`<li class="dp-pop" style="--d:${i*0.07}s"><span class="dp-step-no">${i+1}</span><span>${esc(s)}</span></li>`).join('')+`</ol>`;
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen">${top}`
+    +`<div class="si-step"><div class="si-step-ic">${ic(a.ic)}</div><div class="si-eye">${esc(a.tradition)}</div>`
+    +`<h2 class="si-step-t">${esc(a.name)}</h2>`
+    +`<p class="an-lede">${esc(a.blurb)}</p>`
+    +(a.why?`<div class="keeper-note dp-keeper"><div class="keeper-lbl">${ic('lumen','g')} Why it works</div><p class="keeper-refl">${esc(a.why)}</p></div>`:'')
+    +`<div class="an-howlbl">${ic('compass','g')} How to do it</div>`+steps
+    +(a.personalize?`<p class="an-pers">${ic('spark','g')} <b>Make it yours.</b> ${esc(a.personalize)}</p>`:'')
+    +`</div>`
+    +`<div class="si-foot"><div class="an-foot-btns">`
+    +`<button class="btn ${isMine?'ghost':'gold'} si-next" id="anMine">${isMine?`${ic('check')} This is your anchor`:'Make this my anchor'}</button>`
+    +`<button class="btn gold si-next" id="anPractice">${ic('play')} Practice it now</button>`
+    +`<button class="lo-btn an-back" id="anBack">${ic('chevL')} All anchors</button>`
+    +`</div></div></div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const bk=$('#anBack');if(bk)bk.onclick=()=>renderAnchorPicker();
+  const mn=$('#anMine');if(mn)mn.onclick=()=>{setAnchor(a.key);try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast(ic(a.ic,'g')+' '+a.name+' is your anchor ✨');}catch(e){}renderAnchorDetail(a);};
+  const pr=$('#anPractice');if(pr)pr.onclick=()=>{if(!isMine)setAnchor(a.key);_anStep=0;renderAnchorPractice(a);};
+}
+
+// Write-your-own.
+function renderAnchorCustom(){
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const c=_anchorRaw();const existing=(c&&c.key==='custom')?c:null;
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic('spark','g')} Your own anchor</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap an-wrap">${top}`
+    +`<div class="ss-prompt"><div class="ss-prompt-q">Name your anchor</div></div>`
+    +`<input class="an-input" id="anName" maxlength="42" placeholder="e.g. My morning breath" value="${existing?esc(existing.name||''):''}">`
+    +`<div class="ss-prompt" style="margin-top:14px"><div class="ss-prompt-q">What is the practice?</div><div class="an-sub">Describe it in a line or two — a prayer, a breath, a word, a gesture. This is what you’ll return to.</div></div>`
+    +`<textarea class="ss-ta" id="anText" placeholder="e.g. Three slow breaths, then: ‘today, let me be present.’">${existing?esc((existing.steps&&existing.steps[0])||existing.blurb||''):''}</textarea>`
+    +`<div class="si-foot"><div class="si-nav"><button class="si-prev" id="anBack">${ic('chevL')} Back</button><button class="btn gold si-next" id="anSave">${ic('seal','seal-ic')} Make this my anchor</button></div></div></div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const bk=$('#anBack');if(bk)bk.onclick=()=>renderAnchorPicker();
+  const sv=$('#anSave');if(sv)sv.onclick=()=>{
+    const nm=(($('#anName')||{}).value||'').trim();const tx=(($('#anText')||{}).value||'').trim();
+    if(!tx){try{toast('Describe your practice first.');}catch(e){}return;}
+    setAnchor('custom',{name:nm||'My anchor',ic:'lotus',blurb:tx,steps:[tx]});
+    try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast(ic('lotus','g')+' Your anchor is set ✨');}catch(e){}
+    renderAnchorDetail(getAnchor());
+  };
+}
+
+// The guided walkthrough — one step at a time, calm and paced.
+function renderAnchorPractice(a){
+  a=a||getAnchor();if(!a)return renderAnchorPicker();
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const steps=a.steps&&a.steps.length?a.steps:[a.blurb||'Return here.'];
+  const total=steps.length;if(_anStep<0)_anStep=0;if(_anStep>=total)_anStep=total-1;
+  const isLast=_anStep===total-1;
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===_anStep?' on':''}${i<_anStep?' done':''}"></span>`).join('');
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-practice">${top}`
+    +`<div class="an-pstep"><div class="an-pno">Step ${_anStep+1} of ${total}</div>`
+    +`<div class="an-pbreath"><span class="an-pulse"></span></div>`
+    +`<p class="an-ptext dp-pop" style="--d:.05s">${esc(steps[_anStep])}</p></div>`
+    +`<div class="si-foot"><div class="si-nav">`
+    +(_anStep>0?`<button class="si-prev" id="anPrev">${ic('chevL')} Back</button>`:`<span class="si-prev-sp"></span>`)
+    +`<button class="btn gold si-next" id="anNext">${isLast?(_anFromSit?`${ic('play')} Begin your sit`:`${ic('check')} Done`):'Next ›'}</button>`
+    +`</div></div></div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const pv=$('#anPrev');if(pv)pv.onclick=()=>{_anStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorPractice(a);};
+  const nx=$('#anNext');if(nx)nx.onclick=()=>{
+    try{Haptics.light&&Haptics.light();}catch(e){}
+    if(!isLast){_anStep++;renderAnchorPractice(a);return;}
+    _anStep=0;
+    if(_anFromSit){_anFromSit=false;_anClose();_startSitCore();}
+    else{try{Haptics.success&&Haptics.success();}catch(e){}_anExit();}
+  };
+}
+
 async function renderMeditate(){
   if(!_mediPledged()){renderMeditatePledge();return;}
   let pres={now:0,today_sessions:0};try{pres=await api('presence');}catch(e){}
@@ -6421,6 +6607,7 @@ async function renderMeditate(){
     <div class="nh-pbody"><div class="nh-ptitle">${esc(PICK.title||'Relax & Recharge')}</div>
       <div class="nh-pmeta"><span><span class="ck">${ic('clock')}</span>${PICK.minutes||10} min</span><span><span class="lf">${ic('leaf')}</span>${esc(PICK.mood||PICK.subtitle||'Calm')}</span></div></div>
     <button class="nh-pplay" id="nhPickPlay">${ic('play')}</button></div></div>`:''}
+  ${anchorCardHTML()}
   ${groupSitCardHTML(gsit)}
   ${horoscopeCardHTML(horo)}
   ${challengeCardHTML(chal)}`;
@@ -6431,6 +6618,8 @@ async function renderMeditate(){
   {const b=$('#nhLevel');if(b)b.onclick=()=>go('profile');}
   {const b=$('#nhPickMore');if(b)b.onclick=()=>go('lessons');}
   {const pk=$('#nhPick');if(pk&&PICK)pk.onclick=()=>{lessonFrom='meditate';lessonDetail(PICK.code);};}
+  {const ah=$('#anHome');if(ah)ah.onclick=()=>{const a=getAnchor();if(a){_anFromSit=false;_anStep=0;renderAnchorPractice(a);}else{renderAnchorPicker(false);}};
+   const ac=$('#anChange');if(ac)ac.onclick=(e)=>{e.stopPropagation();renderAnchorPicker(false);};}
   {const hero=$('#nhHero');if(hero){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('/art/home-hero.jpg?v=123')";};im.src="/art/home-hero.jpg?v=123";}}
   wireGroupSit(gsit);
   document.querySelectorAll('.horo-sign').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('horoscope/sign','POST',{sign:b.dataset.sign});renderMeditate();}catch(e){b.disabled=false;toast(e);}});
@@ -6551,7 +6740,32 @@ function renderJourney(key){
 }
 
 let timerInt=null;
-async function startSession(){
+// Entry point for a sit. If the user has an anchor, offer to ground with it
+// first; otherwise go straight into the timer.
+function startSession(){
+  const a=getAnchor();
+  if(a){ _anFromSit=true; _anStep=0; renderAnchorGate(a); return; }
+  _startSitCore();
+}
+// A short gate: “ground with your anchor, or sit now.”
+function renderAnchorGate(a){
+  a=a||getAnchor();if(!a){return _startSitCore();}
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div></div><button class="lo-btn" id="agX">${ic('close')}</button></div>`;
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-gate">${top}`
+    +`<div class="si-step"><div class="si-step-ic">${ic(a.ic)}</div><div class="si-eye">Before you sit</div>`
+    +`<h2 class="si-step-t">Ground with your anchor</h2>`
+    +`<p class="an-lede">Take a moment with <b>${esc(a.name)}</b> to settle in — then drop into your sit.</p></div>`
+    +`<div class="si-foot"><div class="an-foot-btns">`
+    +`<button class="btn gold si-next" id="agGo">${ic('lotus')} Ground, then sit</button>`
+    +`<button class="btn ghost si-next" id="agSkip">Skip to the sit ›</button>`
+    +`</div></div></div>`;
+  const x=$('#agX');if(x)x.onclick=_anExit;
+  const go1=$('#agGo');if(go1)go1.onclick=()=>{_anFromSit=true;_anStep=0;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorPractice(a);};
+  const sk=$('#agSkip');if(sk)sk.onclick=()=>{_anFromSit=false;_anClose();_startSitCore();};
+}
+async function _startSitCore(){
+  _anFromSit=false;_anClose();
   try{await api('session/start','POST',{});}catch(e){}
   getGeo();  // capture location now (user gesture) so it's ready by the time the sit ends
   Sound.bell();Sound.start(pick.sound);try{Haptics.medium();}catch(e){}
@@ -7755,6 +7969,79 @@ let _saPer={};               // in-flight per-area answers while paging
 let dpStep=0;                // Deep sitting composer: paged step (0 = guide page, 1..N = one write page per question)
 let _dpKey=null;             // guard: reset dpStep when the pillar+chapter changes
 let _dpAns=[];               // in-flight per-question answers while paging the Deep write flow
+
+// ─── Anchors ──────────────────────────────────────────────────────────────
+// An anchor is a short grounding practice that tethers someone to their
+// practice — a prayer, a breath, a gratitude turn, a steadying word. Each is
+// rooted in an ancient tradition but offered as a form to make their own.
+const ANCHORS=[
+  {key:'breath_prayer', ic:'lotus', name:'The Breath Prayer',
+   tradition:'Christian Hesychasm · the desert fathers',
+   tag:'Breath + a phrase', len:'1–2 min, anywhere',
+   blurb:'A short phrase, breathed in two halves — one line in, one line out. For two thousand years, people have rested a wandering mind on a single sentence.',
+   why:'Slow breathing calms the body while one phrase gives the mind a single place to rest. It needs no setup and works walking, waiting, or lying still.',
+   steps:[
+     'Choose a short phrase in two halves. The classic: “Lord Jesus Christ” … “have mercy on me.” Or make it yours — “I am here” … “all is well.”',
+     'Breathe the first half in, slowly, as you inhale.',
+     'Breathe the second half out, slowly, as you exhale.',
+     'Let the phrase and the breath carry each other. When the mind wanders, simply return to the words.',
+     'Rest here for ten to twenty breaths — or as long as you like.'
+   ],
+   personalize:'Write your own two-line phrase, religious or not. Keep it short enough to breathe.'},
+  {key:'three_bow', ic:'enso', name:'Three Breaths & a Bow',
+   tradition:'Zen · the Japanese gasshō',
+   tag:'A threshold ritual', len:'under a minute',
+   blurb:'At a doorway moment — waking, sitting down to work, before a meal — you stop, take three breaths, and offer a small bow to mark the beginning.',
+   why:'A tiny gesture turns an ordinary moment into a chosen one. The bow is a bodily reset that signals intention and reverence — no belief required.',
+   steps:[
+     'Pick a threshold moment in your day — waking, your first sit, a meal, the end of work.',
+     'When it comes, stop. Let your hands come together, or simply rest.',
+     'Take three slow breaths. Feel the air arrive and leave.',
+     'Offer a small bow — a nod of the head, a hand to the heart, or a full bow. Whatever fits.',
+     'Straighten. You have crossed the threshold on purpose. Begin.'
+   ],
+   personalize:'Choose your trigger moment and the shape of your bow — a nod, a hand to the heart, or the full fold.'},
+  {key:'gratitude', ic:'spark', name:'The Gratitude Inventory',
+   tradition:'Stoic review · Ignatian Examen · Modeh Ani',
+   tag:'A daily reckoning', len:'about a minute',
+   blurb:'Once a day you name three things: one you are grateful for, one you did well, and one you would meet differently tomorrow. Spoken or written.',
+   why:'Structured reflection with a gratitude core is the most evidence-backed well-being practice there is — and the forward turn keeps it honest, not sentimental.',
+   steps:[
+     'Find a quiet minute — evening is traditional, morning works too.',
+     'Name one thing you are grateful for today. Let it be specific.',
+     'Name one thing you did well — however small.',
+     'Name one thing you would meet differently tomorrow, gently and without blame.',
+     'Close the day there. Nothing more is needed.'
+   ],
+   personalize:'Choose morning (wake and name one thing you are grateful to be alive for) or evening review.'},
+  {key:'mantra', ic:'waveform', name:'The Steadying Word',
+   tradition:'Vedic japa · the single word of the mystics',
+   tag:'One word, repeated', len:'1–3 min',
+   blurb:'One word that steadies you — peace, enough, here, grace — returned to on each slow breath. The simplest anchor there is: the word is the tether.',
+   why:'When phrases or rituals feel like too much, a single word is enough. Repetition quiets the mind and the word becomes a place to come home to.',
+   steps:[
+     'Choose one word that steadies you. “Peace.” “Enough.” “Here.” “Grace.” Something true.',
+     'Settle. Let your breath slow on its own.',
+     'On each exhale, say the word silently to yourself.',
+     'When the mind wanders — and it will — come back to the word without judgement.',
+     'Continue for one to three minutes. The word is always there to return to.'
+   ],
+   personalize:'This can be a single word or a short affirmation — whatever lands as true for you.'}
+];
+function _anchorRaw(){try{return JSON.parse(localStorage.getItem('lumen_anchor')||'null');}catch(e){return null;}}
+function getAnchor(){
+  const r=_anchorRaw();if(!r)return null;
+  if(r.key==='custom'){return {key:'custom',ic:(r.ic||'lotus'),name:(r.name||'Your anchor'),tradition:'Your own practice',tag:'Yours',len:'',blurb:(r.blurb||''),why:'',steps:(r.steps&&r.steps.length?r.steps:[(r.blurb||'Return here.')]),personalize:'',custom:true};}
+  return ANCHORS.find(a=>a.key===r.key)||null;
+}
+function setAnchor(key,custom){
+  try{
+    if(key==='custom'){localStorage.setItem('lumen_anchor',JSON.stringify(Object.assign({key:'custom'},custom||{})));}
+    else{localStorage.setItem('lumen_anchor',JSON.stringify({key:key}));}
+  }catch(e){}
+}
+function clearAnchor(){try{localStorage.removeItem('lumen_anchor');}catch(e){}}
+
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
 function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';go('journal');}
 
@@ -13082,7 +13369,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v163';
+const CACHE = 'lumen-v164';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
