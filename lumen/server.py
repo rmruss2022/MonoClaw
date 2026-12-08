@@ -4886,6 +4886,19 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sktree-eye{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-weight:500!important;font-size:10.5px!important;color:var(--muted)!important}
 .sktree-name{font-family:var(--display)!important;font-weight:360!important;font-size:25px!important;color:#f2efe8!important;line-height:1.1;margin:5px 0 3px}
 .sktree-arc{color:var(--muted)!important;font-size:12.5px;line-height:1.5;max-width:30ch}
+.sknm-ov{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:26px;background:rgba(5,4,9,.6);-webkit-backdrop-filter:blur(7px) saturate(1.04);backdrop-filter:blur(7px) saturate(1.04);opacity:0;transition:opacity .22s ease}
+.sknm-ov.on{opacity:1}
+.sknm{position:relative;width:100%;max-width:360px;background:#0d0d12;border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:26px 24px 22px;box-shadow:0 24px 60px -20px rgba(0,0,0,.8);transform:translateY(10px) scale(.97);opacity:0;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s ease;--skacc:#9aa7c4}
+.sknm-ov.on .sknm{transform:translateY(0) scale(1);opacity:1}
+.sknm-x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(12,12,16,.6);color:#ddd;font-size:16px;line-height:1;cursor:pointer}
+.sknm-orb{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin:2px auto 14px;background:#131316;border:1px solid color-mix(in srgb,var(--skacc) 55%,rgba(255,255,255,.2));box-shadow:0 0 0 1px color-mix(in srgb,var(--skacc) 30%,transparent),0 0 30px -6px color-mix(in srgb,var(--skacc) 70%,transparent)}
+.sknm-orb .i{width:26px;height:26px;color:#f2efe8}
+.sknm-eye{font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.18em;font-size:10px;color:var(--muted);text-align:center;margin-bottom:6px}
+.sknm-title{font-family:var(--display);font-weight:360;font-size:23px;color:#f4f1ea;line-height:1.14;text-align:center;margin:0 0 10px}
+.sknm-body{color:#b9b6ae;font-size:13px;line-height:1.55;text-align:center;margin:0 auto 20px;max-width:30ch}
+.sknm-cta{display:block;width:100%;border:0;border-radius:14px;padding:13px 0;font-size:14.5px;font-weight:700;letter-spacing:.01em;cursor:pointer;color:#0a0a0d;background:color-mix(in srgb,var(--skacc) 82%,#ece9e2);transition:transform .14s ease,filter .14s ease}
+.sknm-cta:active{transform:scale(.97);filter:brightness(1.06)}
+@media (prefers-reduced-motion:reduce){.sknm,.sknm-ov{transition:opacity .15s}}
 .sktree-track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .sktree-track::-webkit-scrollbar{display:none}
 .sktree-slide{flex:0 0 100%;scroll-snap-align:center;padding:6px 2px 10px;min-width:0}
@@ -9556,8 +9569,8 @@ function _skSlide(d, noProgress){
   const VSP=116, PAD=70, NODE=52;
   const H=PAD*2+(n-1)*VSP;
   const colX={'-1':30,'0':50,'1':70}; // percent
-  // node y grows downward in DOM but the tree reads bottom→top (start at bottom).
-  const y=i=>PAD+(n-1-i)*VSP;  // chapter 1 near the bottom, capstone at top
+  // top-down: chapter 1 at the top, capstone at the bottom (reads & scrolls down).
+  const y=i=>PAD+i*VSP;  // chapter 1 at the top, reads top-down
   // vines first (behind nodes)
   let paths='';
   for(let i=0;i<n;i++){
@@ -9648,6 +9661,40 @@ async function renderPillarTrees(){
       const d=trees[si];return {html:`<div class="sk-treewrap sk-scroll">${_skSlide(d,true)}</div><button class="sk-pillchip" type="button">${ic(picon(d.pillar))}<span>${esc(d.pillar)}</span><span class="sk-pillchip-x">⌨</span></button><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d,deepSel:si};}
     return {html:`<div class="sk-scroll" style="display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</span></div>`,mode,d:null};
   };
+  // Hover/popover modal shown when a node is tapped. Presents the chapter and a
+  // single "Begin" action; the actual navigation only happens on Begin.
+  const showNodeModal=(ch,mode,d,n)=>{
+    const acc=SK_ACC[mode]||'#9aa7c4';
+    const cap=(ch&&d&&d.chapters&&ch.n===d.chapters.length-1);
+    const icn=ch?(ch.done?'check':ch.next?'leaf':cap?'seal':'leaf'):'leaf';
+    const title=ch?ch.title:(d&&d.pillar?d.pillar:'This chapter');
+    const eye=mode==='deep'?('Path · '+esc((d&&d.pillar)||'Deep')):(mode==='season'?'Path · Season':'Path · Becoming');
+    const body=(ch&&ch.blurb)?esc(ch.blurb):(d&&d.arc?esc(d.arc):'');
+    const ctaLbl=ch?(ch.done?'Revisit':ch.next?'Continue':'Begin'):'Begin';
+    const old=document.querySelector('.sknm-ov');if(old)old.remove();
+    const ov=document.createElement('div');ov.className='sknm-ov';
+    ov.innerHTML=`<div class="sknm" style="--skacc:${acc}" role="dialog" aria-modal="true">`
+      +`<button class="sknm-x" type="button" aria-label="Close">×</button>`
+      +`<div class="sknm-orb">${ic(icn)}</div>`
+      +`<div class="sknm-eye">${eye}</div>`
+      +`<div class="sknm-title">${esc(title)}</div>`
+      +(body?`<div class="sknm-body">${body}</div>`:'')
+      +`<button class="sknm-cta" type="button">${esc(ctaLbl)}</button>`
+      +`</div>`;
+    document.body.appendChild(ov);
+    const close=()=>{ov.classList.remove('on');setTimeout(()=>{try{ov.remove();}catch(e){}},240);};
+    ov.addEventListener('click',(e)=>{if(e.target===ov)close();});
+    ov.querySelector('.sknm-x').onclick=close;
+    ov.querySelector('.sknm-cta').onclick=()=>{
+      close();
+      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
+      if(mode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
+      else if(mode==='becoming'){journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
+      else{journalPillar=d.pillar;journalChapter=(n!=null?n:(ch?ch.n:0));journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();}
+    };
+    try{Haptics.light&&Haptics.light();}catch(e){}
+    requestAnimationFrame(()=>ov.classList.add('on'));
+  };
   // Wire tap handlers for the nodes inside whichever panel is centred.
   const bindPanelNodes=(panel,info)=>{
     if(!panel||!info||!info.d)return;
@@ -9655,10 +9702,7 @@ async function renderPillarTrees(){
     const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
     panel.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
       const ch=chByN[+b.dataset.n];if(!ch&&mode!=='deep')return;
-      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
-      if(mode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
-      else if(mode==='becoming'){journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
-      else{journalPillar=d.pillar;journalChapter=+b.dataset.n;journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();}
+      showNodeModal(ch,mode,d,+b.dataset.n);
     });
     // Deep: the pillar chip opens the ring picker to switch pillars
     if(mode==='deep'){const chip=panel.querySelector('.sk-pillchip');if(chip)chip.onclick=(e)=>{e.stopPropagation();try{openDeepPicker();}catch(_){}};}
@@ -12963,7 +13007,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v159';
+const CACHE = 'lumen-v160';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
