@@ -5134,6 +5134,15 @@ body.sktree-lock #app .brand{flex:0 0 auto}
     radial-gradient(130% 70% at 50% 0%,color-mix(in srgb,var(--skacc,#9aa7c4) 16%,transparent),transparent 62%);
   background-repeat:no-repeat}
 .sk-treecard .sk-scroll,.sk-treecard .sk-treewrap,.sk-treecard .sktree-slide,.sk-treecard .sktree-head{position:relative;z-index:1}
+/* Journeys tab: the skill tree lives on a normally-scrolling page (no sktree-lock),
+   so undo the flex:1 full-height assumptions and let the card size to its content
+   while the page scrolls. Same tree visuals as the journal path trees. */
+.jrny-tree.sktree{display:block;overflow:visible;flex:none;min-height:0}
+.jrny-tree.sktree-single{display:block;flex:none}
+.jrny-tree.sktree-single.sktree-card{padding:0 0 22px;display:block}
+.jrny-tree .sk-treecard{height:auto}
+.jrny-tree .sk-scroll{flex:none;overflow:visible;min-height:0;padding-bottom:8px}
+.jrny-tree .sk-cardfoot{margin:10px auto 0}
 .sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:transparent}
 .sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
 .sk-treecard .sk-footprog{flex:0 0 auto}
@@ -6834,6 +6843,22 @@ async function renderLessons(){
 }
 
 // A single journey — its lessons in order, your next lesson highlighted, tap to open.
+// Build the journal-style skill-tree data shape for a journey (track). Each
+// lesson becomes a chapter node; done = practiced at least once; the single
+// next-up lesson (first unfinished, or a resume) gets the lit "next" ring.
+function _journeyTree(key){
+  const t=TRACKS.find(x=>x.key===key);
+  const ls=LESSONS.filter(l=>l.track===key);
+  const next=_journeyNext(ls);
+  const chapters=ls.map((l,i)=>{
+    const p=lessonProg(l.code);const done=!!(p&&p.count>0);
+    const isNext=!!(next&&l.code===next.code);
+    return {n:i, title:l.title, blurb:l.subtitle, done, next:isNext, code:l.code};
+  });
+  return {pillar:(t?t.name:'Journey'), _label:'Journey', _icon:'lotus', chapters,
+    arc:(t?t.sub:''),
+    sittings:chapters.filter(c=>c.done).length, rounds:0, _codes:ls.map(l=>l.code)};
+}
 function renderJourney(key){
   const t=TRACKS.find(x=>x.key===key);if(!t)return;
   if(window.speechSynthesis)speechSynthesis.cancel();try{Sound.stop();}catch(e){}
@@ -6841,42 +6866,31 @@ function renderJourney(key){
   const ls=LESSONS.filter(l=>l.track===key);
   const total=ls.length;
   const done=ls.filter(l=>{const p=lessonProg(l.code);return p&&p.count>0;}).length;
-  const pct=total?Math.round(100*done/total):0;
   const next=_journeyNext(ls);
-  // Each lesson is a card in a two-column grid. Only completed lessons and the
-  // single next-up lesson are open; everything else is locked (walk them in order).
-  const card=(l,i)=>{
-    const p=lessonProg(l.code);const isDone=p&&p.count>0;const rs=lessonResumeSi(l);
-    const isNext=next&&l.code===next.code;
-    const locked=!isDone&&!isNext;
-    const meta=lessonMins(l)+' min · '+l.segments.length+' steps';
-    const badge=isDone?`<span class="lc-badge done">${ic('check')} Done${p.count>1?' · '+p.count+'×':''}</span>`
-      :isNext?`<span class="lc-badge next">${ic('play')} ${rs>0?'Resume':'Next up'}</span>`
-      :`<span class="lc-badge lock">${ic('lock')} Locked</span>`;
-    return `<button class="lj-card${isDone?' done':''}${isNext?' next':''}${locked?' locked':''}"${locked?'':` data-l="${l.code}"`} style="--a:${l.accent}">
-      <span class="lc-top"><span class="lc-emb">${locked?ic('lock','ljm'):lessonEmblem(l,'ljm')}</span><span class="lc-n">${i+1}</span></span>
-      <span class="lc-title">${esc(l.title)}</span>
-      <span class="lc-sub">${esc(l.subtitle)}</span>
-      <span class="lc-meta">${esc(meta)}</span>${badge}</button>`;
-  };
+  // Same skill-tree format as the journal path trees: a vertical node tree
+  // (_skSlide) with lit vines between completed nodes. Tap a node to open that
+  // lesson. Locked nodes (not done, not next-up) aren't tappable.
+  const d=_journeyTree(key);
   const soonCards=(ROADMAP[key]||[]).map((r,i)=>`<div class="lj-card locked"><span class="lc-top"><span class="lc-emb">${ic('lock','ljm')}</span></span>`
     +`<span class="lc-title">${esc(r.title)}</span><span class="lc-sub">${esc(r.sub)}</span><span class="lc-badge lock">${ic('lock')} Soon</span></div>`).join('');
   $('#app').innerHTML=`
   <div class="brand"><button class="back-btn" id="jrback" title="All journeys">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(t.name)}</b></div>
-  <div class="jrh" style="--a:${t.accent}">
-    <div class="jrh-med">${ls[0]?deityEmblem(ls[0]):''}</div>
-    <div class="jrh-eyebrow">${ic('lotus')} Journey</div>
-    <div class="jrh-name">${esc(t.name)}</div>
-    <div class="jrh-sub">${esc(t.sub)}</div>
-    <div class="jrh-bar"><i style="width:${pct}%"></i></div>
-    <div class="jrh-count">${done} of ${total} lessons complete</div>
+  ${next?`<button class="btn jrnext-btn" id="jrnext" style="margin:2px 0 14px">${ic('seal')} ${done>0?'Continue':'Start'} · ${esc(next.title)} · ${esc(next.subtitle)}</button>`:`<div class="muted center" style="margin:6px 0 12px">${ic('check','g')} You've completed this journey — revisit any lesson below.</div>`}
+  <div class="sktree sktree-single sktree-card jrny-tree" style="--skacc:${t.accent}">
+    <div class="sk-treecard sk-ringcard" id="jrTree" style="--skacc:${t.accent}">
+      <div class="sk-scroll">${_skSlide(d,true)}</div>
+    </div>
+    <div class="sk-cardfoot">${_skProgressHTML(d)}</div>
   </div>
-  ${next?`<button class="btn jrnext-btn" id="jrnext" style="margin:2px 0 16px">${ic('seal')} ${done>0?'Continue':'Start'} · ${esc(next.title)} · ${esc(next.subtitle)}</button>`:`<div class="muted center" style="margin:6px 0 14px">${ic('check','g')} You've completed this journey — revisit any lesson below.</div>`}
-  <div class="lj-grid">${ls.map(card).join('')}</div>
   ${soonCards?`<div class="trk-head" style="--a:${t.accent};margin-top:18px"><div class="trk-name">Coming soon</div></div><div class="lj-grid">${soonCards}</div>`:''}`;
   $('#jrback').onclick=()=>go('lessons');
   const nb=$('#jrnext');if(nb&&next)nb.onclick=()=>{lessonFrom='journey';lessonDetail(next.code);};
-  document.querySelectorAll('.lj-card:not(.locked)').forEach(c=>c.onclick=()=>{lessonFrom='journey';lessonDetail(c.dataset.l);});
+  // Wire node taps straight to the lesson (no modal) — the data-n index maps
+  // back to the lesson code via the tree's _codes array.
+  document.querySelectorAll('#jrTree .sk-node:not(.locked)').forEach(nd=>{
+    nd.onclick=()=>{const i=parseInt(nd.dataset.n,10);const code=d._codes[i];if(!code)return;
+      try{Haptics.light&&Haptics.light();}catch(e){}lessonFrom='journey';lessonDetail(code);};
+  });
 }
 
 let timerInt=null;
@@ -13623,7 +13637,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v168';
+const CACHE = 'lumen-v169';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
