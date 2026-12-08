@@ -296,6 +296,45 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #ohEcg{display:block;width:100%;height:104px;margin-top:8px}
 #ohEcgSub{margin-top:2px}
 @media (prefers-reduced-motion: reduce){.ohdot.live{animation:none}}
+/* ---- daily health ---- */
+#ohRingsRow{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center}
+#ohRingsCv{display:block;width:132px;height:132px}
+#ohRingsLegend{display:flex;flex-direction:column;gap:9px;min-width:0}
+.ohLeg{display:flex;align-items:baseline;gap:7px;font-size:12px;line-height:1.15}
+.ohLeg i{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
+.ohLeg b{font-weight:800;font-variant-numeric:tabular-nums;font-size:13.5px}
+.ohLeg s{text-decoration:none;color:var(--dim,#8793ad);font-size:11px}
+.ohLeg em{font-style:normal;margin-left:auto;font-size:10px;font-weight:800;
+  letter-spacing:.06em;text-transform:uppercase;color:#5ddfa0}
+#ohHealthRows{margin-top:14px;display:flex;flex-direction:column;gap:12px}
+.ohRow{display:flex;flex-direction:column;gap:5px}
+.ohRowTop{display:flex;align-items:baseline;gap:8px;font-size:11px;font-weight:800;
+  letter-spacing:.08em;text-transform:uppercase;color:#8793ad}
+.ohRowTop span{margin-left:auto;letter-spacing:0;text-transform:none;font-size:12.5px;
+  font-weight:700;color:#e8eefc;font-variant-numeric:tabular-nums}
+.ohBar{height:9px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;display:flex}
+.ohBar i{display:block;height:100%}
+.ohSeg{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim,#8793ad)}
+.ohSeg b{color:#e8eefc;font-weight:700;font-variant-numeric:tabular-nums}
+.ohNone{font-size:11.5px;color:#6f7b93;font-style:italic}
+#ohHealthNote{margin-top:12px;font-size:11px;line-height:1.5}
+@media(max-width:700px){#ohRingsRow{grid-template-columns:1fr}#ohRingsCv{margin:0 auto}}
+/* ---- Jarvis ---- */
+#jarvis{position:fixed;right:18px;bottom:18px;width:176px;height:176px;z-index:60;
+  pointer-events:none;opacity:0;transition:opacity .6s ease;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))}
+#jarvis.awake{opacity:1;pointer-events:auto}
+#jarvisOrb{position:absolute;inset:0}
+#jarvisOrb canvas{display:block;width:100%!important;height:100%!important;
+  border-radius:50%;cursor:pointer}
+#jarvisCap{position:absolute;left:50%;transform:translateX(-50%);bottom:-6px;
+  max-width:300px;width:max-content;text-align:center;font-size:11px;line-height:1.4;
+  color:#cfe0ff;background:rgba(6,10,18,.88);border:1px solid rgba(120,160,255,.22);
+  padding:6px 10px;border-radius:9px;backdrop-filter:blur(6px);pointer-events:none}
+#jarvisCap:empty{display:none}
+#jarvisCap b{color:#7fe9ff;font-weight:700}
+#jarvisCap i{font-style:normal;color:#8793ad}
+@media(max-width:700px){#jarvis{width:120px;height:120px;right:10px;bottom:10px}}
+@media (prefers-reduced-motion: reduce){#jarvis{transition:none}}
 .ohx .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
 @media (prefers-reduced-motion: reduce){.ohx .dot.up{animation:none}}
 </style>
@@ -371,10 +410,23 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
       <div id="ohBatt"><div class="muted">loading…</div></div>
     </section>
 
-    <section class="card ohx" id="ohMetaCard">
-      <div class="ch"><b>Rooms &amp; link</b>
+    <!-- Daily health, from the phone's HealthKit store. This replaced the
+         "Rooms & link" card: the radar beside it already tells the room story
+         spatially, and a second textual list of the same rooms was the
+         redundant half of the pair. -->
+    <section class="card ohx" id="ohHealthCard">
+      <div class="ch"><b>Today</b>
+        <span id="ohHealthAge" class="muted"></span>
         <a href="/openhome" style="margin-left:auto">open home →</a></div>
-      <div id="ohbody">loading…</div>
+
+      <div id="ohRingsRow">
+        <canvas id="ohRingsCv"></canvas>
+        <div id="ohRingsLegend"></div>
+      </div>
+
+      <div id="ohHealthRows"></div>
+      <div id="ohHealthNote" class="muted"></div>
+      <div id="ohbody" hidden></div>
     </section>
 
   </div>
@@ -483,19 +535,29 @@ function hero(){
 }
 
 async function voice(){
+  /* The voice card's markup lives inside #grid, and the summary render
+     replaces grid.innerHTML wholesale - so by the time this runs the elements
+     it writes to have been destroyed, and every call threw
+     "Cannot set properties of null" into the console on every page load.
+     Guard instead of assuming: if the card is not in the DOM there is nothing
+     to report and nothing to fix here. The card itself belonging to a
+     container that gets rebuilt is the actual defect, and it is a layout
+     question, not a bug to paper over inside this function. */
+  const vb = $("#vBridge"), vs = $("#vSpk"), vn = $("#vnote");
+  if (!vb || !vs) return;
   // Probed from the browser because the bridge is Mac-local; the droplet that
   // serves this page cannot see it. A red pill here means "not on that Mac",
   // not "broken".
   try{
     const r=await fetch("http://127.0.0.1:18811/health",{cache:"no-store"});
     const d=await r.json();
-    $("#vBridge").className="vp ok";$("#vBridge").innerHTML="<i></i>bridge up";
-    $("#vSpk").className="vp "+(d.voiceServer?"ok":"bad");
-    $("#vSpk").innerHTML="<i></i>"+(d.voiceServer?"speaker ready":"no speaker");
+    vb.className="vp ok";vb.innerHTML="<i></i>bridge up";
+    vs.className="vp "+(d.voiceServer?"ok":"bad");
+    vs.innerHTML="<i></i>"+(d.voiceServer?"speaker ready":"no speaker");
   }catch(_){
-    $("#vBridge").className="vp bad";$("#vBridge").innerHTML="<i></i>bridge offline";
-    $("#vSpk").className="vp";$("#vSpk").innerHTML="<i></i>speaker";
-    $("#vnote").innerHTML="The voice bridge only answers on the Mac that runs it "+
+    vb.className="vp bad";vb.innerHTML="<i></i>bridge offline";
+    vs.className="vp";vs.innerHTML="<i></i>speaker";
+    if(vn) vn.innerHTML="The voice bridge only answers on the Mac that runs it "+
       "(<code style='font-family:JetBrains Mono,monospace;font-size:10.5px'>127.0.0.1:18811</code>). "+
       "Open this page there to talk.";
   }
@@ -814,7 +876,15 @@ setInterval(voice,25000);
       : 'no device is reporting presence — rooms shown, location unknown. '
         + 'The phone app has to post to /rooms/proximity.') + '</div>';
 
-    $("ohbody").innerHTML = html;
+    const ob = $("ohbody"); if (ob) ob.innerHTML = html;
+
+    /* ---- daily health -------------------------------------------------
+       Rule for every field below: ABSENT IS NOT ZERO. "No food logged yet"
+       and "ate nothing" are different facts and only one of them is a reason
+       to go and eat, so a missing value renders as a sentence rather than as
+       a 0 with a full-width empty bar. */
+    renderDaily(d.daily, d.dailyRecent || []);
+    window.__ohDaily = d.daily || null;   // Jarvis reads this for context
   }
 
   /* The open-home page drives the orb from its ECG phase clock. This card has
@@ -920,6 +990,257 @@ setInterval(voice,25000);
       g.beginPath(); g.arc(lx, ly, 2.4+2.2*flash, 0, 7); g.fill();
       g.shadowBlur = 0;
     })();
+  })();
+
+  /* =====================================================================
+     DAILY HEALTH
+
+     Everything here comes from HealthKit, which means it came from whatever
+     app wrote it - steps from the phone, macros from a food logger, sleep
+     from a watch or ring. Nothing on this card is computed by us, with two
+     labelled exceptions: the macro percentages (which are arithmetic on the
+     grams shown beside them) and the kcal-from-macros cross-check.
+     ===================================================================== */
+  const RING_COLS = { move:"#ff375f", exercise:"#a6ff00", stand:"#00e5ff" };
+
+  function fmtInt(n){ return Math.round(n).toLocaleString("en-US"); }
+  function fmtMin(m){
+    if(!isFinite(m)) return "—";
+    const h = Math.floor(m/60), mm = Math.round(m%60);
+    return h ? h+"h "+String(mm).padStart(2,"0")+"m" : mm+"m";
+  }
+  function none(txt){ return '<div class="ohNone">'+esc(txt)+'</div>'; }
+
+  function bar(segs){
+    // segs: [{w: 0..1, c: colour}]
+    let h = '<div class="ohBar">';
+    for(const g of segs){
+      if(!(g.w > 0)) continue;
+      h += '<i style="width:'+(Math.min(1,g.w)*100).toFixed(2)+'%;background:'+g.c+'"></i>';
+    }
+    return h + '</div>';
+  }
+
+  function row(label, value, inner){
+    return '<div class="ohRow"><div class="ohRowTop">'+esc(label)
+         + (value ? '<span>'+value+'</span>' : '') + '</div>' + (inner||'') + '</div>';
+  }
+
+  function renderDaily(dy, recentDays){
+    const legend = document.getElementById("ohRingsLegend");
+    const rows   = document.getElementById("ohHealthRows");
+    const note   = document.getElementById("ohHealthNote");
+    const age    = document.getElementById("ohHealthAge");
+    if(!rows || !legend) return;
+
+    window.__ohRings = null;
+
+    if(!dy){
+      // Never seen a day. Say which half of the chain is missing rather than
+      // drawing an empty dashboard that looks like a day of doing nothing.
+      legend.innerHTML = none("no HealthKit data yet");
+      rows.innerHTML = "";
+      if(age) age.textContent = "";
+      if(note) note.innerHTML = 'The phone has not sent a day yet. It posts to '
+        + '<b>/health/daily</b> once Health permissions are granted in the app.';
+      return;
+    }
+
+    if(age){
+      const secs = typeof dy.at === "number" ? Math.round((Date.now()-dy.at)/1000) : null;
+      age.className = (secs !== null && secs > 3600) ? "stale" : "muted";
+      age.textContent = secs === null ? "" : ago(secs);
+    }
+
+    // ---- activity rings -------------------------------------------------
+    const rg = dy.rings || {};
+    window.__ohRings = rg;
+    const legs = [
+      ["Move", rg.move, rg.moveGoal, "kcal", RING_COLS.move],
+      ["Exercise", rg.exercise, rg.exerciseGoal, "min", RING_COLS.exercise],
+      ["Stand", rg.stand, rg.standGoal, "h", RING_COLS.stand],
+    ];
+    let lh = "";
+    let anyRing = false;
+    for(const [name, v, goal, unit, col] of legs){
+      if(typeof v !== "number" || typeof goal !== "number"){
+        lh += '<div class="ohLeg"><i style="background:'+col+';opacity:.3"></i>'
+            + '<s>'+esc(name)+' — not available</s></div>';
+        continue;
+      }
+      anyRing = true;
+      // closed is a THIRD state alongside value and goal: a ring with no goal
+      // is not an unmet goal, and must not be badged as a failure.
+      const closed = v >= goal;
+      lh += '<div class="ohLeg"><i style="background:'+col+'"></i>'
+          + '<b>'+fmtInt(v)+'</b><s>/ '+fmtInt(goal)+' '+esc(unit)+'</s>'
+          + (closed ? '<em>closed</em>' : '') + '</div>';
+    }
+    legend.innerHTML = anyRing ? lh
+      : none("activity rings not available — Health permission not granted");
+
+    // ---- the rest -------------------------------------------------------
+    let h = "";
+
+    // steps
+    if(typeof dy.steps === "number"){
+      const GOAL = 10000;   // a convention, not a reading - labelled as such
+      h += row("Steps", fmtInt(dy.steps) + ' <s style="color:#8793ad;font-weight:600">/ '+fmtInt(GOAL)+'</s>',
+        bar([{w: dy.steps/GOAL, c:"linear-gradient(90deg,#2fd4e8,#48e39b)"}]));
+    } else {
+      h += row("Steps", "", none("not reported"));
+    }
+
+    // energy: burned vs eaten, side by side, because either one alone is
+    // half an answer
+    const mac = dy.macros || {};
+    const burned = (typeof dy.activeEnergy === "number") ? dy.activeEnergy : null;
+    const eaten  = (typeof mac.calories === "number") ? mac.calories : null;
+    if(burned !== null || eaten !== null){
+      const parts = [];
+      if(burned !== null) parts.push('<b>'+fmtInt(burned)+'</b> kcal active');
+      if(typeof dy.basalEnergy === "number") parts.push('<b>'+fmtInt(dy.basalEnergy)+'</b> basal');
+      if(eaten !== null) parts.push('<b>'+fmtInt(eaten)+'</b> eaten');
+      h += row("Energy", "", '<div class="ohSeg">'+parts.join("")+'</div>');
+    } else {
+      h += row("Energy", "", none("nothing logged"));
+    }
+
+    // macros
+    const P = mac.protein, C = mac.carbs, F = mac.fat;
+    if(typeof P === "number" || typeof C === "number" || typeof F === "number"){
+      // 4/4/9 kcal per gram. This IS a computation, so it is labelled as
+      // derived rather than presented as something the phone reported.
+      const kp = (P||0)*4, kc = (C||0)*4, kf = (F||0)*9;
+      const tot = kp + kc + kf;
+      const pct = (x) => tot > 0 ? Math.round(x/tot*100)+"%" : "—";
+      h += row("Macros", tot > 0 ? fmtInt(tot)+" kcal <s style=\"color:#8793ad;font-weight:600\">derived</s>" : "",
+        bar([
+          {w: tot? kp/tot:0, c:"#ff6b8b"},
+          {w: tot? kc/tot:0, c:"#ffd166"},
+          {w: tot? kf/tot:0, c:"#9b8cff"},
+        ])
+        + '<div class="ohSeg">'
+        + '<span style="color:#ff6b8b">■</span>&nbsp;Protein <b>'+(typeof P==="number"?P+"g":"—")+'</b> '+pct(kp)
+        + '<span style="color:#ffd166">■</span>&nbsp;Carbs <b>'+(typeof C==="number"?C+"g":"—")+'</b> '+pct(kc)
+        + '<span style="color:#9b8cff">■</span>&nbsp;Fat <b>'+(typeof F==="number"?F+"g":"—")+'</b> '+pct(kf)
+        + '</div>');
+    } else {
+      h += row("Macros", "", none("nothing logged today"));
+    }
+
+    // sleep
+    const sl = dy.sleep || {};
+    if(typeof sl.asleepMin === "number"){
+      const deep = sl.deepMin||0, rem = sl.remMin||0, core = sl.coreMin||0, awake = sl.awakeMin||0;
+      const known = deep + rem + core;
+      const tot = Math.max(sl.asleepMin, known) + awake;
+      let sub = '<div class="ohSeg">';
+      if(known > 0){
+        sub += '<span style="color:#5a7cff">■</span>&nbsp;Deep <b>'+fmtMin(deep)+'</b>'
+             + '<span style="color:#7ad7ff">■</span>&nbsp;Core <b>'+fmtMin(core)+'</b>'
+             + '<span style="color:#b48cff">■</span>&nbsp;REM <b>'+fmtMin(rem)+'</b>';
+        if(awake > 0) sub += '<span style="color:#55617a">■</span>&nbsp;Awake <b>'+fmtMin(awake)+'</b>';
+      } else {
+        // A total with no stages is a real and common case (a ring or a
+        // phone that only scores time asleep). Say so rather than drawing
+        // three empty stage swatches.
+        sub += 'total only &mdash; no stage breakdown reported';
+      }
+      sub += '</div>';
+      h += row("Sleep", fmtMin(sl.asleepMin) + (typeof sl.inBedMin === "number"
+             ? ' <s style="color:#8793ad;font-weight:600">of '+fmtMin(sl.inBedMin)+' in bed</s>' : ''),
+        bar(tot ? [
+          {w: deep/tot, c:"#5a7cff"},
+          {w: core/tot, c:"#7ad7ff"},
+          {w: rem/tot,  c:"#b48cff"},
+          {w: awake/tot,c:"#55617a"},
+        ] : []) + sub);
+    } else {
+      h += row("Sleep", "", none("no sleep recorded for last night"));
+    }
+
+    rows.innerHTML = h;
+
+    if(note){
+      const denied = Array.isArray(dy.denied) ? dy.denied : [];
+      const bits = [];
+      bits.push("Read from Apple Health on your phone — whatever app wrote it.");
+      if(denied.length) bits.push('<span class="stale">Not permitted: '
+        + denied.map(esc).join(", ") + '</span>');
+      if(recentDays && recentDays.length > 1) bits.push(recentDays.length + " days held.");
+      note.innerHTML = bits.join(" ");
+    }
+  }
+
+  /* The activity rings. Canvas 2D, and this one is not a close call: the page
+     already runs three WebGL contexts and these are three arcs. */
+  (function activityRings(){
+    const cv = document.getElementById("ohRingsCv");
+    if(!cv) return;
+    const ctx = cv.getContext("2d");
+    if(!ctx) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let W=0,H=0;
+    function size(){
+      const dpr = Math.min(devicePixelRatio||1,2);
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1,Math.round(r.width)); H = Math.max(1,Math.round(r.height));
+      cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    size(); addEventListener("resize", size);
+
+    const eased = { move:0, exercise:0, stand:0 };
+    function tickRings(now){
+      requestAnimationFrame(tickRings);
+      if(!W || cv.clientWidth !== W) size();
+      if(!W) return;
+      const rg = window.__ohRings;
+      const t = now/1000;
+      ctx.clearRect(0,0,W,H);
+      const cx=W/2, cy=H/2;
+      const defs = [
+        ["move", rg && rg.move, rg && rg.moveGoal, RING_COLS.move, 0.42],
+        ["exercise", rg && rg.exercise, rg && rg.exerciseGoal, RING_COLS.exercise, 0.30],
+        ["stand", rg && rg.stand, rg && rg.standGoal, RING_COLS.stand, 0.18],
+      ];
+      for(const [key, v, goal, col, rf] of defs){
+        const R = Math.min(W,H)*rf;
+        const LW = Math.min(W,H)*0.085;
+        // track
+        ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2);
+        ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = LW; ctx.stroke();
+        const haveBoth = typeof v === "number" && typeof goal === "number" && goal > 0;
+        if(!haveBoth){
+          // Missing is drawn as a DASHED track, not as a 0% ring. An empty
+          // solid ring is indistinguishable from a day of total inactivity.
+          ctx.save(); ctx.setLineDash([2,7]); ctx.lineDashOffset = -t*10;
+          ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2);
+          ctx.strokeStyle = col+"44"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
+          eased[key] = 0;
+          continue;
+        }
+        const target = v/goal;
+        eased[key] += (target - eased[key]) * (reduce ? 1 : 0.06);
+        const frac = eased[key];
+        const a0 = -Math.PI/2;
+        ctx.save();
+        ctx.shadowColor = col; ctx.shadowBlur = 12;
+        ctx.beginPath();
+        // Over 100% keeps going round, which is how the real rings behave and
+        // is the only way an 180% day looks different from a 100% one.
+        ctx.arc(cx,cy,R,a0,a0+Math.PI*2*Math.min(frac,1));
+        ctx.strokeStyle = col; ctx.lineWidth = LW; ctx.lineCap = "round"; ctx.stroke();
+        if(frac > 1){
+          ctx.beginPath();
+          ctx.arc(cx,cy,R,a0,a0+Math.PI*2*Math.min(frac-1,1));
+          ctx.strokeStyle = "#ffffff"; ctx.globalAlpha = 0.55;
+          ctx.lineWidth = LW*0.45; ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    requestAnimationFrame(tickRings);
   })();
 
   async function tick(){
@@ -2485,6 +2806,363 @@ if (ringHost) {
     requestAnimationFrame(tick);
   }
 }
+</script>
+
+
+<div id="jarvis" aria-live="polite">
+  <div id="jarvisOrb"></div>
+  <div id="jarvisCap"></div>
+</div>
+
+<script type="module">
+/* ============================================================================
+   JARVIS
+
+   Wakes when the page loads, says one line, listens, and goes quiet again if
+   nobody answers. Answer it and the whole exchange goes to OpenClaw through
+   the voice bridge, with the dashboard's current state attached.
+
+   FOUR DECISIONS WORTH THE INK:
+
+   1. THE GREETING DOES NOT CALL OPENCLAW. Waking up is not a conversation. A
+      turn is only spent once you actually say something, which is also why
+      the greeting is a fixed string rather than something generated - a model
+      call to produce "I'm here" is a model call wasted.
+
+   2. THE GREETING IS SPOKEN BY THE BRIDGE, NOT THE BROWSER. Chrome blocks
+      speechSynthesis before a user gesture, so a browser-spoken greeting on
+      load would silently do nothing. The bridge plays through the Mac's own
+      voice server, which has no such restriction - the page asks the machine
+      to talk rather than talking itself, and that sidesteps autoplay policy
+      entirely instead of fighting it.
+
+   3. THE WEBGL CONTEXT IS CREATED ON WAKE AND DISPOSED ON SLEEP. This page
+      already holds three (heart, SpO2 swarm, the ring). A fourth that lives
+      forever is a real cost on a weak GPU; a fourth that exists only while
+      something is being said is not. Going quiet actually gives the context
+      back.
+
+   4. MICROPHONE FAILURE IS A STATE, NOT AN EXCEPTION. Permission can be
+      refused, the API can be missing (Safari), the bridge can be on another
+      machine. Each of those gets a different caption, because "Jarvis is
+      silent" with no reason given is indistinguishable from "Jarvis is
+      broken".
+   ========================================================================= */
+import * as THREE from "three";
+
+(function jarvis(){
+  const host = document.getElementById("jarvisOrb");
+  const wrap = document.getElementById("jarvis");
+  const cap  = document.getElementById("jarvisCap");
+  if (!host || !wrap) return;
+
+  const BRIDGE = "http://127.0.0.1:18811";
+  /* How long Jarvis waits to be spoken to before going quiet. Long enough to
+     finish reading a sentence and decide to answer; short enough that a page
+     left open does not sit there with a live microphone. */
+  const LISTEN_MS = 14000;
+  const GREETINGS = [
+    "I'm up. Ask me anything.",
+    "Dashboard's live. What do you need?",
+    "Listening.",
+  ];
+
+  const SPEAKING = 0, LISTENING = 1, THINKING = 2, IDLE = 3;
+  let state = IDLE, rec = null, listenTimer = null, disposed = false;
+  let gl = null, scene = null, cam = null, orb = null, halo = null, raf = 0;
+  let turns = 0;
+
+  const say = (html) => { if (cap) cap.innerHTML = html; };
+
+  // ---------------------------------------------------------------- visuals
+  function wake(){
+    if (gl) return true;
+    try {
+      gl = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (e) { gl = null; return false; }
+    gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    gl.setClearColor(0x000000, 0);
+    host.appendChild(gl.domElement);
+
+    scene = new THREE.Scene();
+    cam = new THREE.PerspectiveCamera(42, 1, 0.1, 40);
+    cam.position.set(0, 0, 4.1);
+
+    /* An icosahedron rather than a sphere: the facets catch the rim light at
+       different angles as it turns, so the thing reads as rotating even when
+       it is only breathing. A smooth sphere lit from one side looks static. */
+    const g = new THREE.IcosahedronGeometry(1.25, 2);
+    orb = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+      color: 0x58e6ff, wireframe: true, transparent: true, opacity: 0.55,
+    }));
+    scene.add(orb);
+
+    const inner = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.92, 3),
+      new THREE.MeshBasicMaterial({ color: 0x0a2740, transparent: true, opacity: 0.85 }),
+    );
+    scene.add(inner);
+
+    const pts = new THREE.BufferGeometry();
+    const N = 420, arr = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const k = i + 0.5;
+      const phi = Math.acos(1 - 2 * k / N), th = Math.PI * (1 + Math.sqrt(5)) * k;
+      const r = 1.05 + Math.random() * 0.5;
+      arr[i*3] = r*Math.sin(phi)*Math.cos(th);
+      arr[i*3+1] = r*Math.cos(phi);
+      arr[i*3+2] = r*Math.sin(phi)*Math.sin(th);
+    }
+    pts.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    halo = new THREE.Points(pts, new THREE.PointsMaterial({
+      color: 0x8fdcff, size: 0.035, transparent: true, opacity: 0.8,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    scene.add(halo);
+
+    fit();
+    addEventListener("resize", fit);
+    wrap.classList.add("awake");
+    loop(performance.now());
+    return true;
+  }
+
+  function fit(){
+    if (!gl) return;
+    const r = host.getBoundingClientRect();
+    const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    gl.setSize(w, h, false);
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+
+  const COL = {
+    0: 0x58e6ff,   // speaking - cyan
+    1: 0xffc247,   // listening - amber, because an open microphone should not
+                   //             look the same as anything else on the page
+    2: 0xc46bff,   // thinking - magenta
+    3: 0x3a5a78,   // idle
+  };
+
+  function loop(now){
+    if (disposed || !gl) return;
+    raf = requestAnimationFrame(loop);
+    const t = now / 1000;
+    const target = new THREE.Color(COL[state]);
+    orb.material.color.lerp(target, 0.07);
+    halo.material.color.lerp(target, 0.07);
+
+    const pulse = state === SPEAKING ? 1 + Math.sin(t * 9) * 0.06
+                : state === LISTENING ? 1 + Math.sin(t * 2.2) * 0.045
+                : state === THINKING ? 1 + Math.sin(t * 14) * 0.03
+                : 1 + Math.sin(t * 1.1) * 0.02;
+    orb.scale.setScalar(pulse);
+    orb.rotation.y += 0.004; orb.rotation.x += 0.0015;
+    halo.rotation.y -= 0.0022;
+    halo.material.opacity = state === IDLE ? 0.35 : 0.85;
+    gl.render(scene, cam);
+  }
+
+  function sleep(reason){
+    stopListening();
+    state = IDLE;
+    say(reason || "");
+    wrap.classList.remove("awake");
+    // Give the fade a moment, then hand the context back.
+    setTimeout(() => {
+      if (state !== IDLE) return;          // woke again mid-fade
+      cancelAnimationFrame(raf);
+      if (gl) {
+        try { gl.dispose(); gl.forceContextLoss(); } catch {}
+        if (gl.domElement && gl.domElement.parentNode) gl.domElement.parentNode.removeChild(gl.domElement);
+      }
+      gl = null; scene = null; orb = null; halo = null;
+    }, 700);
+  }
+
+  // ----------------------------------------------------------------- bridge
+  async function bridge(path, body, timeoutMs){
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), timeoutMs || 12000);
+    try {
+      const r = await fetch(BRIDGE + path, {
+        method: body ? "POST" : "GET",
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctl.signal, cache: "no-store",
+      });
+      return await r.json();
+    } finally { clearTimeout(to); }
+  }
+
+  /* What Jarvis knows when you ask it something. Assembled from what the page
+     is ACTUALLY showing rather than re-fetched, so if the dashboard is stale
+     the answer is about the same stale numbers you are looking at - which is
+     the honest behaviour. Nothing here is sent until you speak. */
+  function context(){
+    const c = {};
+    if (typeof window.__ohBpm === "number") c.heartRate = window.__ohBpm;
+    if (typeof window.__ohSpo2 === "number") c.spo2 = window.__ohSpo2;
+    if (typeof window.__ohBattPct === "number") c.ringBatteryPct = window.__ohBattPct;
+    if (typeof window.__ohBattCharging === "boolean") c.ringCharging = window.__ohBattCharging;
+    if (typeof window.__ohLive === "boolean") c.readingIsLive = window.__ohLive;
+    const r = window.__ohRadar;
+    if (r && r.hereRoom) c.room = r.hereRoom;
+    if (r && Array.isArray(r.rooms)) c.rooms = r.rooms;
+    const d = window.__ohDaily;
+    if (d) c.today = d;
+    c.page = location.pathname;
+    c.localTime = new Date().toString();
+    return c;
+  }
+
+  async function ask(text){
+    turns += 1;
+    state = THINKING;
+    say('<i>you:</i> ' + esc(text));
+    let res;
+    try {
+      res = await bridge("/ask", {
+        text:
+          "You are Jarvis, answering out loud through the house speakers, so keep it to a "
+          + "sentence or two of plain spoken prose - no markdown, no lists.\n\n"
+          + "Dashboard state right now (JSON, may be stale; say so if it matters):\n"
+          + JSON.stringify(context()) + "\n\n"
+          + "Matthew said: " + text,
+        speak: true,
+      }, 120000);
+    } catch (e) {
+      state = LISTENING;
+      say('<b>Jarvis</b> couldn’t reach OpenClaw. Is the bridge running?');
+      armSilence();
+      return;
+    }
+    if (!res || !res.ok) {
+      state = LISTENING;
+      say('<b>Jarvis</b> ' + esc((res && (res.error || res.detail)) || "had no answer."));
+      armSilence();
+      return;
+    }
+    state = SPEAKING;
+    say('<b>Jarvis</b> ' + esc(String(res.reply || "").slice(0, 320)));
+    /* The bridge speaks the reply on the Mac and returns once the turn is
+       done, not once the audio finishes. Rather than guess the audio length
+       from a word count - which is wrong for every voice - just go back to
+       listening and let the silence timer handle it: talking over Jarvis is a
+       smaller sin than cutting the microphone while he is still answering. */
+    state = LISTENING;
+    startListening();
+  }
+
+  // -------------------------------------------------------------- listening
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function armSilence(){
+    clearTimeout(listenTimer);
+    listenTimer = setTimeout(() => {
+      sleep(turns ? "" : "");
+    }, LISTEN_MS);
+  }
+
+  function stopListening(){
+    clearTimeout(listenTimer);
+    if (rec) { try { rec.onend = null; rec.stop(); } catch {} rec = null; }
+  }
+
+  function startListening(){
+    if (!SR) {
+      // Safari and friends. Say which capability is missing rather than
+      // sitting there looking broken.
+      say('<b>Jarvis</b> is listening-capable only in Chrome. Type to me in Telegram instead.');
+      armSilence();
+      return;
+    }
+    stopListening();
+    state = LISTENING;
+    rec = new SR();
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (ev) => {
+      let finalText = "", interim = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) finalText += r[0].transcript;
+        else interim += r[0].transcript;
+      }
+      if (interim) {
+        clearTimeout(listenTimer);          // they are mid-sentence; do not sleep
+        say('<i>…</i> ' + esc(interim));
+      }
+      if (finalText.trim()) {
+        stopListening();
+        void ask(finalText.trim());
+      }
+    };
+    rec.onerror = (e) => {
+      const err = e && e.error;
+      if (err === "not-allowed" || err === "service-not-allowed") {
+        say('<b>Jarvis</b> needs microphone permission — click the orb, then allow.');
+        state = IDLE;
+        enableClickToTalk();
+        return;
+      }
+      if (err === "no-speech") { armSilence(); return; }
+      armSilence();
+    };
+    rec.onend = () => { if (state === LISTENING) armSilence(); };
+    try { rec.start(); armSilence(); }
+    catch (e) {
+      // Already started, or blocked pending a gesture.
+      state = IDLE;
+      enableClickToTalk();
+    }
+  }
+
+  function enableClickToTalk(){
+    say('<b>Jarvis</b> — click to talk');
+    const once = () => {
+      host.removeEventListener("click", once);
+      if (!gl) wake();
+      wrap.classList.add("awake");
+      startListening();
+    };
+    host.addEventListener("click", once);
+  }
+
+  // ------------------------------------------------------------------ start
+  async function boot(){
+    // Is the bridge even here? The dashboard is reachable from anywhere; the
+    // bridge only answers on the Mac that runs it. On any other machine
+    // Jarvis should simply not appear rather than throwing CORS errors at a
+    // console nobody asked to read.
+    let health = null;
+    try { health = await bridge("/health", null, 4000); } catch { health = null; }
+    if (!health || !health.ok) return;             // stay asleep, silently
+
+    if (!wake()) return;                           // no WebGL, no Jarvis
+    state = SPEAKING;
+    const line = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+    say('<b>Jarvis</b> ' + esc(line));
+    // Fixed string, spoken by the machine. No OpenClaw turn is spent on hello.
+    try { await bridge("/speak", { text: line }, 8000); } catch {}
+    startListening();
+  }
+
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // Clicking the orb always re-wakes him, including after he has gone quiet.
+  wrap.addEventListener("click", () => {
+    if (state !== IDLE) return;
+    if (!gl) wake();
+    wrap.classList.add("awake");
+    startListening();
+    say('<b>Jarvis</b> listening…');
+  });
+
+  if (document.readyState === "complete") boot();
+  else addEventListener("load", boot);
+})();
 </script>
 
 </body>
