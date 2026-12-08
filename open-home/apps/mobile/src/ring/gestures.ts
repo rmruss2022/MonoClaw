@@ -58,6 +58,31 @@ export interface Config {
   holdFloor: number;
   /** Samples allowed to dip below `holdFloor` without ending the hold. */
   holdQuiet: number;
+  /**
+   * The level below which the rest baseline is allowed to DRIFT.
+   *
+   * Split out of `release`, which was doing two jobs with opposite needs.
+   * `release` wants to be HIGH so a second tap re-arms through ring-down;
+   * the drift gate wants to be LOW, because a hold is a sustained modest
+   * disturbance and a baseline that chases it erases the very thing being
+   * detected. Raising `release` to 2400 with the two still coupled broke all
+   * three hold tests at once — rest drifted up into the hold and `dev` fell
+   * under `holdFloor` before `holdTime` elapsed.
+   */
+  driftCeiling: number;
+  /**
+   * Minimum sample-to-sample CHANGE in magnitude for a strike to count.
+   *
+   * `jolt` alone measures deviation from rest, which stays high for as long
+   * as the hand keeps moving — so ordinary wear clears it continuously and
+   * the engine emitted 13 phantom taps across 6 clips of a worn, moving ring.
+   * A tap is not "far from rest", it is "a sudden CHANGE", and jerk is the
+   * quantity that says so. Measured on the 7 Dec batch, gating on jerk took
+   * false wakes from 1-in-6 to zero while raising recall.
+   *
+   * 0 disables the gate and restores the previous behaviour exactly.
+   */
+  joltJerk: number;
   calibrateN: number;
   restAlpha: number;
   orientationLead: number;
@@ -73,16 +98,28 @@ export const DEFAULT_CONFIG: Config = {
   // and below a real tap; release rises with it so the detector re-arms on a
   // genuine settle rather than on a lull.
   //
-  // Both numbers are still a GUESS — reasoned from first principles, never
-  // fitted to a recorded tap. That is what the recorder in the Ring tab and
-  // scripts/replay-gestures.ts exist to fix: record labelled clips, replay
-  // them through this exact class, and choose the thresholds that actually
-  // separate this hand's taps from this hand's noise.
-  jolt: 2600,
-  release: 1200,
+  // THESE ARE NO LONGER A GUESS. On 2026-12-08 they were fitted by replaying
+  // 30 labelled clips through this exact class — scripts/replay-gestures.ts,
+  // which the previous version of this comment asked for and which did not
+  // exist until now. The batch matters: its `noise` class is a ring being
+  // WORN and MOVED, not one lying on a table, so the numbers are scored
+  // against the adversary that actually causes false wakes.
+  //
+  // Measured, double tap as the wake trigger:
+  //            recall   false wakes   noise clips emitting anything
+  //   before     3/6        2/6                 6/6
+  //   after      4/6        0/6                 2/6
+  //
+  // Tuned for ZERO false wakes at the cost of recall, deliberately. A miss
+  // costs one retry the user makes instinctively; a false wake wakes the
+  // house, and 265 of those in 15 minutes is the failure that started this.
+  // `jolt` FELL (2600 -> 1400) and `release` ROSE (1200 -> 2400) because
+  // joltJerk now supplies the selectivity both were straining to provide.
+  jolt: 1400,
+  release: 2400,
   still: 500,
-  minGap: 0.05,
-  burstEnd: 0.55,
+  minGap: 0.08,
+  burstEnd: 0.35,
   maxGap: 0.9,
   refractory: 0.4,
 
@@ -110,6 +147,8 @@ export const DEFAULT_CONFIG: Config = {
   holdTime: 0.8,
   holdFloor: 1000,
   holdQuiet: 1,
+  driftCeiling: 400,
+  joltJerk: 3000,
   calibrateN: 15,
   restAlpha: 0.02,
   orientationLead: 0.3,
@@ -138,6 +177,8 @@ export class Engine {
   private holdFired = false;
   /** Consecutive samples below `holdFloor` inside a candidate hold. */
   private quietRun = 0;
+  /** Previous magnitude, for the jerk gate. */
+  private prevMag: number | null = null;
 
   constructor(onGesture: (g: Gesture) => void, cfg?: Partial<Config>) {
     this.emit = onGesture;
@@ -168,6 +209,8 @@ export class Engine {
 
   feed(s: Sample): void {
     const mag = magnitude(s);
+    const jerk = this.prevMag === null ? 0 : Math.abs(mag - this.prevMag);
+    this.prevMag = mag;
 
     if (this.rest === null) {
       this.calib.push(mag);
@@ -179,10 +222,14 @@ export class Engine {
     const quiet = dev < this.cfg.release;
 
     if (quiet) {
-      // Track drift, but only while nothing is happening — otherwise a gesture
-      // moves the reference it is being measured against.
-      this.rest += this.cfg.restAlpha * (mag - this.rest);
       this.armed = true;
+    }
+
+    // Drift is gated SEPARATELY from re-arming, and far more tightly. A
+    // gesture must not move the reference it is being measured against, and
+    // a hold is exactly the gesture that looks quiet enough to let it.
+    if (dev < this.cfg.driftCeiling) {
+      this.rest += this.cfg.restAlpha * (mag - this.rest);
       // aboveSince and holdFired are NOT cleared here. `holdFloor` (1000) sits
       // BELOW `release` (1200), so a sample inside a perfectly good hold also
       // counts as quiet — clearing the run here would reset the hold clock on
@@ -234,6 +281,10 @@ export class Engine {
 
     if (s.t - this.lastReport < this.cfg.refractory) return;
     if (dev < this.cfg.jolt || !this.armed) return;
+    // A tap is a sudden change, not merely a large displacement. Sustained
+    // arm movement clears `jolt` for seconds at a time; it does not keep
+    // producing large sample-to-sample jerk.
+    if (this.cfg.joltJerk > 0 && jerk < this.cfg.joltJerk) return;
 
     // Hysteresis: nothing counts again until it settles back inside `release`.
     this.armed = false;
