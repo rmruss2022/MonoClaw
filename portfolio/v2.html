@@ -140,6 +140,19 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #ohCard .v{font-size:12.5px}
 #ohCard .v b{font-size:17px;font-variant-numeric:tabular-nums}
 #ohCard .stale{color:#e6b800}
+#ohOrbWrap{position:relative;margin:4px -18px 10px;border-radius:14px;overflow:hidden;
+  background:#06070d}
+#orb{width:100%;height:280px;display:block}
+#orb canvas{display:block;width:100%!important;height:100%!important}
+#ohOrbHud{position:absolute;left:18px;bottom:14px;pointer-events:none}
+#ohBpm{font-size:46px;font-weight:800;line-height:1;letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,#fff,#ff8da3);-webkit-background-clip:text;
+  background-clip:text;color:transparent;filter:drop-shadow(0 0 16px rgba(255,77,109,.35))}
+#ohBpm span{font-size:13px;font-weight:700;color:#8793ad;margin-left:6px;
+  -webkit-text-fill-color:#8793ad}
+#ohOrbNote{font-size:11.5px;margin-top:3px}
+@media(max-width:700px){#orb{height:220px}}
 #ohCard .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
 @media (prefers-reduced-motion: reduce){#ohCard .dot.up{animation:none}}
 </style>
@@ -175,7 +188,16 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 
 <div id="grid">
   <section class="card sp12" id="ohCard">
-    <div class="ch"><b>Open Home · rooms</b><span id="ohage" class="muted"></span></div>
+    <div class="ch"><b>Open Home · vitals &amp; rooms</b>
+      <span id="ohage" class="muted"></span>
+      <a href="/openhome" style="margin-left:auto">open home →</a></div>
+    <div id="ohOrbWrap">
+      <div id="orb"></div>
+      <div id="ohOrbHud">
+        <div id="ohBpm">—<span>bpm</span></div>
+        <div id="ohOrbNote" class="muted">—</div>
+      </div>
+    </div>
     <div id="ohbody">loading…</div>
   </section>
 
@@ -464,6 +486,19 @@ setInterval(voice,25000);
 
     // Ring + body vitals, only when there is something true to show.
     const ring=d.ring||{}, L=(d.health&&d.health.latest)||{};
+    const U=(d.health&&d.health.updated)||{};
+    const hrLive = typeof U.hr==="number" && (Date.now()-U.hr) < 10*60*1000;
+    window.__ohBpm  = typeof L.hr==="number" ? L.hr : null;
+    window.__ohSpo2 = typeof L.spo2==="number" ? L.spo2 : null;
+    window.__ohLive = hrLive;
+    const bp=document.getElementById("ohBpm");
+    if(bp) bp.innerHTML = (typeof L.hr==="number" ? Math.round(L.hr) : "—")+"<span>bpm</span>";
+    const nt=document.getElementById("ohOrbNote");
+    if(nt) nt.innerHTML = typeof L.hr!=="number" ? "no reading yet"
+      : hrLive ? '<span style="color:#5ddfa0">live</span> · SpO₂ '+(L.spo2??"—")+"%"
+               // v2 ago() takes ELAPSED SECONDS; the open-home page ago() takes a
+      // TIMESTAMP. Passing one to the other produced "499086796h ago".
+      : '<span class="stale">replay</span> · last reading '+ago(Math.round((Date.now()-U.hr)/1000));
     const bits=[];
     if(ring.connected!==undefined) bits.push('<span class="v"><b>'+(ring.connected?"yes":"no")+'</b><br><span class="muted">ring linked</span></span>');
     if(ring.hz) bits.push('<span class="v"><b>'+ring.hz.toFixed(1)+'</b><br><span class="muted">Hz</span></span>');
@@ -481,6 +516,27 @@ setInterval(voice,25000);
     $("ohbody").innerHTML = html;
   }
 
+  /* The open-home page drives the orb from its ECG phase clock. This card has
+     no trace, so it runs the same clock headless: one PQRST period per beat at
+     60/bpm, publishing the R-peak crossing. Deliberately the same shape rather
+     than a second, simpler pulse -- if the two pages disagreed about when a
+     beat happened, one of them would be lying. */
+  (function beatClock(){
+    let phase = 0, flash = 0, last = performance.now();
+    (function step(now){
+      requestAnimationFrame(step);
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const bpm = window.__ohBpm;
+      const period = typeof bpm === "number" ? 60 / Math.max(30, Math.min(210, bpm)) : 1;
+      const prev = phase;
+      phase = (phase + dt / period) % 1;
+      if (prev < 0.40 && phase >= 0.40) flash = 1;
+      flash = Math.max(0, flash - dt * 2.7);
+      window.__ohBeat = flash;
+      document.documentElement.style.setProperty("--beat", flash.toFixed(3));
+    })(last);
+  })();
+
   async function tick(){
     try{
       const r = await fetch("/api/openhome",{credentials:"same-origin"});
@@ -492,6 +548,232 @@ setInterval(voice,25000);
   }
   tick(); setInterval(tick, 15000);
 })();
+</script>
+<!-- ohOrb -->
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+/* ============================================================================
+   The vitals orb.
+
+   A point-cloud sphere whose motion is the measurement, not decoration:
+
+     * uBeat is driven by the R-PEAK CROSSING of the same ECG phase clock that
+       draws the trace below, so the shockwave and the spike are one event.
+       A second timer would look identical for a minute and then drift.
+     * The shockwave is a travelling radial pulse, so a beat visibly propagates
+       outward from the centre rather than the whole ball flashing.
+     * Hue comes from SpO2 (cyan at 100, amber at 90), saturation from whether
+       the reading is live. Replayed history renders desaturated for the same
+       reason the 2D trace goes amber: it must not pass for now.
+     * Ring radius breathes with bpm.
+
+   Falls back silently if WebGL is unavailable — the page below it is the
+   actual instrument and must not depend on this.
+   ========================================================================= */
+import * as THREE from "three";
+
+const host = document.getElementById("orb");
+if (host) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (e) { host.style.display = "none"; }
+
+  if (renderer) {
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    cam.position.set(0, 0, 5.4);   // do NOT move this to "zoom in"
+
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // OPAQUE, matching the card. EffectComposer does not carry the canvas
+    // alpha through its render targets, and UnrealBloomPass composites as if
+    // the background were solid -- with alpha:true the whole panel came back
+    // flat white. Bloom needs a real black to bloom against.
+    renderer.setClearColor(0x06070d, 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    host.appendChild(renderer.domElement);
+
+    /* Camera distance is load-bearing. gl_PointSize divides by view depth, so
+       pulling the camera in does not just enlarge the sphere -- it enlarges
+       every SPRITE too, and 34k additive sprites tip straight back into a
+       solid white disc. Scale the geometry if it needs to be bigger. */
+    // ---- the sphere of points -------------------------------------------
+    const N = 34000;
+    const R = 1.28;   // geometry scale: the safe way to make it look bigger
+    const pos = new Float32Array(N * 3);
+    const seed = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      // Fibonacci sphere: an even covering. Random spherical coordinates
+      // bunch at the poles and the clumping reads as a rendering artefact.
+      const k = i + 0.5;
+      const phi = Math.acos(1 - 2 * k / N);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * k;
+      pos[i*3]   = R * Math.sin(phi) * Math.cos(theta);
+      pos[i*3+1] = R * Math.sin(phi) * Math.sin(theta);
+      pos[i*3+2] = R * Math.cos(phi);
+      seed[i] = Math.random();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+
+    const uni = {
+      uTime:{value:0}, uBeat:{value:0}, uWave:{value:-1},
+      uHue:{value:0.52}, uLive:{value:0}, uSize:{value:2.6},
+    };
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: uni, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        uniform float uTime, uBeat, uWave, uSize;
+        attribute float aSeed;
+        varying float vGlow, vSeed;
+
+        // cheap value noise — enough texture for a living surface without
+        // paying for simplex on 34k points every frame
+        float hash(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
+        float noise(vec3 p){
+          vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+          float n=mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),
+                          mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                      mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
+                          mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
+          return n;
+        }
+        void main(){
+          vSeed = aSeed;
+          vec3 p = position;
+          float n = noise(p*2.2 + uTime*0.25);
+          float base = 1.0 + 0.11*(n-0.5) + 0.05*sin(uTime*0.7 + aSeed*6.28);
+
+          // travelling shockwave: a thin band of displacement sweeping out
+          // from the centre on each beat, so the pulse PROPAGATES
+          float d = length(p);
+          float band = exp(-pow((d - uWave)*7.0, 2.0));
+          float push = band * 0.42 + uBeat * 0.07;
+
+          p *= (base + push);
+          vGlow = band * 1.4 + uBeat * 0.55 + n * 0.25;
+
+          vec4 mv = modelViewMatrix * vec4(p,1.0);
+          // The 300.0 here is the number every three.js points snippet carries, and
+          // it assumes a scene tens of units deep. With the camera 5.4 units out
+          // it produced ~89px sprites: 34k of those overlap into a solid white
+          // disc no matter what alpha you give them. Lowering opacity could never
+          // have fixed it, which is why it didn't.
+          gl_PointSize = uSize * (1.0 + vGlow*1.4) * (9.0 / -mv.z);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform float uHue, uLive, uBeat;
+        varying float vGlow, vSeed;
+        vec3 hsl(float h,float s,float l){
+          vec3 k = mod(vec3(0.,8.,4.) + h*12.0, 12.0);
+          // max(genType, float) is the only overload GLSL ES provides; writing
+          // max(-1.0, vec3) compiles nowhere and fails the whole program.
+          return l - s*min(l,1.0-l) * max(min(min(k-3.0, 9.0-k), 1.0), -1.0);
+        }
+        void main(){
+          vec2 c = gl_PointCoord - 0.5;
+          float r = length(c);
+          if(r > 0.5) discard;
+          float a = smoothstep(0.5, 0.0, r);
+          // replayed history is desaturated; it must not pass for live
+          float sat = mix(0.28, 0.85, uLive);
+          vec3 col = hsl(uHue + vGlow*0.045, sat, 0.42 + vGlow*0.34);
+          // 34k additive sprites overlap heavily at this scale: anything above a
+          // few percent per point sums past white in the middle and the sphere
+          // renders as a solid disc. Density, not brightness, carries the form.
+          gl_FragColor = vec4(col, a * (0.16 + vGlow*0.55));
+        }`,
+    });
+    const cloud = new THREE.Points(geo, mat);
+    scene.add(cloud);
+
+    // ---- an orbiting ring that breathes with the rate --------------------
+    const ringGeo = new THREE.TorusGeometry(2.35, 0.008, 8, 220);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x6ad8ff, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI * 0.42;
+    scene.add(ring);
+    const ring2 = ring.clone();
+    ring2.rotation.x = Math.PI * 0.58; ring2.rotation.y = Math.PI * 0.2;
+    scene.add(ring2);
+
+    /* NO POST-PROCESSING, on purpose.
+       UnrealBloomPass was tried at four settings and returned a flat white
+       card every time, including at threshold 0.72 with strength 0.42 — the
+       scene is additive and already near the top of the range, and the pass
+       does not survive this renderer. The glow is done in the sprite itself
+       instead: cheaper, works on software GL, and verified rendering rather
+       than assumed. */
+    function resize(){
+      const w = host.clientWidth, h = host.clientHeight;
+      if(!w || !h) return;
+      cam.aspect = w/h; cam.updateProjectionMatrix();
+      renderer.setSize(w,h);
+    }
+    new ResizeObserver(resize).observe(host); resize();
+
+    // mouse parallax — small, so it reads as depth rather than a toy
+    let mx=0,my=0;
+    addEventListener("pointermove",(e)=>{
+      mx=(e.clientX/innerWidth-0.5); my=(e.clientY/innerHeight-0.5);
+    },{passive:true});
+
+    let wave = -1, prevBeat = 0, t0 = performance.now();
+    function tick(){
+      requestAnimationFrame(tick);
+      const t = (performance.now()-t0)/1000;
+      uni.uTime.value = t;
+
+      // state published by the 2D layer, so both read the same clock
+      const beat = window.__ohBeat || 0;
+      const live = window.__ohLive ? 1 : 0;
+      const spo2 = window.__ohSpo2;
+      const bpm  = window.__ohBpm;
+
+      // a rising edge means an R peak just happened: launch a shockwave
+      if (beat > 0.6 && prevBeat <= 0.6) wave = 0.0;
+      prevBeat = beat;
+      if (wave >= 0) { wave += 0.055; if (wave > 2.2) wave = -1; }
+
+      uni.uBeat.value += (beat - uni.uBeat.value) * 0.25;
+      uni.uWave.value = wave;
+      uni.uLive.value += (live - uni.uLive.value) * 0.05;
+      // SpO2 95-100 -> amber..cyan. Below 95 should look wrong, not pretty.
+      const h = typeof spo2 === "number"
+        ? 0.085 + Math.max(0, Math.min(1,(spo2-90)/10)) * 0.46
+        : 0.52;
+      uni.uHue.value += (h - uni.uHue.value) * 0.03;
+
+      const spin = 0.055 + (typeof bpm==="number" ? bpm/60 : 1) * 0.012;
+      cloud.rotation.y += spin*0.016;
+      cloud.rotation.x  = Math.sin(t*0.13)*0.12;
+      ring.rotation.z  += 0.0024;
+      ring2.rotation.z -= 0.0017;
+      const br = 1 + 0.045*Math.sin(t*(typeof bpm==="number"?bpm/60:1)*Math.PI*2);
+      ring.scale.setScalar(br); ring2.scale.setScalar(2 - br);
+      ringMat.opacity = 0.10 + 0.22*uni.uBeat.value;
+
+      cam.position.x += (mx*0.9 - cam.position.x)*0.04;
+      cam.position.y += (-my*0.6 - cam.position.y)*0.04;
+      cam.lookAt(0,0,0);
+
+      renderer.render(scene, cam);
+    }
+    tick();
+  }
+}
 </script>
 </body>
 </html>
