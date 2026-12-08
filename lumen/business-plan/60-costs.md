@@ -7,7 +7,7 @@ Line items and unit economics for running Realized. Figures are published-rate e
 
 - **No audio licensing:** soundscapes are synthesized live in the browser, so there's no studio-audio or licensing bill — the single biggest cost most meditation apps carry.
 - **Lightweight backend:** a small Python server with SQLite runs on one modest host, with no managed-database bill at low scale.
-- **PWA-first:** phones can install the app today; the App Store is an upgrade, not a prerequisite.
+- **Already on the App Store, PWA as a secondary channel:** the app is live on the store and also installs as a PWA, so distribution isn't blocked on any one platform or a managed app-store dependency to keep growing.
 
 ---
 
@@ -61,7 +61,7 @@ Roughly **$30–$75/month** all-in at low scale, or **$400–$900/year** — the
 
 ## Launch blockers & risk items
 ### Zero-cost items that still gate delivery
-- **Subscription keys not uploaded (live blocker):** the Apple-side keys must be uploaded to the subscription dashboard or purchases silently fail. No cost, but it gates all revenue. Verify the configured status before launch.
+- **Subscription keys not uploaded (live revenue blocker):** we're on the store, but until the Apple-side keys are uploaded to the subscription dashboard, purchases silently fail — so revenue is gated even though the app is live. No cost to fix; verify configured status and run a real sandbox purchase before the finished v1 ships.
 - **Rotate the SMS auth token:** a routine security hygiene step before launch.
 - **SMS stays in dry-run** until carrier registration is approved — no delivery spend until then; flip to live after approval.
 

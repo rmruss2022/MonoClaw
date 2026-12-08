@@ -59,7 +59,7 @@ Achievements convert felt reps into collectible status, and collection completio
 ## Roadmap
 
 ### Near-term (0–3 months)
-Close the App Store launch: upload the Apple-side subscription keys and verify, confirm in-app delete / privacy policy / location string, and ship the build. Open the paywall after the first felt win. Launch the first Leagues season. Turn on the daily state-card push and the in-app share card. Complete carrier registration and flip SMS live.
+Finish v1 and update the live App Store build: upload the Apple-side subscription keys and verify (run a real sandbox purchase), confirm in-app delete / privacy policy / location string, and submit the finished build. We're already on the store — this is a completion update, not a first launch. Open the paywall after the first felt win. Launch the first Leagues season. Turn on the daily state-card push and the in-app share card. Complete carrier registration and flip SMS live.
 
 ### Mid-term (3–9 months)
 Harden the share loop (daily state card and map share-cards as first-class). Iterate onboarding to lift D1/D7. Expand Journeys (more traditions, more lessons). Run the first B2B2C pilots (a coach or studio). Add email digests as a second notification channel. Begin small paid UA only after payback is proven.

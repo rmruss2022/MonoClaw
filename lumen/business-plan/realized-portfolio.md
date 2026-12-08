@@ -13,7 +13,7 @@
 
 **Why now.** The 20–35 self-development audience already treats identity work as a public, aesthetic practice — Co-Star made astrology a personality, Stoic and journaling apps made reflection a habit, "that girl" / discipline content normalized daily rituals. There is no premium, serious-feeling product that owns *becoming* as a category. The shelf is empty.
 
-**Stage.** Live in production as an installable PWA (offline-capable). Subscription plumbing is wired; Apple-side keys need uploading before purchases validate. Push and SMS are built (SMS gated on carrier registration). The journal and progression systems are live.
+**Stage.** Live on the App Store — the remaining work is shipping a finished v1 (close the last polish, validate purchases end to end), not a cold launch. Subscription plumbing is wired; the Apple-side keys still need uploading before purchases validate, so revenue is gated until then. Push and SMS are built (SMS gated on carrier registration). The journal and progression systems are live. Also distributable as an installable PWA (offline-capable) as a secondary channel.
 
 **The one metric that matters.** Not installs — **weekly practices completed per active user**. If the practice is genuinely a habit, that number is stable or rising and everything else (retention, LTV, word-of-mouth) follows. If it isn't, no amount of marketing saves us. Targets: D1 ≥ 35% / D7 ≥ 15% / D30 ≥ 7% — ahead of the category's ~30/12/6, because our product is designed to be used when you *don't* have a problem.
 
@@ -102,7 +102,7 @@ Our cost structure isn't just lean; it's a strategic advantage, because it lets 
 
 - **No audio licensing.** Soundscapes synthesize live on-device. This kills the single largest recurring cost most meditation apps carry — their content catalog — which is also their biggest churn driver. We removed both at once.
 - **Lightweight backend.** A small Python server with SQLite on one modest host. No managed-database bill at low scale.
-- **PWA-first.** The app installs on phones today; the App Store is an upgrade, not a dependency, so we're not blocked on Apple to grow.
+- **Already on the App Store, PWA as a secondary channel.** The app is live on the store and also installs as a PWA, so distribution isn't locked to a single platform or dependency.
 
 **Baseline (pre-growth):** roughly **$30–$75/month**, or **$400–$900/year** — hosting, domain, the amortized $99/yr Apple fee, an SMS number, occasional AI usage. Push, analytics, and billing infra are $0 at baseline.
 
