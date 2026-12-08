@@ -92,7 +92,7 @@
     color:#eafaff;text-shadow:0 0 26px rgba(63,232,255,.6),0 0 60px rgba(63,232,255,.25)}
   .oxmid b sup{font-size:17px;font-weight:400;margin-left:2px;top:-.75em;position:relative;
     color:#8fd9ea;text-shadow:none}
-  .oxmid .k{color:#7fb7c8;letter-spacing:.22em;font-size:9px;margin-top:6px}
+  .oxmid .k{color:#d4f3fb;letter-spacing:.2em;font-size:10px;font-weight:800;margin-top:7px;text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 14px rgba(63,232,255,.45)}
   .ringwrap{position:relative;width:108px;height:108px;margin:8px auto 0}
   .ringwrap svg{transform:rotate(-90deg)}
   .ringwrap circle{fill:none;stroke-width:9;stroke-linecap:round}
@@ -124,7 +124,16 @@
     background:radial-gradient(circle,rgba(80,220,255,.10),transparent 66%);
     opacity:calc(.45 + var(--beat,0)*.55)}
   #orb canvas{display:block;width:100%!important;height:100%!important}
-  #orbhud{position:absolute;left:24px;bottom:20px;pointer-events:none}
+  #orbhud{position:absolute;left:24px;bottom:18px;pointer-events:none;z-index:2}
+  .bpmrow{display:flex;align-items:flex-end;gap:18px}
+  .bu{font-size:13px;color:var(--dim);font-weight:700}
+  /* The number pulses with the SAME beat the heart does -- --beat is published
+     by the one phase clock, so it cannot drift against the geometry. */
+  #orbhud .bpm .n{display:inline-block;transform:scale(calc(1 + var(--beat,0)*0.075));
+    transform-origin:left bottom}
+  .mini{opacity:.92}
+  .mini svg{display:block;width:150px;height:44px}
+  .mini .k{margin-top:2px;letter-spacing:.14em}
   #orbhud .bpm .n{font-size:58px}
   @media(max-width:700px){#orb{height:330px}}
   @media (prefers-reduced-motion:reduce){body::before,.dot.live{animation:none}}
@@ -144,7 +153,11 @@
     <div id="orb"></div>
     <div id="orbhud">
       <div class="k">Live vitals</div>
-      <div class="bpm"><span class="n" id="hr3">—</span><span style="font-size:13px;color:var(--dim);font-weight:700">bpm</span></div>
+      <div class="bpmrow">
+        <div class="bpm"><span class="n" id="hr3">—</span><span class="bu">bpm</span></div>
+        <div class="mini"><svg id="ohMini" viewBox="0 0 150 44" preserveAspectRatio="none"></svg>
+          <div class="k" id="ohMiniLbl">last hour</div></div>
+      </div>
       <div class="note" id="orbnote">—</div>
     </div>
   </section>
@@ -258,7 +271,15 @@ function frame(){requestAnimationFrame(frame);if(!W)size();
   // same event as the spike in the trace rather than a separate timer.
   if(prev < 0.40 && phase >= 0.40) beatFlash = 1;
   beatFlash = Math.max(0, beatFlash - 0.045);
-  document.documentElement.style.setProperty("--beat", beatFlash.toFixed(3));
+  { const LAG_MS = 110;                       // tuned by eye against the mesh
+    if(!window.__beatLag) window.__beatLag = [];
+    const q = window.__beatLag;
+    q.push({ t: performance.now(), v: beatFlash });
+    while (q.length > 240) q.shift();
+    const want = performance.now() - LAG_MS;
+    let v = beatFlash;
+    for (let i = q.length - 1; i >= 0; i--) { if (q[i].t <= want) { v = q[i].v; break; } }
+    document.documentElement.style.setProperty("--beat", v.toFixed(3)); }
   // The orb reads these rather than keeping its own timer: two clocks for one
   // heartbeat look identical for a minute and then drift apart.
   window.__ohBeat = beatFlash; window.__ohLive = liveHR; window.__ohBpm = bpm;
@@ -422,6 +443,14 @@ async function history(){
   const ms=(t)=> t>1e12 ? t : t*1000;
   const pick=(k)=>rows.filter(r=>typeof r[k]==="number").map(r=>({t:ms(r.t),v:r[k]}));
   const hr=pick("hr");
+  window.__ohHist = hr;
+  // ohMiniDraw: the hero's small trend graph. Drawn from the ARCHIVE, not the
+  // hub's in-memory series, because a hub restart wipes that and the mini
+  // graph would go blank for an hour exactly when you most want context.
+  { const m=document.getElementById("ohMini");
+    if(m){ const ok=spark(m, hr, "#ff6b86", "gmini");
+           const lb=document.getElementById("ohMiniLbl");
+           if(lb) lb.textContent = ok ? (hr.length+" readings · "+hours+"h") : "no history"; } }
   const c=spark($("histHr"),hr,"#ff4d6d","ghh");
   spark($("histOx"),pick("spo2"),"#39d0ff","gho");
   spark($("histHrv"),pick("hrv"),"#a97bff","ghv");
@@ -453,29 +482,20 @@ setInterval(live,5000); setInterval(history,60000);
 </script>
 <script type="module">
 /* ============================================================================
-   Vitals heart — holographic.
+   Vitals heart — holographic anatomical surface.
 
-   THE SHAPE is the Taubin implicit heart,
-       (x² + 9/4·y² + z² − 1)³ − x²z³ − 9/80·y²z³ = 0
-   sampled by firing a ray along each Fibonacci-sphere direction and bisecting
-   for the surface crossing. That gives an even covering of a genuine heart
-   rather than a sphere wearing a costume, and it is done once on the CPU at
-   init — 34k bisections cost a few milliseconds and nothing per frame.
+   WHY A MESH AND NOT A POINT CLOUD. The previous version was 44k additive
+   sprites and it read as a jellyfish, which is what a glowing point cloud
+   always reads as: no surface, no silhouette, no sense of a solid object.
+   The SDF is now polygonised with marching cubes into a real surface, shaded
+   with a fresnel-driven holographic material. A thin sparkle layer of points
+   rides on top for the holo texture, but the SILHOUETTE comes from geometry.
 
-   THE MOTION is a cardiac envelope, not a flash. The previous version decayed
-   a flash linearly and reset the shockwave to zero on each beat, which is
-   exactly the "blows up and snaps back" Matthew saw: a discontinuity once per
-   beat. Now everything is a smooth continuous function of PHASE —
-       squeeze(p) = 0.9·gauss(p, R, 0.055) + 0.32·gauss(p, T, 0.085)
-   so systole is a sharp but smooth contraction and the T-wave gives the
-   second, gentler bump a real cycle has. Nothing ever jumps.
-
-   THE LOOK is holographic cyberpunk: magenta↔cyan by depth, a fresnel rim,
-   travelling scanlines, hologram flicker, and chromatic split that widens on
-   the beat. Colour still carries data — SpO2 drives the hue mix and a
-   non-live reading desaturates, so replayed history cannot pass for now.
+   The SDF itself is the same assembly as before: two ventricles with the apex
+   drawn down-left, atria behind and above, and the great vessels off the top.
    ========================================================================= */
 import * as THREE from "three";
+import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
 
 const host = document.getElementById("orb");
 if (host) {
@@ -485,281 +505,175 @@ if (host) {
 
   if (renderer) {
     const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    /* Load-bearing. gl_PointSize divides by view depth, so pulling the camera
-       in enlarges every SPRITE as well as the subject, and 34k additive
-       sprites tip into a solid white disc. Scale the geometry instead. */
-    cam.position.set(0, 0, 6.1);
-
+    const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    cam.position.set(0, 0, 5.5);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setClearColor(0x05040c, 1);   // opaque: bloom-free, no alpha games
+    renderer.setClearColor(0x05040c, 1);
     host.appendChild(renderer.domElement);
 
-    // ---- anatomical heart, as a signed-distance field ---------------------
-    /* The symbolic "valentine" implicit was the wrong object for this brief.
-       A real heart is a blended assembly: two ventricles with the apex
-       pointing down-left, two atria sitting behind and above them, and the
-       great vessels rising off the top. So it is built the way that reads --
-       primitives smooth-unioned together -- and then shell-sampled, the same
-       technique that already captured the cleft on the old shape.
-
-       Smooth-min is what makes it organic rather than a pile of eggs: a hard
-       union leaves visible seams exactly where anatomy has none. */
-    const N = 44000;
-    const SCALE = 1.28;
-    const pos  = new Float32Array(N * 3);
-    const seed = new Float32Array(N);
-    const vein = new Float32Array(N);
-
-    const smin = (a, b, k) => {
-      const h = Math.max(0, Math.min(1, 0.5 + 0.5*(b-a)/k));
-      return b*(1-h) + a*h - k*h*(1-h);
-    };
-    const sdEllipsoid = (x,y,z, cx,cy,cz, rx,ry,rz) => {
+    // ---- the signed-distance field --------------------------------------
+    const smin = (a,b,k) => { const h=Math.max(0,Math.min(1,0.5+0.5*(b-a)/k));
+      return b*(1-h)+a*h-k*h*(1-h); };
+    const sdEll = (x,y,z,cx,cy,cz,rx,ry,rz) => {
       const px=(x-cx)/rx, py=(y-cy)/ry, pz=(z-cz)/rz;
-      const k0 = Math.hypot(px,py,pz);
-      const k1 = Math.hypot(px/rx, py/ry, pz/rz);
-      return k1 === 0 ? -Math.min(rx,ry,rz) : k0*(k0-1.0)/k1;
+      const k0=Math.hypot(px,py,pz), k1=Math.hypot(px/rx,py/ry,pz/rz);
+      return k1===0 ? -Math.min(rx,ry,rz) : k0*(k0-1)/k1;
     };
-    const sdCapsule = (x,y,z, ax,ay,az, bx,by,bz, r) => {
-      const pax=x-ax, pay=y-ay, paz=z-az;
-      const bax=bx-ax, bay=by-ay, baz=bz-az;
-      const dot = pax*bax+pay*bay+paz*baz, len = bax*bax+bay*bay+baz*baz;
-      const h = Math.max(0, Math.min(1, dot/len));
-      return Math.hypot(pax-bax*h, pay-bay*h, paz-baz*h) - r;
+    const sdCap = (x,y,z,ax,ay,az,bx,by,bz,r) => {
+      const px=x-ax, py=y-ay, pz=z-az, bax=bx-ax, bay=by-ay, baz=bz-az;
+      const h=Math.max(0,Math.min(1,(px*bax+py*bay+pz*baz)/(bax*bax+bay*bay+baz*baz)));
+      return Math.hypot(px-bax*h, py-bay*h, pz-baz*h) - r;
     };
 
-    function heartSDF(x,y,z){
-      // ventricular mass, tilted so the apex points down and to the left
-      let d = sdEllipsoid(x,y,z, 0.02,-0.08,0.0, 0.88,0.92,0.72);
-      // apex: a small ball low-left, blended in to draw the point out
-      d = smin(d, sdEllipsoid(x,y,z, 0.26,-0.95,0.06, 0.22,0.34,0.22), 0.30);
-      // right ventricle, sitting forward and to the left of frame
-      d = smin(d, sdEllipsoid(x,y,z, -0.52,-0.14,0.22, 0.58,0.76,0.54), 0.26);
-      // atria, behind and above
-      d = smin(d, sdEllipsoid(x,y,z,  0.30, 0.64,-0.20, 0.44,0.36,0.42), 0.20);
-      d = smin(d, sdEllipsoid(x,y,z, -0.44, 0.58, 0.02, 0.40,0.34,0.38), 0.20);
-      // aorta: trunk, then the arch sweeping back over the top
-      d = smin(d, sdCapsule(x,y,z, 0.06,0.42,0.00, 0.10,1.18,-0.06, 0.185), 0.10);
-      d = smin(d, sdCapsule(x,y,z, 0.10,1.18,-0.06, -0.26,1.38,-0.12, 0.155), 0.085);
-      // brachiocephalic / carotid stubs off the arch
-      d = smin(d, sdCapsule(x,y,z, -0.02,1.33,-0.10, 0.02,1.70,-0.12, 0.070), 0.08);
-      d = smin(d, sdCapsule(x,y,z, -0.16,1.37,-0.11, -0.20,1.66,-0.14, 0.062), 0.08);
-      // pulmonary trunk, forward-left
-      d = smin(d, sdCapsule(x,y,z, -0.16,0.46,0.14, -0.30,1.12,0.10, 0.155), 0.09);
-      d = smin(d, sdCapsule(x,y,z, -0.30,1.12,0.10, -0.62,1.26,0.06, 0.105), 0.07);
-      // superior and inferior vena cava
-      d = smin(d, sdCapsule(x,y,z, -0.52,0.74,-0.06, -0.58,1.42,-0.08, 0.115), 0.07);
-      d = smin(d, sdCapsule(x,y,z, -0.40,0.20,-0.26, -0.46,-0.30,-0.34, 0.105), 0.14);
-      return d;
+    // Oblique pose baked into the field: a heart sits tilted in the chest,
+    // apex down and to the left. Upright it reads as a pear.
+    const TILT = 0.30, ct = Math.cos(-TILT), st = Math.sin(-TILT);
+    function sdf(X, Y, Z){
+      const x = X*ct - Y*st, y = X*st + Y*ct, z = Z;
+      let d = sdEll(x,y,z, 0.02,-0.06,0.0, 0.86,0.92,0.72);
+      d = smin(d, sdEll(x,y,z, 0.28,-0.92,0.06, 0.20,0.34,0.20), 0.30);  // apex
+      d = smin(d, sdEll(x,y,z,-0.52,-0.12,0.22, 0.56,0.74,0.54), 0.26);  // RV
+      d = smin(d, sdEll(x,y,z, 0.30, 0.62,-0.20, 0.42,0.34,0.40), 0.20); // LA
+      d = smin(d, sdEll(x,y,z,-0.44, 0.56, 0.02, 0.38,0.32,0.36), 0.20); // RA
+      d = smin(d, sdCap(x,y,z, 0.06,0.42,0.0,  0.10,1.12,-0.06, 0.175), 0.10);
+      d = smin(d, sdCap(x,y,z, 0.10,1.12,-0.06,-0.28,1.32,-0.12, 0.145), 0.085);
+      d = smin(d, sdCap(x,y,z,-0.02,1.28,-0.10, 0.02,1.60,-0.12, 0.062), 0.07);
+      d = smin(d, sdCap(x,y,z,-0.18,1.31,-0.11,-0.22,1.56,-0.14, 0.056), 0.07);
+      d = smin(d, sdCap(x,y,z,-0.16,0.46,0.14, -0.30,1.06,0.10, 0.145), 0.09);
+      d = smin(d, sdCap(x,y,z,-0.30,1.06,0.10, -0.60,1.18,0.06, 0.098), 0.07);
+      d = smin(d, sdCap(x,y,z,-0.52,0.72,-0.06,-0.58,1.34,-0.08, 0.108), 0.07);
+      d = smin(d, sdCap(x,y,z,-0.40,0.18,-0.26,-0.46,-0.34,-0.34, 0.098), 0.14);
+      // shallow coronary grooves, so the surface is not a smooth bean
+      const groove = 0.018*Math.sin(x*7.0 + y*3.0) * Math.sin(y*5.5 - z*4.0);
+      return d + groove;
     }
 
-    // numeric gradient, for pushing sampled points onto the surface
-    function grad(x,y,z){
-      const e = 0.004, d0 = heartSDF(x,y,z);
-      return [ (heartSDF(x+e,y,z)-d0)/e, (heartSDF(x,y+e,z)-d0)/e, (heartSDF(x,y,z+e)-d0)/e ];
-    }
-    function toSurface(x,y,z,iters){
-      for(let i=0;i<iters;i++){
-        const d = heartSDF(x,y,z); const g = grad(x,y,z);
-        const L = Math.hypot(g[0],g[1],g[2]) || 1;
-        x -= g[0]/L*d; y -= g[1]/L*d; z -= g[2]/L*d;
-      }
-      return [x,y,z];
-    }
-
-    const SHELL = Math.round(N * 0.955);
-    let got = 0, tries = 0;
-    while (got < SHELL && tries < 6000000) {
-      tries++;
-      const x = (Math.random()*2-1)*1.25;
-      const y = -1.45 + Math.random()*3.35;
-      const z = (Math.random()*2-1)*1.05;
-      const d = heartSDF(x,y,z);
-      if (d > 0.0 || d < -0.035) continue;      // thin inner shell
-      pos[got*3]=x*SCALE; pos[got*3+1]=y*SCALE; pos[got*3+2]=z*SCALE;
-      seed[got]=Math.random(); vein[got]=0; got++;
-    }
-
-    /* Coronary tracery. The reference image reads as a heart largely BECAUSE
-       of the vessel network on its surface, so those are generated explicitly:
-       curves swept down the ventricles and pushed onto the surface by
-       gradient descent, then flagged so the shader can burn them brighter. */
-    const veinsWanted = N - got;
-    const CURVES = [
-      // [startAngle, drift, tilt] — the left anterior descending and friends
-      [ 0.15, -0.55, 0.0], [ 0.95, -0.35, 0.1], [-0.70, 0.45, -0.05],
-      [ 1.75, 0.25, 0.08], [-1.60, -0.25, 0.04], [ 2.60, 0.40, -0.1],
-      [ 3.30, -0.30, 0.06], [-2.45, 0.20, 0.0],
-    ];
-    let vi = 0;
-    while (got < N && vi < 400000) {
-      vi++;
-      const c = CURVES[vi % CURVES.length];
-      const t = Math.random();                      // 0 at the base, 1 at apex
-      const yy = 0.72 - t*1.72;
-      const ang = c[0] + c[1]*t + c[2]*Math.sin(t*5.0);
-      const rr = 0.86 * (1 - 0.55*t*t);
-      let [x,y,z] = toSurface(Math.cos(ang)*rr, yy, Math.sin(ang)*rr*0.8, 7);
-      // a little jitter so the vessel has width rather than being a wire
-      x += (Math.random()-0.5)*0.012;
-      y += (Math.random()-0.5)*0.012;
-      z += (Math.random()-0.5)*0.012;
-      if (!isFinite(x) || !isFinite(y) || !isFinite(z)) continue;
-      pos[got*3]=x*SCALE; pos[got*3+1]=y*SCALE; pos[got*3+2]=z*SCALE;
-      seed[got]=Math.random(); vein[got]=1; got++;
-    }
-
-    // Oblique pose, applied once to the baked points.
-    { const a = 0.30;                       // ~17 degrees
-      const ca = Math.cos(a), sa = Math.sin(a);
-      for (let i = 0; i < got; i++) {
-        const x = pos[i*3], y = pos[i*3+1];
-        pos[i*3]   = x*ca - y*sa;
-        pos[i*3+1] = x*sa + y*ca;
-      } }
-
-    // centre on Y so the apex and the arch share the frame evenly
-    { let lo=Infinity, hi=-Infinity;
-      for(let i=0;i<got;i++){ const y=pos[i*3+1]; if(y<lo)lo=y; if(y>hi)hi=y; }
-      const mid=(lo+hi)*0.5;
-      for(let i=0;i<got;i++) pos[i*3+1]-=mid; }
-
-    // fold any shortfall onto real points: zeros would draw a knot at the origin
-    for (let i=got;i<N;i++){
-      const j=Math.floor(Math.random()*Math.max(1,got));
-      pos[i*3]=pos[j*3]; pos[i*3+1]=pos[j*3+1]; pos[i*3+2]=pos[j*3+2];
-      seed[i]=Math.random(); vein[i]=vein[j];
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
-    geo.setAttribute("aVein", new THREE.BufferAttribute(vein, 1));
-
-    const uni = {
-      uTime:{value:0}, uSqueeze:{value:0}, uWave:{value:0}, uPhase:{value:0},
-      uHue:{value:0.985}, uLive:{value:0}, uSize:{value:2.3}, uGlitch:{value:0},
-      uAlpha:{value:1.0},
-    };
-
-    const mat = new THREE.ShaderMaterial({
-      uniforms: uni, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending,
+    // ---- polygonise ------------------------------------------------------
+    const holoMat = new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      blending: THREE.NormalBlending,
+      uniforms: {
+        uTime:{value:0}, uSqueeze:{value:0}, uLive:{value:0}, uOpacity:{value:1},
+      },
       vertexShader: `
-        uniform float uTime, uSqueeze, uWave, uSize, uGlitch;
-        attribute float aSeed;
-        attribute float aVein;
-        varying float vGlow, vSeed, vDepth, vRim, vVein;
-        float hash(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
-        float noise(vec3 p){
-          vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-          return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),
-                         mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-                     mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
-                         mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
-        }
+        varying vec3 vN, vP;
         void main(){
-          vSeed = aSeed; vVein = aVein;
-          vec3 p = position;
-          vec3 n = normalize(p);
-          float nz = noise(p*2.4 + uTime*0.2);
-
-          // CONTRACTION along the surface normal — a heart squeezes inward,
-          // it does not inflate. Continuous in phase, so nothing snaps.
-          p -= n * uSqueeze * 0.17;
-          // vessels sit ON the muscle, so nudge them proud of it
-          p += n * aVein * 0.012;
-          p += n * (nz - 0.5) * 0.055;
-
-          // a travelling band, driven by a phase that only ever wraps
-          float d = length(p);
-          float band = exp(-pow((d - uWave)*6.0, 2.0));
-          p += n * band * 0.10;
-
-          // holographic slice glitch: rare, brief, horizontal
-          float slice = step(0.993, hash(vec3(floor(p.y*22.0), floor(uTime*3.0), 1.0)));
-          p.x += slice * uGlitch * 0.09;
-
-          vRim   = 1.0 - abs(dot(n, vec3(0.0,0.0,1.0)));
-          vGlow  = band*1.1 + uSqueeze*0.55 + nz*0.22 + vRim*0.35 + aVein*0.22;
-          vec4 mv = modelViewMatrix * vec4(p,1.0);
-          vDepth = -mv.z;
-          gl_PointSize = uSize * (0.75 + vGlow) * (1.0 + aVein*0.10) * (10.6 / -mv.z);
+          vN = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * vec4(position,1.0);
+          vP = mv.xyz;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
-        uniform float uHue, uLive, uSqueeze, uTime, uAlpha;
-        varying float vGlow, vSeed, vDepth, vRim, vVein;
-        vec3 hsl(float h,float s,float l){
-          vec3 k = mod(vec3(0.,8.,4.) + h*12.0, 12.0);
-          // max(genType, float) is the only overload GLSL ES has
-          return l - s*min(l,1.0-l) * max(min(min(k-3.0, 9.0-k), 1.0), -1.0);
-        }
+        uniform float uTime, uSqueeze, uLive, uOpacity;
+        varying vec3 vN, vP;
         void main(){
-          vec2 c = gl_PointCoord - 0.5;
-          float r = length(c);
-          if(r > 0.5) discard;
-          float a = smoothstep(0.5, 0.0, r);
-
-          // magenta core -> cyan rim, the hologram read
-          float mixv = clamp(vRim*0.9 + vGlow*0.25, 0.0, 1.0);
-          float h = mix(uHue, 0.945, mixv);   // rim warms toward rose, never cyan
-          float sat = mix(0.72, 1.0, uLive);   // replay is dimmer, still RED
-          vec3 col = hsl(h, sat*(1.0-vVein*0.18), 0.26 + vGlow*0.17 + vVein*0.11);
-
-          // travelling scanlines + hologram flicker
-          float scan = 0.90 + 0.10*sin(gl_FragCoord.y*0.55 - uTime*7.0);
-          float flick = 0.94 + 0.06*sin(uTime*41.0 + vSeed*9.0);
-
-          // Three clouds are drawn (heart + two chromatic ghosts), so the
-          // exposure budget is shared three ways. Tuned for the SUM, not for
-          // one pass — the first attempt lit all three at full strength and
-          // 102k additive sprites went straight to white.
-          float alpha = a * (0.062 + vGlow*0.135 + vVein*0.030) * scan * flick * uAlpha * (0.78 + 0.22*uLive);
-          gl_FragColor = vec4(col, alpha);
+          vec3 V = normalize(-vP);
+          float fres = pow(1.0 - max(dot(normalize(vN), V), 0.0), 2.1);
+          // deep crimson body, hot rose rim: a lit organ, not a neon outline
+          vec3 deep = vec3(0.38, 0.030, 0.075);
+          vec3 rim  = vec3(1.00, 0.26, 0.42);
+          vec3 col  = mix(deep, rim, fres);
+          col *= 0.80 + 0.55*uSqueeze;
+          // holographic scanlines, and interference banding across the surface
+          float scan = 0.88 + 0.12*sin(gl_FragCoord.y*0.7 - uTime*6.0);
+          float band = 0.94 + 0.06*sin(vP.y*26.0 + uTime*2.0);
+          float a = (0.30 + fres*0.68) * scan * band * uOpacity;
+          a *= 0.72 + 0.28*uLive;          // replay reads cooler
+          gl_FragColor = vec4(col * scan * band, a);
         }`,
     });
-    window.__heartPos = pos;   // exposed so the shape can be MEASURED, not eyeballed
-    const heart = new THREE.Points(geo, mat);
-    scene.add(heart);
 
-    // chromatic ghosts: the same cloud offset and tinted, widening on systole
-    const ghostMat = (hex) => {
-      const m = mat.clone();
-      m.uniforms = THREE.UniformsUtils.clone(mat.uniforms);
-      m.uniforms.uHue = { value: hex };
-      m.uniforms.uTime = uni.uTime;
-      m.uniforms.uSqueeze = uni.uSqueeze;
-      m.uniforms.uWave = uni.uWave;
-      m.uniforms.uLive = uni.uLive;
-      m.uniforms.uGlitch = uni.uGlitch;
-      m.uniforms.uSize = { value: 1.8 };
-      m.uniforms.uAlpha = { value: 0.16 };
-      return m;
-    };
-    const ghostA = new THREE.Points(geo, ghostMat(0.955));
-    const ghostB = new THREE.Points(geo, ghostMat(0.035));
-    scene.add(ghostA); scene.add(ghostB);
+    const RES = 56;
+    const mc = new MarchingCubes(RES, holoMat, true, false, 220000);
+    mc.isolation = 0;
+    {
+      const f = mc.field, s2 = RES*RES, B = 1.75;   // field box half-extent
+      for (let k = 0; k < RES; k++) {
+        const z = (k/(RES-1)*2 - 1) * B;
+        for (let j = 0; j < RES; j++) {
+          const y = (j/(RES-1)*2 - 1) * B;
+          for (let i = 0; i < RES; i++) {
+            const x = (i/(RES-1)*2 - 1) * B;
+            // MarchingCubes treats field > isolation as INSIDE, so negate
+            f[k*s2 + j*RES + i] = -sdf(x, y, z);
+          }
+        }
+      }
+      mc.update();
+    }
+    mc.scale.setScalar(1.78);
+    scene.add(mc);
 
-    // ---- holo grid floor -------------------------------------------------
-    const grid = new THREE.GridHelper(16, 34, 0xff2fd0, 0x1b2a55);
-    grid.material.transparent = true; grid.material.opacity = 0.16;
-    grid.position.y = -2.1;
-    scene.add(grid);
+    /* MarchingCubes has no generator method in this version: it extends Mesh
+       and writes straight into positionArray / normalArray, exposing the live
+       vertex count via .count and a draw range on its own geometry. So the
+       derived layers take a SNAPSHOT of those arrays after update() rather
+       than asking for a geometry that does not exist. */
+    function snapshotGeometry(){
+      const n = mc.count;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(mc.positionArray.slice(0, n*3), 3));
+      if (mc.normalArray) {
+        g.setAttribute("normal", new THREE.BufferAttribute(mc.normalArray.slice(0, n*3), 3));
+      } else {
+        g.computeVertexNormals();
+      }
+      return g;
+    }
+    const snap = snapshotGeometry();
 
-    // ---- orbit rings ------------------------------------------------------
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x00f0ff, transparent: true, opacity: 0.12,
-      blending: THREE.AdditiveBlending });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.006, 8, 200), ringMat);
-    ring.rotation.x = Math.PI*0.44; scene.add(ring);
-    const ring2 = ring.clone(); ring2.rotation.x = Math.PI*0.6; ring2.rotation.y = 0.7;
-    scene.add(ring2);
+    // a second, slightly larger shell for depth — the holographic "ghost"
+    const shellMat = holoMat.clone();
+    shellMat.uniforms = THREE.UniformsUtils.clone(holoMat.uniforms);
+    shellMat.uniforms.uTime = holoMat.uniforms.uTime;
+    shellMat.uniforms.uSqueeze = holoMat.uniforms.uSqueeze;
+    shellMat.uniforms.uLive = holoMat.uniforms.uLive;
+    shellMat.uniforms.uOpacity = { value: 0.30 };
+    const shell = new THREE.Mesh(snap, shellMat);
+    shell.scale.setScalar(1.78 * 1.045);
+    scene.add(shell);
+
+    // ---- sparkle layer ----------------------------------------------------
+    // Points are now TEXTURE, not structure: surface shimmer, where 44k of
+    // them used to BE the object.
+    const sparkGeo = snap;
+    const sparkMat = new THREE.PointsMaterial({
+      color: 0xff7f9a, size: 0.012, transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+    const spark = new THREE.Points(sparkGeo, sparkMat);
+    spark.scale.setScalar(1.78); scene.add(spark);
+
+    // ---- background: a cardiac monitor, not an orbit diagram --------------
+    /* The blue rings were sci-fi set dressing with nothing to do with a heart.
+       These are sonar-style pulse rings that EMANATE on each beat and fade, so
+       the background is itself a readout of the rhythm. */
+    const RINGS = 4;
+    const pulses = [];
+    for (let i = 0; i < RINGS; i++) {
+      const g = new THREE.RingGeometry(1, 1.012, 128);
+      const m = new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true,
+        opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const r = new THREE.Mesh(g, m); r.position.z = -0.9; scene.add(r);
+      pulses.push({ mesh: r, t: i / RINGS });
+    }
+    // faint polar grid, the way a monitor graticule sits behind a trace
+    const grat = new THREE.Group();
+    for (let i = 1; i <= 4; i++) {
+      const g = new THREE.RingGeometry(i*0.62, i*0.62+0.004, 96);
+      const m = new THREE.MeshBasicMaterial({ color: 0x5a1324, transparent: true,
+        opacity: 0.5, side: THREE.DoubleSide });
+      const r = new THREE.Mesh(g, m); r.position.z = -1.4; grat.add(r);
+    }
+    for (let i = 0; i < 12; i++) {
+      const g = new THREE.PlaneGeometry(0.003, 5.2);
+      const m = new THREE.MeshBasicMaterial({ color: 0x4a1020, transparent: true, opacity: 0.45 });
+      const s = new THREE.Mesh(g, m); s.position.z = -1.4; s.rotation.z = i*Math.PI/6; grat.add(s);
+    }
+    scene.add(grat);
 
     function resize(){
       const w = host.clientWidth, h = host.clientHeight;
-      if(!w || !h) return;
+      if(!w||!h) return;
       cam.aspect = w/h; cam.updateProjectionMatrix(); renderer.setSize(w,h);
     }
     new ResizeObserver(resize).observe(host); resize();
@@ -769,61 +683,49 @@ if (host) {
       mx=(e.clientX/innerWidth-0.5); my=(e.clientY/innerHeight-0.5);
     },{passive:true});
 
-    const gauss = (x, mu, s) => Math.exp(-((x-mu)*(x-mu))/(2*s*s));
-    let t0 = performance.now(), localPhase = 0, lastT = t0, glitch = 0;
+    const gauss=(x,mu,s)=>Math.exp(-((x-mu)*(x-mu))/(2*s*s));
+    let t0=performance.now(), lastT=t0, localPhase=0;
 
     function tick(){
       requestAnimationFrame(tick);
-      const now = performance.now();
-      const dt = Math.min(0.05, (now-lastT)/1000); lastT = now;
-      const t = (now-t0)/1000;
-      uni.uTime.value = t;
+      const now=performance.now(), dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+      const t=(now-t0)/1000;
+      holoMat.uniforms.uTime.value = t;
 
-      // ONE clock. Prefer the phase the page publishes; fall back to our own
-      // only if nothing is driving it, so the pages cannot disagree.
       const bpm = window.__ohBpm;
       const period = typeof bpm==="number" ? 60/Math.max(30,Math.min(210,bpm)) : 1;
       if (typeof window.__ohPhase === "number") localPhase = window.__ohPhase;
       else localPhase = (localPhase + dt/period) % 1;
-      uni.uPhase.value = localPhase;
 
-      /* Cardiac envelope. Smooth everywhere — no reset, no snap. The R gauss
-         is the sharp squeeze, the T gauss the softer refill bump. */
-      const squeeze = 0.90*gauss(localPhase, 0.40, 0.055)
-                    + 0.32*gauss(localPhase, 0.63, 0.085);
-      uni.uSqueeze.value += (squeeze - uni.uSqueeze.value) * Math.min(1, dt*18);
-
-      // the wave rides phase directly, so it travels continuously and wraps
-      uni.uWave.value = 0.35 + 2.0 * ((localPhase - 0.40 + 1) % 1);
-
+      // cardiac envelope: sharp systole at R, softer refill at T, continuous
+      const sq = 0.90*gauss(localPhase,0.40,0.055) + 0.32*gauss(localPhase,0.63,0.085);
+      holoMat.uniforms.uSqueeze.value += (sq - holoMat.uniforms.uSqueeze.value)*Math.min(1,dt*18);
       const live = window.__ohLive ? 1 : 0;
-      uni.uLive.value += (live - uni.uLive.value) * Math.min(1, dt*1.5);
-      /* The heart is RED, full stop. SpO2 used to drive this hue, but it now
-         has its own visual next door, and one metric steering two pictures
-         means a glance at either can mislead about the other. One metric, one
-         home. */
-      uni.uHue.value = 0.985;
+      holoMat.uniforms.uLive.value += (live - holoMat.uniforms.uLive.value)*Math.min(1,dt*1.5);
 
-      // glitch bursts, rare and short
-      glitch = Math.max(0, glitch - dt*3.2);
-      if (Math.random() < 0.004) glitch = 1;
-      uni.uGlitch.value = glitch;
+      const S = holoMat.uniforms.uSqueeze.value;
+      const k = 1.78 * (1 - S*0.075);        // the whole organ contracts
+      mc.scale.setScalar(k);
+      shell.scale.setScalar(k*1.045);
+      spark.scale.setScalar(k);
+      sparkMat.opacity = 0.32 + 0.4*S;
 
-      const sq = uni.uSqueeze.value;
-      const off = 0.010 + sq*0.035;
-      ghostA.position.set(-off, off*0.35, 0);
-      ghostB.position.set( off, -off*0.35, 0);
-      ghostA.rotation.copy(heart.rotation);
-      ghostB.rotation.copy(heart.rotation);
+      // pulse rings ride phase so they emanate once per beat and never jump
+      for (const p of pulses) {
+        p.t += dt / Math.max(0.45, period);
+        if (p.t > 1) p.t -= 1;
+        const s = 0.55 + p.t*2.9;
+        p.mesh.scale.setScalar(s);
+        p.mesh.material.opacity = 0.34 * Math.pow(1-p.t, 1.8) * (0.5 + 0.5*S);
+      }
+      grat.rotation.z += dt*0.015;
+      grat.children.forEach(c=>{ c.material.opacity = 0.30 + 0.25*S; });
 
-      heart.rotation.y += dt * 0.22;
-      heart.rotation.x  = Math.sin(t*0.12)*0.10;
-      ring.rotation.z  += dt*0.12; ring2.rotation.z -= dt*0.09;
-      ringMat.opacity = 0.09 + 0.26*sq;
-      grid.material.opacity = 0.10 + 0.13*sq;
+      mc.rotation.y += dt*0.20; shell.rotation.y = mc.rotation.y; spark.rotation.y = mc.rotation.y;
+      mc.rotation.x = Math.sin(t*0.11)*0.07; shell.rotation.x = mc.rotation.x; spark.rotation.x = mc.rotation.x;
 
-      cam.position.x += (mx*0.8 - cam.position.x)*0.04;
-      cam.position.y += (-my*0.5 - cam.position.y)*0.04;
+      cam.position.x += (mx*0.7 - cam.position.x)*0.04;
+      cam.position.y += (-my*0.45 - cam.position.y)*0.04;
       cam.lookAt(0,0,0);
       renderer.render(scene, cam);
     }
@@ -831,6 +733,9 @@ if (host) {
   }
 }
 </script>
+
+
+
 
 
 
