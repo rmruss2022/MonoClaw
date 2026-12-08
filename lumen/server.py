@@ -5013,8 +5013,12 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-node .sk-orb .i{width:22px;height:22px;color:#8f8c84!important;filter:none!important}
 .sk-node.done .sk-orb{border-color:rgba(236,233,226,.55)!important;background:#131316!important;box-shadow:0 0 0 1px rgba(236,233,226,.28),0 0 22px -2px rgba(255,255,255,.4),0 0 40px -6px rgba(255,255,255,.22)!important}
 .sk-node.done .sk-orb .i{color:#f4f1ea!important}
-.sk-node.next .sk-orb{border-color:#ece9e2!important;background:#ece9e2!important;box-shadow:0 0 0 4px rgba(236,233,226,.14),0 0 24px -4px rgba(255,255,255,.5)!important}
+.sk-node.next .sk-orb{border-color:#ece9e2!important;background:#ece9e2!important;box-shadow:0 0 0 4px rgba(236,233,226,.14),0 0 24px -4px rgba(255,255,255,.5)!important;animation:skorbbreath 2.4s ease-in-out infinite}
 .sk-node.next .sk-orb .i{color:#0a0a0d!important}
+/* Currently-selected (next-up) node: breathing glow on the orb so the eye lands
+   on it in every skill tree (journal paths + journeys). */
+@keyframes skorbbreath{0%,100%{box-shadow:0 0 0 3px rgba(236,233,226,.14),0 0 20px -4px rgba(255,255,255,.45)!important;transform:scale(1)}50%{box-shadow:0 0 0 7px rgba(236,233,226,.22),0 0 34px -2px rgba(255,255,255,.85),0 0 60px -6px rgba(255,255,255,.5)!important;transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.sk-node.next .sk-orb{animation:none}}
 .sk-node.locked{cursor:default}
 .sk-node.locked .sk-orb{opacity:.6}
 .sk-node.locked .sk-orb .i{color:#56544e!important}
@@ -5027,8 +5031,13 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-node.sk-right .sk-lbl{left:calc(100% + 7px);right:auto;top:50%;transform:translateY(-50%);width:68px;text-align:left}
 .sk-node.done .sk-lbl,.sk-node.next .sk-lbl{color:#ddd9ce!important}
 .sk-node .sk-ring{position:absolute;inset:-7px;border-radius:50%;pointer-events:none}
-.sk-node.next .sk-ring{border:1px solid rgba(236,233,226,.35);animation:skpulse 2.6s ease-in-out infinite}
-@keyframes skpulse{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+.sk-node.next .sk-ring{border:1px solid rgba(236,233,226,.5);animation:skpulse 2.6s ease-in-out infinite}
+/* An expanding radar halo that ripples outward from the selected node. */
+.sk-node.next .sk-ring::before,.sk-node.next .sk-ring::after{content:'';position:absolute;inset:0;border-radius:50%;border:1px solid rgba(236,233,226,.55);animation:skripple 2.6s ease-out infinite}
+.sk-node.next .sk-ring::after{animation-delay:1.3s}
+@keyframes skpulse{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:.8;transform:scale(1.08)}}
+@keyframes skripple{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.1)}}
+@media (prefers-reduced-motion:reduce){.sk-node.next .sk-ring{animation:none}.sk-node.next .sk-ring::before,.sk-node.next .sk-ring::after{animation:none;opacity:.4;transform:scale(1.3)}}
 .sk-cap{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 .sk-cap .sk-orb{width:60px;height:60px}
 .sk-progress{display:flex;align-items:center;gap:9px;padding:4px 2px 2px;margin-top:10px}
@@ -13644,7 +13653,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v171';
+const CACHE = 'lumen-v172';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
