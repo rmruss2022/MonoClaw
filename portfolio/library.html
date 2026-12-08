@@ -153,6 +153,18 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .prose td:has(.mdimg){width:122px}
 .prose img{max-width:100%;border-radius:10px;border:1px solid var(--line)}
 
+/* ----- portfolio tab bar (synthesis doc: one page, section tabs) ----- */
+.tabbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;
+  padding:8px 0 10px;margin:0 0 22px;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabbar .tab{appearance:none;cursor:pointer;font:inherit;font-size:13px;letter-spacing:.01em;
+  color:var(--dim);background:transparent;border:1px solid transparent;border-radius:8px;
+  padding:7px 13px;transition:color .14s,background .14s,border-color .14s;white-space:nowrap}
+.tabbar .tab:hover{color:#ece9e2;background:rgba(236,233,226,.05)}
+.tabbar .tab.on{color:#08080a;background:#ece9e2;border-color:#ece9e2;font-weight:600}
+.tabpanel{display:none}
+.tabpanel.on{display:block;animation:tabfade .18s ease}
+@keyframes tabfade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
 /* ----- callouts (note/warning/info admonitions) ----- */
 .callout{display:flex;gap:13px;margin:0 0 20px;padding:15px 18px;border-radius:12px;
   border:1px solid;font-size:14px;line-height:1.65}
@@ -981,9 +993,53 @@ function openDoc(id){
       t=t.replace(/^﻿?\s*#\s+.*(\r?\n)+/,"");
       const res=md(t);
       $("#docbody").innerHTML=res.html;
-      buildToc(res.toc);
+      // synthesis doc: turn its H2 sections into a sticky tab bar
+      if(/realized business portfolio/i.test(d.title||"")){
+        tabifyPortfolio($("#docbody"));
+        $("#docwrap").classList.add("no-toc");$("#toc").innerHTML="";
+      }else{
+        buildToc(res.toc);
+      }
     })
     .catch(e=>{if(S.curDoc===id)$("#docbody").innerHTML='<p style="color:#ff6b9d">could not read: '+esc(e.message)+'</p>';});
+}
+
+/* Turn a rendered synthesis doc into tabs: the intro (before the first H2)
+   stays pinned on top; each H2 section becomes a panel reached by a tab. */
+function tabifyPortfolio(body){
+  const nodes=Array.from(body.childNodes);
+  const intro=document.createElement("div");
+  const sections=[]; let cur=null;
+  for(const n of nodes){
+    if(n.nodeType===1 && n.tagName==="H2"){
+      cur={title:n.textContent.replace(/^#\s*/,"").trim(),nodes:[]};
+      sections.push(cur);
+    }else if(cur){ cur.nodes.push(n); }
+    else { intro.appendChild(n); }
+  }
+  if(!sections.length) return; // nothing to tab; leave as-is
+  body.innerHTML="";
+  body.appendChild(intro);
+  const bar=document.createElement("div"); bar.className="tabbar"; bar.setAttribute("role","tablist");
+  const panels=[];
+  sections.forEach((s,idx)=>{
+    const btn=document.createElement("button");
+    btn.className="tab"+(idx===0?" on":""); btn.type="button"; btn.textContent=s.title;
+    btn.setAttribute("role","tab");
+    const panel=document.createElement("div");
+    panel.className="tabpanel"+(idx===0?" on":""); panel.setAttribute("role","tabpanel");
+    for(const n of s.nodes) panel.appendChild(n);
+    btn.onclick=()=>{
+      for(const b of bar.children) b.classList.remove("on");
+      for(const p of panels) p.classList.remove("on");
+      btn.classList.add("on"); panel.classList.add("on");
+      const top=body.getBoundingClientRect().top+window.scrollY-72;
+      if(window.scrollY>top) window.scrollTo({top,behavior:"smooth"});
+    };
+    bar.appendChild(btn); panels.push(panel);
+  });
+  body.appendChild(bar);
+  for(const p of panels) body.appendChild(p);
 }
 
 function buildToc(toc){
