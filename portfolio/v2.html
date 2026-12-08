@@ -263,6 +263,28 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
   -webkit-text-fill-color:#8793ad}
 #ohOrbNote{font-size:11.5px;margin-top:3px}
 @media(max-width:700px){#orb{height:330px}}
+/* ---- ECG strip (mirrors /openhome, sized for the 400px left column) ---- */
+#ohEcgTop{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#ohEcgBpm{display:inline-block;transform-origin:left bottom;
+  transform:scale(calc(1 + var(--beat,0)*0.06));
+  font-size:40px;font-weight:800;line-height:.95;letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,#fff,#ff8da3);-webkit-background-clip:text;
+  background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(255,77,109,.33))}
+#ohEcgBpm span{font-size:12px;font-weight:700;color:#8793ad;margin-left:5px;
+  -webkit-text-fill-color:#8793ad}
+#ohEcgChips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ohchip{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;
+  padding:4px 9px;border-radius:999px;border:1px solid var(--line);
+  color:var(--dim,#8793ad);white-space:nowrap}
+.ohdot{width:7px;height:7px;border-radius:50%;background:#4a4458;flex:none}
+.ohdot.live{background:#45e0a0;animation:ohping 2.4s ease-in-out infinite}
+.ohdot.down{background:#ff4d6d}
+@keyframes ohping{0%,100%{box-shadow:0 0 0 0 rgba(69,224,160,.5)}
+  50%{box-shadow:0 0 0 7px rgba(69,224,160,0)}}
+#ohEcg{display:block;width:100%;height:104px;margin-top:8px}
+#ohEcgSub{margin-top:2px}
+@media (prefers-reduced-motion: reduce){.ohdot.live{animation:none}}
 .ohx .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
 @media (prefers-reduced-motion: reduce){.ohx .dot.up{animation:none}}
 </style>
@@ -299,6 +321,23 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
           <div id="ohOrbNote" class="muted">—</div>
         </div>
       </div>
+    </section>
+
+    <!-- ECG strip. Same card as /openhome. It consumes the phase clock the
+         heart already publishes rather than starting a second timer: two
+         clocks for one heartbeat look identical for a minute, then drift. -->
+    <section class="card ohx" id="ohEcgCard">
+      <div class="ch"><b>Heart rate</b>
+        <span id="ohEcgAge" class="muted" style="margin-left:auto"></span></div>
+      <div id="ohEcgTop">
+        <div id="ohEcgBpm">—<span>bpm</span></div>
+        <div id="ohEcgChips">
+          <span class="ohchip"><span class="ohdot" id="ohEcgDot"></span><span id="ohEcgLink">—</span></span>
+          <span class="ohchip" id="ohEcgRange" style="display:none"></span>
+        </div>
+      </div>
+      <canvas id="ohEcg"></canvas>
+      <div id="ohEcgSub" class="muted">waiting…</div>
     </section>
 
     <section class="card ohx" id="ohOxCard">
@@ -648,12 +687,39 @@ setInterval(voice,25000);
     // Ring + body vitals, only when there is something true to show.
     const ring=d.ring||{}, L=(d.health&&d.health.latest)||{};
     const U=(d.health&&d.health.updated)||{};
-    const hrLive = typeof U.hr==="number" && (Date.now()-U.hr) < 10*60*1000;
+    /* 20 min, not 10: the app measures every 15 min on purpose (PPG is the
+       ring's most expensive command), so a 10 min window reported a healthy
+       ring as stale for a third of every cycle. Must match openhome.html. */
+    const HR_LIVE_MS = 20*60*1000;
+    const hrLive = typeof U.hr==="number" && (Date.now()-U.hr) < HR_LIVE_MS;
     window.__ohBpm  = typeof L.hr==="number" ? L.hr : null;
     window.__ohSpo2 = typeof L.spo2==="number" ? L.spo2 : null;
     { const ov=document.getElementById("ohOxVal");
       if(ov) ov.innerHTML = typeof L.spo2==="number" ? Math.round(L.spo2)+"<sup>%</sup>" : "—"; }
     window.__ohLive = hrLive;
+
+    /* ECG strip card. Every value here is read from the same L/U/ring objects
+       the heart card uses - nothing is recomputed, so the two cards cannot
+       disagree on screen about the same reading. */
+    { const ed=document.getElementById("ohEcgDot");
+      if(ed) ed.className = "ohdot"+(ring.connected?" live":" down");
+      const elk=document.getElementById("ohEcgLink");
+      if(elk) elk.textContent = ring.connected ? "ring connected" : "ring not connected";
+      const eb=document.getElementById("ohEcgBpm");
+      if(eb) eb.innerHTML = (typeof L.hr==="number" ? Math.round(L.hr) : "—")+"<span>bpm</span>";
+      const sum=((d.health&&d.health.summary)||{}).hr;
+      const er=document.getElementById("ohEcgRange");
+      if(er){ if(sum && typeof sum.min==="number"){ er.style.display="";
+                er.textContent = sum.min+"–"+sum.max+" bpm · med "+sum.median; }
+              else er.style.display="none"; }
+      const hrAgeS = typeof U.hr==="number" ? Math.round((Date.now()-U.hr)/1000) : null;
+      const ea=document.getElementById("ohEcgAge");
+      if(ea){ ea.className = hrLive ? "muted" : "stale";
+              ea.textContent = hrAgeS==null ? "no reading" : ago(hrAgeS); }
+      const es=document.getElementById("ohEcgSub");
+      if(es) es.innerHTML = typeof L.hr!=="number" ? "no reading yet"
+        : hrLive ? "updated "+ago(hrAgeS)
+        : '<span class="stale">replaying last known rate · reading '+ago(hrAgeS)+"</span>"; }
     const bp=document.getElementById("ohBpm");
     if(bp) bp.innerHTML = (typeof L.hr==="number" ? Math.round(L.hr) : "—")+"<span>bpm</span>";
     const nt=document.getElementById("ohOrbNote");
@@ -759,6 +825,81 @@ setInterval(voice,25000);
         for (let i = q.length - 1; i >= 0; i--) { if (q[i].t <= want) { v = q[i].v; break; } }
         document.documentElement.style.setProperty("--beat", v.toFixed(3)); }
     })(last);
+  })();
+
+  /* ---- ECG strip ----
+     A pure CONSUMER of window.__ohPhase, published by beatClock above. It
+     deliberately never advances a phase of its own, so the spike in this
+     trace, the glow behind the bpm and the squeeze of the 3D heart are one
+     event rather than three timers that agree for a minute and then drift.
+     With no live reading it keeps tracing the LAST KNOWN rate in amber behind
+     an explicit badge: a trace that stops dead reads as "broken", not
+     "stale", which is the most alarming thing a health UI can draw. */
+  (function ecgStrip(){
+    const cv = document.getElementById("ohEcg");
+    if(!cv) return;
+    const g = cv.getContext("2d");
+    let W=0,H=0,gridX=0; const trace=[];
+    const SP = 2.0;
+    function size(){
+      const dpr = Math.min(devicePixelRatio||1, 2);
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = Math.max(1, Math.round(W*dpr));
+      cv.height = Math.max(1, Math.round(H*dpr));
+      g.setTransform(dpr,0,0,dpr,0,0);
+    }
+    /* identical PQRST coefficients to /openhome - one complex over phase 0..1 */
+    function wave(t){
+      const G=(c,w,a)=>a*Math.exp(-((t-c)*(t-c))/(2*w*w));
+      return G(.18,.022,.11)+G(.375,.007,-.16)+G(.40,.0075,1)
+           + G(.425,.009,-.28)+G(.62,.034,.30);
+    }
+    addEventListener("resize", function(){ size(); trace.length = 0; });
+    size();
+    (function frame(){
+      requestAnimationFrame(frame);
+      if(!W || cv.clientWidth !== W) size();
+      if(!W || !H) return;
+      const cols = Math.ceil(W/SP);
+      const haveRate = typeof window.__ohBpm === "number";
+      const replay = haveRate && !window.__ohLive;
+      const phase = typeof window.__ohPhase === "number" ? window.__ohPhase : 0;
+      trace.push(haveRate ? wave(phase) : 0);
+      while(trace.length > cols) trace.shift();
+
+      g.clearRect(0,0,W,H);
+      /* grid scrolls at the trace speed, so the paper runs under the pen */
+      gridX = (gridX + SP) % 26;
+      g.strokeStyle = "rgba(255,255,255,.035)"; g.lineWidth = 1;
+      g.beginPath();
+      for(let x=-gridX; x<W; x+=26){ g.moveTo(x,0); g.lineTo(x,H); }
+      for(let y=H%26; y<H; y+=26){ g.moveTo(0,y); g.lineTo(W,y); }
+      g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(0,H*.62); g.lineTo(W,H*.62); g.stroke();
+      if(trace.length < 2) return;
+
+      const mid=H*.62, amp=H*.42, p=new Path2D();
+      for(let i=0;i<trace.length;i++){
+        const x=i*SP, y=mid-trace[i]*amp;
+        if(i) p.lineTo(x,y); else p.moveTo(x,y);
+      }
+      const col = replay ? "255,197,61" : "255,77,109";
+      g.save();
+      g.shadowColor = "rgba("+col+","+(replay?.5:.85)+")";
+      g.shadowBlur = replay ? 9 : 16;
+      g.strokeStyle = "rgba("+col+","+(replay?.55:.95)+")";
+      g.lineWidth = replay ? 1.5 : 2.1;
+      g.lineJoin = "round"; g.lineCap = "round";
+      g.stroke(p); g.restore();
+
+      const flash = typeof window.__ohBeat === "number" ? window.__ohBeat : 0;
+      const lx=(trace.length-1)*SP, ly=mid-trace[trace.length-1]*amp;
+      g.fillStyle = "#fff"; g.shadowColor = "rgba("+col+",1)";
+      g.shadowBlur = 10 + 14*flash;
+      g.beginPath(); g.arc(lx, ly, 2.4+2.2*flash, 0, 7); g.fill();
+      g.shadowBlur = 0;
+    })();
   })();
 
   async function tick(){

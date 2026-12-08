@@ -372,7 +372,12 @@ async function live(){
 
   const L=(d.health&&d.health.latest)||{}, U=(d.health&&d.health.updated)||{}, ring=d.ring||{};
   const hrAge=U.hr?Date.now()-U.hr:Infinity;
-  liveHR = hrAge<10*60*1000 && typeof L.hr==="number";
+  /* The app measures every 15 min (HEALTH_EVERY_MS); PPG is the most
+     expensive thing the ring does, so the cadence is deliberate. A 10 min
+     window therefore called a healthy ring stale for a third of every
+     cycle. "Live" means the cadence is being met: 15 min + one slot. */
+  const HR_LIVE_MS = 20*60*1000;
+  liveHR = hrAge<HR_LIVE_MS && typeof L.hr==="number";
   if(typeof L.hr==="number"){bpm=L.hr;countTo($("hr"),L.hr,0);
     $("hrsub").innerHTML = liveHR?("updated "+ago(U.hr))
       :'<span class="warn">replaying last known rate · reading '+ago(U.hr)+"</span>";}
