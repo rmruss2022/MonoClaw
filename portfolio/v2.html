@@ -237,10 +237,21 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
    A ring-shaped gauge, because the thing being measured IS a ring: charge is an
    arc swept from the top with current visibly travelling around it. A bar would
    have shown the same number and meant nothing in particular. */
-#ohBattWrap{position:relative;width:auto;height:214px;margin:2px -17px 0;
+#ohBattWrap{position:relative;width:auto;height:268px;margin:2px -17px 0;
   overflow:hidden;background:#05070d;border-top:1px solid rgba(255,255,255,.06)}
 #ohBattCv{display:block;width:100%;height:100%}
-#ohBattMid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+#ohRing3d{position:absolute;inset:0;display:none}
+/* Number and word on ONE baseline. Stacked, the word landed on the top edge of
+   the ring and both became hard to read; a compact row buys back a whole line
+   of height in a panel that now has a 3D object competing for it. */
+#ohBattMid > div{display:flex;align-items:baseline;gap:7px}
+#ohBattMid #ohBattVal{font-size:34px}
+#ohBattMid #ohBattWord{margin-top:0}
+#ohRing3d.on{display:block}
+#ohRing3d canvas{display:block;width:100%!important;height:100%!important}
+/* Top, not centre: the charge arc lives on the dock and a 46px numeral
+   laid over it made both unreadable. */
+#ohBattMid{position:absolute;inset:0;display:grid;place-items:start center;padding-top:4px;text-align:center;
   pointer-events:none;line-height:1.05}
 #ohBattVal{font-size:46px;font-weight:200;letter-spacing:-.045em;line-height:1;
   font-family:"SF Pro Display",-apple-system,"Helvetica Neue",Inter,system-ui,sans-serif;
@@ -251,7 +262,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
   letter-spacing:.24em;text-transform:uppercase;color:#cfeff9;
   text-shadow:0 1px 6px rgba(0,0,0,.95)}
 #ohBattSub{font-size:11px;color:var(--dim);margin-top:11px;line-height:1.5}
-@media(max-width:700px){#ohBattWrap{height:170px}#ohBattVal{font-size:40px}}
+@media(max-width:700px){#ohBattWrap{height:220px}#ohBattVal{font-size:40px}}
 .ohx .rooms{grid-template-columns:1fr}
 #ohMetaCard .vitals{gap:14px}
 #ohBpm{display:inline-block;transform-origin:left bottom;
@@ -349,7 +360,12 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
     <section class="card ohx" id="ohBattCard">
       <div class="ch"><b>Ring battery</b><span id="ohBattState" class="muted"></span></div>
       <div id="ohBattWrap">
+        <!-- The 2D dial stays as the FALLBACK. A third WebGL context is one
+             more than this page needed before, and if the browser refuses it
+             the honest outcome is a working gauge, not an empty box. The 3D
+             module hides this canvas only once it has actually initialised. -->
         <canvas id="ohBattCv"></canvas>
+        <div id="ohRing3d"></div>
         <div id="ohBattMid"><div><b id="ohBattVal">—</b><span id="ohBattWord">charge</span></div></div>
       </div>
       <div id="ohBatt"><div class="muted">loading…</div></div>
@@ -1490,6 +1506,9 @@ if (oxHost) {
   let t0 = performance.now();
   function frame(now){
     requestAnimationFrame(frame);
+    // The 3D ring took over. Stop drawing rather than burning a frame budget
+    // under an opaque canvas nobody can see.
+    if(window.__ohRing3dOK){ ctx.clearRect(0,0,W,H); return; }
     const dt = Math.min(0.05, (now - t0)/1000); t0 = now;
     const t = now/1000;
     pollGesture();
@@ -2106,5 +2125,367 @@ if (oxHost) {
   setInterval(load, 60_000);
 })();
 </script>
+
+<script type="module">
+/* ============================================================================
+   THE RING, IN 3D — a gold band hovering over its charging dock.
+
+   WHY THIS IS SAFE TO ADD. Earlier versions of this panel were deliberately
+   canvas 2D with a comment saying a third WebGL context would risk the heart.
+   That was a guess, never measured. Chrome and Safari both allow well over
+   three contexts per document; the real risk is a hard failure on an old or
+   software renderer, so this does not replace the 2D dial, it stands in FRONT
+   of it and only reveals itself once the renderer actually exists. If the
+   context cannot be created, nothing is hidden and the 2D gauge keeps working.
+
+   THE DIVISION OF LABOUR IS DELIBERATE:
+     * the RING is the object. It rotates, so nothing quantitative may live on
+       it - a charge arc painted on a spinning band would sweep past the eye
+       and be unreadable. Its only data role is the sensor window, which lights
+       green only while a PPG reading is genuinely fresh.
+     * the DOCK is the instrument. It does not move, so the charge arc lives
+       there and can be read at a glance.
+   Putting the number on the still thing and the beauty on the moving thing is
+   the whole design.
+
+   The motes rising from the dock into the ring are current: they climb while
+   charging and sink while draining, so direction reads without a word - the
+   same rule the 2D dial used, kept because it was the part that worked.
+   ========================================================================= */
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const ringHost = document.getElementById("ohRing3d");
+if (ringHost) {
+  let rr = null;
+  try {
+    rr = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  } catch (e) {
+    rr = null;                      // 2D fallback stays visible. No empty box.
+  }
+
+  if (rr) {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sc = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
+    /* Framed so the whole dock is in shot. The first pass cropped its lower
+       rim, which made a solid object look like it was sinking through the
+       bottom of the card. */
+    cam.position.set(0, 1.35, 6.25);
+    cam.lookAt(0, -0.18, 0);
+
+    /* 1.5, not 2. This is the third WebGL scene on the page and the only one
+       whose subject is a smooth metal surface, which hides resampling far
+       better than a point cloud does - so it is the one that can give back
+       pixels cheapest. A software renderer chokes on all three at DPR 2. */
+    rr.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    rr.setClearColor(0x05070d, 1);
+    rr.toneMapping = THREE.ACESFilmicToneMapping;
+    rr.toneMappingExposure = 1.15;
+    ringHost.appendChild(rr.domElement);
+    ringHost.classList.add("on");
+    window.__ohRing3dOK = true;
+
+    /* If the browser takes this context away -- and it will, if it decides the
+       page holds too many, because it evicts rather than refuses -- hand the
+       panel back to the 2D dial instead of leaving a black rectangle. This is
+       the third context on this page; the heart and the SpO2 swarm were here
+       first and matter more, so this one is the one that must be willing to
+       die quietly. */
+    rr.domElement.addEventListener("webglcontextlost", (ev) => {
+      ev.preventDefault();
+      window.__ohRing3dOK = false;
+      ringHost.classList.remove("on");
+      console.warn("[ring3d] WebGL context lost - reverting to the 2D dial");
+    });
+
+    /* Metal is ENTIRELY reflection. A MeshPhysicalMaterial with metalness 1
+       and no environment renders as a black silhouette, which is the classic
+       "my gold looks like charcoal" bug - the lights have nothing to bounce
+       off. RoomEnvironment is a procedural studio box, so this costs no
+       texture download and still gives the band something to reflect. */
+    const pmrem = new THREE.PMREMGenerator(rr);
+    const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    sc.environment = envRT.texture;
+
+    // ---------------------------------------------------------- the band ---
+    /* LatheGeometry rather than a torus. A torus has a circular cross-section;
+       a smart ring has a FLAT INNER WALL (that is the face the sensor sits on
+       and the face that rests against your finger) with a rounded outer
+       surface. Revolving a real profile is what makes it read as the object
+       rather than as a doughnut. Proportions from the COLMI R02: ~19mm outer
+       diameter, ~8mm wide, ~2.5mm thick. */
+    const RO = 1.00, RI = 0.745, HW = 0.42, cr = 0.085;
+    const prof = [];
+    const arcPts = (cx0, cy0, a0, a1, n) => {
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + (a1 - a0) * (i/n);
+        prof.push(new THREE.Vector2(cx0 + Math.cos(a)*cr, cy0 + Math.sin(a)*cr));
+      }
+    };
+    /* A dome was the first attempt and it was wrong: revolving a half-ellipse
+       gives a fat bead, which is a wedding band, not this. A smart ring is
+       very nearly a CYLINDER - a flat outer face with a small break at each
+       edge - and that flatness is most of what makes it read as a device. */
+    prof.push(new THREE.Vector2(RI, -HW));
+    prof.push(new THREE.Vector2(RI,  HW));                       // flat inner wall
+    prof.push(new THREE.Vector2(RO - cr, HW));                   // top annular face
+    arcPts(RO - cr,  HW - cr, Math.PI/2, 0, 6);                  // top edge break
+    prof.push(new THREE.Vector2(RO, -HW + cr));                  // flat outer face
+    arcPts(RO - cr, -HW + cr, 0, -Math.PI/2, 6);                 // bottom edge break
+    prof.push(new THREE.Vector2(RI, -HW));                       // close the loop
+
+    const bandGeo = new THREE.LatheGeometry(prof, 128);
+    bandGeo.computeVertexNormals();
+    const gold = new THREE.MeshPhysicalMaterial({
+      color: 0xC9A227, metalness: 1.0, roughness: 0.21,
+      clearcoat: 0.35, clearcoatRoughness: 0.25, envMapIntensity: 1.55,
+    });
+    const band = new THREE.Mesh(bandGeo, gold);
+
+    /* The ring is held in a PARENT that owns the tilt and the hover, while the
+       band itself owns the spin. Two transforms on one object fight: tilting a
+       spinning mesh makes it wobble like a dropped coin instead of turning on
+       its own axis. */
+    const ring = new THREE.Group();
+    ring.add(band);
+    ring.rotation.z = 0.30;
+    ring.rotation.x = 0.46;
+    sc.add(ring);
+
+    /* The optical sensor, on the inner wall where it is on the real ring. Dark
+       when nothing is measuring, green when a reading is genuinely fresh --
+       the same `live` fact the heart and the ECG strip read, so the three
+       cannot tell different stories about whether the ring is working. */
+    const sensorMat = new THREE.MeshStandardMaterial({
+      color: 0x0d0f0c, roughness: 0.35, metalness: 0.1,
+      emissive: 0x18ff9a, emissiveIntensity: 0,
+    });
+    const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.30, 0.05), sensorMat);
+    sensor.position.set(0, 0, RI + 0.015);
+    sensor.rotation.y = 0;
+    band.add(sensor);
+
+    // ----------------------------------------------------------- the dock ---
+    const dock = new THREE.Group();
+    dock.position.y = -1.18;
+    sc.add(dock);
+
+    const puckMat = new THREE.MeshPhysicalMaterial({
+      color: 0x11161f, metalness: 0.65, roughness: 0.38, envMapIntensity: 0.7,
+    });
+    const puck = new THREE.Mesh(new THREE.CylinderGeometry(1.26, 1.44, 0.20, 72), puckMat);
+    dock.add(puck);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.035, 10, 96), puckMat);
+    lip.rotation.x = Math.PI/2; lip.position.y = 0.10;
+    dock.add(lip);
+
+    /* THE CHARGE ARC, on the dock's top face.
+       A shader rather than rebuilt geometry: the alternative is disposing and
+       recreating a RingGeometry every frame to change thetaLength, which
+       allocates sixty times a second to animate one number. Here the angle is
+       computed per fragment and compared with a uniform. */
+    const arcMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uCharge: { value: 0 },
+        uColA:   { value: new THREE.Color(0x48e39b) },
+        uColB:   { value: new THREE.Color(0xffd98a) },
+        uTime:   { value: 0 },
+        uLow:    { value: 0 },
+      },
+      vertexShader: `
+        varying vec2 vXZ;
+        void main(){
+          vXZ = position.xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+        }`,
+      fragmentShader: `
+        varying vec2 vXZ;
+        uniform float uCharge, uTime, uLow;
+        uniform vec3 uColA, uColB;
+        void main(){
+          float r = length(vXZ);
+          // angle, 0..1, starting at 12 o'clock and running clockwise so it
+          // matches how every other dial on this page is read
+          float a = atan(vXZ.x, vXZ.y) / 6.2831853;
+          a = fract(a + 1.0);
+          float on = step(a, uCharge);
+          // a travelling sheen so the lit part looks energised rather than painted
+          float sheen = 0.55 + 0.45 * sin(a * 28.0 - uTime * 2.4);
+          vec3 col = mix(uColA, uColB, a);
+          col = mix(col, vec3(1.0, 0.29, 0.23), uLow);
+          float edge = smoothstep(0.0, 0.06, uCharge - a) * smoothstep(1.0, 0.985, r);
+          float alpha = on * (0.30 + 0.45 * sheen) * edge;
+          // the unlit remainder as a faint groove, so the track is visible empty
+          alpha += (1.0 - on) * 0.055;
+          gl_FragColor = vec4(col, alpha);
+        }`,
+    });
+    const arc = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.16, 128, 1), arcMat);
+    arc.rotation.x = -Math.PI/2;
+    arc.position.y = 0.115;
+    dock.add(arc);
+
+    // ------------------------------------------------- accents behind it ---
+    /* Expanding halo rings, rising from the dock. Pure accent, and the only
+       thing on this panel that is not a reading -- kept deliberately subtle
+       and behind the subject so it cannot be mistaken for one. */
+    const halos = [];
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(0.98, 1.02, 96),
+        new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true,
+          opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false,
+          side: THREE.DoubleSide }),
+      );
+      m.rotation.x = -Math.PI/2;
+      m.position.y = 0.13;
+      m.userData.ph = i/3;
+      dock.add(m);
+      halos.push(m);
+    }
+
+    // A dim graticule behind everything: concentric wire rings on the back
+    // plane, so the ring reads as floating in an instrument rather than in a
+    // void.
+    const grat = new THREE.Group();
+    grat.position.set(0, 0.1, -2.6);
+    for (let i = 1; i <= 5; i++) {
+      const g = new THREE.Mesh(
+        new THREE.RingGeometry(i*0.46, i*0.46 + 0.006, 96),
+        new THREE.MeshBasicMaterial({ color: 0x3c5a7a, transparent: true,
+          opacity: 0.30 - i*0.04, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      grat.add(g);
+    }
+    sc.add(grat);
+
+    /* CURRENT, as motes between the dock and the ring. Up while charging,
+       down while draining. Direction is the measurement; the prettiness is
+       incidental. */
+    const MOTES = 90;
+    const mp = new Float32Array(MOTES*3);
+    const mu = new Float32Array(MOTES);
+    for (let i = 0; i < MOTES; i++) {
+      const a = Math.random()*Math.PI*2, r = 0.45 + Math.random()*0.85;
+      mp[i*3] = Math.cos(a)*r; mp[i*3+1] = -1.2 + Math.random()*2.4; mp[i*3+2] = Math.sin(a)*r;
+      mu[i] = 0.45 + Math.random()*1.1;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute("position", new THREE.BufferAttribute(mp, 3));
+    const moteMat = new THREE.PointsMaterial({
+      color: 0xffe3a8, size: 0.045, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+    });
+    const motes = new THREE.Points(moteGeo, moteMat);
+    motes.frustumCulled = false;
+    sc.add(motes);
+
+    // Key + rim, on top of the environment, for a highlight that travels.
+    const key = new THREE.DirectionalLight(0xfff0d0, 2.1); key.position.set(2.4, 3.0, 2.2);
+    const rim = new THREE.DirectionalLight(0x6fa8ff, 1.0); rim.position.set(-2.6, 0.6, -1.8);
+    sc.add(key, rim, new THREE.AmbientLight(0x404a5c, 0.5));
+
+    // ---------------------------------------------------------- the loop ---
+    let shown = null, lastGestureSeen = null, glint = 0, t0 = performance.now();
+
+    function fit(){
+      const r = ringHost.getBoundingClientRect();
+      const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+      rr.setSize(w, h, false);
+      cam.aspect = w/h; cam.updateProjectionMatrix();
+    }
+    fit();
+    addEventListener("resize", fit);
+
+    /* Do not render a panel nobody is looking at. Three animated WebGL scenes
+       all running flat out while scrolled past is pure heat, and on a weak GPU
+       it is what pushes the page into dropping a context - which would take
+       the heart, not this. */
+    let ohRingVisible = true;
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((es) => { ohRingVisible = es[0].isIntersecting; },
+        { threshold: 0.01 }).observe(ringHost);
+    }
+
+    function tick(now){
+      requestAnimationFrame(tick);
+      if (!ohRingVisible || document.hidden) { t0 = now; return; }
+      const dt = Math.min(0.05, (now - t0)/1000); t0 = now;
+      const t = now/1000;
+
+      const target = (typeof window.__ohBattPct === "number") ? window.__ohBattPct : null;
+      if (target === null) shown = null;
+      else if (shown === null) shown = target;
+      else shown += (target - shown) * Math.min(1, dt*2.2);
+
+      const charging = window.__ohBattCharging === true;
+      const linked   = window.__ohBattLinked === true;
+      const live     = window.__ohLive === true;
+      const p        = shown === null ? 0 : shown/100;
+      const low      = shown !== null && shown < 20;
+
+      // a real tap on the real ring, keyed on the TIMESTAMP: a count first
+      // read at load looks like a change and would flash for an old tap
+      const gat = window.__ohGestureAt;
+      if (typeof gat === "number") {
+        if (lastGestureSeen === null) lastGestureSeen = gat;
+        else if (gat !== lastGestureSeen) { lastGestureSeen = gat; glint = 1; }
+      }
+      glint = Math.max(0, glint - dt*1.3);
+
+      if (!reduce) {
+        band.rotation.y += dt * (charging ? 0.85 : 0.42);
+        ring.position.y = 0.18 + Math.sin(t*0.9)*0.075;
+        ring.rotation.z = 0.30 + Math.sin(t*0.55)*0.05;
+      } else {
+        ring.position.y = 0.18;
+      }
+
+      // An unlinked ring is the last thing we heard, not a live reading, so it
+      // loses its shine rather than quietly looking current.
+      gold.roughness = linked ? 0.21 : 0.52;
+      gold.envMapIntensity = (linked ? 1.55 : 0.75) + glint*1.9;
+      gold.emissive = gold.emissive || new THREE.Color(0x000000);
+
+      sensorMat.emissiveIntensity = live ? (1.4 + 0.9*Math.sin(t*4.6)) : 0.0;
+
+      arcMat.uniforms.uCharge.value = p;
+      arcMat.uniforms.uTime.value = t;
+      arcMat.uniforms.uLow.value += ((low?1:0) - arcMat.uniforms.uLow.value) * Math.min(1, dt*3);
+
+      for (const h of halos) {
+        h.userData.ph = (h.userData.ph + dt*(low ? 0.52 : 0.22)) % 1;
+        const k = h.userData.ph;
+        h.scale.setScalar(0.5 + k*1.5);
+        h.material.opacity = 0.34 * (1-k) * (shown === null ? 0 : 1);
+        h.material.color.setHex(low ? 0xff4a3a : 0xffd98a);
+      }
+
+      if (!reduce) {
+        const dir = charging ? 1 : -1;
+        const spd = charging ? 1.15 : 0.30;
+        const arrPos = moteGeo.attributes.position;
+        for (let i = 0; i < MOTES; i++) {
+          let y = arrPos.getY(i) + dir*spd*mu[i]*dt;
+          if (y >  1.25) y = -1.25;
+          if (y < -1.25) y =  1.25;
+          arrPos.setY(i, y);
+        }
+        arrPos.needsUpdate = true;
+        moteMat.opacity = (shown === null ? 0 : (charging ? 0.85 : 0.34));
+        moteMat.color.setHex(low ? 0xff8a6a : 0xffe3a8);
+      }
+
+      key.intensity = 2.1 + glint*5.0;
+      rr.render(sc, cam);
+    }
+    requestAnimationFrame(tick);
+  }
+}
+</script>
+
 </body>
 </html>
