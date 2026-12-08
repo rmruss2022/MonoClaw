@@ -544,6 +544,7 @@ export class RingLink {
     this.polling = true;
     this.stopped = false;
     let lastReport = 0;
+    let lastRssi = 0;
     while (this.polling && !this.stopped) {
       if (this.measuring) {
         // Yield the radio. One command at a time, measured.
@@ -584,6 +585,28 @@ export class RingLink {
             connected: true,
             hz: Math.round(((this.sampleTimes.length - 1) / span) * 10) / 10,
           });
+        }
+      }
+
+      /* Live RSSI. This field has been plumbed end to end - telemetry type,
+         hub, archive, both dashboards - and null the entire time, because it
+         was only ever set from the advertisement that found the ring. The
+         moment find() started preferring retrieveKnown() to a scan, which is
+         the fast path and the usual one, there was no advertisement left to
+         read it from.
+
+         Every 30 s, not every tick: readRSSI is a round trip on a link that
+         serves one thing at a time, and the accelerometer stream is the thing
+         that must not be starved. Skipped outright during a measurement. */
+      if (now - lastRssi > 30000 && this.device && !this.measuring) {
+        lastRssi = now;
+        try {
+          const d2 = await this.device.readRSSI();
+          const v = Number(d2?.rssi);
+          if (Number.isFinite(v)) this.cfg.onTelemetry({ connected: true, rssi: v });
+        } catch {
+          /* best effort: a failed read says nothing about the link, and the
+             next tick will try again. */
         }
       }
       if (intervalMs > 0) await new Promise((r) => setTimeout(r, intervalMs));
