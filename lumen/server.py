@@ -6869,22 +6869,18 @@ function renderJourney(key){
   const next=_journeyNext(ls);
   // Same skill-tree format as the journal path trees: a vertical node tree
   // (_skSlide) with lit vines between completed nodes. Tap a node to open that
-  // lesson. Locked nodes (not done, not next-up) aren't tappable.
+  // lesson. Locked nodes (not done, not next-up) aren't tappable. The node tree
+  // itself carries navigation, so no separate Continue button or Coming-soon list.
   const d=_journeyTree(key);
-  const soonCards=(ROADMAP[key]||[]).map((r,i)=>`<div class="lj-card locked"><span class="lc-top"><span class="lc-emb">${ic('lock','ljm')}</span></span>`
-    +`<span class="lc-title">${esc(r.title)}</span><span class="lc-sub">${esc(r.sub)}</span><span class="lc-badge lock">${ic('lock')} Soon</span></div>`).join('');
   $('#app').innerHTML=`
   <div class="brand"><button class="back-btn" id="jrback" title="All journeys">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(t.name)}</b></div>
-  ${next?`<button class="btn jrnext-btn" id="jrnext" style="margin:2px 0 14px">${ic('seal')} ${done>0?'Continue':'Start'} · ${esc(next.title)} · ${esc(next.subtitle)}</button>`:`<div class="muted center" style="margin:6px 0 12px">${ic('check','g')} You've completed this journey — revisit any lesson below.</div>`}
   <div class="sktree sktree-single sktree-card jrny-tree" style="--skacc:${t.accent}">
     <div class="sk-treecard sk-ringcard" id="jrTree" style="--skacc:${t.accent}">
       <div class="sk-scroll">${_skSlide(d,true)}</div>
     </div>
     <div class="sk-cardfoot">${_skProgressHTML(d)}</div>
-  </div>
-  ${soonCards?`<div class="trk-head" style="--a:${t.accent};margin-top:18px"><div class="trk-name">Coming soon</div></div><div class="lj-grid">${soonCards}</div>`:''}`;
+  </div>`;
   $('#jrback').onclick=()=>go('lessons');
-  const nb=$('#jrnext');if(nb&&next)nb.onclick=()=>{lessonFrom='journey';lessonDetail(next.code);};
   // Wire node taps straight to the lesson (no modal) — the data-n index maps
   // back to the lesson code via the tree's _codes array.
   document.querySelectorAll('#jrTree .sk-node:not(.locked)').forEach(nd=>{
@@ -13637,7 +13633,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v169';
+const CACHE = 'lumen-v170';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
