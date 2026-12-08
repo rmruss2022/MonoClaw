@@ -5000,16 +5000,28 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sktree-single.sktree-card .sk-cardfoot .sk-footprog .sk-progress{margin-top:0}
 .sk-treecard{min-height:0;position:relative;display:flex;flex-direction:column;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
 .sk-treering .sk-ringcard.sk-treecard{height:100%}
-/* The card hero already shows the path name + eyebrow, so hide the slide's own
-   duplicate header inside the open tree card. */
-.sk-treecard .sktree-slide .sktree-head{display:none}
-.sk-treecard .sk-tc-hero{flex:0 0 auto;position:relative;height:118px;overflow:hidden}
-.sk-treecard .sk-tc-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
-.sk-treecard .sk-tc-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.12) 0%,rgba(10,10,14,.5) 55%,rgba(21,21,28,1) 100%)}
-.sk-treecard .sk-tc-txt{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:3px;padding:0 20px 12px}
-.sk-treecard .sk-tc-eye{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--skacc,#9aa7c4)}
-.sk-treecard .sk-tc-t{font-family:'Fraunces',Georgia,serif;font-size:30px;font-weight:700;color:#fff;letter-spacing:-.015em;line-height:1}
-.sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:#15151c}
+/* Header image removed — the slide's own header shows the path name again. */
+.sk-treecard .sktree-slide .sktree-head{display:block;padding:18px 20px 4px}
+/* Starfield card background: layered static star dots + a faint top glow. */
+.sk-treecard{background:#0c0c11}
+.sk-treecard::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    radial-gradient(1.4px 1.4px at 12% 18%,rgba(230,230,240,.85),transparent 60%),
+    radial-gradient(1.2px 1.2px at 78% 10%,rgba(230,230,240,.7),transparent 60%),
+    radial-gradient(1px 1px at 33% 42%,rgba(220,220,235,.6),transparent 60%),
+    radial-gradient(1.6px 1.6px at 62% 55%,rgba(235,235,245,.8),transparent 60%),
+    radial-gradient(1px 1px at 88% 38%,rgba(210,210,230,.55),transparent 60%),
+    radial-gradient(1.3px 1.3px at 20% 70%,rgba(230,230,240,.7),transparent 60%),
+    radial-gradient(1px 1px at 50% 82%,rgba(215,215,230,.5),transparent 60%),
+    radial-gradient(1.5px 1.5px at 72% 88%,rgba(235,235,245,.75),transparent 60%),
+    radial-gradient(1px 1px at 8% 92%,rgba(210,210,228,.5),transparent 60%),
+    radial-gradient(1.2px 1.2px at 94% 72%,rgba(225,225,238,.6),transparent 60%),
+    radial-gradient(1px 1px at 44% 24%,rgba(205,205,225,.45),transparent 60%),
+    radial-gradient(1.3px 1.3px at 58% 14%,rgba(225,225,238,.6),transparent 60%),
+    radial-gradient(130% 70% at 50% 0%,color-mix(in srgb,var(--skacc,#9aa7c4) 16%,transparent),transparent 62%);
+  background-repeat:no-repeat}
+.sk-treecard .sk-scroll,.sk-treecard .sk-treewrap,.sk-treecard .sktree-slide,.sk-treecard .sktree-head{position:relative;z-index:1}
+.sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:transparent}
 .sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
 .sk-treecard .sk-footprog{flex:0 0 auto}
 .sk-treecard{will-change:transform,opacity;transform-origin:50% 60%}
@@ -9737,8 +9749,9 @@ async function renderPillarTrees(){
   // ── TREE VIEW: one path's full-screen skill tree ─────────────────────────
   if(!_skDeckOpen){
     const SK_ART0={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
-    const tcHero=(m)=>`<div class="sk-tc-hero"><div class="sk-tc-art" style="background-image:url('/art/${SK_ART0[m]}.jpg?v=113')"></div><div class="sk-tc-scrim"></div>`
-      +`<div class="sk-tc-txt"><span class="sk-tc-eye">${esc(SK_SUB[m]||'')}</span><span class="sk-tc-t">${esc(SK_LABEL[m]||'')}</span></div></div>`;
+    // Header image removed — each tree card now just shows a starfield background
+    // (the path name/eyebrow come from the slide's own .sktree-head).
+    const tcHero=(m)=>'';
     // Split the trailing progress bar (.sk-footprog) out of the card body so it
     // can sit BELOW the card instead of inside it.
     const splitFoot=(html)=>{const i=html.indexOf('<div class="sk-footprog">');return i<0?{body:html,foot:''}:{body:html.slice(0,i),foot:html.slice(i)};};
@@ -12953,7 +12966,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v157';
+const CACHE = 'lumen-v158';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
