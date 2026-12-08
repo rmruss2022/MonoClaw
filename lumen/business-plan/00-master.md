@@ -26,9 +26,9 @@ This cashes out in two advantages the incumbents can't easily copy. First, we **
 
 **The product is a single daily loop, not a content library.** You practice; the practice produces visible, earned progress; that progress reinforces an identity ("I'm someone who does this"); the identity brings you back tomorrow. Everything in the app serves one of two jobs — bring the user back, or justify the subscription — or it's cut. The pieces: a guided sit with on-device synthesized sound; an earned-progress system (streaks, levels, weekly leagues) that makes an otherwise invisible payoff legible; a reflective journal that accumulates, over time, into a concrete long-term plan; and one consistent guiding voice instead of an endless catalog. The moat is that unlike a library — which gets weaker the more you consume it — this gets *stronger* with use, because your accumulated history is the thing you'd lose by leaving.
 
-**Stage.** Live on the App Store, with the full product in users' hands — the practice, progression, journal, and retention loop all ship today. The gap to a real business is defined and close: tighten the remaining features and UI into a polished v1, and switch on paid subscriptions. The architecture and the hard parts are done; what's left is refinement and turning on revenue, not building the core. (The delivery checklist lives in the Cost doc, not here.)
+**Stage.** Live on the App Store with paid subscriptions already on — the full product is in users' hands and can take money today. The remaining work is a polished v1: tightening the last features and UI so the experience matches the ambition before we put real marketing behind it. The architecture and the hard parts are done; the gap is refinement, not core building.
 
-**The goal.** Turn on paid subscriptions, stand up the organic content engine, and prove D7 retention and trial→paid payback before spending a dollar on paid acquisition. This plan is the operating manual for that run.
+**The goal.** Finish the v1 polish, stand up the organic content engine, and prove D7 retention and trial→paid payback before spending a dollar on paid acquisition. This plan is the operating manual for that run.
 
 **North Star.** Weekly **practices completed** (felt reps), not installs. Retention targets: D1 ≥ 35% / D7 ≥ 15% / D30 ≥ 7% — beating Headspace's roughly 30/12/6.
 
@@ -61,7 +61,7 @@ Line items and unit economics: hosting, domain, Apple Developer Program, subscri
 | Risk | Likelihood | Mitigation |
 |---|---|---|
 | **Activation cliff** — most users churn in 3 days | High | First session under 60s to a *felt* win; name the identity in onboarding ("Who are you becoming?"); set the daily ritual + push permission in session 1, right after the first good session. |
-| **No revenue until the paywall is live** — the app is on the store but monetization isn't switched on | Live now | A small, well-understood delivery task (steps in the Cost doc); the real risk is *time spent not earning*, so treat it as the top priority before any marketing spend. |
+| **Thin traffic against a live paywall** — subscriptions are on, but not enough qualified users are hitting them yet | Live now | The monetization path works; the lever is top-of-funnel. Prioritize the organic content engine and activation before any paid spend, so the already-live paywall has volume to convert. |
 | **App Store rejection on the v1 update** | Low — already passed review once | We're already live, so the baseline is approved; the native-feeling depth (journeys, journal, map, leagues) keeps us well past the "thin wrapper" line. |
 | **Category confusion** — read as "another meditation app" | Medium | Lead every asset with identity over relief; own the "state-raising" frame; the austere aesthetic as the differentiator. |
 | **Virality without retention** | Medium | Guardrail: never chase a viral format that doesn't lift D7; North Star is felt reps, not installs. |

@@ -13,7 +13,7 @@
 
 **Why now.** The 20–35 self-development audience already treats identity work as a public, aesthetic practice — Co-Star made astrology a personality, Stoic and journaling apps made reflection a habit, "that girl" / discipline content normalized daily rituals. There is no premium, serious-feeling product that owns *becoming* as a category. The shelf is empty.
 
-**Stage.** Live on the App Store, with the full product in users' hands — practice, progression, journal, and retention loop all ship today. The gap to a real business is close and defined: tighten the remaining features and UI into a polished v1, and switch on paid subscriptions. The hard parts are built; what's left is refinement and turning on revenue.
+**Stage.** Live on the App Store with paid subscriptions already on — the full product is in users' hands and taking money today. The remaining work is a polished v1: tightening the last features and UI before we put real marketing behind it. The hard parts are built; the gap is refinement.
 
 **The one metric that matters.** Not installs — **weekly practices completed per active user**. If the practice is genuinely a habit, that number is stable or rising and everything else (retention, LTV, word-of-mouth) follows. If it isn't, no amount of marketing saves us. Targets: D1 ≥ 35% / D7 ≥ 15% / D30 ≥ 7% — ahead of the category's ~30/12/6, because our product is designed to be used when you *don't* have a problem.
 

@@ -59,11 +59,12 @@ Roughly **$30–$75/month** all-in at low scale, or **$400–$900/year** — the
 - **Mac with Xcode** for the signed build: assumed already owned.
 - **App assets** (1024px icon, launch screen, screenshots): ~$0.
 
-## Launch blockers & risk items
-### Zero-cost items that still gate delivery
-- **Subscription keys not uploaded (live revenue blocker):** we're on the store, but until the Apple-side keys are uploaded to the subscription dashboard, purchases silently fail — so revenue is gated even though the app is live. No cost to fix; verify configured status and run a real sandbox purchase before the finished v1 ships.
-- **Rotate the SMS auth token:** a routine security hygiene step before launch.
-- **SMS stays in dry-run** until carrier registration is approved — no delivery spend until then; flip to live after approval.
+## Delivery checklist & risk items
+### Zero-cost items on the v1 punch-list
+- **Paid subscriptions are live and taking money** — the purchase path works in production; no action needed beyond ongoing monitoring of conversion and billing health.
+- **Feature/UI polish for v1:** the remaining work before a marketing push — tightening the last screens and flows so the experience matches the brand. No cash cost; it's founder/build time.
+- **Rotate the SMS auth token:** routine security hygiene.
+- **SMS carrier registration:** flip messaging from dry-run to live once approved — no delivery spend until then.
 
 ---
 
