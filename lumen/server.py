@@ -4924,7 +4924,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-dots{display:flex;justify-content:center;gap:7px;padding:14px 0 4px}
 .sk-dot{width:6px;height:6px;border-radius:50%;background:rgba(236,233,226,.22);transition:all .2s ease;cursor:pointer}
 .sk-dot.on{background:#ece9e2;width:18px;border-radius:3px}
-.sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding:10px 0 6px;position:relative;z-index:2}
+.sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding:4px 0 10px;position:relative;z-index:2}
 /* ── Skill tree: lock the whole screen, scroll ONLY the tree component ───── */
 html.sktree-lock,body.sktree-lock{height:100%;overflow:hidden;position:fixed;inset:0;width:100%;overscroll-behavior:none}
 body.sktree-lock #app{min-height:0;height:100%;padding:0 16px !important;overflow:hidden;display:flex;flex-direction:column}
@@ -4946,7 +4946,7 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-picktitle{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-size:10px!important;color:var(--muted)!important;margin-bottom:2px}
 .sk-pickgo{margin-top:6px;font-family:inherit;font-size:14px;font-weight:800;color:#0c0c10;background:#ece9e2;border:none;border-radius:13px;padding:13px 30px;cursor:pointer;letter-spacing:.01em;box-shadow:0 0 26px -6px rgba(255,255,255,.5);transition:transform .15s}
 .sk-pickgo:active{transform:scale(.97)}
-.sk-ringmenu{position:relative;width:min(88vw,340px);height:min(88vw,340px);margin:6px auto 2px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.sk-ringmenu{position:relative;width:min(84vw,320px);height:min(84vw,320px);margin:6px auto 38px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .sk-ringmenu.dragging{cursor:grabbing}
 .sk-ringwrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .sk-ringarrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid rgba(236,233,226,.28);background:rgba(10,10,14,.55);color:#ece9e2;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .15s}
@@ -9966,14 +9966,12 @@ function openDeepPicker(){
   const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
     +`<div class="sk-picktitle">Choose a pillar to walk</div>`
     +`<div class="sk-ringwrap">`
-      +`<button class="sk-ringarrow sk-ringprev" id="skRingPrev" aria-label="Previous pillar">‹</button>`
       +`<div class="sk-ringmenu" id="skRing">`
         +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(trees[sel].pillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(trees[sel].pillar)}</span></div>`
         +ringNodes
       +`</div>`
-      +`<button class="sk-ringarrow sk-ringnext" id="skRingNext" aria-label="Next pillar">›</button>`
     +`</div>`
-    +`<div class="sk-swipehint">Swipe or tap ‹ › to browse · tap a pillar to walk it</div>`
+    +`<div class="sk-swipehint">Tap a pillar to walk it</div>`
     +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
     +`</div>`);
   const paint=(i)=>{
@@ -9999,8 +9997,7 @@ function openDeepPicker(){
     if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
   pv.querySelector('#skPickGo').onclick=confirm;
   pv.querySelector('.sk-pickex').onclick=closeIt;
-  const pbtn=pv.querySelector('#skRingPrev');if(pbtn)pbtn.onclick=()=>pick(sel-1);
-  const nbtn=pv.querySelector('#skRingNext');if(nbtn)nbtn.onclick=()=>pick(sel+1);
+
   const ring=pv.querySelector('#skRing');
   if(ring){
     let down=false,moved=false,sx=0,sy=0;
@@ -12966,7 +12963,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v158';
+const CACHE = 'lumen-v159';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
