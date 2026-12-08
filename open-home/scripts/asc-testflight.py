@@ -90,11 +90,44 @@ def assign(num, gname=None):
     print("assigned build %s -> %s" % (num, g["attributes"]["name"]))
 
 
+def autoassign(gname="Internal Testers", limit=8):
+    """Put every processed, unexpired, ungrouped build into the group.
+
+    Prints one JSON line so a watcher can fire only when something changed.
+    Builds still PROCESSING are reported, not assigned - Apple rejects the
+    relationship before processing finishes, and a failed POST here would look
+    exactly like "nothing to do".
+    """
+    gs = groups().get("data", [])
+    g = next((x for x in gs if x["attributes"]["name"] == gname), None)
+    if not g:
+        print(json.dumps({"error": "group_not_found", "group": gname}))
+        return
+    inv = set()
+    for x in gs:
+        for b in call("/betaGroups/%s/builds?limit=50" % x["id"]).get("data", []):
+            inv.add(b["id"])
+    assigned, pending = [], []
+    for b in builds(limit=limit).get("data", []):
+        a = b["attributes"]
+        if a.get("expired") or b["id"] in inv:
+            continue
+        if a.get("processingState") != "VALID":
+            pending.append({"build": a.get("version"), "state": a.get("processingState")})
+            continue
+        call("/betaGroups/%s/relationships/builds" % g["id"], "POST",
+             {"data": [{"type": "builds", "id": b["id"]}]})
+        assigned.append(a.get("version"))
+    print(json.dumps({"assigned": assigned, "pending": pending, "group": gname}))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd == "status":
         status(sys.argv[2] if len(sys.argv) > 2 else None)
     elif cmd == "assign":
         assign(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+    elif cmd == "autoassign":
+        autoassign(sys.argv[2] if len(sys.argv) > 2 else "Internal Testers")
     else:
         raise SystemExit(__doc__)
