@@ -16,10 +16,10 @@
        -webkit-font-smoothing:antialiased;position:relative;min-height:100vh}
   body::before{content:"";position:fixed;inset:-30%;z-index:0;pointer-events:none;
     background:
-      radial-gradient(40% 36% at 16% 18%,rgba(255,77,109,.13),transparent 60%),
-      radial-gradient(36% 32% at 84% 26%,rgba(57,208,255,.11),transparent 62%),
-      radial-gradient(42% 38% at 52% 94%,rgba(169,123,255,.10),transparent 64%);
-    filter:blur(44px);animation:drift 44s ease-in-out infinite alternate}
+      radial-gradient(40% 36% at 16% 18%,rgba(255,77,109,.22),transparent 60%),
+      radial-gradient(36% 32% at 84% 26%,rgba(57,208,255,.18),transparent 62%),
+      radial-gradient(42% 38% at 52% 94%,rgba(169,123,255,.17),transparent 64%);
+    filter:blur(40px);opacity:.85;animation:drift 26s ease-in-out infinite alternate}
   @keyframes drift{to{transform:translate3d(3%,-3%,0) scale(1.1)}}
 
   .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:26px 22px 60px}
@@ -51,7 +51,12 @@
   /* hero ECG */
   .hero{padding:20px 22px 8px}
   .bpm{display:flex;align-items:baseline;gap:9px}
-  .bpm .n{font-size:66px;font-weight:800;line-height:.9;letter-spacing:-.04em;
+  .bpm{position:relative}
+  .bpm::before{content:"";position:absolute;left:-18px;top:-14px;width:96px;height:96px;
+    border-radius:50%;background:radial-gradient(circle,rgba(255,77,109,.55),transparent 68%);
+    opacity:calc(var(--beat,0) * .9);transform:scale(calc(.85 + var(--beat,0)*.35));
+    pointer-events:none;transition:none;filter:blur(6px)}
+  .bpm .n{position:relative;font-size:66px;font-weight:800;line-height:.9;letter-spacing:-.04em;
     font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff,#ff8da3);
     -webkit-background-clip:text;background-clip:text;color:transparent;
     filter:drop-shadow(0 0 20px rgba(255,77,109,.33))}
@@ -79,7 +84,11 @@
   .ringwrap svg{transform:rotate(-90deg)}
   .ringwrap circle{fill:none;stroke-width:9;stroke-linecap:round}
   .ringwrap .bg{stroke:rgba(255,255,255,.07)}
-  .ringwrap .fg{transition:stroke-dashoffset 1.1s cubic-bezier(.22,.9,.26,1)}
+  .ringwrap .fg{transition:stroke-dashoffset 1.4s cubic-bezier(.22,.9,.26,1)}
+  .ringwrap::after{content:"";position:absolute;inset:8px;border-radius:50%;
+    background:radial-gradient(circle,rgba(57,208,255,.18),transparent 70%);
+    animation:breathe 4.2s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.35;transform:scale(.94)}50%{opacity:.75;transform:scale(1.04)}}
   .ringwrap .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
   .ringwrap .mid b{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
   svg.spark{display:block;width:100%;height:56px;margin-top:10px}
@@ -201,22 +210,57 @@ function size(){const d=Math.min(devicePixelRatio||1,2);W=ecg.clientWidth;H=ecg.
 addEventListener("resize",size);
 function wave(t){const G=(c,w,a)=>a*Math.exp(-((t-c)*(t-c))/(2*w*w));
   return G(.18,.022,.11)+G(.375,.007,-.16)+G(.40,.0075,1)+G(.425,.009,-.28)+G(.62,.034,.30);}
+let gridX=0, lastPhase=0, beatFlash=0, replay=false;
 function frame(){requestAnimationFrame(frame);if(!W)size();
-  const SP=2.0,cols=Math.ceil(W/SP),beat=bpm?60/Math.max(30,Math.min(210,bpm)):1;
-  phase=(phase+1/(beat*60))%1; trace.push(liveHR?wave(phase):0);
+  const SP=2.0,cols=Math.ceil(W/SP);
+  /* REPLAY, not flatline. A trace that stops dead is the most alarming thing
+     a health UI can draw and it reads as "broken", not "stale" — so with no
+     live reading we keep tracing the LAST KNOWN rate, dimmed, behind an
+     explicit badge. Honest because it is labelled, useful because you can
+     still see the page is alive. */
+  const haveRate = typeof bpm === "number";
+  replay = haveRate && !liveHR;
+  const beat = haveRate ? 60/Math.max(30,Math.min(210,bpm)) : 1;
+  const prev = phase;
+  phase = (phase + 1/(beat*60)) % 1;
+  if(prev > 0.38 && phase <= 0.42 || (prev > phase && 0.40 < 1)) {}
+  // R peak crossing drives the glow, so the pulse behind the number is the
+  // same event as the spike in the trace rather than a separate timer.
+  if(prev < 0.40 && phase >= 0.40) beatFlash = 1;
+  beatFlash = Math.max(0, beatFlash - 0.045);
+  document.documentElement.style.setProperty("--beat", beatFlash.toFixed(3));
+
+  trace.push(haveRate ? wave(phase) : 0);
   while(trace.length>cols)trace.shift();
+
   g.clearRect(0,0,W,H);
-  g.strokeStyle="rgba(255,255,255,.055)";g.lineWidth=1;
+
+  // scrolling monitor grid, moving at the trace speed so the paper appears
+  // to run underneath the pen
+  gridX = (gridX + SP) % 26;
+  g.strokeStyle = "rgba(255,255,255,.035)"; g.lineWidth = 1;
+  g.beginPath();
+  for(let x=-gridX; x<W; x+=26){ g.moveTo(x,0); g.lineTo(x,H); }
+  for(let y=H%26; y<H; y+=26){ g.moveTo(0,y); g.lineTo(W,y); }
+  g.stroke();
+
+  g.strokeStyle="rgba(255,255,255,.07)";g.lineWidth=1;
   g.beginPath();g.moveTo(0,H*.62);g.lineTo(W,H*.62);g.stroke();
   if(trace.length<2)return;
+
   const mid=H*.62,amp=H*.42,p=new Path2D();
   trace.forEach((v,i)=>{const x=i*SP,y=mid-v*amp;i?p.lineTo(x,y):p.moveTo(x,y);});
-  g.save();g.shadowColor="rgba(255,77,109,.85)";g.shadowBlur=15;
-  g.strokeStyle="rgba(255,77,109,.95)";g.lineWidth=2;g.lineJoin="round";g.lineCap="round";
-  g.stroke(p);g.restore();
-  const lx=(trace.length-1)*SP,ly=mid-trace[trace.length-1]*amp;
-  g.fillStyle="#fff";g.shadowColor="rgba(255,77,109,1)";g.shadowBlur=12;
-  g.beginPath();g.arc(lx,ly,2.4,0,7);g.fill();g.shadowBlur=0;}
+  const col = replay ? "255,197,61" : "255,77,109";   // amber when replaying
+  const a   = replay ? .55 : .95;
+  g.save();
+  g.shadowColor=`rgba(${col},${replay?.5:.85})`; g.shadowBlur=replay?9:16;
+  g.strokeStyle=`rgba(${col},${a})`; g.lineWidth=replay?1.5:2.1;
+  g.lineJoin="round";g.lineCap="round";
+  g.stroke(p); g.restore();
+
+  const lx=(trace.length-1)*SP, ly=mid-trace[trace.length-1]*amp;
+  g.fillStyle="#fff"; g.shadowColor=`rgba(${col},1)`; g.shadowBlur=10+14*beatFlash;
+  g.beginPath(); g.arc(lx,ly,2.4+2.2*beatFlash,0,7); g.fill(); g.shadowBlur=0;}
 size();frame();
 
 /* ---- charts ---- */
@@ -273,7 +317,7 @@ async function live(){
   liveHR = hrAge<10*60*1000 && typeof L.hr==="number";
   if(typeof L.hr==="number"){bpm=L.hr;countTo($("hr"),L.hr,0);
     $("hrsub").innerHTML = liveHR?("updated "+ago(U.hr))
-      :'<span class="warn">last reading '+ago(U.hr)+" — not live, trace flatlined</span>";}
+      :'<span class="warn">replaying last known rate · reading '+ago(U.hr)+"</span>";}
   else {bpm=null;$("hrsub").textContent="no reading yet";}
 
   $("dot").className="dot"+(ring.connected?" live":" down");

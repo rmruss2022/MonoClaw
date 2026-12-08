@@ -27,7 +27,7 @@
       radial-gradient(42% 38% at 18% 22%, rgba(255,77,109,.16), transparent 60%),
       radial-gradient(38% 34% at 82% 28%, rgba(57,208,255,.13), transparent 62%),
       radial-gradient(44% 40% at 50% 92%, rgba(169,123,255,.12), transparent 64%);
-    filter:blur(42px); animation:drift 40s ease-in-out infinite alternate;
+    filter:blur(40px); opacity:.9; animation:drift 26s ease-in-out infinite alternate;
   }
   @keyframes drift{to{transform:translate3d(3%,-3%,0) scale(1.12)}}
 
@@ -62,7 +62,12 @@
   .hero{padding:22px 24px 10px}
   .hrow{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .bpm{display:flex;align-items:baseline;gap:10px}
-  .bpm .n{font-size:76px;font-weight:800;line-height:.9;letter-spacing:-.04em;
+  .bpm{position:relative}
+  .bpm::before{content:"";position:absolute;left:-20px;top:-16px;width:112px;height:112px;
+    border-radius:50%;background:radial-gradient(circle,rgba(255,77,109,.55),transparent 68%);
+    opacity:calc(var(--beat,0) * .9);transform:scale(calc(.85 + var(--beat,0)*.35));
+    pointer-events:none;filter:blur(7px)}
+  .bpm .n{position:relative;font-size:76px;font-weight:800;line-height:.9;letter-spacing:-.04em;
     font-variant-numeric:tabular-nums;
     background:linear-gradient(180deg,#fff,#ff8da3);-webkit-background-clip:text;
     background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(255,77,109,.35))}
@@ -222,43 +227,58 @@ function wave(t){
        + g1(0.62,0.034,0.30);       // T
 }
 
+let gridX=0, beatFlash=0, replay=false;
 function frame(){
   requestAnimationFrame(frame);
   if(!W) size();
   const cols=Math.ceil(W/SPEED);
-  const beatS=bpm?60/Math.max(30,Math.min(210,bpm)):1;
-  // Advance one column; the beat occupies beatS seconds at 60fps.
-  const step=1/(beatS*60);
-  for(let i=0;i<1;i++){
-    phase=(phase+step)%1;
-    trace.push(liveHR?wave(phase):0);
-  }
+  /* REPLAY, not flatline. A trace that stops dead reads as "broken" rather
+     than "stale", and a flatline is the most alarming thing a health UI can
+     draw. With no live reading we keep tracing the LAST KNOWN rate in amber
+     behind an explicit label — honest because it is marked, and it still
+     shows the page is alive. */
+  const haveRate = typeof bpm === "number";
+  replay = haveRate && !liveHR;
+  const beatS = haveRate ? 60/Math.max(30,Math.min(210,bpm)) : 1;
+  const prev = phase;
+  phase = (phase + 1/(beatS*60)) % 1;
+  // The glow is driven by the R-peak crossing, so the pulse behind the number
+  // is the same event as the spike in the trace, not a separate timer.
+  if(prev < 0.40 && phase >= 0.40) beatFlash = 1;
+  beatFlash = Math.max(0, beatFlash - 0.045);
+  document.documentElement.style.setProperty("--beat", beatFlash.toFixed(3));
+
+  trace.push(haveRate ? wave(phase) : 0);
   while(trace.length>cols) trace.shift();
 
   g.clearRect(0,0,W,H);
-  // baseline
-  g.strokeStyle="rgba(255,255,255,.055)"; g.lineWidth=1;
-  g.beginPath(); g.moveTo(0,H*0.62); g.lineTo(W,H*0.62); g.stroke();
 
+  // scrolling monitor grid: the paper runs under the pen
+  gridX = (gridX + SPEED) % 28;
+  g.strokeStyle="rgba(255,255,255,.035)"; g.lineWidth=1; g.beginPath();
+  for(let x=-gridX; x<W; x+=28){ g.moveTo(x,0); g.lineTo(x,H); }
+  for(let y=H%28; y<H; y+=28){ g.moveTo(0,y); g.lineTo(W,y); }
+  g.stroke();
+
+  g.strokeStyle="rgba(255,255,255,.07)"; g.lineWidth=1;
+  g.beginPath(); g.moveTo(0,H*0.62); g.lineTo(W,H*0.62); g.stroke();
   if(trace.length<2) return;
-  const mid=H*0.62, amp=H*0.42;
-  const path=new Path2D();
+
+  const mid=H*0.62, amp=H*0.42, path=new Path2D();
   for(let i=0;i<trace.length;i++){
     const x=i*SPEED, y=mid-trace[i]*amp;
     i?path.lineTo(x,y):path.moveTo(x,y);
   }
-  // soft under-glow, then the crisp line on top
+  const col = replay ? "255,197,61" : "255,77,109";
   g.save();
-  g.shadowColor="rgba(255,77,109,.85)"; g.shadowBlur=16;
-  g.strokeStyle="rgba(255,77,109,.95)"; g.lineWidth=2.1;
+  g.shadowColor=`rgba(${col},${replay?.5:.85})`; g.shadowBlur=replay?9:16;
+  g.strokeStyle=`rgba(${col},${replay?.55:.95})`; g.lineWidth=replay?1.5:2.1;
   g.lineJoin="round"; g.lineCap="round";
-  g.stroke(path);
-  g.restore();
+  g.stroke(path); g.restore();
 
-  // leading dot, so the eye has something to follow
   const lx=(trace.length-1)*SPEED, ly=mid-trace[trace.length-1]*amp;
-  g.fillStyle="#fff"; g.shadowColor="rgba(255,77,109,1)"; g.shadowBlur=14;
-  g.beginPath(); g.arc(lx,ly,2.6,0,7); g.fill(); g.shadowBlur=0;
+  g.fillStyle="#fff"; g.shadowColor=`rgba(${col},1)`; g.shadowBlur=10+14*beatFlash;
+  g.beginPath(); g.arc(lx,ly,2.6+2.2*beatFlash,0,7); g.fill(); g.shadowBlur=0;
 }
 size(); frame();
 
@@ -324,7 +344,7 @@ async function tick(){
     bpm=L.hr; countTo($("hr"),L.hr,0);
     $("hrsub").innerHTML = liveHR
       ? "updated "+ago(U.hr)
-      : '<span class="stale">last reading '+ago(U.hr)+" — not live, trace flatlined</span>";
+      : '<span class="stale">replaying last known rate · reading '+ago(U.hr)+"</span>";
   }else{
     bpm=null;
     $("hrsub").textContent="no reading yet — the app has to run a measurement";
