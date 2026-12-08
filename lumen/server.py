@@ -5508,6 +5508,12 @@ async function boot(){
   $('#nav').classList.remove('hidden');
   bindNav();
   try{ if(window.__lumenIdentify && ME.email) window.__lumenIdentify(ME.email); }catch(e){}  // tie RevenueCat purchases to this user
+  // Warm all Paths data at app boot so the Paths deck + open trees never show the
+  // “Growing your paths…” loader (which also glitched deck scrolling via a late
+  // DOM swap). Fire-and-forget; errors ignored.
+  try{if(typeof loadDeepTrees==='function'&&!(_skDeepTrees&&_skDeepTrees.length))loadDeepTrees();}catch(e){}
+  try{if(typeof seasonDoc!=='undefined'&&!seasonDoc)api('season').then(r=>{if(r){seasonDoc=r.season;seasonPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
+  try{if(typeof becomingDoc==='undefined'||!becomingDoc)api('becoming').then(r=>{if(r){becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
   go('meditate');
 }
 // Native StoreKit purchase results come back here via the iOS bridge.
@@ -12951,7 +12957,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v155';
+const CACHE = 'lumen-v156';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
