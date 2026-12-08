@@ -118,8 +118,8 @@
   th{color:var(--faint);font-size:10px;letter-spacing:.09em;text-transform:uppercase}
   td b{color:var(--ink);font-variant-numeric:tabular-nums}
   #orbcard{position:relative;overflow:hidden}
-  #orb{width:100%;height:440px;display:block;position:relative}
-  #orbcard::before{content:"";position:absolute;left:50%;top:46%;width:460px;height:460px;
+  #orb{width:100%;height:560px;display:block;position:relative}
+  #orbcard::before{content:"";position:absolute;left:50%;top:46%;width:560px;height:560px;
     transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:0;
     background:radial-gradient(circle,rgba(80,220,255,.10),transparent 66%);
     opacity:calc(.45 + var(--beat,0)*.55)}
@@ -135,7 +135,7 @@
   .mini svg{display:block;width:150px;height:44px}
   .mini .k{margin-top:2px;letter-spacing:.14em}
   #orbhud .bpm .n{font-size:58px}
-  @media(max-width:700px){#orb{height:330px}}
+  @media(max-width:700px){#orb{height:400px}}
   @media (prefers-reduced-motion:reduce){body::before,.dot.live{animation:none}}
 </style>
 </head>
@@ -506,7 +506,7 @@ if (host) {
   if (renderer) {
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-    cam.position.set(0, 0, 5.5);
+    cam.position.set(0, 0, 6.4);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setClearColor(0x05040c, 1);
     host.appendChild(renderer.domElement);
@@ -525,24 +525,67 @@ if (host) {
       return Math.hypot(px-bax*h, py-bay*h, pz-baz*h) - r;
     };
 
-    // Oblique pose baked into the field: a heart sits tilted in the chest,
-    // apex down and to the left. Upright it reads as a pear.
-    const TILT = 0.30, ct = Math.cos(-TILT), st = Math.sin(-TILT);
+    /* iq is round cone: a capsule whose radius tapers from ra to rb. The apex
+       needs a real taper - a constant-radius capsule gives a finger, and two
+       stacked ellipsoids gave the bulb that made this read as a pear. */
+    const sdCone = (x,y,z, ax,ay,az, bx,by,bz, ra, rb) => {
+      const bax=bx-ax, bay=by-ay, baz=bz-az;
+      const l2 = bax*bax + bay*bay + baz*baz;
+      const rr = ra - rb, a2 = l2 - rr*rr, il2 = 1/l2;
+      const pax=x-ax, pay=y-ay, paz=z-az;
+      const yy = pax*bax + pay*bay + paz*baz;
+      const zz = yy - l2;
+      const qx = pax*l2 - bax*yy, qy = pay*l2 - bay*yy, qz = paz*l2 - baz*yy;
+      const x2 = qx*qx + qy*qy + qz*qz;
+      const y2 = yy*yy*l2, z2 = zz*zz*l2;
+      const sg = (v) => (v < 0 ? -1 : v > 0 ? 1 : 0);
+      const k = sg(rr)*rr*rr*x2;
+      if (sg(zz)*a2*z2 > k) return Math.sqrt(x2 + z2)*il2 - rb;
+      if (sg(yy)*a2*y2 < k) return Math.sqrt(x2 + y2)*il2 - ra;
+      return (Math.sqrt(x2*a2*il2) + yy*rr)*il2 - ra;
+    };
+
+    /* UPRIGHT pose, matched to the reference: the long axis is vertical, the
+       apex points straight down a little left of centre, and the great vessels
+       rise off the top rather than sweeping sideways. The field used to bake in
+       a 0.30 rad oblique tilt - which is how a heart actually sits in a chest,
+       and which in a 400px column read as a leaning pear. Anatomy loses to
+       legibility here; 0.07 rad is enough to keep it from looking like a logo.
+       YOFF drops the whole field so the apex and the aortic arch share a frame
+       instead of the vessels running out of the top of the box. */
+    const TILT = 0.07, ct = Math.cos(-TILT), st = Math.sin(-TILT);
+    const YOFF = 0.24;
     function sdf(X, Y, Z){
-      const x = X*ct - Y*st, y = X*st + Y*ct, z = Z;
-      let d = sdEll(x,y,z, 0.02,-0.06,0.0, 0.86,0.92,0.72);
-      d = smin(d, sdEll(x,y,z, 0.28,-0.92,0.06, 0.20,0.34,0.20), 0.30);  // apex
-      d = smin(d, sdEll(x,y,z,-0.52,-0.12,0.22, 0.56,0.74,0.54), 0.26);  // RV
-      d = smin(d, sdEll(x,y,z, 0.30, 0.62,-0.20, 0.42,0.34,0.40), 0.20); // LA
-      d = smin(d, sdEll(x,y,z,-0.44, 0.56, 0.02, 0.38,0.32,0.36), 0.20); // RA
-      d = smin(d, sdCap(x,y,z, 0.06,0.42,0.0,  0.10,1.12,-0.06, 0.175), 0.10);
-      d = smin(d, sdCap(x,y,z, 0.10,1.12,-0.06,-0.28,1.32,-0.12, 0.145), 0.085);
-      d = smin(d, sdCap(x,y,z,-0.02,1.28,-0.10, 0.02,1.60,-0.12, 0.062), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.18,1.31,-0.11,-0.22,1.56,-0.14, 0.056), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.16,0.46,0.14, -0.30,1.06,0.10, 0.145), 0.09);
-      d = smin(d, sdCap(x,y,z,-0.30,1.06,0.10, -0.60,1.18,0.06, 0.098), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.52,0.72,-0.06,-0.58,1.34,-0.08, 0.108), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.40,0.18,-0.26,-0.46,-0.34,-0.34, 0.098), 0.14);
+      const x = X*ct - (Y+YOFF)*st, y = X*st + (Y+YOFF)*ct, z = Z;
+
+      // ---- ventricular mass: two lobes, widest at the base ----
+      let d = sdEll(x,y,z,  0.26, 0.08, 0.00, 0.62,0.80,0.62);          // LV
+      d = smin(d, sdEll(x,y,z, -0.31, 0.13, 0.06, 0.58,0.74,0.58), 0.34); // RV
+      // ---- and the taper to the apex, straight down ----
+      d = smin(d, sdCone(x,y,z, 0.02,0.12,0.00, -0.06,-0.92,-0.03, 0.72, 0.085), 0.32);
+
+      // ---- atria: the two shoulders either side of the vessel root ----
+      d = smin(d, sdEll(x,y,z,  0.46, 0.72,-0.10, 0.36,0.30,0.34), 0.24); // LA
+      d = smin(d, sdEll(x,y,z, -0.48, 0.68, 0.06, 0.34,0.30,0.32), 0.24); // RA
+
+      // ---- aorta: up, arch over to the left, then descending ----
+      d = smin(d, sdCap(x,y,z,  0.06,0.58,-0.04,  0.11,1.30,-0.06, 0.185), 0.12);
+      d = smin(d, sdCap(x,y,z,  0.11,1.30,-0.06, -0.30,1.56,-0.10, 0.158), 0.10);
+      d = smin(d, sdCap(x,y,z, -0.30,1.56,-0.10, -0.44,1.00,-0.12, 0.124), 0.09);
+      // the three arch branches, thin and vertical
+      d = smin(d, sdCap(x,y,z,  0.00,1.48,-0.07,  0.05,1.92,-0.08, 0.064), 0.07);
+      d = smin(d, sdCap(x,y,z, -0.14,1.54,-0.09, -0.14,1.94,-0.10, 0.056), 0.07);
+      d = smin(d, sdCap(x,y,z, -0.28,1.56,-0.10, -0.36,1.86,-0.12, 0.052), 0.07);
+
+      // ---- pulmonary trunk and its two branches ----
+      d = smin(d, sdCap(x,y,z, -0.26,0.62,0.16, -0.34,1.20,0.12, 0.165), 0.10);
+      d = smin(d, sdCap(x,y,z, -0.34,1.20,0.12, -0.72,1.32,0.08, 0.108), 0.08);
+      d = smin(d, sdCap(x,y,z, -0.34,1.20,0.12,  0.10,1.12,0.14, 0.094), 0.08);
+
+      // ---- venae cavae: SVC up on the right, IVC a short stub below ----
+      d = smin(d, sdCap(x,y,z,  0.50,0.74,0.08,  0.58,1.48,0.06, 0.125), 0.09);
+      d = smin(d, sdCap(x,y,z,  0.40,0.34,0.10,  0.46,-0.16,0.12, 0.092), 0.12);
+
       // shallow coronary grooves, so the surface is not a smooth bean
       const groove = 0.018*Math.sin(x*7.0 + y*3.0) * Math.sin(y*5.5 - z*4.0);
       return d + groove;

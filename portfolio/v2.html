@@ -44,8 +44,9 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #topdeck{display:grid;grid-template-columns:400px minmax(0,1fr);gap:14px;
   align-items:stretch;margin-bottom:16px}
 #tdLeft{display:flex;flex-direction:column;gap:14px;min-width:0}
-#tdRight{min-width:0;display:flex}
-#tdRight #hero{flex:1;height:auto;min-height:460px;margin-bottom:0}
+#tdRight{min-width:0;display:flex;flex-direction:column;gap:14px}
+#tdRight #hero{flex:1;height:auto;min-height:420px;margin-bottom:0}
+#tdRight #ohRadarCard{flex:0 0 auto}
 #tdRight #heroOv p{max-width:none}
 @media(max-width:1150px){
   #topdeck{grid-template-columns:1fr}
@@ -105,6 +106,43 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 .doc .cat{font-size:8.5px;letter-spacing:.8px;text-transform:uppercase;font-weight:800;
   padding:2px 6px;border-radius:4px}
 
+/* ---- room radar ----
+   Bearing on this display is a LABEL, not a measurement. One receiver cannot
+   triangulate; the phone hears each node's signal strength and nothing about
+   its direction. So angle is allocated per room (a legend you can read at a
+   glance) and only the RADIUS carries measured data. Saying so on the card
+   matters more than the card looking clever. */
+#ohRadarWrap{position:relative;width:auto;margin:2px -17px 0;height:330px;
+  overflow:hidden;background:#05070d;border-top:1px solid rgba(255,255,255,.06);
+  display:grid;grid-template-columns:minmax(0,1fr) 430px}
+#ohRadarCv{display:block;width:100%;height:100%}
+#ohRadarSide{padding:16px 18px;overflow:auto;border-right:1px solid rgba(255,255,255,.05)}
+#ohRadarSide .hd{font-size:9.5px;font-weight:800;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--faint)}
+#ohRadarSide .big{font-size:23px;font-weight:800;letter-spacing:-.4px;margin:3px 0 2px}
+#ohRadarSide .conf{font-size:10.5px;color:var(--dim)}
+#ohRadarSide .nd{display:flex;align-items:center;gap:9px;margin-top:11px;font-size:11.5px}
+#ohRadarSide .nd .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ohRadarSide .nd .dm{font-variant-numeric:tabular-nums;color:#cfe8f5;font-weight:700}
+#ohRadarSide .nd .rs{font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+#ohRadarSide .bar{height:4px;border-radius:999px;background:rgba(255,255,255,.07);
+  margin-top:5px;overflow:hidden}
+#ohRadarSide .bar i{display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#2fd4e8,#48e39b);transition:width .8s ease}
+#ohRadarSide .bar.off i{background:rgba(150,170,195,.35)}
+#ohRadarSide .rm{margin-top:15px;padding-top:11px;border-top:1px solid rgba(255,255,255,.055)}
+#ohRadarSide .rm:first-child{margin-top:0;padding-top:0;border-top:none}
+#ohRadarSide .rmname{font-size:10.5px;font-weight:800;letter-spacing:.12em;
+  text-transform:uppercase;color:#8aa0bd}
+#ohRadarSide .rmname.here{color:#8fc0ff}
+@media(max-width:1150px){#ohRadarWrap{grid-template-columns:1fr;height:560px}
+  #ohRadarSide{border-right:none;border-bottom:1px solid rgba(255,255,255,.05)}}
+#ohRadarNote{font-size:10.5px;color:var(--faint);line-height:1.55;margin-top:11px}
+#ohRadarHere{position:absolute;left:14px;top:12px;pointer-events:none;
+  font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+  color:#9fe8ff;text-shadow:0 1px 8px rgba(0,0,0,.9)}
+@media(max-width:700px){#ohRadarWrap{height:260px}}
+
 /* ---- voice ---- */
 #voiceCard{background:linear-gradient(150deg,#0d1b2a,#0b1018 62%)}
 #vstat{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap}
@@ -157,7 +195,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 .ohx .stale{color:#e6b800}
 #ohOrbWrap{position:relative;margin:2px -17px -16px;border-radius:0 0 14px 14px;
   overflow:hidden;background:#06070d}
-#orb{width:100%;height:330px;display:block}
+#orb{width:100%;height:430px;display:block}
 #orb canvas{display:block;width:100%!important;height:100%!important}
 #ohOrbHud{position:absolute;left:16px;bottom:12px;pointer-events:none}
 #ohOxWrap{position:relative;width:auto;height:210px;margin:2px -17px -16px;
@@ -178,15 +216,25 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
   text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 14px rgba(63,232,255,.4)}
 @media(max-width:700px){#ohOxWrap{height:180px}#ohOxMid b{font-size:44px}}
 
-/* ---- ring battery, promoted out of the vitals strip into its own panel ---- */
-#ohBattVal{font-size:42px;font-weight:200;letter-spacing:-.042em;line-height:1;
+/* ---- ring battery ----
+   A ring-shaped gauge, because the thing being measured IS a ring: charge is an
+   arc swept from the top with current visibly travelling around it. A bar would
+   have shown the same number and meant nothing in particular. */
+#ohBattWrap{position:relative;width:auto;height:214px;margin:2px -17px 0;
+  overflow:hidden;background:#05070d;border-top:1px solid rgba(255,255,255,.06)}
+#ohBattCv{display:block;width:100%;height:100%}
+#ohBattMid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+  pointer-events:none;line-height:1.05}
+#ohBattVal{font-size:46px;font-weight:200;letter-spacing:-.045em;line-height:1;
   font-family:"SF Pro Display",-apple-system,"Helvetica Neue",Inter,system-ui,sans-serif;
-  font-variant-numeric:tabular-nums lining-nums;color:#eafaff}
-#ohBattVal sup{font-size:16px;font-weight:400;top:-.8em;position:relative;color:#8fd9ea}
-#ohBattBar{height:11px;border-radius:999px;background:rgba(255,255,255,.06);
-  border:1px solid var(--line);overflow:hidden;margin-top:11px}
-#ohBattBar i{display:block;height:100%;border-radius:999px;transition:width .9s ease}
-#ohBattSub{font-size:11px;color:var(--dim);margin-top:9px;line-height:1.5}
+  font-variant-numeric:tabular-nums lining-nums;color:#eafaff;
+  text-shadow:0 0 22px rgba(72,227,155,.30)}
+#ohBattVal sup{font-size:17px;font-weight:400;top:-.82em;position:relative;color:#8fd9ea}
+#ohBattWord{display:block;margin-top:7px;font-size:10.5px;font-weight:800;
+  letter-spacing:.24em;text-transform:uppercase;color:#cfeff9;
+  text-shadow:0 1px 6px rgba(0,0,0,.95)}
+#ohBattSub{font-size:11px;color:var(--dim);margin-top:11px;line-height:1.5}
+@media(max-width:700px){#ohBattWrap{height:170px}#ohBattVal{font-size:40px}}
 .ohx .rooms{grid-template-columns:1fr}
 #ohMetaCard .vitals{gap:14px}
 #ohBpm{display:inline-block;transform-origin:left bottom;
@@ -197,7 +245,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #ohBpm span{font-size:13px;font-weight:700;color:#8793ad;margin-left:6px;
   -webkit-text-fill-color:#8793ad}
 #ohOrbNote{font-size:11.5px;margin-top:3px}
-@media(max-width:700px){#orb{height:260px}}
+@media(max-width:700px){#orb{height:330px}}
 .ohx .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
 @media (prefers-reduced-motion: reduce){.ohx .dot.up{animation:none}}
 </style>
@@ -244,6 +292,10 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 
     <section class="card ohx" id="ohBattCard">
       <div class="ch"><b>Ring battery</b><span id="ohBattState" class="muted"></span></div>
+      <div id="ohBattWrap">
+        <canvas id="ohBattCv"></canvas>
+        <div id="ohBattMid"><div><b id="ohBattVal">—</b><span id="ohBattWord">charge</span></div></div>
+      </div>
       <div id="ohBatt"><div class="muted">loading…</div></div>
     </section>
 
@@ -266,6 +318,16 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
       </div>
       <a id="heroGo" href="/city">Open city</a>
     </div>
+
+    <section class="card ohx" id="ohRadarCard">
+      <div class="ch"><b>Room radar</b><span id="ohRadarAge" class="muted"></span>
+        <a href="/openhome" style="margin-left:auto">open home →</a></div>
+      <div id="ohRadarWrap">
+        <div id="ohRadarSide"></div>
+        <canvas id="ohRadarCv"></canvas>
+      </div>
+      <div id="ohRadarNote"></div>
+    </section>
   </div>
 </div>
 
@@ -585,24 +647,23 @@ setInterval(voice,25000);
        Colour is the only thing that changes with level: a bar that stays cyan
        at 8% reads as "fine" to anyone glancing at it. */
     const bt=document.getElementById("ohBatt");
-    if(bt){
-      if(typeof ring.battery==="number"){
-        const b=Math.max(0,Math.min(100,Math.round(ring.battery)));
-        const fill = b<20 ? "linear-gradient(90deg,#ff5f6d,#ff9e6b)"
-                   : b<40 ? "linear-gradient(90deg,#ffd166,#ffb347)"
-                          : "linear-gradient(90deg,#2fd4e8,#48e39b)";
-        const glow = b<20 ? "rgba(255,95,109,.5)" : b<40 ? "rgba(255,209,102,.45)"
-                                                         : "rgba(72,227,155,.45)";
-        bt.innerHTML = '<div id="ohBattVal">'+b+'<sup>%</sup></div>'
-          + '<div id="ohBattBar"><i style="width:'+b+'%;background:'+fill
-          + ';box-shadow:0 0 14px '+glow+'"></i></div>'
-          + '<div id="ohBattSub">'+(ring.connected
-              ? "reported over BLE by the phone app"
-              : "last known value \u2014 ring is not linked right now")+'</div>';
-      } else {
-        bt.innerHTML = '<div class="muted">no battery reading yet \u2014 the ring answers '
-          + '0x03 only while the app is linked</div>';
-      }
+    if(typeof ring.battery==="number"){
+      window.__ohBattPct = Math.max(0,Math.min(100,Math.round(ring.battery)));
+      window.__ohBattCharging = ring.charging===true;
+      window.__ohBattLinked = ring.connected===true;
+      const bv=document.getElementById("ohBattVal");
+      if(bv) bv.innerHTML = window.__ohBattPct+"<sup>%</sup>";
+      const bw=document.getElementById("ohBattWord");
+      if(bw) bw.textContent = ring.charging ? "charging" : "charge";
+      if(bt) bt.innerHTML = '<div id="ohBattSub">'+(ring.connected
+        ? "reported over BLE by the phone app"
+        : "last known value \u2014 ring is not linked right now")+"</div>";
+    } else {
+      window.__ohBattPct = null;
+      const bv=document.getElementById("ohBattVal");
+      if(bv) bv.textContent = "\u2014";
+      if(bt) bt.innerHTML = '<div class="muted">no battery reading yet \u2014 the ring '
+        + 'answers 0x03 only while the app is linked</div>';
     }
     const bs=document.getElementById("ohBattState");
     if(bs) bs.textContent = typeof ring.battery==="number" ? "" : "unknown";
@@ -611,6 +672,28 @@ setInterval(voice,25000);
     if(oa) oa.textContent = typeof U.spo2==="number"
       ? ago(Math.round((Date.now()-U.spo2)/1000)) : "no reading";
     if(bits.length) html += '<div class="vitals">'+bits.join("")+'</div>';
+
+    /* Feed the radar. `fresh` is already filtered to recent presence and
+       sorted newest-first, so here/hereRoom are the same facts the room cards
+       use - the two must never be able to disagree on screen. */
+    window.__ohRadar = {
+      rooms: rooms,
+      nodes: (d.nodes || []),
+      here: here,
+      hereRoom: hereRoom,
+      beacons: (here && here.beacons) || null,
+      at: Date.now(),
+    };
+    { const ra = document.getElementById("ohRadarAge");
+      if (ra) ra.textContent = here ? ago(Math.round((Date.now()-here.at)/1000)) : "no report"; }
+    { const rn = document.getElementById("ohRadarNote");
+      if (rn) rn.innerHTML = here
+        ? 'Radius is measured signal strength from <b>' + esc(here.client) + '</b>. '
+          + 'Bearing is a label, not a measurement \u2014 one receiver cannot tell '
+          + 'direction, so each room owns a sector.'
+        : 'No phone is reporting what it hears, so the nodes are drawn at the rim '
+          + 'with no distance. The app posts to <b>/rooms/proximity</b>; until it '
+          + 'does, the hub\u2019s room model has nothing to work on.'; }
 
     html += '<div class="src">' + (here
       ? 'presence from <b>'+esc(here.client)+'</b> · '+ago(Math.round((Date.now()-here.at)/1000))
@@ -695,7 +778,7 @@ if (host) {
   if (renderer) {
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-    cam.position.set(0, 0, 5.5);
+    cam.position.set(0, 0, 6.4);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setClearColor(0x05040c, 1);
     host.appendChild(renderer.domElement);
@@ -714,24 +797,67 @@ if (host) {
       return Math.hypot(px-bax*h, py-bay*h, pz-baz*h) - r;
     };
 
-    // Oblique pose baked into the field: a heart sits tilted in the chest,
-    // apex down and to the left. Upright it reads as a pear.
-    const TILT = 0.30, ct = Math.cos(-TILT), st = Math.sin(-TILT);
+    /* iq is round cone: a capsule whose radius tapers from ra to rb. The apex
+       needs a real taper - a constant-radius capsule gives a finger, and two
+       stacked ellipsoids gave the bulb that made this read as a pear. */
+    const sdCone = (x,y,z, ax,ay,az, bx,by,bz, ra, rb) => {
+      const bax=bx-ax, bay=by-ay, baz=bz-az;
+      const l2 = bax*bax + bay*bay + baz*baz;
+      const rr = ra - rb, a2 = l2 - rr*rr, il2 = 1/l2;
+      const pax=x-ax, pay=y-ay, paz=z-az;
+      const yy = pax*bax + pay*bay + paz*baz;
+      const zz = yy - l2;
+      const qx = pax*l2 - bax*yy, qy = pay*l2 - bay*yy, qz = paz*l2 - baz*yy;
+      const x2 = qx*qx + qy*qy + qz*qz;
+      const y2 = yy*yy*l2, z2 = zz*zz*l2;
+      const sg = (v) => (v < 0 ? -1 : v > 0 ? 1 : 0);
+      const k = sg(rr)*rr*rr*x2;
+      if (sg(zz)*a2*z2 > k) return Math.sqrt(x2 + z2)*il2 - rb;
+      if (sg(yy)*a2*y2 < k) return Math.sqrt(x2 + y2)*il2 - ra;
+      return (Math.sqrt(x2*a2*il2) + yy*rr)*il2 - ra;
+    };
+
+    /* UPRIGHT pose, matched to the reference: the long axis is vertical, the
+       apex points straight down a little left of centre, and the great vessels
+       rise off the top rather than sweeping sideways. The field used to bake in
+       a 0.30 rad oblique tilt - which is how a heart actually sits in a chest,
+       and which in a 400px column read as a leaning pear. Anatomy loses to
+       legibility here; 0.07 rad is enough to keep it from looking like a logo.
+       YOFF drops the whole field so the apex and the aortic arch share a frame
+       instead of the vessels running out of the top of the box. */
+    const TILT = 0.07, ct = Math.cos(-TILT), st = Math.sin(-TILT);
+    const YOFF = 0.24;
     function sdf(X, Y, Z){
-      const x = X*ct - Y*st, y = X*st + Y*ct, z = Z;
-      let d = sdEll(x,y,z, 0.02,-0.06,0.0, 0.86,0.92,0.72);
-      d = smin(d, sdEll(x,y,z, 0.28,-0.92,0.06, 0.20,0.34,0.20), 0.30);  // apex
-      d = smin(d, sdEll(x,y,z,-0.52,-0.12,0.22, 0.56,0.74,0.54), 0.26);  // RV
-      d = smin(d, sdEll(x,y,z, 0.30, 0.62,-0.20, 0.42,0.34,0.40), 0.20); // LA
-      d = smin(d, sdEll(x,y,z,-0.44, 0.56, 0.02, 0.38,0.32,0.36), 0.20); // RA
-      d = smin(d, sdCap(x,y,z, 0.06,0.42,0.0,  0.10,1.12,-0.06, 0.175), 0.10);
-      d = smin(d, sdCap(x,y,z, 0.10,1.12,-0.06,-0.28,1.32,-0.12, 0.145), 0.085);
-      d = smin(d, sdCap(x,y,z,-0.02,1.28,-0.10, 0.02,1.60,-0.12, 0.062), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.18,1.31,-0.11,-0.22,1.56,-0.14, 0.056), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.16,0.46,0.14, -0.30,1.06,0.10, 0.145), 0.09);
-      d = smin(d, sdCap(x,y,z,-0.30,1.06,0.10, -0.60,1.18,0.06, 0.098), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.52,0.72,-0.06,-0.58,1.34,-0.08, 0.108), 0.07);
-      d = smin(d, sdCap(x,y,z,-0.40,0.18,-0.26,-0.46,-0.34,-0.34, 0.098), 0.14);
+      const x = X*ct - (Y+YOFF)*st, y = X*st + (Y+YOFF)*ct, z = Z;
+
+      // ---- ventricular mass: two lobes, widest at the base ----
+      let d = sdEll(x,y,z,  0.26, 0.08, 0.00, 0.62,0.80,0.62);          // LV
+      d = smin(d, sdEll(x,y,z, -0.31, 0.13, 0.06, 0.58,0.74,0.58), 0.34); // RV
+      // ---- and the taper to the apex, straight down ----
+      d = smin(d, sdCone(x,y,z, 0.02,0.12,0.00, -0.06,-0.92,-0.03, 0.72, 0.085), 0.32);
+
+      // ---- atria: the two shoulders either side of the vessel root ----
+      d = smin(d, sdEll(x,y,z,  0.46, 0.72,-0.10, 0.36,0.30,0.34), 0.24); // LA
+      d = smin(d, sdEll(x,y,z, -0.48, 0.68, 0.06, 0.34,0.30,0.32), 0.24); // RA
+
+      // ---- aorta: up, arch over to the left, then descending ----
+      d = smin(d, sdCap(x,y,z,  0.06,0.58,-0.04,  0.11,1.30,-0.06, 0.185), 0.12);
+      d = smin(d, sdCap(x,y,z,  0.11,1.30,-0.06, -0.30,1.56,-0.10, 0.158), 0.10);
+      d = smin(d, sdCap(x,y,z, -0.30,1.56,-0.10, -0.44,1.00,-0.12, 0.124), 0.09);
+      // the three arch branches, thin and vertical
+      d = smin(d, sdCap(x,y,z,  0.00,1.48,-0.07,  0.05,1.92,-0.08, 0.064), 0.07);
+      d = smin(d, sdCap(x,y,z, -0.14,1.54,-0.09, -0.14,1.94,-0.10, 0.056), 0.07);
+      d = smin(d, sdCap(x,y,z, -0.28,1.56,-0.10, -0.36,1.86,-0.12, 0.052), 0.07);
+
+      // ---- pulmonary trunk and its two branches ----
+      d = smin(d, sdCap(x,y,z, -0.26,0.62,0.16, -0.34,1.20,0.12, 0.165), 0.10);
+      d = smin(d, sdCap(x,y,z, -0.34,1.20,0.12, -0.72,1.32,0.08, 0.108), 0.08);
+      d = smin(d, sdCap(x,y,z, -0.34,1.20,0.12,  0.10,1.12,0.14, 0.094), 0.08);
+
+      // ---- venae cavae: SVC up on the right, IVC a short stub below ----
+      d = smin(d, sdCap(x,y,z,  0.50,0.74,0.08,  0.58,1.48,0.06, 0.125), 0.09);
+      d = smin(d, sdCap(x,y,z,  0.40,0.34,0.10,  0.46,-0.16,0.12, 0.092), 0.12);
+
       // shallow coronary grooves, so the surface is not a smooth bean
       const groove = 0.018*Math.sin(x*7.0 + y*3.0) * Math.sin(y*5.5 - z*4.0);
       return d + groove;
@@ -1054,5 +1180,448 @@ if (oxHost) {
 }
 </script>
 
+
+<script>
+/* =====================================================================
+   Ring battery gauge.
+
+   Canvas 2D on purpose: this sits under two WebGL contexts already (the
+   heart and the SpO2 swarm) and browsers cap how many a page may hold.
+   Spending the third on a dial would risk losing the heart.
+
+   What is actually encoded, so none of it is decoration for its own sake:
+     * arc length  = charge
+     * arc colour  = the three bands anyone cares about (<20 red, <40 amber)
+     * travelling sparks = current, direction and speed. They run FORWARD and
+       fast while charging, and drift slowly BACKWARD while discharging, so
+       which way the energy is going is readable without the word.
+     * the pulse ring breathes once per ~4s normally and hurries under 20%.
+   ===================================================================== */
+(function(){
+  const cv = document.getElementById("ohBattCv");
+  if(!cv) return;
+  const ctx = cv.getContext("2d");
+  if(!ctx) return;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let W=0, H=0, DPR=1;
+  function size(){
+    DPR = Math.min(devicePixelRatio||1, 2);
+    const r = cv.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+    cv.width = W*DPR; cv.height = H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  size();
+  addEventListener("resize", size);
+
+  // Eased display value: the ring reports in whole percent and jumps, and an
+  // instant jump on a dial reads as a glitch rather than a measurement.
+  let shown = null;
+  const SPARKS = 26;
+  const sparks = Array.from({length:SPARKS}, (_,i)=>({u:i/SPARKS, s:0.6+Math.random()*0.9}));
+
+  function band(p){
+    if(p < 20) return {a:"#ff5f6d", b:"#ff9e6b", glow:"rgba(255,95,109,.55)"};
+    if(p < 40) return {a:"#ffd166", b:"#ffb347", glow:"rgba(255,209,102,.45)"};
+    return {a:"#2fd4e8", b:"#48e39b", glow:"rgba(72,227,155,.45)"};
+  }
+
+  // Demo override, for verifying the visual without a live snapshot (the page
+  // is device-gated, so a headless check otherwise only ever sees the empty
+  // state). Read once; a real snapshot overwrites it on the next poll.
+  {
+    const q = new URLSearchParams(location.search);
+    const d = q.get("battdemo");
+    if(d !== null && d !== "" && isFinite(+d)){
+      window.__ohBattPct = Math.max(0, Math.min(100, Math.round(+d)));
+      window.__ohBattCharging = q.get("battcharge") === "1";
+      window.__ohBattLinked = q.get("battlinked") !== "0";
+      const bv = document.getElementById("ohBattVal");
+      if(bv) bv.innerHTML = window.__ohBattPct + "<sup>%</sup>";
+      const bw = document.getElementById("ohBattWord");
+      if(bw) bw.textContent = window.__ohBattCharging ? "charging" : "charge";
+    }
+  }
+
+  let t0 = performance.now();
+  function frame(now){
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - t0)/1000); t0 = now;
+    const t = now/1000;
+
+    const target = (typeof window.__ohBattPct === "number") ? window.__ohBattPct : null;
+    if(target === null){ shown = null; } 
+    else if(shown === null){ shown = target; }
+    else { shown += (target - shown) * Math.min(1, dt*2.2); }
+
+    ctx.clearRect(0,0,W,H);
+    const cx = W/2, cy = H/2;
+    const R  = Math.max(26, Math.min(W,H)*0.335);
+    const LW = Math.max(7, R*0.17);
+    const p  = shown === null ? 0 : shown/100;
+    const col = band(shown === null ? 100 : shown);
+    const charging = window.__ohBattCharging === true;
+    const linked = window.__ohBattLinked === true;
+
+    // --- tick ring: 60 marks, one per percent-and-a-bit, dim ---
+    ctx.save();
+    for(let i=0;i<60;i++){
+      const a = -Math.PI/2 + i/60*Math.PI*2;
+      const lit = (i/60) <= p;
+      const r1 = R + LW*0.92, r2 = r1 + (i%5===0 ? 7 : 4);
+      ctx.beginPath();
+      ctx.moveTo(cx+Math.cos(a)*r1, cy+Math.sin(a)*r1);
+      ctx.lineTo(cx+Math.cos(a)*r2, cy+Math.sin(a)*r2);
+      ctx.strokeStyle = lit ? "rgba(190,230,245,.30)" : "rgba(120,140,170,.11)";
+      ctx.lineWidth = i%5===0 ? 1.6 : 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // --- unfilled track ---
+    ctx.beginPath();
+    ctx.arc(cx,cy,R,0,Math.PI*2);
+    ctx.strokeStyle = "rgba(255,255,255,.055)";
+    ctx.lineWidth = LW; ctx.lineCap = "round";
+    ctx.stroke();
+
+    if(shown !== null){
+      // --- charge arc ---
+      const a0 = -Math.PI/2, a1 = a0 + Math.PI*2*p;
+      const g = ctx.createLinearGradient(cx-R, cy-R, cx+R, cy+R);
+      g.addColorStop(0, col.a); g.addColorStop(1, col.b);
+      ctx.save();
+      ctx.shadowColor = col.glow; ctx.shadowBlur = 18;
+      ctx.beginPath(); ctx.arc(cx,cy,R,a0,a1);
+      ctx.strokeStyle = g; ctx.lineWidth = LW; ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.restore();
+
+      // --- travelling current ---
+      if(!reduce && p > 0.01){
+        const dir = charging ? 1 : -1;
+        const spd = charging ? 0.22 : 0.055;
+        for(const sp of sparks){
+          sp.u = (sp.u + dir*spd*sp.s*dt + 1) % 1;
+          const a = a0 + Math.PI*2*p*sp.u;
+          const x = cx + Math.cos(a)*R, y = cy + Math.sin(a)*R;
+          const head = charging ? sp.u : 1-sp.u;
+          const al = 0.10 + 0.55*Math.pow(head, 2.2);
+          ctx.beginPath();
+          ctx.arc(x, y, LW*0.17 + LW*0.1*head, 0, Math.PI*2);
+          ctx.fillStyle = "rgba(235,255,250," + al.toFixed(3) + ")";
+          ctx.fill();
+        }
+        // bright head at the charge boundary
+        const hx = cx + Math.cos(a1)*R, hy = cy + Math.sin(a1)*R;
+        const pul = 0.5 + 0.5*Math.sin(t*(shown<20?5.2:2.0));
+        ctx.save();
+        ctx.shadowColor = col.glow; ctx.shadowBlur = 20 + 14*pul;
+        ctx.beginPath(); ctx.arc(hx,hy, LW*0.30 + LW*0.10*pul, 0, Math.PI*2);
+        ctx.fillStyle = "#f2fffb"; ctx.fill();
+        ctx.restore();
+      }
+
+      // --- breathing halo, faster when the charge is low ---
+      if(!reduce){
+        const per = shown < 20 ? 1.5 : 4.0;
+        const ph = (t % per)/per;
+        ctx.beginPath();
+        ctx.arc(cx,cy, R + LW*0.6 + ph*R*0.42, 0, Math.PI*2);
+        ctx.strokeStyle = col.glow.replace(/[\d.]+\)$/, (0.26*(1-ph)).toFixed(3)+")");
+        ctx.lineWidth = 1.4; ctx.stroke();
+      }
+    }
+
+    // --- an unlinked ring is shown as a dashed, drifting track: the number is
+    //     the last thing we heard, not a live measurement, and it should not
+    //     look like one. ---
+    if(!linked){
+      ctx.save();
+      ctx.setLineDash([3, 9]);
+      ctx.lineDashOffset = -t*14;
+      ctx.beginPath(); ctx.arc(cx,cy,R - LW*0.95, 0, Math.PI*2);
+      ctx.strokeStyle = "rgba(160,180,205,.30)"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.restore();
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<script>
+/* =====================================================================
+   Room radar.
+
+   WHAT IS MEASURED AND WHAT IS NOT. The phone hears each ESP32 node's
+   advertisement and records how strong it was. Signal strength is a distance
+   proxy; it carries no direction at all. A radar that drew these as bearings
+   would be inventing the most important-looking half of the picture, so:
+
+       radius  = measured  (RSSI -> metres, log-distance path loss)
+       bearing = allocated (one sector per room, so the legend is readable)
+
+   The sector a node sits in is which ROOM it is in, which is a fact we have.
+   Where it sits inside that sector is nothing - it is spread so two nodes in
+   one room do not overlap.
+   ===================================================================== */
+(function(){
+  const cv = document.getElementById("ohRadarCv");
+  if(!cv) return;
+  const ctx = cv.getContext("2d");
+  if(!ctx) return;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let W=0,H=0,DPR=1;
+  function size(){
+    DPR = Math.min(devicePixelRatio||1,2);
+    const r = cv.getBoundingClientRect();
+    W = Math.max(1,Math.round(r.width)); H = Math.max(1,Math.round(r.height));
+    cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  size(); addEventListener("resize", size);
+
+  /* RSSI -> metres, log-distance path loss. TX is the reference level at one
+     metre for an ESP32 advertising at 0 dBm; N is the indoor path-loss
+     exponent, higher than free space because walls and bodies absorb. Both are
+     approximations and the display says "about", because a number like 4.37 m
+     would claim a precision this cannot possibly have. */
+  const TX = -59, N = 2.2;
+  const metres = (rssi) => Math.max(0.3, Math.min(25, Math.pow(10, (TX - rssi)/(10*N))));
+  /* Log radial scale: the difference between 1 m and 2 m matters, the
+     difference between 14 m and 15 m does not. */
+  const RINGS = [1, 3, 8, 20];
+  const rFor = (m, R) => {
+    const lo = Math.log10(0.5), hi = Math.log10(22);
+    const u = (Math.log10(Math.max(0.5, Math.min(22, m))) - lo)/(hi - lo);
+    return 0.10*R + 0.88*R*u;
+  };
+
+  if(new URLSearchParams(location.search).get("radardemo") === "1"){
+    const now = Date.now();
+    window.__ohRadar = {
+      rooms: ["Bedroom", "Living Room"],
+      nodes: [
+        {id:"7c:d5:44:25:51:1a", name:"oh-node-bedroom", room:"Bedroom", kind:"node", up:true},
+        {id:"38:3e:51:67:1b:0e", name:"oh-node-living", room:"Living Room", kind:"node", up:true},
+        {id:"f4:4e:fd:49:83:98", name:"X10", room:"Living Room", kind:"beacon", up:null},
+      ],
+      here: {client:"matt-iphone", room:"Living Room", at: now},
+      hereRoom: "Living Room",
+      beacons: {
+        "7c:d5:44:25:51:1a": {rssi:-82, at: now},
+        "38:3e:51:67:1b:0e": {rssi:-58, at: now},
+        "f4:4e:fd:49:83:98": {rssi:-71, at: now},
+      },
+      at: now,
+    };
+    const rn = document.getElementById("ohRadarNote");
+    if(rn) rn.innerHTML = "Demo data. Radius is measured signal strength; bearing "
+      + "is a label \u2014 one receiver cannot tell direction, so each room owns a sector.";
+  }
+
+
+  /* The readout. Built from exactly the same object the dial draws from, so
+     the two cannot drift: if the circle shows a node near the middle, the list
+     has to agree about its distance. */
+  function drawSide(D){
+    const el = document.getElementById("ohRadarSide");
+    if(!el) return;
+    if(!D){ el.innerHTML = '<div class="hd">room</div><div class="big">—</div>'
+      + '<div class="conf">waiting for a snapshot</div>'; return; }
+    const here = D.here, beacons = D.beacons || {};
+    const conf = here && typeof here.confidence === "number"
+      ? Math.round(here.confidence*100) : null;
+    let h = '<div class="hd">you are in</div>'
+      + '<div class="big">' + (D.hereRoom ? esc(D.hereRoom) : "unknown") + '</div>'
+      + '<div class="conf">' + (here
+          ? (conf !== null ? conf + "% confident · " : "")
+            + "from " + esc(here.client)
+          : "no phone is reporting what it hears") + '</div>';
+
+    const rooms = (D.rooms || []).slice();
+    const nodes = D.nodes || [];
+    for(const room of rooms){
+      const list = nodes.filter(n => n.room === room);
+      h += '<div class="rm"><div class="rmname' + (room===D.hereRoom?' here':'') + '">'
+        + esc(room) + '</div>';
+      if(!list.length) h += '<div class="conf" style="margin-top:6px">no devices</div>';
+      for(const n of list){
+        const sm = beacons[String(n.id||"").toLowerCase()];
+        const heard = sm && typeof sm.rssi === "number";
+        const m = heard ? metres(sm.rssi) : null;
+        // Bar length is proximity, not signal: 0.5 m full, 20 m empty, on the
+        // same log scale the dial uses.
+        const u = heard
+          ? Math.max(0, Math.min(1, 1 - (Math.log10(Math.max(0.5,Math.min(22,m))) - Math.log10(0.5))/(Math.log10(22)-Math.log10(0.5))))
+          : 0;
+        h += '<div class="nd"><span class="nm">' + esc(n.name || n.id) + '</span>'
+          + (heard
+              ? '<span class="dm">~' + (m<1 ? m.toFixed(1) : Math.round(m)) + ' m</span>'
+                + '<span class="rs">' + sm.rssi + ' dBm</span>'
+              : '<span class="rs">not heard</span>')
+          + '</div><div class="bar' + (heard?'':' off') + '"><i style="width:'
+          + (heard ? (u*100).toFixed(1) : 0) + '%"></i></div>';
+      }
+      h += '</div>';
+    }
+    el.innerHTML = h;
+  }
+  const esc = (x) => String(x==null?"":x).replace(/[&<>"']/g,
+    (c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  let sideKey = "";
+
+  let t0 = performance.now();
+  function frame(now){
+    requestAnimationFrame(frame);
+    const t = now/1000; t0 = now;
+    const D = window.__ohRadar || null;
+    // Rebuild the readout only when the data behind it actually changed; this
+    // runs at 60 fps and innerHTML every frame would kill text selection and
+    // burn the battery of whatever is showing it.
+    const key = D ? String(D.at) + "|" + String(D.hereRoom) : "";
+    if(key !== sideKey){ sideKey = key; drawSide(D); }
+
+    ctx.clearRect(0,0,W,H);
+    const cx = W/2, cy = H/2 + 6;
+    const R = Math.max(40, Math.min(W, H)*0.33);
+
+    // ---- range rings ----
+    ctx.save();
+    ctx.strokeStyle = "rgba(120,200,230,.10)";
+    ctx.lineWidth = 1;
+    for(const m of RINGS){
+      const rr = rFor(m, R);
+      ctx.beginPath(); ctx.arc(cx,cy,rr,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle = "rgba(140,190,215,.34)";
+      ctx.font = "9px Inter, system-ui, sans-serif";
+      ctx.fillText(m + " m", cx + 4, cy - rr - 3);
+    }
+    ctx.restore();
+
+    const rooms = (D && Array.isArray(D.rooms) && D.rooms.length) ? D.rooms : [];
+    const nodes = (D && Array.isArray(D.nodes)) ? D.nodes : [];
+    const beacons = (D && D.beacons) || null;
+    const hereRoom = D ? D.hereRoom : null;
+
+    // ---- one sector per room ----
+    const nR = Math.max(1, rooms.length);
+    const sector = Math.PI*2/nR;
+    // start at the top so the first room reads as "ahead"
+    const base = -Math.PI/2 - sector/2;
+
+    rooms.forEach((room, i) => {
+      const a0 = base + i*sector, a1 = a0 + sector;
+      const mid = (a0+a1)/2;
+      const on = hereRoom === room;
+      if(on){
+        ctx.save();
+        const g = ctx.createRadialGradient(cx,cy,0,cx,cy,R);
+        g.addColorStop(0, "rgba(79,140,255,.16)");
+        g.addColorStop(1, "rgba(79,140,255,0)");
+        ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,R,a0,a1); ctx.closePath();
+        ctx.fillStyle = g; ctx.fill(); ctx.restore();
+      }
+      // divider
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.lineTo(cx+Math.cos(a0)*R, cy+Math.sin(a0)*R);
+      ctx.strokeStyle = "rgba(255,255,255,.055)"; ctx.lineWidth=1; ctx.stroke();
+      // label at the rim
+      ctx.save();
+      ctx.font = "700 9.5px Inter, system-ui, sans-serif";
+      ctx.fillStyle = on ? "#8fc0ff" : "rgba(150,170,195,.55)";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const lx = cx + Math.cos(mid)*(R*0.96), ly = cy + Math.sin(mid)*(R*0.96);
+      ctx.fillText(room.toUpperCase(), lx, ly);
+      ctx.restore();
+    });
+
+    // ---- sweep ----
+    if(!reduce){
+      const a = (t*0.55) % (Math.PI*2);
+      ctx.save();
+      const g = ctx.createConicGradient ? null : null;
+      ctx.beginPath(); ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,R, a-0.42, a);
+      ctx.closePath();
+      const lg = ctx.createLinearGradient(cx,cy, cx+Math.cos(a)*R, cy+Math.sin(a)*R);
+      lg.addColorStop(0,"rgba(47,212,232,.14)"); lg.addColorStop(1,"rgba(47,212,232,0)");
+      ctx.fillStyle = lg; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx,cy);
+      ctx.lineTo(cx+Math.cos(a)*R, cy+Math.sin(a)*R);
+      ctx.strokeStyle="rgba(47,212,232,.35)"; ctx.lineWidth=1.2; ctx.stroke();
+      ctx.restore();
+    }
+
+    // ---- node blips ----
+    const perRoom = {};
+    nodes.forEach(n => { (perRoom[n.room] = perRoom[n.room] || []).push(n); });
+
+    Object.keys(perRoom).forEach(room => {
+      const idx = rooms.indexOf(room);
+      const a0 = base + (idx < 0 ? 0 : idx)*sector;
+      const list = perRoom[room];
+      list.forEach((n, j) => {
+        // spread inside the sector; this spacing is cosmetic and says nothing
+        const frac = (j + 1)/(list.length + 1);
+        const ang = a0 + sector*frac;
+        const key = String(n.id || "").toLowerCase();
+        const sm = beacons ? (beacons[key] || null) : null;
+        const heard = sm && typeof sm.rssi === "number";
+        const m = heard ? metres(sm.rssi) : null;
+        const rr = heard ? rFor(m, R) : R*0.99;
+        const x = cx + Math.cos(ang)*rr, y = cy + Math.sin(ang)*rr;
+
+        const up = n.up === true, dead = n.up === false;
+        const col = !heard ? "rgba(140,160,185,.45)"
+                  : dead   ? "#ef5350"
+                  : (room === hereRoom ? "#8fc0ff" : "#5ddfa0");
+
+        if(heard && !reduce){
+          const pul = 0.5 + 0.5*Math.sin(t*1.8 + j);
+          ctx.save();
+          ctx.beginPath(); ctx.arc(x,y, 7 + 5*pul, 0, Math.PI*2);
+          ctx.strokeStyle = col.startsWith("#")
+            ? col + "40" : "rgba(140,160,185,.18)";
+          ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+        }
+        ctx.save();
+        if(heard){ ctx.shadowColor = col; ctx.shadowBlur = 12; }
+        ctx.beginPath(); ctx.arc(x,y, heard ? 4.2 : 3, 0, Math.PI*2);
+        ctx.fillStyle = col; ctx.fill(); ctx.restore();
+
+        ctx.save();
+        ctx.font = "600 9px Inter, system-ui, sans-serif";
+        ctx.fillStyle = heard ? "rgba(225,240,255,.80)" : "rgba(150,170,195,.45)";
+        ctx.textAlign = Math.cos(ang) < 0 ? "right" : "left";
+        ctx.textBaseline = "middle";
+        const ox = Math.cos(ang) < 0 ? -8 : 8;
+        const label = (n.name || n.id || "node")
+          + (heard ? "  ~" + (m < 1 ? m.toFixed(1) : Math.round(m)) + " m" : "");
+        ctx.fillText(label, x + ox, y);
+        ctx.restore();
+      });
+    });
+
+    // ---- you ----
+    const pul = reduce ? 0.5 : 0.5 + 0.5*Math.sin(t*2.2);
+    ctx.save();
+    ctx.shadowColor = "rgba(79,140,255,.9)"; ctx.shadowBlur = 14 + 10*pul;
+    ctx.beginPath(); ctx.arc(cx,cy, 4.5, 0, Math.PI*2);
+    ctx.fillStyle = "#cfe3ff"; ctx.fill();
+    ctx.restore();
+    if(!reduce){
+      ctx.beginPath(); ctx.arc(cx,cy, 8 + 10*pul, 0, Math.PI*2);
+      ctx.strokeStyle = "rgba(79,140,255," + (0.28*(1-pul)).toFixed(3) + ")";
+      ctx.lineWidth = 1.3; ctx.stroke();
+    }
+
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
