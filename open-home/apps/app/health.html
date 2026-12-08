@@ -3,270 +3,372 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>openhome · health</title>
+<title>openhome · vitals</title>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
-<meta name="theme-color" content="#0b0a12" />
+<meta name="theme-color" content="#07060d" />
 <style>
-  :root{--bg:#0b0a12;--panel:#181527;--panel2:#1b1730;--line:#2a2540;--text:#ece9f5;--muted:#9a93b8;
-        --accent:#f5c977;--accent-dim:#b78a2e;--hr:#ff5c7a;--ox:#4cc3ff;--hrv:#9b7cff;--step:#5ddfa0;--danger:#ef5350;--radius:14px}
-  *{box-sizing:border-box}
-  html,body{overflow-x:hidden;max-width:100%}
-  body{margin:0;background:var(--bg);color:var(--text);
-       font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  header.top{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top,0px) + 14px) 22px 12px;
-             border-bottom:1px solid var(--line);background:linear-gradient(180deg,#13111d,var(--bg))}
-  .brand a{color:var(--text);text-decoration:none;display:flex;align-items:center;gap:10px;font-weight:700}
-  nav{display:flex;gap:4px;flex-wrap:wrap}
-  nav a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;padding:6px 11px;border-radius:999px;border:1px solid transparent}
-  nav a:hover{color:var(--text);background:var(--panel2);border-color:var(--line)}
-  nav a.active{color:var(--accent);border-color:var(--accent-dim);background:rgba(245,201,119,.08)}
-  main{padding:22px;max-width:760px;margin:0 auto;display:grid;gap:18px;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
-  h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
-  .muted{color:var(--muted)} .small{font-size:12px}
-  .row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}
-
-  /* ---- the heart ----
-     A pulse you can see from across the room. The animation DURATION is
-     driven by the measured bpm rather than being decorative: at 60 bpm it
-     beats once a second, at 120 twice. A fake rhythm next to a real number
-     is worse than no animation, because it teaches you to distrust both. */
-  .hero{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;
-        background:radial-gradient(120% 140% at 0% 0%,#2a1620,#13111d);border:1px solid #4a2030}
-  .heart{width:92px;height:92px;position:relative;flex:none}
-  .heart svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 14px rgba(255,92,122,.45))}
-  .heart.beating svg{animation:beat var(--period,1s) ease-in-out infinite}
-  @keyframes beat{
-    0%{transform:scale(1)} 8%{transform:scale(1.16)} 16%{transform:scale(1.02)}
-    24%{transform:scale(1.10)} 40%{transform:scale(1)} 100%{transform:scale(1)}
+  :root{
+    --bg:#07060d; --panel:rgba(255,255,255,.035); --line:rgba(255,255,255,.08);
+    --text:#f0edfa; --muted:#8e88ab; --faint:#5c5675;
+    --hr:#ff4d6d; --ox:#39d0ff; --hrv:#a97bff; --step:#45e0a0; --warn:#ffc53d;
   }
-  .ring-pulse{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,92,122,.5);opacity:0}
-  .beating .ring-pulse{animation:ripple var(--period,1s) ease-out infinite}
-  @keyframes ripple{0%{transform:scale(.7);opacity:.55}70%{opacity:0}100%{transform:scale(1.7);opacity:0}}
-  .big{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-  .unit{font-size:15px;font-weight:600;color:var(--muted);margin-left:6px}
+  *{box-sizing:border-box}
+  html,body{margin:0;max-width:100%;overflow-x:hidden}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; position:relative; min-height:100vh;
+  }
+  /* Slow aurora. 40s so it never competes with the data for attention —
+     ambient depth, not motion you track. */
+  body::before{
+    content:""; position:fixed; inset:-30%; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(42% 38% at 18% 22%, rgba(255,77,109,.16), transparent 60%),
+      radial-gradient(38% 34% at 82% 28%, rgba(57,208,255,.13), transparent 62%),
+      radial-gradient(44% 40% at 50% 92%, rgba(169,123,255,.12), transparent 64%);
+    filter:blur(42px); animation:drift 40s ease-in-out infinite alternate;
+  }
+  @keyframes drift{to{transform:translate3d(3%,-3%,0) scale(1.12)}}
 
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-  .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;position:relative;overflow:hidden}
-  .tile .v{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
-  .tile .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
-  .spark{display:block;width:100%;height:42px;margin-top:8px}
-  .spark path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .spark .area{stroke:none;opacity:.14}
+  header{
+    position:relative; z-index:1; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:calc(env(safe-area-inset-top,0px) + 16px) 24px 14px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(13,11,22,.9),transparent); backdrop-filter:blur(14px);
+  }
+  .brand a{color:var(--text);text-decoration:none;font-weight:800;letter-spacing:-.01em}
+  nav{display:flex;gap:3px;flex-wrap:wrap}
+  nav a{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:650;
+    padding:6px 12px;border-radius:999px;border:1px solid transparent;transition:.18s}
+  nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  nav a.active{color:#ffd9e1;border-color:rgba(255,77,109,.4);background:rgba(255,77,109,.12)}
 
-  /* SpO2 ring gauge */
-  .gauge{width:74px;height:74px;transform:rotate(-90deg)}
-  .gauge circle{fill:none;stroke-width:8;stroke-linecap:round}
-  .gauge .bg{stroke:#241f38}
-  .gauge .fg{stroke:var(--ox);transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+  main{position:relative;z-index:1;padding:24px;max-width:960px;margin:0 auto;
+    display:grid;gap:18px;padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}
 
-  /* breathing ring for "live" */
-  .live{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--muted)}
-  .dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
-  .dot.on{background:#5ddfa0;animation:breathe 2.4s ease-in-out infinite}
-  @keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(93,223,160,.5)}50%{box-shadow:0 0 0 7px rgba(93,223,160,0)}}
+  .glass{
+    background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    backdrop-filter:blur(18px); position:relative; overflow:hidden;
+  }
+  /* A one-pixel highlight along the top edge. Cheap, and it stops the cards
+     reading as flat rectangles on a flat background. */
+  .glass::after{content:"";position:absolute;inset:0 0 auto;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent)}
 
-  .stale{opacity:.42}
-  .empty{color:var(--muted);font-size:13px;padding:10px 0}
-  .bar{height:7px;border-radius:99px;background:#241f38;overflow:hidden}
-  .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5ddfa0,#f5c977);transition:width .8s ease}
+  .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);font-weight:800}
+
+  /* ---------------- hero: the ECG ---------------- */
+  .hero{padding:22px 24px 10px}
+  .hrow{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .bpm{display:flex;align-items:baseline;gap:10px}
+  .bpm .n{font-size:76px;font-weight:800;line-height:.9;letter-spacing:-.04em;
+    font-variant-numeric:tabular-nums;
+    background:linear-gradient(180deg,#fff,#ff8da3);-webkit-background-clip:text;
+    background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(255,77,109,.35))}
+  .bpm .u{font-size:14px;font-weight:700;color:var(--muted)}
+  #ecg{display:block;width:100%;height:132px;margin-top:4px}
+
+  .chip{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;
+    padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#4a4458;flex:none}
+  .dot.live{background:var(--step);animation:ping 2.4s ease-in-out infinite}
+  @keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(69,224,160,.55)}50%{box-shadow:0 0 0 8px rgba(69,224,160,0)}}
+
+  /* ---------------- tiles ---------------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(216px,1fr));gap:18px}
+  .tile{padding:18px 20px}
+  .big{font-size:38px;font-weight:800;line-height:1;letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums;margin-top:10px}
+  .big small{font-size:14px;font-weight:700;color:var(--muted);margin-left:3px}
+  .sub{font-size:11.5px;color:var(--faint);margin-top:7px}
+
+  .ringwrap{position:relative;width:118px;height:118px;margin:6px auto 0}
+  .ringwrap svg{transform:rotate(-90deg)}
+  .ringwrap circle{fill:none;stroke-width:9;stroke-linecap:round}
+  .ringwrap .bg{stroke:rgba(255,255,255,.07)}
+  .ringwrap .fg{transition:stroke-dashoffset 1.1s cubic-bezier(.22,.9,.26,1)}
+  .ringwrap .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ringwrap .mid b{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+
+  .spark{display:block;width:100%;height:58px;margin-top:10px}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:12px}
+  .bar i{display:block;height:100%;border-radius:99px;
+    transition:width 1.1s cubic-bezier(.22,.9,.26,1);
+    background:linear-gradient(90deg,var(--step),#9ef7c9);
+    box-shadow:0 0 14px rgba(69,224,160,.45)}
+
+  .empty{color:var(--faint);font-size:12.5px;padding:14px 0 2px}
+  .stale{color:var(--warn)}
+  footer{position:relative;z-index:1;text-align:center;color:var(--faint);font-size:11.5px;padding:0 0 26px}
   @media (prefers-reduced-motion: reduce){
-    .heart.beating svg,.beating .ring-pulse,.dot.on{animation:none}
+    body::before,.dot.live{animation:none}
   }
 </style>
 </head>
 <body>
-<header class="top">
+<header>
   <div class="brand"><a href="/">openhome</a></div>
   <nav>
     <a href="/">home</a><a href="/control">control</a><a href="/climate">climate</a>
-    <a href="/lights">lights</a><a href="/music">music</a><a href="/health" class="active">health</a>
+    <a href="/lights">lights</a><a href="/music">music</a><a href="/vitals" class="active">vitals</a>
   </nav>
 </header>
 
 <main>
-  <section class="card hero">
-    <div class="heart" id="heart">
-      <div class="ring-pulse"></div>
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M16 28S4 20.5 4 12.6A6.6 6.6 0 0 1 16 8.9 6.6 6.6 0 0 1 28 12.6C28 20.5 16 28 16 28Z"
-              fill="#ff5c7a"/>
-      </svg>
-    </div>
-    <div>
-      <div class="row between">
-        <h2 style="margin:0">Heart rate</h2>
-        <span class="live"><span class="dot" id="livedot"></span><span id="livetxt">waiting</span></span>
+  <section class="glass hero">
+    <div class="hrow">
+      <div>
+        <div class="k">Heart rate</div>
+        <div class="bpm"><span class="n" id="hr">—</span><span class="u">bpm</span></div>
       </div>
-      <div><span class="big" id="hr">--</span><span class="unit">bpm</span></div>
-      <div class="small muted" id="hrsub">no reading yet</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="chip"><span class="dot" id="dot"></span><span id="link">—</span></span>
+        <span class="chip" id="rangechip" style="display:none"></span>
+      </div>
     </div>
+    <canvas id="ecg"></canvas>
+    <div class="sub" id="hrsub" style="padding-bottom:12px">waiting for a reading…</div>
   </section>
 
   <section class="grid">
-    <div class="tile">
+    <div class="glass tile">
       <div class="k">Blood oxygen</div>
-      <div class="row" style="gap:14px;margin-top:6px">
-        <svg class="gauge" viewBox="0 0 80 80">
-          <circle class="bg" cx="40" cy="40" r="32"></circle>
-          <circle class="fg" id="oxarc" cx="40" cy="40" r="32"
-                  stroke-dasharray="201" stroke-dashoffset="201"></circle>
+      <div class="ringwrap">
+        <svg viewBox="0 0 120 120" width="118" height="118">
+          <defs><linearGradient id="gox" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#39d0ff"/><stop offset="1" stop-color="#7af0ff"/></linearGradient></defs>
+          <circle class="bg" cx="60" cy="60" r="50"></circle>
+          <circle class="fg" id="oxarc" cx="60" cy="60" r="50" stroke="url(#gox)"
+                  stroke-dasharray="314" stroke-dashoffset="314"></circle>
         </svg>
-        <div><div class="v" id="spo2">--<span class="unit">%</span></div>
-             <div class="small muted" id="spo2sub">—</div></div>
+        <div class="mid"><div><b id="spo2">—</b><div class="k" style="margin-top:2px">SpO₂</div></div></div>
       </div>
+      <div class="sub" id="spo2sub" style="text-align:center">no reading</div>
     </div>
 
-    <div class="tile">
-      <div class="k">HRV</div>
-      <div class="v" id="hrv">--<span class="unit">ms</span></div>
-      <svg class="spark" id="hrvspark" viewBox="0 0 200 42" preserveAspectRatio="none"></svg>
+    <div class="glass tile">
+      <div class="k">Heart-rate variability</div>
+      <div class="big" id="hrv">—<small>ms</small></div>
+      <svg class="spark" id="hrvspark" viewBox="0 0 220 58" preserveAspectRatio="none"></svg>
+      <div class="sub" id="hrvsub">no history</div>
     </div>
 
-    <div class="tile">
+    <div class="glass tile">
       <div class="k">Steps today</div>
-      <div class="v" id="steps">--</div>
-      <div class="bar" style="margin-top:10px"><i id="stepbar" style="width:0%"></i></div>
-      <div class="small muted" id="stepsub">goal 8,000</div>
+      <div class="big" id="steps">—</div>
+      <div class="bar"><i id="stepbar" style="width:0%"></i></div>
+      <div class="sub" id="stepsub">goal 8,000</div>
     </div>
 
-    <div class="tile">
+    <div class="glass tile">
       <div class="k">Ring</div>
-      <div class="v" id="batt">--<span class="unit">%</span></div>
-      <div class="bar" style="margin-top:10px"><i id="battbar" style="width:0%"></i></div>
-      <div class="small muted" id="ringsub">—</div>
+      <div class="big" id="batt">—<small>%</small></div>
+      <div class="bar"><i id="battbar" style="width:0%"></i></div>
+      <div class="sub" id="ringsub">—</div>
     </div>
   </section>
 
-  <section class="card">
-    <h2>Heart rate, last hour</h2>
-    <svg class="spark" id="hrspark" style="height:120px" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
-    <div class="small muted" id="hrstats">—</div>
+  <section class="glass tile">
+    <div class="k">Heart rate · last hour</div>
+    <svg class="spark" id="hrspark" style="height:140px" viewBox="0 0 900 140" preserveAspectRatio="none"></svg>
+    <div class="sub" id="hrstats">no history yet</div>
   </section>
 
-  <section class="card">
-    <h2>Gestures</h2>
-    <div class="row between"><span class="muted small">wakes fired</span><b id="wakes">—</b></div>
-    <div class="row between"><span class="muted small">sample rate</span><b id="hz">—</b></div>
-    <div class="row between"><span class="muted small">signal</span><b id="rssi">—</b></div>
-    <div class="small muted" id="gsub" style="margin-top:8px">—</div>
+  <section class="glass tile">
+    <div class="k">Ring link</div>
+    <div style="display:flex;gap:26px;flex-wrap:wrap;margin-top:12px">
+      <div><div class="big" style="font-size:26px" id="hz">—</div><div class="k">sample rate</div></div>
+      <div><div class="big" style="font-size:26px" id="rssi">—</div><div class="k">signal</div></div>
+      <div><div class="big" style="font-size:26px" id="wakes">—</div><div class="k">wakes</div></div>
+    </div>
+    <div class="sub" id="gsub">—</div>
   </section>
 </main>
+<footer id="foot"></footer>
 
 <script>
-const $ = (id) => document.getElementById(id);
-const STALE_MS = 10 * 60 * 1000;   // a reading older than this is history, not status
+const $=(id)=>document.getElementById(id);
+const STALE_MS=10*60*1000;
 
-function path(points, w, h, pad = 4) {
-  if (points.length < 2) return { line: "", area: "" };
-  const xs = points.map(p => p.t), ys = points.map(p => p.v);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs);
-  let y0 = Math.min(...ys), y1 = Math.max(...ys);
-  // A flat series has zero range; without this the curve divides by zero and
-  // vanishes, which reads as "sensor broken" rather than "steady".
-  if (y1 - y0 < 1e-6) { y0 -= 1; y1 += 1; }
-  const sx = t => ((t - x0) / (x1 - x0 || 1)) * w;
-  const sy = v => h - pad - ((v - y0) / (y1 - y0)) * (h - pad * 2);
-  const d = points.map((p, i) => `${i ? "L" : "M"}${sx(p.t).toFixed(1)},${sy(p.v).toFixed(1)}`).join("");
-  return { line: d, area: `${d}L${w},${h}L0,${h}Z` };
+/* ===================== the ECG =====================
+   A real PQRST morphology drawn on a scrolling canvas. Two things are tied to
+   the actual measurement rather than chosen for looks:
+     * one complex is emitted per beat at 60/bpm seconds, so the trace is
+       literally as fast as the heart it is reporting;
+     * with no live reading it flatlines, because an idle animation beside a
+       dash is a lie about whether anything is being measured. */
+const ecg=$("ecg"), g=ecg.getContext("2d");
+let W=0,H=0,DPR=1;
+function size(){
+  DPR=Math.min(devicePixelRatio||1,2);
+  W=ecg.clientWidth; H=ecg.clientHeight;
+  ecg.width=W*DPR; ecg.height=H*DPR; g.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener("resize",size);
+
+let trace=[];           // y samples, one per column
+let phase=0;            // position within the current beat, 0..1
+let bpm=null, liveHR=false;
+const SPEED=2.0;        // px per frame
+
+/** PQRST as a function of phase. Amplitudes in -1..1, y-up. */
+function wave(t){
+  const g1=(c,w,a)=>a*Math.exp(-((t-c)*(t-c))/(2*w*w));
+  return g1(0.18,0.022,0.11)        // P
+       + g1(0.375,0.007,-0.16)      // Q
+       + g1(0.40,0.0075,1.0)        // R
+       + g1(0.425,0.009,-0.28)      // S
+       + g1(0.62,0.034,0.30);       // T
 }
 
-function spark(el, pts, colour) {
-  const vb = el.viewBox.baseVal;
-  if (!pts || pts.length < 2) { el.innerHTML = ""; return false; }
-  const { line, area } = path(pts, vb.width, vb.height);
-  el.innerHTML =
-    `<path class="area" d="${area}" fill="${colour}"></path>` +
-    `<path d="${line}" stroke="${colour}"></path>`;
+function frame(){
+  requestAnimationFrame(frame);
+  if(!W) size();
+  const cols=Math.ceil(W/SPEED);
+  const beatS=bpm?60/Math.max(30,Math.min(210,bpm)):1;
+  // Advance one column; the beat occupies beatS seconds at 60fps.
+  const step=1/(beatS*60);
+  for(let i=0;i<1;i++){
+    phase=(phase+step)%1;
+    trace.push(liveHR?wave(phase):0);
+  }
+  while(trace.length>cols) trace.shift();
+
+  g.clearRect(0,0,W,H);
+  // baseline
+  g.strokeStyle="rgba(255,255,255,.055)"; g.lineWidth=1;
+  g.beginPath(); g.moveTo(0,H*0.62); g.lineTo(W,H*0.62); g.stroke();
+
+  if(trace.length<2) return;
+  const mid=H*0.62, amp=H*0.42;
+  const path=new Path2D();
+  for(let i=0;i<trace.length;i++){
+    const x=i*SPEED, y=mid-trace[i]*amp;
+    i?path.lineTo(x,y):path.moveTo(x,y);
+  }
+  // soft under-glow, then the crisp line on top
+  g.save();
+  g.shadowColor="rgba(255,77,109,.85)"; g.shadowBlur=16;
+  g.strokeStyle="rgba(255,77,109,.95)"; g.lineWidth=2.1;
+  g.lineJoin="round"; g.lineCap="round";
+  g.stroke(path);
+  g.restore();
+
+  // leading dot, so the eye has something to follow
+  const lx=(trace.length-1)*SPEED, ly=mid-trace[trace.length-1]*amp;
+  g.fillStyle="#fff"; g.shadowColor="rgba(255,77,109,1)"; g.shadowBlur=14;
+  g.beginPath(); g.arc(lx,ly,2.6,0,7); g.fill(); g.shadowBlur=0;
+}
+size(); frame();
+
+/* ===================== charts ===================== */
+function curve(pts,w,h,pad){
+  if(pts.length<2) return null;
+  const xs=pts.map(p=>p.t), ys=pts.map(p=>p.v);
+  let x0=Math.min(...xs), x1=Math.max(...xs);
+  /* If every reading arrived within a few seconds — a batch upload, or a
+     seeding run — true time-scaling crushes them all onto one pixel column
+     and draws a vertical spike that reads as a cliff in the data. Fall back
+     to even spacing and let the caption say what the span really was. */
+  if(x1-x0 < 30000){ pts = pts.map((p,i)=>({t:i, v:p.v})); x0=0; x1=pts.length-1; }
+  let y0=Math.min(...ys), y1=Math.max(...ys);
+  if(y1-y0<1e-6){y0-=1;y1+=1;}      // a flat series must render as flat, not vanish
+  const sx=t=>((t-x0)/(x1-x0||1))*w;
+  const sy=v=>h-pad-((v-y0)/(y1-y0))*(h-pad*2);
+  let d=""; pts.forEach((p,i)=>{ d+=(i?"L":"M")+sx(p.t).toFixed(1)+","+sy(p.v).toFixed(1); });
+  return {line:d, area:d+`L${w},${h}L0,${h}Z`};
+}
+function spark(el,pts,colour,id){
+  const vb=el.viewBox.baseVal;
+  const c=curve(pts||[],vb.width,vb.height,6);
+  if(!c){ el.innerHTML=""; return false; }
+  el.innerHTML=
+    `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+       <stop offset="0" stop-color="${colour}" stop-opacity=".40"/>
+       <stop offset="1" stop-color="${colour}" stop-opacity="0"/></linearGradient></defs>`+
+    `<path d="${c.area}" fill="url(#${id})"></path>`+
+    `<path d="${c.line}" fill="none" stroke="${colour}" stroke-width="2.2"
+       stroke-linecap="round" stroke-linejoin="round"
+       style="filter:drop-shadow(0 0 7px ${colour}66)"></path>`;
   return true;
 }
 
-function fmtAgo(ms) {
-  if (!ms) return "never";
-  const s = Math.round((Date.now() - ms) / 1000);
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  return `${Math.round(s / 3600)}h ago`;
+/* count-up, so a number arriving feels like a measurement landing */
+function countTo(el,to,dp=0,suffix=""){
+  const from=parseFloat(el.dataset.v||"0"), t0=performance.now(), ms=700;
+  el.dataset.v=to;
+  (function step(now){
+    const k=Math.min(1,(now-t0)/ms), e=1-Math.pow(1-k,3);
+    el.firstChild ? null : null;
+    el.innerHTML=(from+(to-from)*e).toFixed(dp)+suffix;
+    if(k<1) requestAnimationFrame(step);
+  })(t0);
 }
+const ago=(ms)=>{ if(!ms) return "never";
+  const s=Math.round((Date.now()-ms)/1000);
+  return s<60?s+"s ago":s<3600?Math.round(s/60)+"m ago":Math.round(s/3600)+"h ago"; };
 
-async function tick() {
+async function tick(){
   let d;
-  try {
-    const r = await fetch("/health/data", { credentials: "same-origin" });
-    if (!r.ok) throw new Error(String(r.status));
-    d = await r.json();
-  } catch (e) {
-    $("livetxt").textContent = "hub unreachable";
-    $("livedot").classList.remove("on");
-    return;
+  try{
+    const r=await fetch("/health/data",{credentials:"same-origin"});
+    if(!r.ok) throw 0; d=await r.json();
+  }catch(e){ $("link").textContent="hub unreachable"; $("dot").classList.remove("live"); return; }
+
+  const L=d.latest||{}, U=d.updated||{}, S=d.series||{}, ring=d.ring||{};
+  const hrAge=U.hr?Date.now()-U.hr:Infinity;
+  liveHR = hrAge<STALE_MS && typeof L.hr==="number";
+
+  if(typeof L.hr==="number"){
+    bpm=L.hr; countTo($("hr"),L.hr,0);
+    $("hrsub").innerHTML = liveHR
+      ? "updated "+ago(U.hr)
+      : '<span class="stale">last reading '+ago(U.hr)+" — not live, trace flatlined</span>";
+  }else{
+    bpm=null;
+    $("hrsub").textContent="no reading yet — the app has to run a measurement";
   }
 
-  const L = d.latest || {}, U = d.updated || {}, S = d.series || {}, ring = d.ring || {};
-  const hrAge = U.hr ? Date.now() - U.hr : Infinity;
-  const hrLive = hrAge < STALE_MS;
+  $("dot").classList.toggle("live",!!ring.connected);
+  $("link").textContent=ring.connected?"ring connected":"ring not connected";
 
-  // ---- heart ----
-  const heart = $("heart");
-  if (typeof L.hr === "number") {
-    $("hr").textContent = Math.round(L.hr);
-    // The beat period IS the measurement. 60/bpm seconds per beat.
-    heart.style.setProperty("--period", (60 / Math.max(30, L.hr)).toFixed(2) + "s");
-    heart.classList.toggle("beating", hrLive);
-    heart.classList.toggle("stale", !hrLive);
-    $("hrsub").textContent = hrLive ? `updated ${fmtAgo(U.hr)}` : `last reading ${fmtAgo(U.hr)} — not live`;
-  } else {
-    $("hrsub").textContent = "no reading yet — the app has to run a measurement";
+  const sum=(d.summary||{}).hr;
+  if(sum){ $("rangechip").style.display=""; $("rangechip").textContent=`${sum.min}–${sum.max} bpm · median ${sum.median}`; }
+
+  if(typeof L.spo2==="number"){
+    countTo($("spo2"),L.spo2,0);
+    const f=Math.max(0,Math.min(1,(L.spo2-70)/30));   // 70–100 across the arc
+    $("oxarc").style.strokeDashoffset=String(314-314*f);
+    $("spo2sub").textContent=ago(U.spo2);
+  }
+  if(typeof L.hrv==="number"){ countTo($("hrv"),L.hrv,0,'<small>ms</small>'); }
+  $("hrvsub").textContent = spark($("hrvspark"),S.hrv,"#a97bff","ghrv") ? "" : "no history";
+
+  if(typeof L.steps==="number"){
+    countTo($("steps"),L.steps,0);
+    $("stepbar").style.width=Math.min(100,(L.steps/8000)*100)+"%";
+    $("stepsub").textContent="goal 8,000 · "+ago(U.steps);
+  }
+  if(typeof ring.battery==="number"){
+    countTo($("batt"),ring.battery,0,'<small>%</small>');
+    $("battbar").style.width=ring.battery+"%";
+    $("ringsub").textContent=ring.charging?"charging":"on battery";
   }
 
-  $("livedot").classList.toggle("on", !!ring.connected);
-  $("livetxt").textContent = ring.connected ? "ring connected" : "ring not connected";
-
-  // ---- spo2 ----
-  if (typeof L.spo2 === "number") {
-    $("spo2").innerHTML = Math.round(L.spo2) + '<span class="unit">%</span>';
-    // 70-100 mapped onto the arc: a full circle for 90% would imply 90 is the
-    // ceiling, and it is not.
-    const frac = Math.max(0, Math.min(1, (L.spo2 - 70) / 30));
-    $("oxarc").style.strokeDashoffset = String(201 - 201 * frac);
-    $("spo2sub").textContent = fmtAgo(U.spo2);
-  } else { $("spo2sub").textContent = "no reading"; }
-
-  // ---- hrv ----
-  if (typeof L.hrv === "number") $("hrv").innerHTML = Math.round(L.hrv) + '<span class="unit">ms</span>';
-  spark($("hrvspark"), S.hrv, "#9b7cff");
-
-  // ---- steps ----
-  if (typeof L.steps === "number") {
-    $("steps").textContent = L.steps.toLocaleString();
-    $("stepbar").style.width = Math.min(100, (L.steps / 8000) * 100) + "%";
-    $("stepsub").textContent = `goal 8,000 · ${fmtAgo(U.steps)}`;
-  }
-
-  // ---- ring battery ----
-  if (typeof ring.battery === "number") {
-    $("batt").innerHTML = ring.battery + '<span class="unit">%</span>';
-    $("battbar").style.width = ring.battery + "%";
-    $("ringsub").textContent = ring.charging ? "charging" : "on battery";
-  }
-
-  // ---- hour chart ----
-  const hadHr = spark($("hrspark"), S.hr, "#ff5c7a");
-  const sum = (d.summary || {}).hr;
-  $("hrstats").textContent = hadHr && sum
+  const had=spark($("hrspark"),S.hr,"#ff4d6d","ghr");
+  $("hrstats").textContent = had&&sum
     ? `${sum.n} readings · min ${sum.min} · median ${sum.median} · max ${sum.max}`
     : "no heart-rate history yet";
 
-  // ---- gestures ----
-  $("wakes").textContent = ring.wakesFired ?? "—";
-  $("hz").textContent = ring.hz ? ring.hz.toFixed(1) + " Hz" : "—";
-  $("rssi").textContent = ring.rssi ? ring.rssi + " dBm" : "—";
-  const g = ring.gestures || {};
-  const parts = Object.entries(g).map(([k, v]) => `${k.replace("_", " ")} ${v}`);
-  $("gsub").textContent = parts.length ? parts.join(" · ") : "no gestures recorded";
+  $("hz").textContent   = ring.hz?ring.hz.toFixed(1)+" Hz":"—";
+  $("rssi").textContent = ring.rssi?ring.rssi+" dBm":"—";
+  $("wakes").textContent= ring.wakesFired??"—";
+  const gl=Object.entries(ring.gestures||{}).map(([k,v])=>k.replace("_"," ")+" "+v);
+  $("gsub").textContent = gl.length?gl.join(" · "):"no gestures recorded";
+  $("foot").textContent = "openhome · vitals · refreshed "+new Date().toLocaleTimeString();
 }
-
-tick();
-setInterval(tick, 5000);
+tick(); setInterval(tick,5000);
 </script>
 </body>
 </html>

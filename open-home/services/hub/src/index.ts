@@ -825,8 +825,13 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     let p: any = {};
     try { p = JSON.parse(body || "{}"); } catch {}
     const took: string[] = [];
+    // An explicit timestamp matters: a phone that was out of range uploads a
+    // BATCH when it reconnects, and without this every one of those readings
+    // lands at the moment of upload -- which draws an hour of history as a
+    // vertical line and makes the chart lie about when anything happened.
+    const when = typeof p.t === "number" && p.t > 1.7e12 ? p.t : Date.now();
     for (const m of ["hr", "spo2", "hrv", "steps"] as const) {
-      if (typeof p[m] === "number" && health.record(m, p[m])) took.push(m);
+      if (typeof p[m] === "number" && health.record(m, p[m], when)) took.push(m);
     }
     health.patchDevice(p);
     // Report what was ACCEPTED, not what arrived. A PPG sensor on a finger
