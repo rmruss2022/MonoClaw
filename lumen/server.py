@@ -4833,7 +4833,15 @@ nav button.on .ic .i{color:#e9e9e9;filter:drop-shadow(0 0 9px rgba(233,233,233,.
 .an-practice .an-pstep{display:flex;flex-direction:column;align-items:center;text-align:center;flex:1;justify-content:center;padding:24px 10px;gap:20px}
 .an-pno{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--gold);opacity:.85;font-weight:700}
 .an-ptext{font-size:20px;line-height:1.55;color:var(--ink,#efe9dc);max-width:20em;font-weight:500;margin:0}
-.an-pbreath{width:84px;height:84px;display:flex;align-items:center;justify-content:center}
+.an-pbreath{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
+.an-pword{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;letter-spacing:.01em;color:var(--ink,#efe9dc);text-align:center;padding:0 6px;text-shadow:0 1px 10px rgba(0,0,0,.6);pointer-events:none}
+/* Personalize fields on the detail stepper */
+.an-flds{display:flex;flex-direction:column;gap:14px;width:100%;max-width:30em;margin:16px auto 0;text-align:left}
+.an-fld{display:flex;flex-direction:column;gap:6px}
+.an-flbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);opacity:.9;font-weight:700}
+.an-finput{width:100%;background:rgba(255,255,255,.03);border:1px solid color-mix(in srgb,var(--gold) 22%,transparent);border-radius:12px;color:var(--ink,#efe9dc);font-size:15px;padding:12px 14px;outline:none;transition:border-color .2s}
+.an-finput:focus{border-color:color-mix(in srgb,var(--gold) 46%,transparent)}
+.an-saved{font-size:11.5px;color:var(--ink-2,#b9b3a6);opacity:.8;margin:14px auto 0;max-width:30em}
 .an-pulse{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gold) 55%,transparent),transparent 70%);box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 32%,transparent);animation:anBreath 8s ease-in-out infinite}
 @keyframes anBreath{0%,100%{transform:scale(.72);box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 28%,transparent)}50%{transform:scale(1.18);box-shadow:0 0 0 22px rgba(0,0,0,0)}}
 .an-gate .si-step{text-align:center;align-items:center}
@@ -5522,7 +5530,56 @@ const Sound=(function(){
     og.gain.exponentialRampToValueAtTime(0.0001,T+0.26);
     o.connect(og); og.connect(a.destination); o.start(T+0.12); o.stop(T+0.3);
   }catch(e){} }
-  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,pageturn,ambient,ambientStop,ambientActive,loadSfx};
+  // --- "Om & a ding": the opening of a journal. Scored, not sampled, so it is
+  // always instant and matches the app's warm/dark palette. Two layers:
+  //
+  //  1) THE OM  — a low, breathing drone. A fundamental (G2, 98Hz) with a fifth
+  //     and octave stacked softly above it, run through a round lowpass so it
+  //     stays dark and chest-deep rather than buzzy. A slow ~0.9s swell in and a
+  //     long ~3.2s release, with a gentle amplitude LFO so it feels like it is
+  //     breathing rather than sitting static. Two partials sit a hair apart to
+  //     give the drone a slow living beat.
+  //  2) THE DING — a singing bowl / meditation bell, struck ~0.35s after the om
+  //     starts (so the drone is already breathing underneath, like striking a
+  //     bowl at the start of a sit). Real bells are INHARMONIC, so a single sine
+  //     sounds fake; here partials sit at 1, 2.76, 5.40 and 8.93× the strike
+  //     pitch (classic bell ratios) each with its own fast attack and long,
+  //     independent exponential decay — that struck-bowl shimmer that rings and
+  //     slowly dissolves. Two near-unison partials add the characteristic
+  //     "singing" wobble.
+  function omBell(opt){ if(!_sfxOn)return; try{
+    const a=ctx(); if(a.state==='suspended')a.resume(); const T=a.currentTime;
+    opt=opt||{}; const OV=(opt.vol==null?1:opt.vol);
+    // ---- THE OM (drone bed) ----
+    const omBus=a.createGain(); omBus.gain.value=1; omBus.connect(a.destination);
+    const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=440; lp.Q.value=0.6; lp.connect(omBus);
+    const omEnv=a.createGain(); omEnv.gain.setValueAtTime(0.0001,T);
+    omEnv.gain.linearRampToValueAtTime(0.5*OV,T+0.9);     // slow swell
+    omEnv.gain.setValueAtTime(0.5*OV,T+1.4);
+    omEnv.gain.exponentialRampToValueAtTime(0.0001,T+3.2); // long release
+    omEnv.connect(lp);
+    // breathing LFO on the drone amplitude
+    const lfo=a.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.35;
+    const lg=a.createGain(); lg.gain.value=0.12*OV; lfo.connect(lg); lg.connect(omEnv.gain); lfo.start(T); lfo.stop(T+3.4);
+    [[98,'sine',0.6],[98.6,'sine',0.4],[146.83,'triangle',0.28],[196,'sine',0.22]].forEach(([f,ty,lv])=>{
+      const o=a.createOscillator(); o.type=ty; o.frequency.value=f;
+      const g=a.createGain(); g.gain.value=lv; o.connect(g); g.connect(omEnv);
+      o.start(T); o.stop(T+3.4);
+    });
+    // ---- THE DING (singing bowl, struck a beat later) ----
+    const strikeAt=T+0.35, base=(opt.ding||660);
+    const bowlBus=a.createGain(); bowlBus.gain.value=0.9*OV; bowlBus.connect(a.destination);
+    // [ratio, level, decaySeconds]  — inharmonic bell partials
+    [[1,0.5,4.2],[1.004,0.3,4.0],[2.76,0.26,2.8],[5.40,0.13,2.0],[8.93,0.07,1.3]].forEach(([r,lv,dec])=>{
+      const o=a.createOscillator(); o.type='sine'; o.frequency.value=base*r;
+      const g=a.createGain(); g.gain.setValueAtTime(0.0001,strikeAt);
+      g.gain.linearRampToValueAtTime(lv,strikeAt+0.008);          // fast strike attack
+      g.gain.exponentialRampToValueAtTime(0.0001,strikeAt+dec);   // long ring-out
+      o.connect(g); g.connect(bowlBus);
+      o.start(strikeAt); o.stop(strikeAt+dec+0.1);
+    });
+  }catch(e){} }
+  return {start,stop,bell,omBell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,pageturn,ambient,ambientStop,ambientActive,loadSfx};
 })();
 // Haptics bridge: native expo-haptics via the WebView postMessage bridge
 // (window.__lumenHaptic set by the native shell); falls back to the Vibration
@@ -6506,10 +6563,15 @@ function renderAnchorPicker(fromSit){
 function renderAnchorDetail(a){
   if(!a)return renderAnchorPicker();
   if(_anDetKey!==a.key){_anDetKey=a.key;anDetStep=0;}
+  // Resolve to the DYNAMIC anchor so every page reflects the user's saved wording.
+  a=resolveAnchor(ANCHORS.find(x=>x.key===a.key)||a);
   _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
   const isMine=(()=>{const c=_anchorRaw();return c&&c.key===a.key;})();
-  const total=4;if(anDetStep<0)anDetStep=0;if(anDetStep>=total)anDetStep=total-1;
-  const isLast=anDetStep===total-1;
+  const hasFields=!!(a.fields&&a.fields.length);
+  // Pages: 0 hero · 1 why · 2 how · [3 personalize if fields] · last make-it-yours
+  const PERS=hasFields?3:-1; const LASTI=hasFields?4:3; const total=LASTI+1;
+  if(anDetStep<0)anDetStep=0;if(anDetStep>=total)anDetStep=total-1;
+  const isLast=anDetStep===LASTI;
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===anDetStep?' on':''}${i<anDetStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
   let body='';
@@ -6529,13 +6591,23 @@ function renderAnchorDetail(a){
     const steps=`<ol class="an-steps">`+a.steps.map((s,i)=>`<li class="dp-pop" style="--d:${i*0.08}s"><span class="dp-step-no">${i+1}</span><span>${esc(s)}</span></li>`).join('')+`</ol>`;
     body=`<div class="an-dstep"><div class="si-eye an-hdr-eye">${ic('compass','g')} How to do it</div>`
       +`<h2 class="si-step-t">${esc(a.name)}</h2>`+steps+`</div>`;
-  }else{
+  }else if(anDetStep===PERS){
+    const c=anchorCfg(a.key);
+    const inputs=a.fields.map((f,i)=>`<div class="an-fld dp-pop" style="--d:${0.05+i*0.07}s"><label class="an-flbl" for="anf_${f.id}">${esc(f.label)}</label>`
+      +`<input class="an-input an-finput" id="anf_${f.id}" data-fid="${f.id}" maxlength="${f.max||60}" placeholder="${esc(f.ph||'')}" value="${esc(c[f.id]||'')}"></div>`).join('');
     body=`<div class="an-dstep"><div class="si-step-ic">${ic('spark')}</div><div class="si-eye">Make it yours</div>`
-      +`<h2 class="si-step-t">Ready when you are</h2>`
-      +(a.personalize?`<p class="an-lede dp-pop" style="--d:.05s">${esc(a.personalize)}</p>`:'')
+      +`<h2 class="si-step-t">Choose your words</h2>`
+      +(a.personalize?`<p class="an-lede dp-pop" style="--d:.03s">${esc(a.personalize)}</p>`:'')
+      +`<div class="an-flds">${inputs}</div>`
+      +`<p class="an-saved" id="anSaved">Saved as you type — these become your wording in the practice.</p></div>`;
+  }else{
+    body=`<div class="an-dstep"><div class="si-step-ic">${ic('check')}</div><div class="si-eye">${isMine?'This is your anchor':'Ready when you are'}</div>`
+      +`<h2 class="si-step-t">${isMine?'Carry it with you':'Make it yours'}</h2>`
+      +`<p class="an-lede dp-pop" style="--d:.05s">${isMine?'This anchor is set. You’ll find it on your Home Screen and it will meet you at the start of every sit.':'Set this as your anchor and it joins your Home Screen — and greets you at the start of each sit.'}</p>`
       +`<div class="an-foot-btns an-inline-btns">`
       +`<button class="btn ${isMine?'ghost':'gold'}" id="anMine">${isMine?`${ic('check')} This is your anchor`:'Make this my anchor'}</button>`
       +`<button class="btn gold" id="anPractice">${ic('play')} Practice it now</button>`
+      +(isMine?`<button class="lo-btn an-back" id="anRemove">Remove this anchor</button>`:'')
       +`</div></div>`;
   }
   $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-detail">${top}`
@@ -6548,7 +6620,10 @@ function renderAnchorDetail(a){
   const pv=$('#anDPrev');if(pv)pv.onclick=()=>{if(anDetStep>0){anDetStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorDetail(a);}else{renderAnchorPicker();}};
   const nx=$('#anDNext');if(nx)nx.onclick=()=>{anDetStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorDetail(a);};
   const mn=$('#anMine');if(mn)mn.onclick=()=>{setAnchor(a.key);try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast(ic(a.ic,'g')+' '+a.name+' is your anchor ✨');}catch(e){}renderAnchorDetail(a);};
-  const pr=$('#anPractice');if(pr)pr.onclick=()=>{if(!isMine)setAnchor(a.key);_anStep=0;renderAnchorPractice(a);};
+  const pr=$('#anPractice');if(pr)pr.onclick=()=>{if(!isMine)setAnchor(a.key);_anStep=0;renderAnchorPractice(getAnchor()||resolveAnchor(a));};
+  const rm=$('#anRemove');if(rm)rm.onclick=()=>{clearAnchor();try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast('Anchor removed');}catch(e){}renderAnchorPicker();};
+  // Live-save personalization fields as the person types.
+  document.querySelectorAll('.an-finput').forEach(inp=>{inp.oninput=()=>{const o={};o[inp.dataset.fid]=inp.value;setAnchorCfg(a.key,o);};});
 }
 
 // Write-your-own.
@@ -6576,15 +6651,22 @@ function renderAnchorCustom(){
 // The guided walkthrough — one step at a time, calm and paced.
 function renderAnchorPractice(a){
   a=a||getAnchor();if(!a)return renderAnchorPicker();
+  // Always practice the DYNAMIC version so the person's own wording shows up.
+  if(!a.custom&&a.fields)a=resolveAnchor(ANCHORS.find(x=>x.key===a.key)||a);
   _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
   const steps=a.steps&&a.steps.length?a.steps:[a.blurb||'Return here.'];
   const total=steps.length;if(_anStep<0)_anStep=0;if(_anStep>=total)_anStep=total-1;
   const isLast=_anStep===total-1;
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===_anStep?' on':''}${i<_anStep?' done':''}"></span>`).join('');
+  // On the breathing screens, echo the chosen phrase/word inside the pulse so the
+  // person breathes their own words, not just a generic instruction.
+  let pulseWord='';
+  if(a.phrase){ if(a.phrase.word)pulseWord=a.phrase.word;
+    else if(a.phrase.in!=null||a.phrase.out!=null){ if(_anStep===1)pulseWord=a.phrase.in||''; else if(_anStep===2)pulseWord=a.phrase.out||''; } }
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
   $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-practice">${top}`
     +`<div class="an-pstep"><div class="an-pno">Step ${_anStep+1} of ${total}</div>`
-    +`<div class="an-pbreath"><span class="an-pulse"></span></div>`
+    +`<div class="an-pbreath"><span class="an-pulse"></span>${pulseWord?`<span class="an-pword">${esc(pulseWord)}</span>`:''}</div>`
     +`<p class="an-ptext dp-pop" style="--d:.05s">${esc(steps[_anStep])}</p></div>`
     +`<div class="si-foot"><div class="si-nav">`
     +(_anStep>0?`<button class="si-prev" id="anPrev">${ic('chevL')} Back</button>`:`<span class="si-prev-sp"></span>`)
@@ -8032,7 +8114,11 @@ const ANCHORS=[
      'Let the phrase and the breath carry each other. When the mind wanders, simply return to the words.',
      'Rest here for ten to twenty breaths — or as long as you like.'
    ],
-   personalize:'Write your own two-line phrase, religious or not. Keep it short enough to breathe.'},
+   personalize:'Write your own two-line phrase, religious or not. Keep it short enough to breathe.',
+   fields:[
+     {id:'in',  label:'Breathe in …',  ph:'Lord Jesus Christ', max:48},
+     {id:'out', label:'… breathe out', ph:'have mercy on me', max:48}
+   ]},
   {key:'three_bow', ic:'enso', name:'Three Breaths & a Bow',
    tradition:'Zen · the Japanese gasshō',
    tag:'A threshold ritual', len:'under a minute',
@@ -8045,7 +8131,10 @@ const ANCHORS=[
      'Offer a small bow — a nod of the head, a hand to the heart, or a full bow. Whatever fits.',
      'Straighten. You have crossed the threshold on purpose. Begin.'
    ],
-   personalize:'Choose your trigger moment and the shape of your bow — a nod, a hand to the heart, or the full fold.'},
+   personalize:'Choose your trigger moment and the shape of your bow — a nod, a hand to the heart, or the full fold.',
+   fields:[
+     {id:'when', label:'Your threshold moment', ph:'waking · before the first sit · a meal', max:60}
+   ]},
   {key:'gratitude', ic:'spark', name:'The Gratitude Inventory',
    tradition:'Stoic review · Ignatian Examen · Modeh Ani',
    tag:'A daily reckoning', len:'about a minute',
@@ -8058,7 +8147,10 @@ const ANCHORS=[
      'Name one thing you would meet differently tomorrow, gently and without blame.',
      'Close the day there. Nothing more is needed.'
    ],
-   personalize:'Choose morning (wake and name one thing you are grateful to be alive for) or evening review.'},
+   personalize:'Choose morning (wake and name one thing you are grateful to be alive for) or evening review.',
+   fields:[
+     {id:'time', label:'When you’ll do it', ph:'evening · morning · end of work', max:40}
+   ]},
   {key:'mantra', ic:'waveform', name:'The Steadying Word',
    tradition:'Vedic japa · the single word of the mystics',
    tag:'One word, repeated', len:'1–3 min',
@@ -8071,15 +8163,51 @@ const ANCHORS=[
      'When the mind wanders — and it will — come back to the word without judgement.',
      'Continue for one to three minutes. The word is always there to return to.'
    ],
-   personalize:'This can be a single word or a short affirmation — whatever lands as true for you.'}
+   personalize:'This can be a single word or a short affirmation — whatever lands as true for you.',
+   fields:[
+     {id:'word', label:'Your word or affirmation', ph:'Peace · Enough · Here · Grace', max:60}
+   ]}
 ];
-const ANCHOR_IMG={breath_prayer:'/art/anchor-breath_prayer.jpg?v=165',three_bow:'/art/anchor-three_bow.jpg?v=165',gratitude:'/art/anchor-gratitude.jpg?v=165',mantra:'/art/anchor-mantra.jpg?v=165'};
+const ANCHOR_IMG={breath_prayer:'/art/anchor-breath_prayer.jpg?v=166',three_bow:'/art/anchor-three_bow.jpg?v=166',gratitude:'/art/anchor-gratitude.jpg?v=166',mantra:'/art/anchor-mantra.jpg?v=166'};
 function anchorImg(k){return ANCHOR_IMG[k]||'';}
 function _anchorRaw(){try{return JSON.parse(localStorage.getItem('lumen_anchor')||'null');}catch(e){return null;}}
+// Per-anchor personalization (the user's chosen wording). Stored separately from
+// the active-anchor pointer so a person can tailor several anchors and keep
+// those edits even while switching between them. Keyed by anchor key.
+function _anchorCfgAll(){try{return JSON.parse(localStorage.getItem('lumen_anchor_cfg')||'{}')||{};}catch(e){return {};}}
+function anchorCfg(key){const all=_anchorCfgAll();return (key&&all[key])?all[key]:{};}
+function setAnchorCfg(key,cfg){try{const all=_anchorCfgAll();all[key]=Object.assign({},all[key],cfg||{});localStorage.setItem('lumen_anchor_cfg',JSON.stringify(all));}catch(e){}}
+function anchorFieldsSet(a){if(!a||!a.fields||!a.fields.length)return true;const c=anchorCfg(a.key);return a.fields.every(f=>((c[f.id]||'').trim().length>0));}
+// Resolve a built-in anchor into a DYNAMIC copy: the user's saved wording is woven
+// into the steps, the blurb, and a `phrase` used by the breathing screen, so the
+// anchor actually reflects what the person chose rather than the generic example.
+function resolveAnchor(a){
+  if(!a||a.custom||!a.fields||!a.fields.length)return a;
+  const c=anchorCfg(a.key);const g=id=>((c[id]||'').trim());
+  const r=Object.assign({},a);r.steps=a.steps.slice();r.cfg=c;
+  if(a.key==='breath_prayer'){
+    const i=g('in'),o=g('out');
+    if(i||o){const line=`“${i||'…'}” … “${o||'…'}”`;
+      r.phrase={in:i,out:o};
+      r.steps[0]=`Your phrase: ${line}`;
+      r.steps[1]=`Breathe in slowly on “${i||'the first half'}.”`;
+      r.steps[2]=`Breathe out slowly on “${o||'the second half'}.”`;}
+  }else if(a.key==='mantra'){
+    const w=g('word');if(w){r.phrase={word:w};
+      r.steps[0]=`Your word: “${w}.”`;
+      r.steps[2]=`On each exhale, say “${w}” silently to yourself.`;
+      r.steps[3]=`When the mind wanders, come back to “${w}” without judgement.`;}
+  }else if(a.key==='three_bow'){
+    const wh=g('when');if(wh){r.steps[0]=`Your threshold moment: ${wh}.`;r.steps[1]=`When ${wh} comes, stop. Let your hands come together, or simply rest.`;}
+  }else if(a.key==='gratitude'){
+    const t=g('time');if(t){r.steps[0]=`Find a quiet minute — you chose ${t}.`;}
+  }
+  return r;
+}
 function getAnchor(){
   const r=_anchorRaw();if(!r)return null;
   if(r.key==='custom'){return {key:'custom',ic:(r.ic||'lotus'),name:(r.name||'Your anchor'),tradition:'Your own practice',tag:'Yours',len:'',blurb:(r.blurb||''),why:'',steps:(r.steps&&r.steps.length?r.steps:[(r.blurb||'Return here.')]),personalize:'',custom:true};}
-  return ANCHORS.find(a=>a.key===r.key)||null;
+  const base=ANCHORS.find(a=>a.key===r.key);return base?resolveAnchor(base):null;
 }
 function setAnchor(key,custom){
   try{
@@ -8090,7 +8218,7 @@ function setAnchor(key,custom){
 function clearAnchor(){try{localStorage.removeItem('lumen_anchor');}catch(e){}}
 
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
-function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';go('journal');}
+function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';try{Sound.omBell();}catch(e){}go('journal');}
 
 const J_MODES=[['deep','Deep','jdeep'],['daily','Daily','jdaily'],['season','Season','season']];
 const J_MODE_BLURB={deep:'Guided work on one of your eight life pillars.',daily:'A letter to yourself, about today.',season:'What chapter of life are you living through right now?',becoming:'Meet the person you are becoming — and learn to live from there.'};
@@ -13416,7 +13544,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v165';
+const CACHE = 'lumen-v166';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
