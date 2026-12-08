@@ -4994,18 +4994,12 @@ body.sktree-lock #app .brand{flex:0 0 auto}
    visible; the tree scrolls inside the card. */
 .sktree-single.sktree-card{padding:0 0 calc(82px + env(safe-area-inset-bottom,0px));min-height:0;display:flex;flex-direction:column}
 .sk-treering{position:relative;flex:1 1 auto;min-height:0;width:100%;max-width:560px;margin:6px auto 0;perspective:1400px;transform-style:preserve-3d;touch-action:pan-y;-webkit-user-select:none;user-select:none}
-.sk-treering .sk-ringcenter,.sk-treering .sk-ringghost{position:absolute;top:50%;left:50%;width:100%;max-width:560px;height:100%;margin:0;will-change:transform,opacity;backface-visibility:hidden;transform:translate(-50%,-50%)}
-.sk-treering .sk-ringghost{display:flex;flex-direction:column;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;cursor:pointer;padding:0;font-family:inherit;text-align:left}
-.sk-treering .sk-ringghost .jpcard-art{position:absolute;inset:0;background-size:cover;background-position:center}
-.sk-treering .sk-ringghost .jpcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.1),rgba(10,10,14,.75) 70%,rgba(21,21,28,1))}
-.sk-treering .sk-ringghost .jpcard-body{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:3px;padding:0 20px 22px;z-index:2}
-.sk-treering .sk-ringghost .jpcard-eye{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--jacc,#9aa7c4)}
-.sk-treering .sk-ringghost .jpcard-t{font-family:'Fraunces',Georgia,serif;font-size:30px;font-weight:700;color:#fff;letter-spacing:-.015em;line-height:1}
+.sk-treering .sk-ringcard{position:absolute;top:50%;left:50%;width:100%;max-width:560px;height:100%;margin:0;will-change:transform,opacity;backface-visibility:hidden;transform:translate(-50%,-50%)}
 .sktree-single.sktree-card .sk-cardfoot{flex:0 0 auto;width:100%;max-width:560px;margin:8px auto 0}
 .sktree-single.sktree-card .sk-cardfoot .sk-footprog{padding:0 2px;background:none}
 .sktree-single.sktree-card .sk-cardfoot .sk-footprog .sk-progress{margin-top:0}
 .sk-treecard{min-height:0;position:relative;display:flex;flex-direction:column;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
-.sk-treering .sk-ringcenter.sk-treecard{height:100%}
+.sk-treering .sk-ringcard.sk-treecard{height:100%}
 /* The card hero already shows the path name + eyebrow, so hide the slide's own
    duplicate header inside the open tree card. */
 .sk-treecard .sktree-slide .sktree-head{display:none}
@@ -9745,35 +9739,41 @@ async function renderPillarTrees(){
     const SK_ART0={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
     const tcHero=(m)=>`<div class="sk-tc-hero"><div class="sk-tc-art" style="background-image:url('/art/${SK_ART0[m]}.jpg?v=113')"></div><div class="sk-tc-scrim"></div>`
       +`<div class="sk-tc-txt"><span class="sk-tc-eye">${esc(SK_SUB[m]||'')}</span><span class="sk-tc-t">${esc(SK_LABEL[m]||'')}</span></div></div>`;
-    const info=panelBody(_skPathMode);
     // Split the trailing progress bar (.sk-footprog) out of the card body so it
     // can sit BELOW the card instead of inside it.
     const splitFoot=(html)=>{const i=html.indexOf('<div class="sk-footprog">');return i<0?{body:html,foot:''}:{body:html.slice(0,i),foot:html.slice(i)};};
-    const sp0=splitFoot(info.html);
-    // Reuse the EXACT paths coverflow engine. The open tree is the centred card
-    // in a 3-card ring; the two neighbours are the same path cards from the
-    // deck. Dragging fans/springs them identically to mountSkDeck — no fling.
+    // ALL three ring cards are full trees of identical structure (prev/centre/
+    // next path) — exactly like the coverflow deck where every card is the same.
+    // That way a swipe slides one tree out and the next tree in, with no visual
+    // clash between a tall tree and a short image card.
+    const treeCard=(m,id)=>{const inf=panelBody(m);const sp=splitFoot(inf.html);
+      return {info:inf,foot:sp.foot,
+        html:`<div class="sk-treecard sk-ringcard" ${id?`id="${id}" `:''}data-m="${m}" style="--skacc:${SK_ACC[m]||'#9aa7c4'}">`+tcHero(m)+sp.body+`</div>`};};
     const prevM=pathAt(-1), nextM=pathAt(1);
+    const cPrev=treeCard(prevM), cCur=treeCard(_skPathMode,'skPanel'), cNext=treeCard(nextM);
+    const info=cCur.info;
     $('#app').innerHTML=head('Paths')
       +`<div class="sktree sktree-single sktree-card">`
       +`<div class="sk-treering" id="skRing">`
-        +`<button class="jpcard sk-ringghost" data-m="${prevM}" style="--jacc:${SK_ACC[prevM]||'#9aa7c4'}"><span class="jpcard-art" style="background-image:url('/art/${SK_ART0[prevM]}.jpg?v=113')"></span><span class="jpcard-scrim"></span><span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[prevM]||'')}</span><span class="jpcard-t">${esc(SK_LABEL[prevM]||'')}</span></span></button>`
-        +`<div class="sk-treecard sk-ringcenter" id="skPanel" data-m="${_skPathMode}" style="--skacc:${SK_ACC[_skPathMode]||'#9aa7c4'}">`+tcHero(_skPathMode)+sp0.body+`</div>`
-        +`<button class="jpcard sk-ringghost" data-m="${nextM}" style="--jacc:${SK_ACC[nextM]||'#9aa7c4'}"><span class="jpcard-art" style="background-image:url('/art/${SK_ART0[nextM]}.jpg?v=113')"></span><span class="jpcard-scrim"></span><span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[nextM]||'')}</span><span class="jpcard-t">${esc(SK_LABEL[nextM]||'')}</span></span></button>`
+        +cPrev.html
+        +cCur.html
+        +cNext.html
       +`</div>`
-      +`<div class="sk-cardfoot" id="skCardFoot">${sp0.foot}</div>`
+      +`<div class="sk-cardfoot" id="skCardFoot">${cCur.foot}</div>`
       +`</div>`;
     // Back goes to the card deck, not out of the Paths screen.
     $('#skback').onclick=()=>{_skDeckOpen=true;try{Sound.pop&&Sound.pop();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}renderPillarTrees();};
     const panel=$('#skPanel');
     bindPanelNodes(panel,info);
     // ── COVERFLOW ENGINE (copied from mountSkDeck) ────────────────────────────
-    // Centre card (index 1) = tree; neighbours (0,2) = ghost path cards. On a
-    // committed swipe the ring slides the neighbour to centre, THEN we swap the
-    // centre card's content in place (no full re-render) and snap pos back to
-    // centre — so the motion stays continuous like the deck, never snapping.
+    // All three ring cards are full trees (prev/centre/next path), identical in
+    // structure — exactly like the coverflow deck. A swipe slides one tree out
+    // and the next in; on settle we re-centre and rebuild the neighbours. No
+    // full re-render, no tall-tree-vs-image-card clash.
     {const car=$('#skRing');
-     const ghostHTML=(m)=>`<span class="jpcard-art" style="background-image:url('/art/${SK_ART0[m]}.jpg?v=113')"></span><span class="jpcard-scrim"></span><span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[m]||'')}</span><span class="jpcard-t">${esc(SK_LABEL[m]||'')}</span></span>`;
+     // Bind node taps on the neighbour trees too, so they're live when centred.
+     try{bindPanelNodes(car.children[0], cPrev.info);}catch(_){}
+     try{bindPanelNodes(car.children[2], cNext.info);}catch(_){}
      const N=3, CENTER=1;
      let pos=CENTER, base=CENTER, prog=0, dragging=false, startX=0, startY=0, moved=false, raf=0, committed=false, axis=0;
      const STEP=Math.max(150,(car.clientWidth||340)*0.6);
@@ -9790,22 +9790,21 @@ async function renderPillarTrees(){
        }
      };
      let pendingDir=0;
-     // Rebuild the three cards' content around the NEW centre path, keeping the
-     // ring mounted. Called after the slide settles on a neighbour.
+     // Rebuild the three trees around the NEW centre path, keeping the ring
+     // mounted. Called after the slide settles on a neighbour.
+     const fillCard=(c,m)=>{const inf=panelBody(m);const sp=splitFoot(inf.html);
+       c.dataset.m=m;c.style.setProperty('--skacc',SK_ACC[m]||'#9aa7c4');
+       c.innerHTML=tcHero(m)+sp.body;bindPanelNodes(c,inf);
+       const scr=c.querySelector('.sk-scroll');if(scr)scr.scrollTop=0;return {inf,foot:sp.foot};};
      const swapContent=()=>{
        const dir=pendingDir;pendingDir=0;committed=false;
        const next=pathAt(dir);if(!next||next===_skPathMode){base=CENTER;pos=CENTER;place(pos);return;}
        _skPathMode=next;journalMode=next;
-       const nInfo=panelBody(next);const nsp=splitFoot(nInfo.html);
-       const p2=$('#skPanel');
-       p2.dataset.m=next;p2.style.setProperty('--skacc',SK_ACC[next]||'#9aa7c4');
-       p2.innerHTML=tcHero(next)+nsp.body;
-       const f=$('#skCardFoot');if(f)f.innerHTML=nsp.foot;
-       car.children[0].dataset.m=pathAt(-1);car.children[0].style.setProperty('--jacc',SK_ACC[pathAt(-1)]||'#9aa7c4');car.children[0].innerHTML=ghostHTML(pathAt(-1));
-       car.children[2].dataset.m=pathAt(1);car.children[2].style.setProperty('--jacc',SK_ACC[pathAt(1)]||'#9aa7c4');car.children[2].innerHTML=ghostHTML(pathAt(1));
-       bindPanelNodes(p2,nInfo);
+       const centerRes=fillCard(car.children[1],next);
+       const f=$('#skCardFoot');if(f)f.innerHTML=centerRes.foot;
+       fillCard(car.children[0],pathAt(-1));
+       fillCard(car.children[2],pathAt(1));
        base=CENTER;pos=CENTER;place(pos);
-       const sc=p2.querySelector('.sk-scroll');if(sc)sc.scrollTop=0;
      };
      const tick=()=>{if(dragging){raf=0;return;}const diff=base-pos;pos+=diff*0.2;if(Math.abs(diff)<0.0015){pos=base;place(pos);raf=0;if(committed)swapContent();return;}place(pos);raf=requestAnimationFrame(tick);};
      const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
@@ -9823,9 +9822,6 @@ async function renderPillarTrees(){
      car.addEventListener('pointermove',onMove);
      car.addEventListener('pointerup',onUp);
      car.addEventListener('pointercancel',()=>{if(dragging){dragging=false;base=CENTER;kick();}});
-     // Ghost card tap = jump to that path.
-     car.children[0].addEventListener('click',()=>{if(moved||committed)return;base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
-     car.children[2].addEventListener('click',()=>{if(moved||committed)return;base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}kick();});
      place(pos);
     }
     // Deep may be cold on first open — fill the centre card once trees arrive.
@@ -12957,7 +12953,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v156';
+const CACHE = 'lumen-v157';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
