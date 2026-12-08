@@ -5188,6 +5188,29 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .gfb-arch.next{border-color:#ece9e2;box-shadow:0 0 30px -6px rgba(255,255,255,.6)}
 .gfb-arch.locked{opacity:.4;cursor:default}
 .gfb-dog{font-size:30px;text-align:center;margin-top:6px}
+/* ---- persistent spirit-guide corner presence ---- */
+.guide-layer{position:fixed;right:16px;bottom:88px;width:96px;height:96px;z-index:60;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.guide-layer.hidden{display:none}
+.guide-corner-canvas{width:96px;height:96px;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5))}
+.guide-corner-fallback{width:72px;height:72px;border-radius:50%;border:1px solid rgba(236,233,226,.22);background:rgba(13,16,22,.72);color:#f2efe9;font-size:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 24px -8px rgba(207,224,255,.6)}
+.guide-corner-fallback.hidden{display:none}
+.guide-bubble{position:absolute;right:92px;bottom:40px;max-width:200px;padding:9px 13px;border-radius:14px 14px 2px 14px;background:rgba(18,21,28,.94);border:1px solid rgba(207,224,255,.22);color:#eef2fb;font-size:12.5px;line-height:1.35;box-shadow:0 8px 28px -10px rgba(0,0,0,.7);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .28s,transform .28s;pointer-events:none}
+.guide-bubble.show{opacity:1;transform:translateY(0) scale(1)}
+.guide-bubble.hidden{display:none}
+/* ---- first-run bond overlay ---- */
+.guide-bond{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,8,12,.72);backdrop-filter:blur(8px);opacity:0;transition:opacity .3s}
+.guide-bond.on{opacity:1}
+.guide-bond .gb-card{max-width:360px;width:100%;background:rgba(14,17,23,.96);border:1px solid rgba(207,224,255,.18);border-radius:22px;padding:26px 24px;text-align:center;box-shadow:0 20px 60px -20px rgba(0,0,0,.8);transform:translateY(10px);transition:transform .3s}
+.guide-bond.on .gb-card{transform:translateY(0)}
+.guide-bond .gb-orb{font-size:46px;filter:drop-shadow(0 0 26px rgba(207,224,255,.7));margin-bottom:10px;animation:gbfloat 3.4s ease-in-out infinite}
+@keyframes gbfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.guide-bond h3{margin:6px 0 8px;font-size:20px;color:#f2efe9}
+.guide-bond p{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:rgba(236,233,226,.7)}
+.guide-bond input{width:100%;box-sizing:border-box;padding:13px 15px;border-radius:14px;border:1px solid rgba(236,233,226,.18);background:rgba(8,10,14,.7);color:#f2efe9;font-size:15px;text-align:center;margin-bottom:12px}
+.guide-bond input:focus{outline:none;border-color:rgba(207,224,255,.55)}
+.guide-bond .gb-go{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(135deg,#cfe0ff,#9fb4d6);color:#0b0d12;font-size:15px;font-weight:600;cursor:pointer}
+.guide-bond .gb-skip{width:100%;padding:10px;margin-top:8px;border:none;background:none;color:rgba(236,233,226,.5);font-size:13px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.guide-bond .gb-orb{animation:none}}
 @media (prefers-reduced-motion:reduce){.jr-guide-btn,.guide-x,.guide-card-go,.gfb-arch{transition:none}}
 .sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:transparent}
 .sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
@@ -5238,6 +5261,14 @@ body.sktree-lock #app .brand{flex:0 0 auto}
   <button data-tab="journal"><span class="ic"></span>Journal</button>
   <button data-tab="profile"><span class="ic"></span>You</button>
 </div></nav>
+<!-- Persistent spirit-guide layer. Lives OUTSIDE #app so it survives every tab
+     swap; the corner presence and the full-screen "walk" are two modes of one
+     Three.js scene (never two GL contexts). Hidden until Guide.boot(). -->
+<div id="guideLayer" class="guide-layer hidden" aria-hidden="true">
+  <canvas id="guideCornerCanvas" class="guide-corner-canvas"></canvas>
+  <button id="guideCornerFallback" class="guide-corner-fallback hidden" aria-label="Your guide"></button>
+  <div id="guideBubble" class="guide-bubble hidden"></div>
+</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
@@ -5740,6 +5771,8 @@ async function boot(){
   try{if(typeof loadDeepTrees==='function'&&!(_skDeepTrees&&_skDeepTrees.length))loadDeepTrees();}catch(e){}
   try{if(typeof seasonDoc!=='undefined'&&!seasonDoc)api('season').then(r=>{if(r){seasonDoc=r.season;seasonPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
   try{if(typeof becomingDoc==='undefined'||!becomingDoc)api('becoming').then(r=>{if(r){becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
+  // Wake the spirit guide — the companion that now follows you through the app.
+  try{Guide&&Guide.boot&&Guide.boot();}catch(e){}
   go('meditate');
 }
 // Native StoreKit purchase results come back here via the iOS bridge.
@@ -5816,6 +5849,9 @@ function go(tab){try{_jnyClearFocus();}catch(e){}
   if(tab!=='journal'){try{Sound.ambientStop();}catch(e){}}TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
   if(window.speechSynthesis)speechSynthesis.cancel();try{stopNarration();}catch(e){}try{Sound.stop();}catch(e){}
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  // The spirit guide follows you across every tab: show its corner presence on
+  // ordinary tabs and give it a little trot when you move.
+  try{Guide&&Guide.show&&Guide.show();Guide&&Guide._resumeCorner&&Guide._resumeCorner();Guide&&Guide.emit&&Guide.emit('tab',{tab});}catch(e){}
   ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons}[tab])();}
 
 /* ---- auth ---- */
@@ -6959,24 +6995,34 @@ function _guideDispose(){
   _guide=null;
 }
 async function renderGuideWalk(key){
-  const t=TRACKS.find(x=>x.key===key);if(!t)return;
+  // key=null → the COMBINED all-tracks walk (the guide's home world); a track key
+  // → that journey only (the paw button inside a single journey).
+  const combined=!key;
+  const t=combined?null:TRACKS.find(x=>x.key===key);if(!combined&&!t)return;
   if(window.speechSynthesis)speechSynthesis.cancel();try{Sound.stop();}catch(e){}
   _guideDispose();
+  try{Guide&&Guide._pauseCorner&&Guide._pauseCorner();}catch(e){} // the world borrows the GL focus
   try{$('#nav').classList.add('hidden');}catch(e){}
-  const ls=LESSONS.filter(l=>l.track===key);
-  const next=_journeyNext(ls);
-  const nodes=ls.map((l,i)=>{const p=lessonProg(l.code);const done=!!(p&&p.count>0);
-    return {i, code:l.code, title:l.title, sub:l.subtitle, done, next:!!(next&&l.code===next.code)};});
+  // Build the ordered lesson list. Combined mode concatenates every track in
+  // editorial order so the whole practice is one continuous path.
+  const srcTracks=combined?TRACKS:[t];
+  let flat=[];srcTracks.forEach(tr=>{LESSONS.filter(l=>l.track===tr.key).forEach(l=>flat.push({l,tr}));});
+  const nextG=combined?_guideGlobalNext(flat):null;
+  const nextKeyLocal=combined?null:_journeyNext(flat.map(x=>x.l));
+  const nodes=flat.map((x,i)=>{const l=x.l;const p=lessonProg(l.code);const done=!!(p&&p.count>0);
+    const isNext=combined?(nextG&&l.code===nextG.code):(nextKeyLocal&&l.code===nextKeyLocal.code);
+    return {i, code:l.code, title:l.title, sub:l.subtitle, done, next:!!isNext, track:x.tr.key, tname:x.tr.name};});
   const doneN=nodes.filter(n=>n.done).length;
   const nextIdx=Math.max(0, nodes.findIndex(n=>n.next));
-  const acc=t.accent||'#dcdcdc';
+  const acc=combined?'#dcdcdc':(t.accent||'#dcdcdc');
+  const headTtl=combined?(Guide&&Guide.name?esc(Guide.name):'Your journey'):esc(t.name);
   $('#app').innerHTML=`
   <div class="guide-screen" id="guideScreen">
     <canvas id="guideCanvas" class="guide-canvas"></canvas>
     <div class="guide-ov">
       <div class="guide-top">
         <button class="guide-x" id="guideBack" aria-label="Back">‹</button>
-        <div class="guide-ttl"><b>${esc(t.name)}</b><span>${doneN} of ${nodes.length} lessons walked</span></div>
+        <div class="guide-ttl"><b>${headTtl}</b><span>${doneN} of ${nodes.length} lessons walked</span></div>
       </div>
       <div class="guide-card" id="guideCard" hidden>
         <div class="guide-card-eye" id="gcEye"></div>
@@ -6988,7 +7034,14 @@ async function renderGuideWalk(key){
     </div>
     <div class="guide-fallback" id="guideFallback" hidden></div>
   </div>`;
-  $('#guideBack').onclick=()=>{_guideDispose();renderJourney(key);};
+  $('#guideBack').onclick=()=>{
+    _guideDispose();
+    try{$('#nav').classList.remove('hidden');}catch(e){}
+    try{Guide&&Guide._resumeCorner&&Guide._resumeCorner();}catch(e){}
+    // From a single journey, return to that journey; from the guide's combined
+    // home world, return to whatever tab the user was last on.
+    if(combined){go(TAB||'meditate');}else{renderJourney(key);}
+  };
   const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   let THREE;
   try{THREE=await import('three');}catch(e){THREE=null;}
@@ -6999,8 +7052,11 @@ async function renderGuideWalk(key){
     fb.querySelectorAll('.gfb-arch').forEach(b=>b.onclick=()=>{if(b.classList.contains('locked'))return;lessonFrom='journey';lessonDetail(b.dataset.code);});
     return;
   }
-  _buildGuideScene(THREE,{key,acc,nodes,nextIdx,reduce});
+  _buildGuideScene(THREE,{key,acc,nodes,nextIdx,reduce,combined});
 }
+// The guide's global "up next" across the WHOLE practice: the first lesson of
+// the first track that still has an unwalked lesson (in editorial order).
+function _guideGlobalNext(flat){for(const x of flat){const p=lessonProg(x.l.code);if(!(p&&p.count>0))return x.l;}return null;}
 function _buildGuideScene(THREE,cfg){
   const {acc,nodes,nextIdx,reduce}=cfg;
   const canvas=$('#guideCanvas');const screen=$('#guideScreen');if(!canvas)return;
@@ -7027,7 +7083,10 @@ function _buildGuideScene(THREE,cfg){
   const arches=[];
   nodes.forEach((n,i)=>{
     const z=-i*SPACING;
-    const col=n.done?new THREE.Color(accRGB.r,accRGB.g,accRGB.b)
+    // In the combined walk each arch wears its own track's accent so the eye
+    // can read where meditation ends and devotion begins as one continuous path.
+    const nAcc=n.track?_hexToRGB((TRACKS.find(x=>x.key===n.track)||{}).accent||acc):accRGB;
+    const col=n.done?new THREE.Color(nAcc.r,nAcc.g,nAcc.b)
       :(n.next?new THREE.Color(1,1,1):new THREE.Color(0x3a4150));
     const emiss=n.done?0.9:(n.next?1.2:0.06);
     const arch=_makeArch(THREE,col,emiss,n);
@@ -7197,6 +7256,191 @@ function _guideShowCard(node){
   go.onclick=()=>{if(go.disabled)return;_guideDispose();lessonFrom='journey';lessonDetail(node.code);};
 }
 function _guideHideCard(){const card=$('#guideCard');if(card){card.hidden=true;card.classList.remove('on');}}
+
+/* ======================================================================
+   SPIRIT GUIDE — the persistent companion that follows you through the app.
+   One small always-on WebGL scene lives in #guideLayer (a fixed sibling of
+   #nav, outside #app, so it survives every go(tab) swap). Tapping it opens the
+   full combined walk (renderGuideWalk(null), its own transient scene). The two
+   never share a GL context; the corner pauses its RAF while the world is open.
+   ====================================================================== */
+const Guide=(function(){
+  const LS_BOND='guideBonded', LS_NAME='guideName', LS_POS='guidePos';
+  let booted=false, THREE=null, renderer=null, scene=null, cam=null;
+  let dog=null, motes=null, clock=null, raf=0, paused=false, disposed=false;
+  let mode='idle';            // idle | walk | wag | celebrate | nap
+  let modeUntil=0;            // timestamp (ms) when a transient mode ends
+  let lastInteract=Date.now();
+  let napped=false;
+  let stageFed=0, stageName='Spark';
+  let napTimer=null;
+  const STAGE_SCALE={Spark:0.80,Glimmer:0.92,Radiant:1.04,Celestial:1.18};
+  const STAGE_GLOW={Spark:0.9,Glimmer:1.2,Radiant:1.6,Celestial:2.1};
+  const api={name:'',stage:'Spark'};
+
+  function _layer(){return document.getElementById('guideLayer');}
+  function _canvas(){return document.getElementById('guideCornerCanvas');}
+  function _bubble(){return document.getElementById('guideBubble');}
+  function _fb(){return document.getElementById('guideCornerFallback');}
+
+  // --- growth: pull equipped companion's fed/stage so the guide grows with you
+  async function refreshStage(){
+    try{const d=await api_safe();if(!d)return;
+      const eq=d.equipped; const c=(d.companions||[]).find(x=>x.code===eq)||(d.companions||[])[0];
+      if(c){stageFed=c.fed||0;stageName=c.stage||'Spark';api.stage=stageName;}
+      _applyStage();
+    }catch(e){}
+  }
+  async function api_safe(){try{return await api_companions();}catch(e){return null;}}
+  function api_companions(){return api('companions');} // uses the app's api() helper
+  function _applyStage(){
+    if(!dog)return;
+    const s=STAGE_SCALE[stageName]||0.8;dog.group.scale.setScalar(s*0.9);
+    const g=STAGE_GLOW[stageName]||0.9;
+    try{dog.body.material.emissiveIntensity=0.22*(g/0.9);}catch(e){}
+  }
+
+  // --- persistence: parked corner position (bottom-right by default)
+  function _loadPos(){try{const p=JSON.parse(localStorage.getItem(LS_POS)||'null');return p&&typeof p.r==='number'?p:{r:16,b:88};}catch(e){return {r:16,b:88};}}
+  function _savePos(p){try{localStorage.setItem(LS_POS,JSON.stringify(p));}catch(e){}}
+  function _applyPos(p){const l=_layer();if(!l)return;l.style.right=p.r+'px';l.style.bottom=p.b+'px';}
+
+  function bubble(text,ms){const b=_bubble();if(!b)return;b.textContent=text;b.classList.remove('hidden');b.classList.add('show');
+    clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('show');setTimeout(()=>b.classList.add('hidden'),280);},ms||2600);}
+
+  function setMode(m,durMs){mode=m;modeUntil=durMs?Date.now()+durMs:0;if(m!=='nap'){napped=false;lastInteract=Date.now();}}
+
+  // --- reactions: the single event bus the whole app talks to -------------
+  function emit(kind,payload){
+    payload=payload||{};
+    if(!booted) return;
+    switch(kind){
+      case 'sit':        // meditation finished
+        setMode('celebrate',2400);bubble('That was beautiful. Rest here a moment.',3000);
+        try{Haptics.success&&Haptics.success();}catch(e){}
+        if(payload.motes){_moteFlyIn(payload.motes);}refreshStage();break;
+      case 'lesson':     // a lesson completed
+        setMode('wag',2000);bubble('One more arch lit. I felt that.',2800);refreshStage();break;
+      case 'streak':
+        setMode('celebrate',2600);bubble((payload.n||'')+' days together. I’m proud of you.',3200);break;
+      case 'level':
+        setMode('celebrate',2800);bubble('You’ve grown — and so have I.',3000);break;
+      case 'tab':        // user switched tabs; trot-follow
+        setMode('walk',900);break;
+      case 'wake':
+        if(napped){setMode('wag',1200);napped=false;}break;
+    }
+  }
+
+  function _moteFlyIn(n){ // a little burst of motes toward the corner guide
+    if(!motes||!dog)return;try{motes.burst(0,0.4,0,0.001);}catch(e){}
+  }
+
+  // --- the corner scene ---------------------------------------------------
+  async function _build(){
+    const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const cv=_canvas();if(!cv)return false;
+    try{THREE=await import('three');}catch(e){THREE=null;}
+    if(!THREE){ // no WebGL → a tappable paw puck
+      const fb=_fb();if(fb){fb.classList.remove('hidden');fb.innerHTML='🐾';fb.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}renderGuideWalk(null);};}
+      return true;
+    }
+    const accRGB=_hexToRGB('#cfe0ff');
+    renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    const SZ=96;renderer.setSize(SZ,SZ,false);
+    scene=new THREE.Scene();
+    cam=new THREE.PerspectiveCamera(42,1,0.1,50);cam.position.set(2.4,1.7,3.2);cam.lookAt(0,1.0,0);
+    scene.add(new THREE.HemisphereLight(0x9fb4d6,0x0a0c10,0.8));
+    const key=new THREE.DirectionalLight(0xcfe0ff,0.9);key.position.set(-2,4,3);scene.add(key);
+    const rim=new THREE.PointLight(new THREE.Color(accRGB.r,accRGB.g,accRGB.b),1.0,20);rim.position.set(2,2,-2);scene.add(rim);
+    dog=_makeGhostDog(THREE,accRGB);dog.group.position.set(0,0,0);dog.group.rotation.y=Math.PI*0.62;scene.add(dog.group);
+    motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
+    clock=new THREE.Clock();
+    _applyStage();
+    function frame(){
+      if(disposed)return;
+      raf=requestAnimationFrame(frame);
+      if(paused)return;
+      const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;const now=Date.now();
+      // transient modes expire back to idle/nap
+      if(modeUntil&&now>modeUntil){mode= napped?'nap':'idle';modeUntil=0;}
+      // idle → nap after a while of no interaction (respect reduced motion: no nap droop)
+      if(!reduce&&mode==='idle'&&now-lastInteract>40000&&!napped){napped=true;mode='nap';bubble('Resting my eyes… 💤',2200);}
+      if(reduce){dog.group.position.y=0;}
+      else if(mode==='walk'){_dogWalk(dog,tm,true);}
+      else if(mode==='wag'){_dogIdle(dog,tm,false);dog.tailG.rotation.z=Math.sin(tm*18)*0.8;}
+      else if(mode==='celebrate'){_dogCelebrate(dog,(modeUntil-now)/1000*-1+2.4);motes.burst(0,0.4,0,(modeUntil-now>2300)?0.001:1);}
+      else if(mode==='nap'){dog.group.position.y=-0.04;dog.headG.rotation.x=0.35;dog.tailG.rotation.z=0;dog.body.material.opacity=0.30+Math.sin(tm*0.8)*0.03;}
+      else {_dogIdle(dog,tm,false);}
+      dog.group.rotation.y=Math.PI*0.62+(mode==='idle'?Math.sin(tm*0.4)*0.08:0);
+      motes.drift(dt,tm);
+      renderer.render(scene,cam);
+    }
+    frame();
+    return true;
+  }
+
+  function _bindCorner(){
+    const l=_layer();const cv=_canvas();if(!l)return;
+    let down=null,moved=0;
+    const pxy=(e)=>{const t=e.touches?e.touches[0]:e;return {x:t.clientX,y:t.clientY};};
+    const onDown=(e)=>{down=pxy(e);moved=0;};
+    const onMove=(e)=>{if(!down)return;const p=pxy(e);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);
+      if(moved>8){ // drag to re-park
+        const pos=_loadPos();pos.r=Math.max(8,Math.min(innerWidth-104,pos.r-dx));pos.b=Math.max(72,Math.min(innerHeight-104,pos.b-dy));_applyPos(pos);_savePos(pos);down=p;}};
+    const onUp=()=>{if(down&&moved<8){ // a tap → pet, then open the world
+        lastInteract=Date.now();emit('wake');
+        if(dog){_petDog(dog);}try{Haptics.light&&Haptics.light();}catch(e){}
+        setTimeout(()=>{renderGuideWalk(null);},180);
+      }down=null;};
+    l.addEventListener('pointerdown',onDown);l.addEventListener('pointermove',onMove);
+    l.addEventListener('pointerup',onUp);l.addEventListener('pointercancel',()=>{down=null;});
+  }
+
+  function _pauseCorner(){paused=true;hide();}        // world is open: pause RAF + hide corner
+  function _resumeCorner(){paused=false;lastInteract=Date.now();napped=false;if(booted)show();}
+
+  function show(){const l=_layer();if(l){l.classList.remove('hidden');l.setAttribute('aria-hidden','false');}}
+  function hide(){const l=_layer();if(l){l.classList.add('hidden');l.setAttribute('aria-hidden','true');}}
+
+  // first-run bond: "a guide has found you" + naming
+  function _needsBond(){try{return !localStorage.getItem(LS_BOND);}catch(e){return false;}}
+  function _bond(){
+    try{api.name=localStorage.getItem(LS_NAME)||'';}catch(e){}
+    if(!_needsBond()){show();return;}
+    const ov=document.createElement('div');ov.className='guide-bond';
+    ov.innerHTML=`<div class="gb-card">
+      <div class="gb-orb">🐾</div>
+      <h3>A guide has found you</h3>
+      <p>A small spirit will walk with you through your practice — lighting an arch for every step you take. What will you call it?</p>
+      <input id="gbName" maxlength="18" placeholder="Name your guide" autocomplete="off" />
+      <button id="gbGo" class="gb-go">Begin together</button>
+      <button id="gbSkip" class="gb-skip">Maybe later</button>
+    </div>`;
+    document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add('on'));
+    const finish=(nm)=>{try{localStorage.setItem(LS_BOND,'1');if(nm)localStorage.setItem(LS_NAME,nm);}catch(e){}api.name=nm||'';
+      ov.classList.remove('on');setTimeout(()=>ov.remove(),300);show();
+      setTimeout(()=>bubble(nm?('Hello. I’m '+nm+'.'):'I’m here. Let’s walk.',3200),500);};
+    ov.querySelector('#gbGo').onclick=()=>{const v=(ov.querySelector('#gbName').value||'').trim();finish(v);};
+    ov.querySelector('#gbSkip').onclick=()=>finish('');
+  }
+
+  async function boot(){
+    if(booted)return;booted=true;
+    _applyPos(_loadPos());
+    const ok=await _build();if(!ok){booted=false;return;}
+    _bindCorner();
+    await refreshStage();
+    document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!document.hidden){lastInteract=Date.now();}});
+    _bond();
+  }
+
+  function dispose(){disposed=true;cancelAnimationFrame(raf);try{renderer&&renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}renderer=null;scene=null;}
+
+  return {boot,emit,show,hide,refreshStage,dispose,_pauseCorner,_resumeCorner,
+    get name(){return api.name;},get stage(){return api.stage;}};
+})();
 
 let timerInt=null;
 // Entry point for a sit. If the user has an anchor, offer to ground with it
@@ -7379,6 +7623,11 @@ async function shareMeditation(d){
 }
 function showRewards(res,minutes){
   $('#nav').classList.remove('hidden');bindNav();
+  // Tell the spirit guide you finished a sit so it celebrates (and reacts to a
+  // fresh streak milestone or level-up in the same breath).
+  try{if(Guide&&Guide.emit){Guide.emit('sit',{motes:res&&res.motes_earned,streak:res&&res.streak});
+    if(res&&res.leveled_up)Guide.emit('level',{level:res.level});
+    if(res&&res.streak&&(res.streak===7||res.streak===30||res.streak===100))Guide.emit('streak',{n:res.streak});}}catch(e){}
   // Celebrate: a rising achievement arpeggio + success haptic when something was
   // unlocked/leveled, otherwise a soft reward chime for the Light earned.
   try{ if(res&&((res.new_achievements&&res.new_achievements.length)||res.leveled_up)){Sound.unlock();try{Haptics.success();}catch(_){}} else {Sound.chime();} }catch(e){}
@@ -13950,7 +14199,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v173';
+const CACHE = 'lumen-v174';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
