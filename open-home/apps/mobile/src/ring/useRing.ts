@@ -321,7 +321,7 @@ export function useRing(): RingHook {
                         `heard ${readings.length} beacon${readings.length === 1 ? "" : "s"}` +
                           ` (${foreground ? "fg/wide" : "bg/filtered"}): ` +
                           heard
-                            .map((h) => `${h.suffix ?? h.name || "?"} ${h.rssi}`)
+                            .map((h) => `${h.suffix ?? (h.name || "?")} ${h.rssi}`)
                             .join(", "),
                       );
                     }
