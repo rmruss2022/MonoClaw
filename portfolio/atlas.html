@@ -346,6 +346,8 @@ body.cloudOpen .hud,body.cloudOpen #modebar,body.cloudOpen #bot{opacity:0;pointe
 #bStage{flex:1;position:relative;margin:16px 20px 20px;border-radius:14px;
   overflow:hidden;background:#0a0e16;border:1px solid var(--line)}
 #bStage.pen{cursor:crosshair}
+#bStage.move{cursor:grab}
+#bStage.move:active{cursor:grabbing}
 #bInk{position:absolute;inset:0;width:100%;height:100%}
 #bObjs{position:absolute;inset:0;pointer-events:none}   /* the ink canvas sits under this */
 .bobj{pointer-events:auto}
@@ -561,7 +563,8 @@ body.cloudHalf #cloudFoot{right:0;left:auto;width:54vw}
       <button class="btool" id="bAI">✦ Write</button>
       <button class="btool" id="bGen">✦ Make image</button>
       <button class="btool" id="bWC">✦ Word cloud</button>
-      <button class="btool" id="bClear">Clear</button>
+      <button class="btool" id="bClearInk">Clear drawing</button>
+      <button class="btool" id="bClear">Clear all</button>
     </div>
     <div id="bRight">
       <button class="btool" id="bDelete" style="display:none;color:#f87171;border-color:rgba(248,113,113,.4)">Delete</button>
@@ -2373,7 +2376,8 @@ botSay("Ask me anything about what is here: “what is here”, “5 newest lume
    objects as elements is what makes them draggable, resizable and readable;
    only the freehand lives in pixels. Save composites both into one PNG. */
 const BOARD = { on: false, tool: "pen", colour: "#2fd4e8", size: 4, drawing: false,
-                objs: [], sel: null, editing: null, srcIds: [] };
+                objs: [], sel: null, editing: null, srcIds: [],
+                strokes: [], panX: 0, panY: 0 };
 const BCOLS = ["#2fd4e8", "#48e39b", "#ffd166", "#ff6b9d", "#b388ff", "#ffffff", "#0a0e16"];
 let BOARDS = [];
 
@@ -2401,41 +2405,50 @@ function setTool(t) {
   for (const b of document.querySelectorAll("#bTools .btool[data-tool]"))
     b.classList.toggle("on", b.dataset.tool === t);
   $("#bStage").className = (t === "pen" || t === "erase") ? "pen"
-                        : (t === "region" ? "region" : "");
+                        : (t === "region" ? "region"
+                        : (t === "move" ? "move" : ""));
 }
 for (const b of document.querySelectorAll("#bTools .btool[data-tool]"))
   b.onclick = () => setTool(b.dataset.tool);
 
 function sizeInk() {
   const cv = $("#bInk"), r = $("#bStage").getBoundingClientRect();
-  const prev = cv.width ? cv.toDataURL() : null;
-  cv.width = Math.max(1, Math.round(r.width));
-  cv.height = Math.max(1, Math.round(r.height));
-  if (prev) { const im = new Image(); im.onload = () => cv.getContext("2d").drawImage(im, 0, 0); im.src = prev; }
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width * dpr));
+  cv.height = Math.max(1, Math.round(r.height * dpr));
+  redrawInk();
 }
 
 function openBoard(existing) {
   BOARD.on = true;
   BOARD.objs = []; BOARD.sel = null;
+  BOARD.strokes = []; BOARD.panX = 0; BOARD.panY = 0;
   $("#bObjs").innerHTML = "";
   $("#board").classList.add("on");
   requestAnimationFrame(() => {
-    sizeInk();
-    const cv = $("#bInk"), g = cv.getContext("2d");
-    g.clearRect(0, 0, cv.width, cv.height);
-    if (existing && existing.ink) {
-      const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, cv.width, cv.height);
-      im.src = existing.ink;
-    }
     if (existing) {
       $("#bTitle").value = existing.title || "Untitled board";
       BOARD.srcIds = existing.srcIds || [];
+      BOARD.strokes = Array.isArray(existing.strokes)
+        ? existing.strokes.map((s) => ({ color: s.color, size: s.size,
+            pts: (s.pts || []).map((p) => ({ x: p.x, y: p.y })) }))
+        : [];
+      BOARD.panX = existing.panX || 0; BOARD.panY = existing.panY || 0;
       for (const o of (existing.objs || [])) addObj(o.kind, o, true);
       BOARD.editing = existing.id;
     } else {
       $("#bTitle").value = "Untitled board";
       BOARD.srcIds = [...S.sel];
       BOARD.editing = null;
+    }
+    sizeInk();
+    // Legacy boards saved before vector strokes still have a raster ink image;
+    // paint it once so nothing is lost on first open.
+    if (existing && !BOARD.strokes.length && existing.ink) {
+      const cv = $("#bInk"), g = cv.getContext("2d");
+      const im = new Image();
+      im.onload = () => { g.setTransform(1,0,0,1,0,0); g.drawImage(im, 0, 0, cv.width, cv.height); };
+      im.src = existing.ink;
     }
     // Delete is only meaningful for a board that has already been pinned.
     $("#bDelete").style.display = BOARD.editing ? "" : "none";
@@ -2530,46 +2543,123 @@ function selectObj(o) {
 /* #bObjs is pointer-events:none, so empty-space clicks land on the canvas,
    which deselects there. */
 
-/* ---- ink ---- */
+/* ---- ink ----
+   Strokes are stored as vector paths in BOARD-space (screen minus pan), so we
+   can (a) pan the whole surface and redraw, and (b) erase a whole stroke the
+   cursor touches rather than just knocking out pixels. */
+function redrawInk() {
+  const cv = $("#bInk"), g = cv.getContext("2d");
+  const dpr = cv.width / Math.max(1, cv.clientWidth);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.save();
+  g.scale(dpr, dpr);
+  g.translate(BOARD.panX, BOARD.panY);
+  g.lineCap = "round"; g.lineJoin = "round";
+  for (const s of BOARD.strokes) {
+    if (!s.pts || s.pts.length === 0) continue;
+    g.strokeStyle = s.color; g.lineWidth = s.size;
+    g.beginPath();
+    g.moveTo(s.pts[0].x, s.pts[0].y);
+    if (s.pts.length === 1) g.lineTo(s.pts[0].x + 0.1, s.pts[0].y + 0.1);
+    else for (let i = 1; i < s.pts.length; i++) g.lineTo(s.pts[i].x, s.pts[i].y);
+    g.stroke();
+  }
+  g.restore();
+}
+// Shift every object by the same pan delta so objects and ink move together.
+function panObjects(dx, dy) {
+  for (const o of BOARD.objs) {
+    o.x += dx; o.y += dy;
+    o.el.style.left = o.x + "px"; o.el.style.top = o.y + "px";
+  }
+}
+// Distance from point to a line segment — used for stroke hit-testing on erase.
+function distToSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * dx, cy = ay + t * dy;
+  return Math.hypot(px - cx, py - cy);
+}
+// Erase (delete) any stroke whose path passes within `tol` of the board-space
+// point. Returns true if something was removed.
+function eraseStrokeAt(bx, by, tol) {
+  const before = BOARD.strokes.length;
+  BOARD.strokes = BOARD.strokes.filter((s) => {
+    const pts = s.pts || [];
+    const hitTol = tol + (s.size || 2) / 2;
+    if (pts.length === 1) return Math.hypot(bx - pts[0].x, by - pts[0].y) > hitTol;
+    for (let i = 1; i < pts.length; i++) {
+      if (distToSeg(bx, by, pts[i-1].x, pts[i-1].y, pts[i].x, pts[i].y) <= hitTol) return false;
+    }
+    return true;
+  });
+  return BOARD.strokes.length !== before;
+}
 (function ink() {
   const cv = $("#bInk");
-  let last = null;
-  cv.addEventListener("pointerdown", (e) => {
-    if (BOARD.tool === "move") return;
-    BOARD.drawing = true;
+  let cur = null, panStart = null;
+  const toBoard = (e) => {
     const r = cv.getBoundingClientRect();
-    last = { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: e.clientX - r.left - BOARD.panX, y: e.clientY - r.top - BOARD.panY };
+  };
+  cv.addEventListener("pointerdown", (e) => {
     cv.setPointerCapture(e.pointerId);
+    if (BOARD.tool === "move") {
+      // Drag empty canvas to pan the whole board.
+      panStart = { x: e.clientX, y: e.clientY };
+      return;
+    }
     selectObj(null);
+    if (BOARD.tool === "erase") {
+      BOARD.drawing = true;
+      const p = toBoard(e);
+      if (eraseStrokeAt(p.x, p.y, BOARD.size * 3)) redrawInk();
+      return;
+    }
+    // pen
+    BOARD.drawing = true;
+    cur = { color: BOARD.colour, size: BOARD.size, pts: [toBoard(e)] };
+    BOARD.strokes.push(cur);
+    redrawInk();
   });
   cv.addEventListener("pointermove", (e) => {
-    if (!BOARD.drawing) return;
-    const r = cv.getBoundingClientRect();
-    const p = { x: e.clientX - r.left, y: e.clientY - r.top };
-    const g = cv.getContext("2d");
-    g.lineCap = "round"; g.lineJoin = "round";
-    if (BOARD.tool === "erase") {
-      g.globalCompositeOperation = "destination-out";
-      g.lineWidth = BOARD.size * 4;
-      g.strokeStyle = "rgba(0,0,0,1)";
-    } else {
-      g.globalCompositeOperation = "source-over";
-      g.lineWidth = BOARD.size;
-      g.strokeStyle = BOARD.colour;
+    if (panStart) {
+      const dx = e.clientX - panStart.x, dy = e.clientY - panStart.y;
+      panStart = { x: e.clientX, y: e.clientY };
+      BOARD.panX += dx; BOARD.panY += dy;
+      panObjects(dx, dy);
+      redrawInk();
+      return;
     }
-    g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke();
-    last = p;
+    if (!BOARD.drawing) return;
+    const p = toBoard(e);
+    if (BOARD.tool === "erase") {
+      if (eraseStrokeAt(p.x, p.y, BOARD.size * 3)) redrawInk();
+      return;
+    }
+    if (cur) { cur.pts.push(p); redrawInk(); }
   });
-  const stop = () => { BOARD.drawing = false; last = null; };
+  const stop = () => { BOARD.drawing = false; cur = null; panStart = null; };
   cv.addEventListener("pointerup", stop);
   cv.addEventListener("pointercancel", stop);
 })();
 
+// Clear only the drawing (keep photos and notes).
+$("#bClearInk").onclick = () => {
+  if (!BOARD.strokes.length) return;
+  if (!confirm("Clear all drawing on this board? Photos and notes are kept.")) return;
+  BOARD.strokes = []; redrawInk();
+};
+// Clear everything on the board.
 $("#bClear").onclick = () => {
-  const cv = $("#bInk");
-  cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+  if (!BOARD.strokes.length && !BOARD.objs.length) return;
+  if (!confirm("Clear the whole board — drawing, photos and notes?")) return;
+  BOARD.strokes = []; redrawInk();
   BOARD.objs.forEach((o) => o.el.remove());
-  BOARD.objs = []; updateHint();
+  BOARD.objs = []; BOARD.panX = 0; BOARD.panY = 0; updateHint();
 };
 $("#bAddText").onclick = () => { const o = addObj("note", { text: "", label: "note" });
   selectObj(o); o.el.querySelector(".bt").focus(); };
@@ -2735,6 +2825,9 @@ $("#bSave").onclick = async () => {
     const rec = {
       id: id, title: $("#bTitle").value.trim() || "Untitled board",
       png: comp.png, ink: $("#bInk").toDataURL("image/png"),
+      strokes: BOARD.strokes.map((s) => ({ color: s.color, size: s.size,
+        pts: s.pts.map((p) => ({ x: p.x, y: p.y })) })),
+      panX: BOARD.panX, panY: BOARD.panY,
       objs: BOARD.objs.map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h,
         src: o.src, label: o.label,
         text: o.kind === "note"
