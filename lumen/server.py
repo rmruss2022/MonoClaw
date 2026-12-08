@@ -9867,7 +9867,15 @@ async function renderPillarTrees(){
      const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
      const onDown=(e)=>{if(committed)return;dragging=true;moved=false;axis=0;startX=e.clientX;startY=e.clientY;prog=0;base=CENTER;pos=CENTER;if(raf){cancelAnimationFrame(raf);raf=0;}};
      const onMove=(e)=>{if(!dragging)return;const dxTot=e.clientX-startX,dyTot=e.clientY-startY;
-       if(axis===0){if(Math.abs(dxTot)>8||Math.abs(dyTot)>8){axis=Math.abs(dxTot)>Math.abs(dyTot)?1:-1;if(axis===1){car.setPointerCapture?.(e.pointerId);}}}
+       const ax=Math.abs(dxTot),ay=Math.abs(dyTot);
+       if(axis===0){
+         // Lock axis once the gesture has clearly committed (>10px on one axis).
+         // Bias HORIZONTAL: treat as a card swipe unless the motion is clearly
+         // vertical (dy must beat dx by ~40%). Small diagonal flicks → swipe.
+         if(ax>10 && ax>=ay*0.9){axis=1;car.setPointerCapture?.(e.pointerId);}
+         else if(ay>12 && ay>ax*1.4){axis=-1;}
+         else return; // ambiguous: wait for a clearer intent before committing
+       }
        if(axis!==1)return; // vertical: let the tree scroll natively
        moved=true;if(e.cancelable)e.preventDefault();prog=Math.max(-1,Math.min(1,dxTot/STEP));pos=CENTER-prog;place(pos);};
      const onUp=(e)=>{if(!dragging)return;dragging=false;if(axis!==1){base=CENTER;return;}const thresh=0.28;
@@ -13007,7 +13015,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v160';
+const CACHE = 'lumen-v161';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
