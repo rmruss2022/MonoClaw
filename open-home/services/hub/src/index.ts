@@ -41,6 +41,7 @@ import * as auth from "./auth.ts";
 import * as proximity from "./proximity.ts";
 import * as ring from "./ring.ts";
 import * as health from "./health.ts";
+import * as daily from "./daily.ts";
 import * as presence from "./presence.ts";
 import * as connectivity from "./connectivity.ts";
 import { execFile as _execFile } from "node:child_process";
@@ -840,6 +841,30 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     json(res, { ok: true, accepted: took });
     return;
   }
+  /* Daily totals from the phone's HealthKit store.
+     Separate from /ring/health because the shapes are genuinely different: that
+     one is an instantaneous sample at a timestamp, this is a calendar day that
+     keeps being rewritten as food gets logged and sleep gets scored. Posting a
+     day twice is normal and must merge, not duplicate. */
+  if (url === "/health/daily" && req.method === "POST") {
+    const body = await readBody(req);
+    let p: any = {};
+    try { p = JSON.parse(body || "{}"); } catch {}
+    const saved = daily.record(p);
+    if (!saved) { json(res, { error: "day_required" }, 400); return; }
+    // Echo what was STORED, not what arrived. Values outside plausible bounds
+    // are dropped silently by design (a unit bug upstream sends 9000 g of
+    // protein, not a big lunch) and the phone deserves to see that happen
+    // rather than assume its write landed.
+    json(res, { ok: true, stored: saved });
+    return;
+  }
+
+  if (url === "/health/daily" && req.method === "GET") {
+    json(res, { today: daily.get(), recent: daily.recent(7) });
+    return;
+  }
+
   if (url === "/health/data" && req.method === "GET") {
     const h = health.get();
     json(res, {
@@ -850,6 +875,12 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
         hrv: health.summary("hrv"),
       },
       ring: ring.get(),
+      // Carried on the EXISTING endpoint rather than a new one the pusher
+      // would have to learn: openhome-push.py already fetches /health/data
+      // every 30s, and one more key costs nothing while a second request
+      // doubles the ways the snapshot can arrive half-built.
+      daily: daily.get() ?? null,
+      dailyRecent: daily.recent(7),
     });
     return;
   }

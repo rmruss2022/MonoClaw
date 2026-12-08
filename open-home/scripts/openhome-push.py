@@ -97,6 +97,12 @@ def main():
             "updated": (health or {}).get("updated", {}),
             "summary": (health or {}).get("summary", {}),
         },
+        # Daily HealthKit totals. Passed through verbatim and NOT defaulted to
+        # {} on absence: the dashboard has to be able to tell "the phone has
+        # not reported a day yet" from "the phone reported a day with nothing
+        # in it", and an empty dict collapses those into the same thing.
+        "daily": (health or {}).get("daily"),
+        "dailyRecent": (health or {}).get("dailyRecent") or [],
         "hubUp": True,
     }
 
@@ -112,8 +118,10 @@ def main():
                  "User-Agent": "openhome-push/1.0"})
     ctx = ssl.create_default_context()
     with urllib.request.urlopen(req, timeout=12, context=ctx) as r:
+        d = snap.get("daily") or {}
         print(time.strftime("%H:%M:%S"), "pushed",
-              f"{len(nodes)} nodes, {len(snap['rooms'])} rooms ->", r.status)
+              f"{len(nodes)} nodes, {len(snap['rooms'])} rooms,",
+              f"daily={d.get('day') or 'none'} ->", r.status)
     return 0
 
 
