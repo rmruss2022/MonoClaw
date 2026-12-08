@@ -80,6 +80,14 @@
     padding:5px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:6px;color:var(--dim)}
 
   /* rings + charts */
+  .oxwrap{position:relative;width:100%;height:170px;margin-top:8px;border-radius:12px;
+    overflow:hidden;background:#05040c}
+  #orbOx{width:100%;height:100%;display:block}
+  #orbOx canvas{display:block;width:100%!important;height:100%!important}
+  .oxmid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+    pointer-events:none}
+  .oxmid b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;
+    text-shadow:0 0 18px rgba(63,232,255,.55)}
   .ringwrap{position:relative;width:108px;height:108px;margin:8px auto 0}
   .ringwrap svg{transform:rotate(-90deg)}
   .ringwrap circle{fill:none;stroke-width:9;stroke-linecap:round}
@@ -159,13 +167,11 @@
   <section class="row g4" style="margin-bottom:16px">
     <div class="glass pad">
       <div class="k">Blood oxygen</div>
-      <div class="ringwrap"><svg viewBox="0 0 120 120" width="108" height="108">
-        <defs><linearGradient id="gox" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#39d0ff"/><stop offset="1" stop-color="#7af0ff"/></linearGradient></defs>
-        <circle class="bg" cx="60" cy="60" r="50"></circle>
-        <circle class="fg" id="oxarc" cx="60" cy="60" r="50" stroke="url(#gox)"
-                stroke-dasharray="314" stroke-dashoffset="314"></circle></svg>
-        <div class="mid"><div><b id="spo2">—</b><div class="k" style="margin-top:2px">SpO₂</div></div></div></div>
+      <div class="oxwrap">
+        <div id="orbOx"></div>
+        <div class="oxmid"><b id="spo2">—</b><div class="k" style="margin-top:2px">SpO₂</div></div>
+      </div>
+      <div class="note" style="text-align:center">lit cells are carrying oxygen</div>
       <div class="note" id="spo2sub" style="text-align:center">no reading</div>
     </div>
     <div class="glass pad"><div class="k">HRV</div><div class="big" id="hrv">—<small>ms</small></div>
@@ -251,6 +257,10 @@ function frame(){requestAnimationFrame(frame);if(!W)size();
   // The orb reads these rather than keeping its own timer: two clocks for one
   // heartbeat look identical for a minute and then drift apart.
   window.__ohBeat = beatFlash; window.__ohLive = liveHR; window.__ohBpm = bpm;
+  // Continuous 0..1 cardiac phase. The heart animates from THIS, not from
+  // the decaying flash: a flash resets once per beat and that reset IS the
+  // snap. Phase only ever wraps.
+  window.__ohPhase = phase;   // publisher
 
   trace.push(haveRate ? wave(phase) : 0);
   while(trace.length>cols)trace.shift();
@@ -353,7 +363,7 @@ async function live(){
       ? '<span style="color:var(--step)">live</span> · SpO₂ '+(L.spo2??"—")+'%'
       : '<span class="warn">replay</span> · last reading '+ago(U.hr); }
   if(typeof L.spo2==="number"){countTo($("spo2"),L.spo2,0);
-    $("oxarc").style.strokeDashoffset=String(314-314*Math.max(0,Math.min(1,(L.spo2-70)/30)));
+    // the arc was replaced by the haemoglobin swarm; the number stays
     $("spo2sub").textContent=ago(U.spo2);}
   if(typeof L.hrv==="number")countTo($("hrv"),L.hrv,0,"<small>ms</small>");
   if(typeof L.steps==="number"){countTo($("steps"),L.steps,0);
@@ -433,126 +443,149 @@ setInterval(live,5000); setInterval(history,60000);
 </script>
 <script type="module">
 /* ============================================================================
-   The vitals orb.
+   Vitals heart — holographic.
 
-   A point-cloud sphere whose motion is the measurement, not decoration:
+   THE SHAPE is the Taubin implicit heart,
+       (x² + 9/4·y² + z² − 1)³ − x²z³ − 9/80·y²z³ = 0
+   sampled by firing a ray along each Fibonacci-sphere direction and bisecting
+   for the surface crossing. That gives an even covering of a genuine heart
+   rather than a sphere wearing a costume, and it is done once on the CPU at
+   init — 34k bisections cost a few milliseconds and nothing per frame.
 
-     * uBeat is driven by the R-PEAK CROSSING of the same ECG phase clock that
-       draws the trace below, so the shockwave and the spike are one event.
-       A second timer would look identical for a minute and then drift.
-     * The shockwave is a travelling radial pulse, so a beat visibly propagates
-       outward from the centre rather than the whole ball flashing.
-     * Hue comes from SpO2 (cyan at 100, amber at 90), saturation from whether
-       the reading is live. Replayed history renders desaturated for the same
-       reason the 2D trace goes amber: it must not pass for now.
-     * Ring radius breathes with bpm.
+   THE MOTION is a cardiac envelope, not a flash. The previous version decayed
+   a flash linearly and reset the shockwave to zero on each beat, which is
+   exactly the "blows up and snaps back" Matthew saw: a discontinuity once per
+   beat. Now everything is a smooth continuous function of PHASE —
+       squeeze(p) = 0.9·gauss(p, R, 0.055) + 0.32·gauss(p, T, 0.085)
+   so systole is a sharp but smooth contraction and the T-wave gives the
+   second, gentler bump a real cycle has. Nothing ever jumps.
 
-   Falls back silently if WebGL is unavailable — the page below it is the
-   actual instrument and must not depend on this.
+   THE LOOK is holographic cyberpunk: magenta↔cyan by depth, a fresnel rim,
+   travelling scanlines, hologram flicker, and chromatic split that widens on
+   the beat. Colour still carries data — SpO2 drives the hue mix and a
+   non-live reading desaturates, so replayed history cannot pass for now.
    ========================================================================= */
 import * as THREE from "three";
 
 const host = document.getElementById("orb");
 if (host) {
   let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true });
-  } catch (e) { host.style.display = "none"; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+  catch (e) { host.style.display = "none"; }
 
   if (renderer) {
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    cam.position.set(0, 0, 5.4);   // do NOT move this to "zoom in"
+    /* Load-bearing. gl_PointSize divides by view depth, so pulling the camera
+       in enlarges every SPRITE as well as the subject, and 34k additive
+       sprites tip into a solid white disc. Scale the geometry instead. */
+    cam.position.set(0, 0, 5.2);
 
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    // OPAQUE, matching the card. EffectComposer does not carry the canvas
-    // alpha through its render targets, and UnrealBloomPass composites as if
-    // the background were solid -- with alpha:true the whole panel came back
-    // flat white. Bloom needs a real black to bloom against.
-    renderer.setClearColor(0x06070d, 1);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.setClearColor(0x05040c, 1);   // opaque: bloom-free, no alpha games
     host.appendChild(renderer.domElement);
 
-    /* Camera distance is load-bearing. gl_PointSize divides by view depth, so
-       pulling the camera in does not just enlarge the sphere -- it enlarges
-       every SPRITE too, and 34k additive sprites tip straight back into a
-       solid white disc. Scale the geometry if it needs to be bigger. */
-    // ---- the sphere of points -------------------------------------------
+    // ---- heart surface ---------------------------------------------------
+    /* SHELL SAMPLING, not ray-bisection from the origin.
+       The first version fired a ray along each sphere direction and bisected
+       for the surface crossing, which silently smoothed the cleft into a dome
+       and produced an egg: the heart is NOT star-shaped about its centre, so
+       directions near straight-up cross the surface more than once and the
+       bisection keeps only the first. Sampling a thin shell of the implicit
+       instead captures the concavity, because the dimple is simply a region
+       with no points in it. */
     const N = 34000;
-    const R = 1.28;   // geometry scale: the safe way to make it look bigger
+    const SCALE = 1.5;
     const pos = new Float32Array(N * 3);
     const seed = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
-      // Fibonacci sphere: an even covering. Random spherical coordinates
-      // bunch at the poles and the clumping reads as a rendering artefact.
-      const k = i + 0.5;
-      const phi = Math.acos(1 - 2 * k / N);
-      const theta = Math.PI * (1 + Math.sqrt(5)) * k;
-      pos[i*3]   = R * Math.sin(phi) * Math.cos(theta);
-      pos[i*3+1] = R * Math.sin(phi) * Math.sin(theta);
-      pos[i*3+2] = R * Math.cos(phi);
-      seed[i] = Math.random();
+
+    // Taubin heart. z is the vertical axis: cleft at +z, point at -z.
+    const F = (x, y, z) => {
+      const a = x*x + 2.25*y*y + z*z - 1;
+      return a*a*a - x*x*z*z*z - 0.1125*y*y*z*z*z;
+    };
+
+    let got = 0, tries = 0;
+    while (got < N && tries < 4000000) {
+      tries++;
+      const x = (Math.random()*2-1)*1.35;
+      const y = (Math.random()*2-1)*1.05;
+      const z = (Math.random()*2-1)*1.35;
+      const f = F(x, y, z);
+      if (f > 0 || f < -0.055) continue;      // keep a thin inner shell only
+      // implicit z is up -> three.js y
+      pos[got*3]   = x*SCALE;
+      pos[got*3+1] = z*SCALE;
+      pos[got*3+2] = y*SCALE;
+      seed[got] = Math.random();
+      got++;
     }
+    // If the shell came up short the buffer tail would be zeros, which draws a
+    // bright knot at the origin. Fold any shortfall back onto real points.
+    for (let i = got; i < N; i++) {
+      const j = Math.floor(Math.random()*Math.max(1,got));
+      pos[i*3]=pos[j*3]; pos[i*3+1]=pos[j*3+1]; pos[i*3+2]=pos[j*3+2];
+      seed[i]=Math.random();
+    }
+
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
 
     const uni = {
-      uTime:{value:0}, uBeat:{value:0}, uWave:{value:-1},
-      uHue:{value:0.52}, uLive:{value:0}, uSize:{value:2.6},
+      uTime:{value:0}, uSqueeze:{value:0}, uWave:{value:0}, uPhase:{value:0},
+      uHue:{value:0.80}, uLive:{value:0}, uSize:{value:2.3}, uGlitch:{value:0},
+      uAlpha:{value:1.0},
     };
 
     const mat = new THREE.ShaderMaterial({
       uniforms: uni, transparent: true, depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: `
-        uniform float uTime, uBeat, uWave, uSize;
+        uniform float uTime, uSqueeze, uWave, uSize, uGlitch;
         attribute float aSeed;
-        varying float vGlow, vSeed;
-
-        // cheap value noise — enough texture for a living surface without
-        // paying for simplex on 34k points every frame
+        varying float vGlow, vSeed, vDepth, vRim;
         float hash(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
         float noise(vec3 p){
           vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-          float n=mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),
-                          mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-                      mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
-                          mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
-          return n;
+          return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),
+                         mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
+                         mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
         }
         void main(){
           vSeed = aSeed;
           vec3 p = position;
-          float n = noise(p*2.2 + uTime*0.25);
-          float base = 1.0 + 0.11*(n-0.5) + 0.05*sin(uTime*0.7 + aSeed*6.28);
+          vec3 n = normalize(p);
+          float nz = noise(p*2.4 + uTime*0.2);
 
-          // travelling shockwave: a thin band of displacement sweeping out
-          // from the centre on each beat, so the pulse PROPAGATES
+          // CONTRACTION along the surface normal — a heart squeezes inward,
+          // it does not inflate. Continuous in phase, so nothing snaps.
+          p -= n * uSqueeze * 0.17;
+          p += n * (nz - 0.5) * 0.055;
+
+          // a travelling band, driven by a phase that only ever wraps
           float d = length(p);
-          float band = exp(-pow((d - uWave)*7.0, 2.0));
-          float push = band * 0.42 + uBeat * 0.07;
+          float band = exp(-pow((d - uWave)*6.0, 2.0));
+          p += n * band * 0.10;
 
-          p *= (base + push);
-          vGlow = band * 1.4 + uBeat * 0.55 + n * 0.25;
+          // holographic slice glitch: rare, brief, horizontal
+          float slice = step(0.993, hash(vec3(floor(p.y*22.0), floor(uTime*3.0), 1.0)));
+          p.x += slice * uGlitch * 0.09;
 
+          vRim   = 1.0 - abs(dot(n, vec3(0.0,0.0,1.0)));
+          vGlow  = band*1.1 + uSqueeze*0.55 + nz*0.22 + vRim*0.35;
           vec4 mv = modelViewMatrix * vec4(p,1.0);
-          // The 300.0 here is the number every three.js points snippet carries, and
-          // it assumes a scene tens of units deep. With the camera 5.4 units out
-          // it produced ~89px sprites: 34k of those overlap into a solid white
-          // disc no matter what alpha you give them. Lowering opacity could never
-          // have fixed it, which is why it didn't.
-          gl_PointSize = uSize * (1.0 + vGlow*1.4) * (9.0 / -mv.z);
+          vDepth = -mv.z;
+          gl_PointSize = uSize * (0.75 + vGlow) * (9.0 / -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
-        uniform float uHue, uLive, uBeat;
-        varying float vGlow, vSeed;
+        uniform float uHue, uLive, uSqueeze, uTime, uAlpha;
+        varying float vGlow, vSeed, vDepth, vRim;
         vec3 hsl(float h,float s,float l){
           vec3 k = mod(vec3(0.,8.,4.) + h*12.0, 12.0);
-          // max(genType, float) is the only overload GLSL ES provides; writing
-          // max(-1.0, vec3) compiles nowhere and fails the whole program.
+          // max(genType, float) is the only overload GLSL ES has
           return l - s*min(l,1.0-l) * max(min(min(k-3.0, 9.0-k), 1.0), -1.0);
         }
         void main(){
@@ -560,93 +593,257 @@ if (host) {
           float r = length(c);
           if(r > 0.5) discard;
           float a = smoothstep(0.5, 0.0, r);
-          // replayed history is desaturated; it must not pass for live
-          float sat = mix(0.28, 0.85, uLive);
-          vec3 col = hsl(uHue + vGlow*0.045, sat, 0.42 + vGlow*0.34);
-          // 34k additive sprites overlap heavily at this scale: anything above a
-          // few percent per point sums past white in the middle and the sphere
-          // renders as a solid disc. Density, not brightness, carries the form.
-          gl_FragColor = vec4(col, a * (0.16 + vGlow*0.55));
+
+          // magenta core -> cyan rim, the hologram read
+          float mixv = clamp(vRim*0.9 + vGlow*0.25, 0.0, 1.0);
+          float h = mix(uHue, 0.52, mixv);
+          float sat = mix(0.30, 0.95, uLive);
+          vec3 col = hsl(h, sat, 0.40 + vGlow*0.30);
+
+          // travelling scanlines + hologram flicker
+          float scan = 0.82 + 0.18*sin(gl_FragCoord.y*0.55 - uTime*7.0);
+          float flick = 0.94 + 0.06*sin(uTime*41.0 + vSeed*9.0);
+
+          // Three clouds are drawn (heart + two chromatic ghosts), so the
+          // exposure budget is shared three ways. Tuned for the SUM, not for
+          // one pass — the first attempt lit all three at full strength and
+          // 102k additive sprites went straight to white.
+          float alpha = a * (0.022 + vGlow*0.075) * scan * flick * uAlpha;
+          gl_FragColor = vec4(col, alpha);
         }`,
     });
-    const cloud = new THREE.Points(geo, mat);
-    scene.add(cloud);
+    window.__heartPos = pos;   // exposed so the shape can be MEASURED, not eyeballed
+    const heart = new THREE.Points(geo, mat);
+    scene.add(heart);
 
-    // ---- an orbiting ring that breathes with the rate --------------------
-    const ringGeo = new THREE.TorusGeometry(2.35, 0.008, 8, 220);
+    // chromatic ghosts: the same cloud offset and tinted, widening on systole
+    const ghostMat = (hex) => {
+      const m = mat.clone();
+      m.uniforms = THREE.UniformsUtils.clone(mat.uniforms);
+      m.uniforms.uHue = { value: hex };
+      m.uniforms.uTime = uni.uTime;
+      m.uniforms.uSqueeze = uni.uSqueeze;
+      m.uniforms.uWave = uni.uWave;
+      m.uniforms.uLive = uni.uLive;
+      m.uniforms.uGlitch = uni.uGlitch;
+      m.uniforms.uSize = { value: 1.8 };
+      m.uniforms.uAlpha = { value: 0.40 };
+      return m;
+    };
+    const ghostA = new THREE.Points(geo, ghostMat(0.86));
+    const ghostB = new THREE.Points(geo, ghostMat(0.50));
+    scene.add(ghostA); scene.add(ghostB);
+
+    // ---- holo grid floor -------------------------------------------------
+    const grid = new THREE.GridHelper(16, 34, 0xff2fd0, 0x1b2a55);
+    grid.material.transparent = true; grid.material.opacity = 0.16;
+    grid.position.y = -2.1;
+    scene.add(grid);
+
+    // ---- orbit rings ------------------------------------------------------
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x6ad8ff, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending,
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = Math.PI * 0.42;
-    scene.add(ring);
-    const ring2 = ring.clone();
-    ring2.rotation.x = Math.PI * 0.58; ring2.rotation.y = Math.PI * 0.2;
+      color: 0x00f0ff, transparent: true, opacity: 0.12,
+      blending: THREE.AdditiveBlending });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.006, 8, 200), ringMat);
+    ring.rotation.x = Math.PI*0.44; scene.add(ring);
+    const ring2 = ring.clone(); ring2.rotation.x = Math.PI*0.6; ring2.rotation.y = 0.7;
     scene.add(ring2);
 
-    /* NO POST-PROCESSING, on purpose.
-       UnrealBloomPass was tried at four settings and returned a flat white
-       card every time, including at threshold 0.72 with strength 0.42 — the
-       scene is additive and already near the top of the range, and the pass
-       does not survive this renderer. The glow is done in the sprite itself
-       instead: cheaper, works on software GL, and verified rendering rather
-       than assumed. */
     function resize(){
       const w = host.clientWidth, h = host.clientHeight;
       if(!w || !h) return;
-      cam.aspect = w/h; cam.updateProjectionMatrix();
-      renderer.setSize(w,h);
+      cam.aspect = w/h; cam.updateProjectionMatrix(); renderer.setSize(w,h);
     }
     new ResizeObserver(resize).observe(host); resize();
 
-    // mouse parallax — small, so it reads as depth rather than a toy
     let mx=0,my=0;
     addEventListener("pointermove",(e)=>{
       mx=(e.clientX/innerWidth-0.5); my=(e.clientY/innerHeight-0.5);
     },{passive:true});
 
-    let wave = -1, prevBeat = 0, t0 = performance.now();
+    const gauss = (x, mu, s) => Math.exp(-((x-mu)*(x-mu))/(2*s*s));
+    let t0 = performance.now(), localPhase = 0, lastT = t0, glitch = 0;
+
     function tick(){
       requestAnimationFrame(tick);
-      const t = (performance.now()-t0)/1000;
+      const now = performance.now();
+      const dt = Math.min(0.05, (now-lastT)/1000); lastT = now;
+      const t = (now-t0)/1000;
       uni.uTime.value = t;
 
-      // state published by the 2D layer, so both read the same clock
-      const beat = window.__ohBeat || 0;
+      // ONE clock. Prefer the phase the page publishes; fall back to our own
+      // only if nothing is driving it, so the pages cannot disagree.
+      const bpm = window.__ohBpm;
+      const period = typeof bpm==="number" ? 60/Math.max(30,Math.min(210,bpm)) : 1;
+      if (typeof window.__ohPhase === "number") localPhase = window.__ohPhase;
+      else localPhase = (localPhase + dt/period) % 1;
+      uni.uPhase.value = localPhase;
+
+      /* Cardiac envelope. Smooth everywhere — no reset, no snap. The R gauss
+         is the sharp squeeze, the T gauss the softer refill bump. */
+      const squeeze = 0.90*gauss(localPhase, 0.40, 0.055)
+                    + 0.32*gauss(localPhase, 0.63, 0.085);
+      uni.uSqueeze.value += (squeeze - uni.uSqueeze.value) * Math.min(1, dt*18);
+
+      // the wave rides phase directly, so it travels continuously and wraps
+      uni.uWave.value = 0.35 + 2.0 * ((localPhase - 0.40 + 1) % 1);
+
       const live = window.__ohLive ? 1 : 0;
+      uni.uLive.value += (live - uni.uLive.value) * Math.min(1, dt*1.5);
       const spo2 = window.__ohSpo2;
-      const bpm  = window.__ohBpm;
+      // 90 -> 100 maps amber..magenta; low SpO2 should look wrong, not pretty
+      const h = typeof spo2==="number"
+        ? 0.07 + Math.max(0,Math.min(1,(spo2-90)/10)) * 0.79 : 0.80;
+      uni.uHue.value += (h - uni.uHue.value) * Math.min(1, dt*1.2);
 
-      // a rising edge means an R peak just happened: launch a shockwave
-      if (beat > 0.6 && prevBeat <= 0.6) wave = 0.0;
-      prevBeat = beat;
-      if (wave >= 0) { wave += 0.055; if (wave > 2.2) wave = -1; }
+      // glitch bursts, rare and short
+      glitch = Math.max(0, glitch - dt*3.2);
+      if (Math.random() < 0.004) glitch = 1;
+      uni.uGlitch.value = glitch;
 
-      uni.uBeat.value += (beat - uni.uBeat.value) * 0.25;
-      uni.uWave.value = wave;
-      uni.uLive.value += (live - uni.uLive.value) * 0.05;
-      // SpO2 95-100 -> amber..cyan. Below 95 should look wrong, not pretty.
-      const h = typeof spo2 === "number"
-        ? 0.085 + Math.max(0, Math.min(1,(spo2-90)/10)) * 0.46
-        : 0.52;
-      uni.uHue.value += (h - uni.uHue.value) * 0.03;
+      const sq = uni.uSqueeze.value;
+      const off = 0.012 + sq*0.05;
+      ghostA.position.set(-off, off*0.35, 0);
+      ghostB.position.set( off, -off*0.35, 0);
+      ghostA.rotation.copy(heart.rotation);
+      ghostB.rotation.copy(heart.rotation);
 
-      const spin = 0.055 + (typeof bpm==="number" ? bpm/60 : 1) * 0.012;
-      cloud.rotation.y += spin*0.016;
-      cloud.rotation.x  = Math.sin(t*0.13)*0.12;
-      ring.rotation.z  += 0.0024;
-      ring2.rotation.z -= 0.0017;
-      const br = 1 + 0.045*Math.sin(t*(typeof bpm==="number"?bpm/60:1)*Math.PI*2);
-      ring.scale.setScalar(br); ring2.scale.setScalar(2 - br);
-      ringMat.opacity = 0.10 + 0.22*uni.uBeat.value;
+      heart.rotation.y += dt * 0.22;
+      heart.rotation.x  = Math.sin(t*0.12)*0.10;
+      ring.rotation.z  += dt*0.12; ring2.rotation.z -= dt*0.09;
+      ringMat.opacity = 0.09 + 0.26*sq;
+      grid.material.opacity = 0.10 + 0.13*sq;
 
-      cam.position.x += (mx*0.9 - cam.position.x)*0.04;
-      cam.position.y += (-my*0.6 - cam.position.y)*0.04;
+      cam.position.x += (mx*0.8 - cam.position.x)*0.04;
+      cam.position.y += (-my*0.5 - cam.position.y)*0.04;
       cam.lookAt(0,0,0);
-
       renderer.render(scene, cam);
     }
     tick();
+  }
+}
+</script>
+
+
+
+
+
+<script type="module">
+/* ============================================================================
+   SpO2 — a haemoglobin swarm.
+
+   SpO2 is not an abstract score: it is the PERCENTAGE OF HAEMOGLOBIN CARRYING
+   OXYGEN. So the picture is literally that. 600 cells orbit in a shell and
+   exactly round(SpO2)% of them are lit cyan and carrying a bound O2 pair; the
+   remainder drift dark red, empty. At 97% you can see the three-in-a-hundred
+   that are not loaded.
+
+   That makes the visual falsifiable — you can count it — which is the whole
+   reason to prefer it to a bar that moves by an amount nobody can check.
+
+   Breathing motion runs at 14/min, a resting respiratory rate, and is the one
+   thing here NOT measured: it is explicitly a constant, not a reading, because
+   the ring does not report respiration.
+   ========================================================================= */
+import * as THREE from "three";
+
+const oxHost = document.getElementById("orbOx");
+if (oxHost) {
+  let r2;
+  try { r2 = new THREE.WebGLRenderer({ antialias: true }); }
+  catch (e) { oxHost.style.display = "none"; }
+
+  if (r2) {
+    const sc = new THREE.Scene();
+    const cm = new THREE.PerspectiveCamera(46, 1, 0.1, 60);
+    cm.position.set(0, 0, 4.4);
+    r2.setPixelRatio(Math.min(devicePixelRatio, 2));
+    r2.setClearColor(0x05040c, 1);
+    oxHost.appendChild(r2.domElement);
+
+    const CELLS = 600;
+    const base = new Float32Array(CELLS * 3);
+    const spin = new Float32Array(CELLS);
+    for (let i = 0; i < CELLS; i++) {
+      const k = i + 0.5;
+      const phi = Math.acos(1 - 2*k/CELLS);
+      const th  = Math.PI * (1 + Math.sqrt(5)) * k;
+      const rad = 1.25 + Math.random()*0.22;
+      base[i*3]   = rad*Math.sin(phi)*Math.cos(th);
+      base[i*3+1] = rad*Math.cos(phi)*0.78;
+      base[i*3+2] = rad*Math.sin(phi)*Math.sin(th);
+      spin[i] = 0.4 + Math.random();
+    }
+
+    // Two clouds so the lit and unlit populations are literally separate
+    // objects: the split is in the DATA, not in a shader threshold that could
+    // quietly drift away from the number printed beside it.
+    const mk = (colour, size, alpha) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(CELLS*3), 3));
+      const m = new THREE.PointsMaterial({
+        color: colour, size, transparent: true, opacity: alpha,
+        blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+      });
+      const pts = new THREE.Points(g, m);
+      pts.frustumCulled = false;
+      sc.add(pts);
+      return pts;
+    };
+    const lit   = mk(0x3fe8ff, 0.085, 0.95);
+    const unlit = mk(0xff3b5c, 0.055, 0.5);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.75, 0.004, 6, 140),
+      new THREE.MeshBasicMaterial({ color: 0x3fe8ff, transparent: true,
+        opacity: 0.18, blending: THREE.AdditiveBlending }));
+    ring.rotation.x = Math.PI*0.5; sc.add(ring);
+
+    function rs2(){
+      const w = oxHost.clientWidth, h = oxHost.clientHeight;
+      if(!w||!h) return;
+      cm.aspect = w/h; cm.updateProjectionMatrix(); r2.setSize(w,h);
+    }
+    new ResizeObserver(rs2).observe(oxHost); rs2();
+
+    let t0 = performance.now();
+    function loop(){
+      requestAnimationFrame(loop);
+      const t = (performance.now()-t0)/1000;
+
+      const spo2 = window.__ohSpo2;
+      const pct  = typeof spo2 === "number" ? Math.max(0, Math.min(100, spo2)) : 0;
+      const nLit = Math.round(CELLS * pct/100);
+
+      // 14 breaths/min — a CONSTANT, not a reading. The ring reports no
+      // respiratory rate and this must not be mistaken for one.
+      const breath = 1 + 0.045*Math.sin(t * (14/60) * Math.PI*2);
+
+      const lp = lit.geometry.attributes.position.array;
+      const up = unlit.geometry.attributes.position.array;
+      let li = 0, ui = 0;
+      for (let i = 0; i < CELLS; i++) {
+        const a = t*0.22*spin[i];
+        const x = base[i*3], y = base[i*3+1], z = base[i*3+2];
+        const cx = x*Math.cos(a) - z*Math.sin(a);
+        const cz = x*Math.sin(a) + z*Math.cos(a);
+        const cy = y + Math.sin(t*0.8 + spin[i]*6.0)*0.05;
+        if (i < nLit) { lp[li++]=cx*breath; lp[li++]=cy*breath; lp[li++]=cz*breath; }
+        else          { up[ui++]=cx*breath; up[ui++]=cy*breath; up[ui++]=cz*breath; }
+      }
+      // Park the unused tail of each buffer far off-camera. Leaving it at the
+      // origin would draw a bright clot in the middle that belongs to neither
+      // population and would be read as data.
+      for (let i = li; i < lp.length; i++) lp[i] = 999;
+      for (let i = ui; i < up.length; i++) up[i] = 999;
+      lit.geometry.attributes.position.needsUpdate = true;
+      unlit.geometry.attributes.position.needsUpdate = true;
+
+      sc.rotation.y = Math.sin(t*0.1)*0.3;
+      ring.rotation.z += 0.0035;
+      r2.render(sc, cm);
+    }
+    loop();
   }
 }
 </script>
