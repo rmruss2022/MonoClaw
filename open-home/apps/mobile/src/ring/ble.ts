@@ -30,6 +30,7 @@ import { Buffer } from "buffer";
 // resolve extensionless relative imports, and the discovery tests are worth
 // more than the stylistic consistency.
 import { Engine, type Gesture, type Sample } from "./gestures.ts";
+import { Reading, startReading, stopReading, parseReading } from "./health.ts";
 
 export const RING_SERVICE = "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e";
 /**
@@ -164,6 +165,12 @@ export class RingLink {
   private disconnectSub: any = null;
   private retry: any = null;
   private retryDelay = 0;
+  /* A PPG measurement and the accelerometer poll cannot overlap: the ring
+     serves exactly ONE command at a time, and holding two in flight collapsed
+     throughput from 6.5 Hz to 0.8 when it was measured. So the poll loop
+     yields while a reading is in flight rather than racing it. */
+  private measuring = false;
+  private readingWaiters = new Set<(v: { kind: number; value: number | null; error: number }) => void>();
 
   constructor(manager: any, cfg: RingCallbacks) {
     this.manager = manager;
@@ -341,6 +348,13 @@ export class RingLink {
         if (err || !ch?.value) return;
         const d = Buffer.from(ch.value, "base64");
 
+        // Real-time health reply (0x69). Checked before the accelerometer so
+        // a reading is never mistaken for a sample.
+        const rr = parseReading(new Uint8Array(d));
+        if (rr) {
+          for (const w of [...this.readingWaiters]) w(rr);
+          return;
+        }
         const bat = parseBattery(d);
         if (bat) {
           this.cfg.onTelemetry({ connected: true, battery: bat.level, charging: bat.charging });
@@ -365,6 +379,56 @@ export class RingLink {
     await this.write(buildPacket(CMD_BATTERY));
   }
 
+  /**
+   * Take one real-time reading and stop.
+   *
+   * THE PPG IS EXPENSIVE. Starting it powers the sensor LEDs and drains the
+   * ring in hours rather than days -- the same trap as `a1 04` on the
+   * accelerometer path. So this is strictly one-shot: start, wait for a
+   * value, stop in a finally block so an exception or a timeout can never
+   * leave the LEDs burning.
+   */
+  async measureHealth(kind: number, timeoutMs = 30000): Promise<number | null> {
+    if (!this.device || this.measuring) return null;
+    this.measuring = true;
+    let waiter: ((v: any) => void) | null = null;
+    try {
+      const got = new Promise<number | null>((resolve) => {
+        const deadline = setTimeout(() => {
+          if (waiter) this.readingWaiters.delete(waiter);
+          resolve(null);
+        }, timeoutMs);
+        waiter = (v: { kind: number; value: number | null; error: number }) => {
+          if (v.kind !== kind) return;          // a different reading type
+          if (v.error !== 0) return;            // ring says it could not read
+          if (v.value === null || v.value === 0) return;  // 0 is "not yet", not a value
+          clearTimeout(deadline);
+          this.readingWaiters.delete(waiter!);
+          resolve(v.value);
+        };
+        this.readingWaiters.add(waiter);
+      });
+      await this.write(Buffer.from(startReading(kind as any)));
+      return await got;
+    } catch (e) {
+      this.log(`measure ${kind} failed: ${(e as Error).message}`);
+      return null;
+    } finally {
+      if (waiter) this.readingWaiters.delete(waiter);
+      try { await this.write(Buffer.from(stopReading(kind as any))); }
+      catch { /* stopping is best-effort; the next connect resets the ring */ }
+      this.measuring = false;
+    }
+  }
+
+  /** Heart rate, then SpO2 — sequentially, never together. */
+  async measureVitals(): Promise<{ hr: number | null; spo2: number | null }> {
+    const hr = await this.measureHealth(Reading.HEART_RATE);
+    await new Promise((r) => setTimeout(r, 800));
+    const spo2 = await this.measureHealth(Reading.SPO2);
+    return { hr, spo2 };
+  }
+
   private async write(p: Buffer): Promise<void> {
     if (!this.device) throw new Error("not connected");
     await this.device.writeCharacteristicWithoutResponseForService(
@@ -386,6 +450,11 @@ export class RingLink {
     this.stopped = false;
     let lastReport = 0;
     while (this.polling && !this.stopped) {
+      if (this.measuring) {
+        // Yield the radio. One command at a time, measured.
+        await new Promise((r) => setTimeout(r, 120));
+        continue;
+      }
       const before = this.sampleCount;
       try {
         await this.write(buildPacket(CMD_RAW_SENSOR, [SUB_POLL_ONCE]));

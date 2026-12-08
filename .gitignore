@@ -30,6 +30,9 @@ foreman/data/jobs.json
 foreman/data/heartbeat.json
 foreman/data/evidence/
 nyc-events/data/
+.openclaw/tmp/
+**/.openclaw/tmp/
+.sktree-shots/
 
 # Secrets (never commit)
 *.p8
@@ -63,3 +66,14 @@ nightsweep/logs/sweep-*.log
 *.bak-*
 portfolio/.data/
 portfolio/.data/
+
+# ad-hoc debug captures (city sky tuning, screenshots)
+/city-*.js
+/city-*.png
+/pic-*.png
+/sky-crop.png
+/todos-subs.png
+/shots/
+/sk-shots/
+portfolio/*.before-icons-*.html
+portfolio/library.old.html

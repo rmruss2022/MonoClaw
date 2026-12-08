@@ -65,6 +65,10 @@ export interface RingHook {
 
 /** Keep the phone's telemetry posts rare; gestures are never throttled. */
 const STATE_POST_MS = 20_000;
+/* How often to take a PPG reading. MINUTES, deliberately: the measurement
+   powers the sensor LEDs, and a tight loop would flatten the ring in an
+   afternoon. Fifteen minutes gives a usable trend without the cost. */
+const HEALTH_EVERY_MS = 15 * 60_000;
 
 /**
  * Android needs runtime permission before a scan returns anything at all —
@@ -102,6 +106,7 @@ export function useRing(): RingHook {
   const link = useRef<RingLink | null>(null);
   const manager = useRef<any>(null);
   const lastStatePost = useRef(0);
+  const lastHealth = useRef(0);
   const alive = useRef(true);
 
   // One recorder for the life of the screen. It must outlive individual
@@ -195,6 +200,27 @@ export function useRing(): RingHook {
             // everything is safe; a second filter here is just another place
             // for a new field to go missing without a word.
             void runRef.current("/ring/state", { ...t }).catch(() => {});
+            // Health is posted on its OWN cadence to its OWN endpoint. Folding
+            // it into the 20s telemetry tick would mean either spamming empty
+            // health fields or dropping gesture ticks.
+            if (Date.now() - lastHealth.current > HEALTH_EVERY_MS) {
+              lastHealth.current = Date.now();
+              const rl: any = link.current;
+              if (rl?.measureVitals) {
+                void rl.measureVitals()
+                  .then((v: { hr: number | null; spo2: number | null }) => {
+                    const body: Record<string, number> = { t: Date.now() };
+                    if (typeof v.hr === "number") body.hr = v.hr;
+                    if (typeof v.spo2 === "number") body.spo2 = v.spo2;
+                    // Only post when something was actually measured. A reply
+                    // of "nothing" must not land in the archive as a reading.
+                    if (body.hr !== undefined || body.spo2 !== undefined) {
+                      void runRef.current("/ring/health", body).catch(() => {});
+                    }
+                  })
+                  .catch(() => {});
+              }
+            }
           }
         },
         onGesture: (g) => {
