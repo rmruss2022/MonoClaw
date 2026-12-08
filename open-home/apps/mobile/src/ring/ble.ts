@@ -460,14 +460,32 @@ export class RingLink {
     if (!this.device || this.measuring) return null;
     this.measuring = true;
     let waiter: ((v: any) => void) | null = null;
+    /* Why a timeout needs a reason attached. This used to return a bare null,
+       so "the ring refused", "the ring reported it could not read", "it was
+       still sending zeros when the clock ran out" and "nothing arrived at all"
+       were one indistinguishable outcome - and they have four different fixes.
+       SpO2 went 116 minutes without a single reading while HR landed on every
+       cycle, and no log anywhere said why. */
+    let seen = 0;
+    let lastErr: number | null = null;
+    let lastVal: number | null = null;
     try {
       const got = new Promise<number | null>((resolve) => {
         const deadline = setTimeout(() => {
           if (waiter) this.readingWaiters.delete(waiter);
+          this.log(
+            `measure ${kind}: nothing usable in ${Math.round(timeoutMs / 1000)}s ` +
+              (seen === 0
+                ? "- the ring sent no reply of this kind at all"
+                : `- ${seen} repl${seen === 1 ? "y" : "ies"}, last error=${lastErr} value=${lastVal}`),
+          );
           resolve(null);
         }, timeoutMs);
         waiter = (v: { kind: number; value: number | null; error: number }) => {
           if (v.kind !== kind) return;          // a different reading type
+          seen += 1;
+          lastErr = v.error;
+          lastVal = v.value;
           if (v.error !== 0) return;            // ring says it could not read
           if (v.value === null || v.value === 0) return;  // 0 is "not yet", not a value
           clearTimeout(deadline);
@@ -490,10 +508,19 @@ export class RingLink {
   }
 
   /** Heart rate, then SpO2 — sequentially, never together. */
+  /* Separate budgets, because these are not the same measurement. Heart rate
+     comes off a peak counter and lands in a few seconds. SpO2 is a ratio of
+     two wavelengths and needs several clean pulse cycles, so the ring streams
+     zeros - "asked, not finished" - until it has them. A single 30 s budget
+     generous for HR is simply too short for SpO2, and the cost of being wrong
+     is asymmetric: an over-long budget wastes battery on one cycle, while an
+     over-short one yields nothing, forever, silently. */
   async measureVitals(): Promise<{ hr: number | null; spo2: number | null }> {
-    const hr = await this.measureHealth(Reading.HEART_RATE);
-    await new Promise((r) => setTimeout(r, 800));
-    const spo2 = await this.measureHealth(Reading.SPO2);
+    const hr = await this.measureHealth(Reading.HEART_RATE, 30000);
+    // The ring serves one command at a time; give it room to finish stopping
+    // before the next start, or the start races the stop it was sent after.
+    await new Promise((r) => setTimeout(r, 1500));
+    const spo2 = await this.measureHealth(Reading.SPO2, 75000);
     return { hr, spo2 };
   }
 
