@@ -1,0 +1,9 @@
+# openhome room node, 4MB flash.
+# No OTA and no filesystem: this node advertises and posts, it stores nothing.
+# BLE + Wi-Fi + HTTPClient together overflow the stock 1.3MB app partition, so
+# everything that is not NVS goes to the application.
+#
+# Name,     Type, SubType,  Offset,   Size,     Flags
+nvs,        data, nvs,      0x9000,   0x5000,
+app0,       app,  factory,  0x10000,  0x3D0000,
+coredump,   data, coredump, 0x3E0000, 0x10000,
