@@ -10381,6 +10381,21 @@ async function renderPillarTrees(){
   // _skSkipPicker; honour it once by opening the tree instead of the deck.
   if(_skSkipPicker){_skSkipPicker=false;_skDeckOpen=false;}
 
+  // Preload + decode the three path-card art images up front so a neighbour
+  // card is already paint-ready before it slides in (no on-demand "loads in").
+  // CSS background-image doesn't guarantee pre-decode, so warm it ourselves and
+  // keep a cached <img> alive so the browser won't evict the decode.
+  try{
+    if(!window._skArtWarm){window._skArtWarm={};}
+    const _skArtList={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
+    Object.keys(_skArtList).forEach((m)=>{
+      if(window._skArtWarm[m])return;
+      const im=new Image();im.decoding='async';im.src=`/art/${_skArtList[m]}.jpg?v=113`;
+      window._skArtWarm[m]=im;
+      if(im.decode){im.decode().catch(()=>{});}
+    });
+  }catch(e){}
+
   window._skOpenPicker=openDeepPicker;
 
   // ── TREE VIEW: one path's full-screen skill tree ─────────────────────────
@@ -13608,7 +13623,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v167';
+const CACHE = 'lumen-v168';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
