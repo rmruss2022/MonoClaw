@@ -6,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import RootNavigator from "@/navigation/RootNavigator";
 import { colors } from "@/theme";
+import { startDailyHealthPump } from "@/health/dailyPump";
 
 function Gate() {
   const { status } = useAuth();
@@ -20,6 +21,12 @@ function Gate() {
 }
 
 export default function App() {
+  /* Health flows independently of the ring. Steps, sleep and logged food are
+     true whether or not a ring is on a finger, so this must not live inside
+     the BLE loop - there, it would stop the moment the ring disconnected and
+     the dashboard would show a stale day with nothing saying why. */
+  React.useEffect(() => startDailyHealthPump(), []);
+
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />

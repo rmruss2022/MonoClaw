@@ -66,6 +66,14 @@
           ],
           "bluetoothAlwaysPermission": "openhome uses Bluetooth to read your ring, so a double tap can wake Jarvis."
         }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "openhome reads your steps, energy, sleep and nutrition from Apple Health so your dashboard can show today at a glance.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
       ]
     ]
   }
