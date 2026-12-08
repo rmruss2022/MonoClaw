@@ -4782,11 +4782,27 @@ nav button.on .ic .i{color:#e9e9e9;filter:drop-shadow(0 0 9px rgba(233,233,233,.
 /* ── Anchors ── */
 .an-screen .an-intro{padding-bottom:4px}
 .an-lede{color:var(--ink-2,#b9b3a6);font-size:14px;line-height:1.6;margin:10px 0 0;max-width:34em}
+.an-intro .an-lede{margin-left:auto;margin-right:auto}
+/* Scrollable middle region between the fixed si-top and (optional) si-foot. */
+.an-screen.an-pick,.an-screen.an-detail{overflow:hidden}
+.an-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 20px 24px;display:flex;flex-direction:column}
+.an-pick .an-intro{text-align:center;padding:8px 0 4px}
+.an-pick .an-intro .si-step-ic{margin:0 auto 10px}
+.an-dscroll{justify-content:center;gap:0;text-align:center;padding-top:8px}
+.an-dstep{display:flex;flex-direction:column;align-items:center;gap:0;width:100%;max-width:34em;margin:0 auto}
+.an-dstep .si-step-ic{margin:0 auto 12px}
+.an-dstep .an-lede{margin-left:auto;margin-right:auto}
+.an-dstep .an-steps{text-align:left;align-self:stretch;margin-top:14px}
+.an-hero-img{width:100%;max-width:300px;aspect-ratio:4/3;border-radius:18px;background-size:cover;background-position:center;margin:0 auto 16px;border:1px solid color-mix(in srgb,var(--gold) 22%,transparent);box-shadow:0 18px 50px -18px rgba(0,0,0,.7),0 0 0 1px rgba(0,0,0,.2)}
+.an-tags-c{justify-content:center;margin-top:14px}
+.an-hdr-eye{margin-bottom:0}
+.an-inline-btns{margin-top:22px;max-width:360px}
 .an-list{display:flex;flex-direction:column;gap:12px;padding:16px 0 8px}
 .an-card{display:flex;align-items:stretch;gap:13px;text-align:left;width:100%;padding:15px 14px;border-radius:16px;background:color-mix(in srgb,var(--gold) 6%,rgba(255,255,255,.015));border:1px solid color-mix(in srgb,var(--gold) 18%,transparent);color:inherit;cursor:pointer;transition:transform .15s,border-color .2s,background .2s}
 .an-card:active{transform:scale(.985)}
 .an-card:hover{border-color:color-mix(in srgb,var(--gold) 36%,transparent);background:color-mix(in srgb,var(--gold) 9%,rgba(255,255,255,.02))}
-.an-ic{flex:0 0 auto;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--gold) 16%,transparent);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);color:var(--gold)}
+.an-ic{flex:0 0 auto;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;background-color:color-mix(in srgb,var(--gold) 16%,transparent);background-size:cover;background-position:center;border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);color:var(--gold);overflow:hidden;position:relative}
+.an-list .an-card:not(.an-own) .an-ic .i{opacity:0}
 .an-ic .i{width:21px;height:21px}
 .an-body{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .an-name{font-size:15.5px;font-weight:700;color:var(--ink,#efe9dc);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -6446,18 +6462,21 @@ function anchorCardHTML(){
 
 let _anFromSit=false;        // true when the anchor flow was opened on the way into a sit
 let _anStep=0;               // step index inside the anchor practice walkthrough
+let anDetStep=0;             // paginated anchor-detail stepper page (0..3)
+let _anDetKey=null;          // guard: reset anDetStep when the viewed anchor changes
 function _anClose(){try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}}
 function _anExit(){_anClose();_anFromSit=false;_anStep=0;try{$('#nav').classList.remove('hidden');}catch(e){}renderMeditate();}
 function _anGold(){try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}}
 
-// The picker — choose (or change) your anchor.
+// The picker — choose (or change) your anchor. The card list scrolls between a
+// fixed header and (when entering from a sit) a fixed “skip” footer.
 function renderAnchorPicker(fromSit){
   if(fromSit!=null)_anFromSit=!!fromSit;
   _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
   const cur=_anchorRaw();
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic('compass','g')} Your anchor</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
   const cards=ANCHORS.map((a,i)=>`<button class="an-card dp-pop" data-k="${a.key}" style="--d:${i*0.07}s">`
-    +`<span class="an-ic">${ic(a.ic)}</span>`
+    +`<span class="an-ic" style="background-image:url('${anchorImg(a.key)}')">${ic(a.ic)}</span>`
     +`<span class="an-body"><span class="an-name">${esc(a.name)}${cur&&cur.key===a.key?` <span class="an-badge">${ic('check')} yours</span>`:''}</span>`
     +`<span class="an-trad">${esc(a.tradition)}</span>`
     +`<span class="an-blurb">${esc(a.blurb)}</span>`
@@ -6468,40 +6487,66 @@ function renderAnchorPicker(fromSit){
     +`<span class="an-body"><span class="an-name">Write your own${cur&&cur.key==='custom'?` <span class="an-badge">${ic('check')} yours</span>`:''}</span>`
     +`<span class="an-blurb">A prayer, a breath, a word, a ritual — shape an anchor that is entirely yours.</span></span>`
     +`<span class="an-chev">${ic('chevR')}</span></button>`;
-  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen">${top}`
-    +`<div class="si-step an-intro"><div class="si-step-ic">${ic('lotus')}</div><div class="si-eye">Grounding practice</div>`
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-pick">${top}`
+    +`<div class="an-scroll">`
+    +`<div class="an-intro"><div class="si-step-ic">${ic('lotus')}</div><div class="si-eye">Grounding practice</div>`
     +`<h2 class="si-step-t">Choose an anchor</h2>`
     +`<p class="an-lede">An anchor is one small practice you return to — the thing that tethers you to your path. Pick one that meshes with your day and feels like you. You can change it anytime.</p></div>`
     +`<div class="an-list">${cards}${own}</div>`
+    +`</div>`
     +(_anFromSit?`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn ghost si-next" id="anSkip">Skip, just sit ›</button></div></div>`:'')
     +`</div>`;
   const x=$('#anX');if(x)x.onclick=_anExit;
   const sk=$('#anSkip');if(sk)sk.onclick=()=>{_anClose();_startSitCore();};
-  document.querySelectorAll('.an-card').forEach(b=>b.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}if(b.dataset.k==='custom')renderAnchorCustom();else renderAnchorDetail(ANCHORS.find(a=>a.key===b.dataset.k));});
+  document.querySelectorAll('.an-card').forEach(b=>b.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}if(b.dataset.k==='custom')renderAnchorCustom();else{anDetStep=0;_anDetKey=b.dataset.k;renderAnchorDetail(ANCHORS.find(a=>a.key===b.dataset.k));}});
 }
 
-// Detail — the why, the steps, and the two choices: make it mine / practice now.
+// Detail — a paginated walk-through (like the Season screens): image → why → how
+// → make-it-yours, with dots + prev/next, each page self-contained & scrollable.
 function renderAnchorDetail(a){
   if(!a)return renderAnchorPicker();
+  if(_anDetKey!==a.key){_anDetKey=a.key;anDetStep=0;}
   _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
   const isMine=(()=>{const c=_anchorRaw();return c&&c.key===a.key;})();
-  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
-  const steps=`<ol class="an-steps">`+a.steps.map((s,i)=>`<li class="dp-pop" style="--d:${i*0.07}s"><span class="dp-step-no">${i+1}</span><span>${esc(s)}</span></li>`).join('')+`</ol>`;
-  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen">${top}`
-    +`<div class="si-step"><div class="si-step-ic">${ic(a.ic)}</div><div class="si-eye">${esc(a.tradition)}</div>`
-    +`<h2 class="si-step-t">${esc(a.name)}</h2>`
-    +`<p class="an-lede">${esc(a.blurb)}</p>`
-    +(a.why?`<div class="keeper-note dp-keeper"><div class="keeper-lbl">${ic('lumen','g')} Why it works</div><p class="keeper-refl">${esc(a.why)}</p></div>`:'')
-    +`<div class="an-howlbl">${ic('compass','g')} How to do it</div>`+steps
-    +(a.personalize?`<p class="an-pers">${ic('spark','g')} <b>Make it yours.</b> ${esc(a.personalize)}</p>`:'')
-    +`</div>`
-    +`<div class="si-foot"><div class="an-foot-btns">`
-    +`<button class="btn ${isMine?'ghost':'gold'} si-next" id="anMine">${isMine?`${ic('check')} This is your anchor`:'Make this my anchor'}</button>`
-    +`<button class="btn gold si-next" id="anPractice">${ic('play')} Practice it now</button>`
-    +`<button class="lo-btn an-back" id="anBack">${ic('chevL')} All anchors</button>`
+  const total=4;if(anDetStep<0)anDetStep=0;if(anDetStep>=total)anDetStep=total-1;
+  const isLast=anDetStep===total-1;
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===anDetStep?' on':''}${i<anDetStep?' done':''}"></span>`).join('');
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  let body='';
+  if(anDetStep===0){
+    const img=anchorImg(a.key);
+    body=`<div class="an-dstep an-dhero">`
+      +(img?`<div class="an-hero-img dp-pop" style="background-image:url('${img}')"></div>`:`<div class="si-step-ic an-hero-ic">${ic(a.ic)}</div>`)
+      +`<div class="si-eye">${esc(a.tradition)}</div>`
+      +`<h2 class="si-step-t">${esc(a.name)}</h2>`
+      +`<p class="an-lede">${esc(a.blurb)}</p>`
+      +`<div class="an-tags an-tags-c"><span class="an-tag">${ic('leaf','g')} ${esc(a.tag)}</span><span class="an-tag">${ic('clock','g')} ${esc(a.len)}</span></div></div>`;
+  }else if(anDetStep===1){
+    body=`<div class="an-dstep"><div class="si-step-ic">${ic('lumen')}</div><div class="si-eye">Why it works</div>`
+      +`<h2 class="si-step-t">${esc(a.name)}</h2>`
+      +`<p class="an-lede dp-pop" style="--d:.05s">${esc(a.why||a.blurb)}</p></div>`;
+  }else if(anDetStep===2){
+    const steps=`<ol class="an-steps">`+a.steps.map((s,i)=>`<li class="dp-pop" style="--d:${i*0.08}s"><span class="dp-step-no">${i+1}</span><span>${esc(s)}</span></li>`).join('')+`</ol>`;
+    body=`<div class="an-dstep"><div class="si-eye an-hdr-eye">${ic('compass','g')} How to do it</div>`
+      +`<h2 class="si-step-t">${esc(a.name)}</h2>`+steps+`</div>`;
+  }else{
+    body=`<div class="an-dstep"><div class="si-step-ic">${ic('spark')}</div><div class="si-eye">Make it yours</div>`
+      +`<h2 class="si-step-t">Ready when you are</h2>`
+      +(a.personalize?`<p class="an-lede dp-pop" style="--d:.05s">${esc(a.personalize)}</p>`:'')
+      +`<div class="an-foot-btns an-inline-btns">`
+      +`<button class="btn ${isMine?'ghost':'gold'}" id="anMine">${isMine?`${ic('check')} This is your anchor`:'Make this my anchor'}</button>`
+      +`<button class="btn gold" id="anPractice">${ic('play')} Practice it now</button>`
+      +`</div></div>`;
+  }
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-detail">${top}`
+    +`<div class="an-scroll an-dscroll">${body}</div>`
+    +`<div class="si-foot"><div class="si-nav">`
+    +(anDetStep>0?`<button class="si-prev" id="anDPrev">${ic('chevL')} Back</button>`:`<button class="si-prev" id="anDPrev">${ic('chevL')} All anchors</button>`)
+    +(isLast?`<span class="si-prev-sp"></span>`:`<button class="btn gold si-next" id="anDNext">Next ›</button>`)
     +`</div></div></div>`;
   const x=$('#anX');if(x)x.onclick=_anExit;
-  const bk=$('#anBack');if(bk)bk.onclick=()=>renderAnchorPicker();
+  const pv=$('#anDPrev');if(pv)pv.onclick=()=>{if(anDetStep>0){anDetStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorDetail(a);}else{renderAnchorPicker();}};
+  const nx=$('#anDNext');if(nx)nx.onclick=()=>{anDetStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorDetail(a);};
   const mn=$('#anMine');if(mn)mn.onclick=()=>{setAnchor(a.key);try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast(ic(a.ic,'g')+' '+a.name+' is your anchor ✨');}catch(e){}renderAnchorDetail(a);};
   const pr=$('#anPractice');if(pr)pr.onclick=()=>{if(!isMine)setAnchor(a.key);_anStep=0;renderAnchorPractice(a);};
 }
@@ -8028,6 +8073,8 @@ const ANCHORS=[
    ],
    personalize:'This can be a single word or a short affirmation — whatever lands as true for you.'}
 ];
+const ANCHOR_IMG={breath_prayer:'/art/anchor-breath_prayer.jpg?v=165',three_bow:'/art/anchor-three_bow.jpg?v=165',gratitude:'/art/anchor-gratitude.jpg?v=165',mantra:'/art/anchor-mantra.jpg?v=165'};
+function anchorImg(k){return ANCHOR_IMG[k]||'';}
 function _anchorRaw(){try{return JSON.parse(localStorage.getItem('lumen_anchor')||'null');}catch(e){return null;}}
 function getAnchor(){
   const r=_anchorRaw();if(!r)return null;
@@ -13369,7 +13416,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v164';
+const CACHE = 'lumen-v165';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
