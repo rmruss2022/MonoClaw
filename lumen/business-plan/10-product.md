@@ -1,9 +1,15 @@
 # Realized — Product & Features
 
-## The product loop
-### Practice → visible progress → identity reinforcement → return tomorrow
+## What the product actually is
+### A guided system for becoming — not a catalog of meditations
 
-Realized runs one loop. Meditation raises your state; Light, leagues, and the map make the progress visible and shareable; the journal turns reflection into a concrete 5-year plan; notifications bring you back. The point is a *felt state* you operate from, not information. Every feature below earns its place on two axes — **retention** (does it bring the user back?) and **monetization** (does it justify or trigger the subscription?).
+Realized is a *method* for moving someone toward their realized self. What we differentiate on is three things the incumbents don't have:
+
+1. **The journal, the specific guided paths, and the writing prompts — the system we built to get you there.** Not loose prompts and a timer: a structured progression that accumulates into a real sense of who you're becoming, and holds more of *you* the deeper you go.
+2. **Meditation as education.** We teach what meditation actually *is* across different traditions, and why a daily anchoring practice matters in the first place — so the practice is understood and owned, not just performed.
+3. **Community.** Becoming alongside others rather than as a solo grind.
+
+Everything below hangs off that core. The practice, the progress signals, and the notifications exist to keep someone returning to the system and to justify the subscription — but the *reason the product is different* is the journal/paths/prompts system, the real meditation education, and the community, not any single engagement mechanic.
 
 ---
 
@@ -27,7 +33,7 @@ The week isn't over, so there's always a reason to return. The weekly reset is a
 ### The living world map
 **Meditation you can see.** Every session lights a glowing pin on a dark world map; it shows everyone who meditated today and all-time, with locations fuzzed for privacy. A synthetic global community seeds the map on first run so it feels alive from day one.
 
-This is the signature mechanic and the most shareable artifact in the product — every screenshot is a free brand ad in our exact aesthetic. It anchors the growth loop (the founder-meditating-around-the-world series) and drives retention through collection psychology: light up more of the world.
+It's the most shareable artifact in the product — every screenshot is a free brand ad in our exact aesthetic — and it anchors the growth loop (the founder-meditating-around-the-world series). It's a retention and distribution mechanic that supports the core, not the thing that makes the product different.
 
 ### The Self-Authoring 5-Year Plan journal
 **The plan is the product.** A method, not loose prompts — modeled on the Self-Authoring Past/Present/Future structure across eight pillars: Family, Relationships, Career, Finances, Health, Hobbies, Inner Growth, Purpose. Each pillar ends in a **Future capstone** with five fields — Vision, Drift, Goal, Why, Step. Sealing a capstone drafts that pillar's slice of the plan in the user's own words (the assistant tidies, never invents; hand edits are protected). Eight sealed capstones make a complete, personal 5-Year Plan. Three modes: **Deep** (pillar work), **Daily** (today's letter), and **Season** (name the chapter of life you're in).
@@ -59,7 +65,7 @@ Achievements convert felt reps into collectible status, and collection completio
 ## Roadmap
 
 ### Near-term (0–3 months)
-Finish v1 and submit the update to the live store build (delivery checklist is in the Cost doc). Switch on paid subscriptions and place the paywall after the first felt win. Launch the first Leagues season. Turn on the daily state-card push and the in-app share card, and bring lifecycle messaging online.
+Tighten the last features and UI and ship the polished v1 update to the live store build (delivery checklist is in the Cost doc). Paid subscriptions are already live — refine paywall placement so it lands after the first felt win. Launch the first Leagues season. Turn on the daily state-card push and the in-app share card, and bring lifecycle messaging online.
 
 ### Mid-term (3–9 months)
 Harden the share loop (daily state card and map share-cards as first-class). Iterate onboarding to lift D1/D7. Expand Journeys (more traditions, more lessons). Run the first B2B2C pilots (a coach or studio). Add email digests as a second notification channel. Begin small paid UA only after payback is proven.

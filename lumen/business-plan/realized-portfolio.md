@@ -20,20 +20,15 @@
 Full doc: [00 · Business Plan (Master)](00-master.md)
 
 ## Product
-### The product is one loop; every feature either earns a return visit or earns the subscription
+### A guided system for becoming — not a catalog of meditations
 
-Most wellness apps are content libraries — a big catalog you graze until you're bored. That's a losing structure: the catalog is their cost and their churn. Realized is not a library; it's a single daily loop, and the loop is the product.
+Most wellness apps hand you a library of audio and leave the actual work of changing to you. Realized is the opposite: a *method*. What we differentiate on isn't a bigger catalog — it's the system we built to move someone toward their realized self, and the fact that it teaches, not just plays.
 
-**The loop:** you practice → the practice produces visible, earned progress → the progress reinforces an identity ("I'm someone who does this") → that identity brings you back tomorrow.
+- **The journal, the paths, and the writing prompts — the core.** This is the differentiator. Structured prompts and specific guided paths that take you somewhere, accumulating into a real sense of who you're becoming. The longer you work it, the more of *you* lives inside it — which is exactly what a passive audio library can never do.
+- **Meditation as education, not just audio.** We don't hand you a timer and a voice. We teach what meditation actually *is* across different traditions, and why a daily anchoring practice matters — so the practice is understood and owned, not just performed.
+- **Community.** Becoming alongside others, not as a solo grind. Belonging is part of why the practice sticks.
 
-Each piece exists to serve one of two jobs — **bring the user back** (retention) or **justify the payment** (monetization). If a feature does neither, it's cut.
-
-- **The sit — guided practice.** The core act. Soundscapes are synthesized live on-device, so there's no audio catalog to license or stream. This is the daily rep everything else hangs off.
-- **Earned progress (Light, streaks, leagues).** The honest problem with inner work is that it's *invisible* — you can't see yourself getting better, so you quit. This is the fix: it makes an intangible payoff legible, the same mechanic that makes Duolingo's streak and Strava's stats addictive. Strongest retention lever after notifications.
-- **The journal → a plan over time.** Reflection that accumulates into something. The deepest retention moat — the longer you use it, the more you've built and the more you'd lose by leaving — and the clearest thing worth paying for.
-- **One narrator, not a catalog.** A single consistent guiding voice instead of an endless content shelf. Lower cost, stronger brand, and it makes the product feel like a *teacher* you return to rather than a library you exhaust.
-
-**Why this beats a catalog.** Our marginal cost per user is near zero (no licensing, on-device audio), our churn driver (catalog fatigue) doesn't exist, and our moat (accumulated personal history) compounds with use. A library gets weaker as you consume it; this gets stronger.
+**Why this beats a catalog.** A library gets *thinner* as you consume it — that's its built-in churn. Our system gets *richer* with use, because the prompts you've answered, the path you've walked, and the plan you've written are yours and compound over time. On top of that, the cost structure is near-zero at the margin (sound is synthesized on-device, nothing to license or stream), so depth doesn't cost us scale.
 
 Full doc: [10 · Product & Features](10-product.md)
 
