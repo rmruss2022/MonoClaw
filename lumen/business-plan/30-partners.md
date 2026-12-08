@@ -9,6 +9,25 @@ Do founder-led organic first — it's free and it's the brand. Bring in creators
 
 ---
 
+## Warm relationships already in motion
+### Two creators in discussion — a head start on the cold path
+
+We're in conversation with two female creators/marketers who could start producing content and consulting now, which meaningfully de-risks the launch plan — the hardest part of the cold playbook below is *finding and warming* the right people, and that work is already partly done. Both sit in the target demographic (women, self-development-native) that overlaps our 20–35 beachhead, so they read as native, not bolted-on.
+
+- **Creator A — UGC + branding/marketing.** Primary job: produce on-brand UGC we own and can run as paid, and lend hands-on branding/marketing input. Best fit for the **flat-rate UGC → whitelisting** path (see rates below) so we accumulate ad creative in our aesthetic from day one.
+- **Creator B — branding/marketing, possibly some UGC.** Overlapping skill set; best used as a **consulting/ambassador** relationship on positioning and launch content, with UGC as a bonus, not the core ask.
+
+**How to deploy them without over-committing:**
+1. **Seed both first** — gift access, ask for an honest take, and watch what they produce unprompted. This is free, it confirms genuine fit before any fee, and it generates the first real creative.
+2. **Define each lane** so they don't overlap and bill twice for the same thing: A owns UGC production + whitelisted ad creative; B owns consulting/branding input (+ optional UGC). Put it in a one-page brief (template at the end of this doc).
+3. **Start small and performance-weighted.** A short flat-UGC trial for A (3–5 videos, you own them, 90-day whitelist) and a scoped consulting engagement or ambassador retainer for B — hybrid flat + affiliate so incentives align. Avoid an open-ended retainer before we've seen conversion data.
+4. **Protect the brand.** Both get the Brand do's/don'ts and the austere tone in writing up front; the fastest way to waste these relationships is to let the output drift pastel. The *restraint* test in the vetting checklist applies to warm relationships too.
+5. **Measure them like anyone else** — trials and paid conversions via unique codes/UTMs, not views (see Tracking). Warm doesn't mean exempt from attribution.
+
+These two are a launch accelerant, not the whole engine: founder-led organic and seeding still come first, and we still build the broader creator list below so we're not dependent on two people.
+
+---
+
 ## Sourcing & vetting
 
 ### Where to find them
@@ -72,8 +91,8 @@ Every paid or incentivized post (including gifted lifetime access) must carry a 
 ---
 
 ## Outreach workflow
-1. **Build a list** (spreadsheet): handle, tier, niche, engagement, contact, notes.
-2. **Seed first:** a short personal note plus gifted lifetime access. No ask beyond "if it resonates, I'd love your honest take." Watch who actually posts.
+1. **Build a list** (spreadsheet): handle, tier, niche, engagement, contact, notes. Start it with the two warm relationships already in motion (above), then widen — don't let two people be a single point of failure.
+2. **Seed first:** a short personal note plus gifted lifetime access — the two warm contacts included. No ask beyond "if it resonates, I'd love your honest take." Watch who actually posts.
 3. **Convert the resonaters** into paid UGC or affiliate.
 4. **Brief** them (template below) — never leave the creative to chance.
 5. **Track** via code/UTM and reconcile paid conversions.

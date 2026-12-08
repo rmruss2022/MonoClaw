@@ -61,6 +61,9 @@ Founder-led organic is first because it's free and it *is* the brand voice. Crea
 
 **How we vet.** Audience fit (is it actually our 20–35 self-dev buyer?), engagement rate over raw follower count, genuine authenticity, and — critically — *can they do restraint?* A creator who can't match our quiet tone will make us look like everyone else. Working US rate ranges: UGC flat $75–$300/video, UGC bundles $250–$1,200, micro sponsored posts $100–$500, whitelisting adds 20–100%.
 
+**Head start.** We're already in discussion with two creators/marketers in the target demographic — one UGC + branding, one branding/marketing with possible UGC — who could begin producing and consulting now. That de-risks the hardest part of the cold playbook (finding and warming the right people). Plan: seed both first, give each a clear non-overlapping lane (A owns owned-UGC + whitelisted ad creative; B owns consulting/branding), start small and performance-weighted, and measure them on paid conversions like anyone else. A launch accelerant, not the whole engine — founder-led organic still comes first.
+
+
 Full doc: [30 · Partner Ops](30-partners.md)
 
 ## Sales
