@@ -622,60 +622,147 @@ if (host) {
     renderer.setClearColor(0x05040c, 1);   // opaque: bloom-free, no alpha games
     host.appendChild(renderer.domElement);
 
-    // ---- heart surface ---------------------------------------------------
-    /* SHELL SAMPLING, not ray-bisection from the origin.
-       The first version fired a ray along each sphere direction and bisected
-       for the surface crossing, which silently smoothed the cleft into a dome
-       and produced an egg: the heart is NOT star-shaped about its centre, so
-       directions near straight-up cross the surface more than once and the
-       bisection keeps only the first. Sampling a thin shell of the implicit
-       instead captures the concavity, because the dimple is simply a region
-       with no points in it. */
-    const N = 34000;
-    const SCALE = 1.62;
-    const pos = new Float32Array(N * 3);
-    const seed = new Float32Array(N);
+    // ---- anatomical heart, as a signed-distance field ---------------------
+    /* The symbolic "valentine" implicit was the wrong object for this brief.
+       A real heart is a blended assembly: two ventricles with the apex
+       pointing down-left, two atria sitting behind and above them, and the
+       great vessels rising off the top. So it is built the way that reads --
+       primitives smooth-unioned together -- and then shell-sampled, the same
+       technique that already captured the cleft on the old shape.
 
-    // Taubin heart. z is the vertical axis: cleft at +z, point at -z.
-    const F = (x, y, z) => {
-      const a = x*x + 2.25*y*y + z*z - 1;
-      return a*a*a - x*x*z*z*z - 0.1125*y*y*z*z*z;
+       Smooth-min is what makes it organic rather than a pile of eggs: a hard
+       union leaves visible seams exactly where anatomy has none. */
+    const N = 44000;
+    const SCALE = 1.28;
+    const pos  = new Float32Array(N * 3);
+    const seed = new Float32Array(N);
+    const vein = new Float32Array(N);
+
+    const smin = (a, b, k) => {
+      const h = Math.max(0, Math.min(1, 0.5 + 0.5*(b-a)/k));
+      return b*(1-h) + a*h - k*h*(1-h);
+    };
+    const sdEllipsoid = (x,y,z, cx,cy,cz, rx,ry,rz) => {
+      const px=(x-cx)/rx, py=(y-cy)/ry, pz=(z-cz)/rz;
+      const k0 = Math.hypot(px,py,pz);
+      const k1 = Math.hypot(px/rx, py/ry, pz/rz);
+      return k1 === 0 ? -Math.min(rx,ry,rz) : k0*(k0-1.0)/k1;
+    };
+    const sdCapsule = (x,y,z, ax,ay,az, bx,by,bz, r) => {
+      const pax=x-ax, pay=y-ay, paz=z-az;
+      const bax=bx-ax, bay=by-ay, baz=bz-az;
+      const dot = pax*bax+pay*bay+paz*baz, len = bax*bax+bay*bay+baz*baz;
+      const h = Math.max(0, Math.min(1, dot/len));
+      return Math.hypot(pax-bax*h, pay-bay*h, paz-baz*h) - r;
     };
 
-    let got = 0, tries = 0;
-    while (got < N && tries < 4000000) {
-      tries++;
-      const x = (Math.random()*2-1)*1.35;
-      const y = (Math.random()*2-1)*1.05;
-      const z = (Math.random()*2-1)*1.35;
-      const f = F(x, y, z);
-      if (f > 0 || f < -0.055) continue;      // keep a thin inner shell only
-      // implicit z is up -> three.js y
-      pos[got*3]   = x*SCALE;
-      pos[got*3+1] = z*SCALE;
-      pos[got*3+2] = y*SCALE;
-      seed[got] = Math.random();
-      got++;
+    function heartSDF(x,y,z){
+      // ventricular mass, tilted so the apex points down and to the left
+      let d = sdEllipsoid(x,y,z, 0.02,-0.08,0.0, 0.88,0.92,0.72);
+      // apex: a small ball low-left, blended in to draw the point out
+      d = smin(d, sdEllipsoid(x,y,z, 0.26,-0.95,0.06, 0.22,0.34,0.22), 0.30);
+      // right ventricle, sitting forward and to the left of frame
+      d = smin(d, sdEllipsoid(x,y,z, -0.52,-0.14,0.22, 0.58,0.76,0.54), 0.26);
+      // atria, behind and above
+      d = smin(d, sdEllipsoid(x,y,z,  0.30, 0.64,-0.20, 0.44,0.36,0.42), 0.20);
+      d = smin(d, sdEllipsoid(x,y,z, -0.44, 0.58, 0.02, 0.40,0.34,0.38), 0.20);
+      // aorta: trunk, then the arch sweeping back over the top
+      d = smin(d, sdCapsule(x,y,z, 0.06,0.42,0.00, 0.10,1.18,-0.06, 0.185), 0.10);
+      d = smin(d, sdCapsule(x,y,z, 0.10,1.18,-0.06, -0.26,1.38,-0.12, 0.155), 0.085);
+      // brachiocephalic / carotid stubs off the arch
+      d = smin(d, sdCapsule(x,y,z, -0.02,1.33,-0.10, 0.02,1.70,-0.12, 0.070), 0.08);
+      d = smin(d, sdCapsule(x,y,z, -0.16,1.37,-0.11, -0.20,1.66,-0.14, 0.062), 0.08);
+      // pulmonary trunk, forward-left
+      d = smin(d, sdCapsule(x,y,z, -0.16,0.46,0.14, -0.30,1.12,0.10, 0.155), 0.09);
+      d = smin(d, sdCapsule(x,y,z, -0.30,1.12,0.10, -0.62,1.26,0.06, 0.105), 0.07);
+      // superior and inferior vena cava
+      d = smin(d, sdCapsule(x,y,z, -0.52,0.74,-0.06, -0.58,1.42,-0.08, 0.115), 0.07);
+      d = smin(d, sdCapsule(x,y,z, -0.40,0.20,-0.26, -0.46,-0.30,-0.34, 0.105), 0.14);
+      return d;
     }
-    /* CENTRE ON Y. The implicit heart is taller above its origin than below
-       (y spanned -1.42..1.85), so it sat high in frame and the lobes clipped
-       against the top edge. Recentring is what makes it safe to scale up. */
-    { let lo = Infinity, hi = -Infinity;
-      for (let i = 0; i < got; i++) { const y = pos[i*3+1]; if(y<lo)lo=y; if(y>hi)hi=y; }
-      const mid = (lo + hi) * 0.5;
-      for (let i = 0; i < got; i++) pos[i*3+1] -= mid; }
 
-    // If the shell came up short the buffer tail would be zeros, which draws a
-    // bright knot at the origin. Fold any shortfall back onto real points.
-    for (let i = got; i < N; i++) {
-      const j = Math.floor(Math.random()*Math.max(1,got));
+    // numeric gradient, for pushing sampled points onto the surface
+    function grad(x,y,z){
+      const e = 0.004, d0 = heartSDF(x,y,z);
+      return [ (heartSDF(x+e,y,z)-d0)/e, (heartSDF(x,y+e,z)-d0)/e, (heartSDF(x,y,z+e)-d0)/e ];
+    }
+    function toSurface(x,y,z,iters){
+      for(let i=0;i<iters;i++){
+        const d = heartSDF(x,y,z); const g = grad(x,y,z);
+        const L = Math.hypot(g[0],g[1],g[2]) || 1;
+        x -= g[0]/L*d; y -= g[1]/L*d; z -= g[2]/L*d;
+      }
+      return [x,y,z];
+    }
+
+    const SHELL = Math.round(N * 0.955);
+    let got = 0, tries = 0;
+    while (got < SHELL && tries < 6000000) {
+      tries++;
+      const x = (Math.random()*2-1)*1.25;
+      const y = -1.45 + Math.random()*3.35;
+      const z = (Math.random()*2-1)*1.05;
+      const d = heartSDF(x,y,z);
+      if (d > 0.0 || d < -0.035) continue;      // thin inner shell
+      pos[got*3]=x*SCALE; pos[got*3+1]=y*SCALE; pos[got*3+2]=z*SCALE;
+      seed[got]=Math.random(); vein[got]=0; got++;
+    }
+
+    /* Coronary tracery. The reference image reads as a heart largely BECAUSE
+       of the vessel network on its surface, so those are generated explicitly:
+       curves swept down the ventricles and pushed onto the surface by
+       gradient descent, then flagged so the shader can burn them brighter. */
+    const veinsWanted = N - got;
+    const CURVES = [
+      // [startAngle, drift, tilt] — the left anterior descending and friends
+      [ 0.15, -0.55, 0.0], [ 0.95, -0.35, 0.1], [-0.70, 0.45, -0.05],
+      [ 1.75, 0.25, 0.08], [-1.60, -0.25, 0.04], [ 2.60, 0.40, -0.1],
+      [ 3.30, -0.30, 0.06], [-2.45, 0.20, 0.0],
+    ];
+    let vi = 0;
+    while (got < N && vi < 400000) {
+      vi++;
+      const c = CURVES[vi % CURVES.length];
+      const t = Math.random();                      // 0 at the base, 1 at apex
+      const yy = 0.72 - t*1.72;
+      const ang = c[0] + c[1]*t + c[2]*Math.sin(t*5.0);
+      const rr = 0.86 * (1 - 0.55*t*t);
+      let [x,y,z] = toSurface(Math.cos(ang)*rr, yy, Math.sin(ang)*rr*0.8, 7);
+      // a little jitter so the vessel has width rather than being a wire
+      x += (Math.random()-0.5)*0.012;
+      y += (Math.random()-0.5)*0.012;
+      z += (Math.random()-0.5)*0.012;
+      if (!isFinite(x) || !isFinite(y) || !isFinite(z)) continue;
+      pos[got*3]=x*SCALE; pos[got*3+1]=y*SCALE; pos[got*3+2]=z*SCALE;
+      seed[got]=Math.random(); vein[got]=1; got++;
+    }
+
+    // Oblique pose, applied once to the baked points.
+    { const a = 0.30;                       // ~17 degrees
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (let i = 0; i < got; i++) {
+        const x = pos[i*3], y = pos[i*3+1];
+        pos[i*3]   = x*ca - y*sa;
+        pos[i*3+1] = x*sa + y*ca;
+      } }
+
+    // centre on Y so the apex and the arch share the frame evenly
+    { let lo=Infinity, hi=-Infinity;
+      for(let i=0;i<got;i++){ const y=pos[i*3+1]; if(y<lo)lo=y; if(y>hi)hi=y; }
+      const mid=(lo+hi)*0.5;
+      for(let i=0;i<got;i++) pos[i*3+1]-=mid; }
+
+    // fold any shortfall onto real points: zeros would draw a knot at the origin
+    for (let i=got;i<N;i++){
+      const j=Math.floor(Math.random()*Math.max(1,got));
       pos[i*3]=pos[j*3]; pos[i*3+1]=pos[j*3+1]; pos[i*3+2]=pos[j*3+2];
-      seed[i]=Math.random();
+      seed[i]=Math.random(); vein[i]=vein[j];
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+    geo.setAttribute("aVein", new THREE.BufferAttribute(vein, 1));
 
     const uni = {
       uTime:{value:0}, uSqueeze:{value:0}, uWave:{value:0}, uPhase:{value:0},
@@ -689,7 +776,8 @@ if (host) {
       vertexShader: `
         uniform float uTime, uSqueeze, uWave, uSize, uGlitch;
         attribute float aSeed;
-        varying float vGlow, vSeed, vDepth, vRim;
+        attribute float aVein;
+        varying float vGlow, vSeed, vDepth, vRim, vVein;
         float hash(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
         float noise(vec3 p){
           vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -699,7 +787,7 @@ if (host) {
                          mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
         }
         void main(){
-          vSeed = aSeed;
+          vSeed = aSeed; vVein = aVein;
           vec3 p = position;
           vec3 n = normalize(p);
           float nz = noise(p*2.4 + uTime*0.2);
@@ -707,6 +795,8 @@ if (host) {
           // CONTRACTION along the surface normal — a heart squeezes inward,
           // it does not inflate. Continuous in phase, so nothing snaps.
           p -= n * uSqueeze * 0.17;
+          // vessels sit ON the muscle, so nudge them proud of it
+          p += n * aVein * 0.012;
           p += n * (nz - 0.5) * 0.055;
 
           // a travelling band, driven by a phase that only ever wraps
@@ -719,15 +809,15 @@ if (host) {
           p.x += slice * uGlitch * 0.09;
 
           vRim   = 1.0 - abs(dot(n, vec3(0.0,0.0,1.0)));
-          vGlow  = band*1.1 + uSqueeze*0.55 + nz*0.22 + vRim*0.35;
+          vGlow  = band*1.1 + uSqueeze*0.55 + nz*0.22 + vRim*0.35 + aVein*0.22;
           vec4 mv = modelViewMatrix * vec4(p,1.0);
           vDepth = -mv.z;
-          gl_PointSize = uSize * (0.75 + vGlow) * (10.6 / -mv.z);
+          gl_PointSize = uSize * (0.75 + vGlow) * (1.0 + aVein*0.10) * (10.6 / -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
         uniform float uHue, uLive, uSqueeze, uTime, uAlpha;
-        varying float vGlow, vSeed, vDepth, vRim;
+        varying float vGlow, vSeed, vDepth, vRim, vVein;
         vec3 hsl(float h,float s,float l){
           vec3 k = mod(vec3(0.,8.,4.) + h*12.0, 12.0);
           // max(genType, float) is the only overload GLSL ES has
@@ -743,7 +833,7 @@ if (host) {
           float mixv = clamp(vRim*0.9 + vGlow*0.25, 0.0, 1.0);
           float h = mix(uHue, 0.945, mixv);   // rim warms toward rose, never cyan
           float sat = mix(0.72, 1.0, uLive);   // replay is dimmer, still RED
-          vec3 col = hsl(h, sat, 0.26 + vGlow*0.17);
+          vec3 col = hsl(h, sat*(1.0-vVein*0.18), 0.26 + vGlow*0.17 + vVein*0.11);
 
           // travelling scanlines + hologram flicker
           float scan = 0.90 + 0.10*sin(gl_FragCoord.y*0.55 - uTime*7.0);
@@ -753,7 +843,7 @@ if (host) {
           // exposure budget is shared three ways. Tuned for the SUM, not for
           // one pass — the first attempt lit all three at full strength and
           // 102k additive sprites went straight to white.
-          float alpha = a * (0.050 + vGlow*0.125) * scan * flick * uAlpha * (0.78 + 0.22*uLive);
+          float alpha = a * (0.062 + vGlow*0.135 + vVein*0.030) * scan * flick * uAlpha * (0.78 + 0.22*uLive);
           gl_FragColor = vec4(col, alpha);
         }`,
     });
@@ -772,7 +862,7 @@ if (host) {
       m.uniforms.uLive = uni.uLive;
       m.uniforms.uGlitch = uni.uGlitch;
       m.uniforms.uSize = { value: 1.8 };
-      m.uniforms.uAlpha = { value: 0.30 };
+      m.uniforms.uAlpha = { value: 0.16 };
       return m;
     };
     const ghostA = new THREE.Points(geo, ghostMat(0.955));
@@ -847,7 +937,7 @@ if (host) {
       uni.uGlitch.value = glitch;
 
       const sq = uni.uSqueeze.value;
-      const off = 0.012 + sq*0.05;
+      const off = 0.010 + sq*0.035;
       ghostA.position.set(-off, off*0.35, 0);
       ghostB.position.set( off, -off*0.35, 0);
       ghostA.rotation.copy(heart.rotation);
@@ -868,6 +958,9 @@ if (host) {
   }
 }
 </script>
+
+
+
 
 
 
