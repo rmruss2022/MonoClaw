@@ -2904,19 +2904,77 @@ async function compositeRegion(r) {
   $("#bSelClear").onclick = () => {
     box.style.display = "none"; bar.classList.remove("on"); bRegion = null;
   };
+  // Which board objects fall (even partly) inside the selected rectangle.
+  function objsInRegion(r) {
+    return BOARD.objs.filter((o) =>
+      o.x < r.x + r.w && o.x + o.w > r.x &&
+      o.y < r.y + r.h && o.y + o.h > r.y);
+  }
+  // Is there any hand-drawn ink inside the rectangle? Sample the ink canvas.
+  function regionHasInk(r) {
+    try {
+      const cv = $("#bInk");
+      const sx = cv.width / cv.clientWidth, sy = cv.height / cv.clientHeight;
+      const x = Math.max(0, Math.round(r.x * sx)), y = Math.max(0, Math.round(r.y * sy));
+      const w = Math.min(cv.width - x, Math.round(r.w * sx));
+      const h = Math.min(cv.height - y, Math.round(r.h * sy));
+      if (w <= 0 || h <= 0) return false;
+      const d = cv.getContext("2d").getImageData(x, y, w, h).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 10) return true;
+    } catch (_) {}
+    return false;
+  }
   $("#bMakeReal").onclick = async () => {
     if (!bRegion) return;
-    const what = prompt("What should this sketch become?\n" +
+    const what = prompt("What should this become?\n" +
+      "Describe the real image you want — the sketch's shapes and layout will " +
+      "be followed.\n" +
       "e.g. “a polished product icon”, “a watercolour of this scene”, " +
-      "“a clean vector logo”");
+      "“a photoreal mockup of this UI”, “a clean vector logo”");
     if (!what) return;
-    $("#bSel").style.display = "none"; $("#bSelBar").classList.remove("on");
-    const png = await compositeRegion(bRegion);
-    const place = { x: bRegion.x + bRegion.w + 24, y: bRegion.y,
-                    w: Math.max(190, bRegion.w), h: Math.max(150, bRegion.h) };
+
     const r = bRegion; bRegion = null;
-    await generateImage(what + " — based on the attached sketch, keeping its " +
-      "composition and intent", "image", png, place);
+    $("#bSel").style.display = "none"; $("#bSelBar").classList.remove("on");
+
+    // Understand what's inside the box so the model is told what to transform
+    // (the drawing) vs. what to preserve (existing photos and text).
+    const inside = objsInRegion(r);
+    const photos = inside.filter((o) => o.kind === "photo");
+    const notes  = inside.filter((o) => o.kind === "note");
+    const hasInk = regionHasInk(r);
+    const noteText = notes.map((o) => {
+      const n = o.el.querySelector(".bt") || o.el.querySelector(".bnote");
+      return (n && n.innerText || "").trim();
+    }).filter(Boolean);
+
+    // Build a prompt that leans hard on following the sketch's form, and that
+    // explicitly preserves any photos / text sharing the selection.
+    let p = what +
+      " — Render this as a real, finished image. Follow the attached reference " +
+      "EXACTLY for composition, layout, proportions, and the placement and " +
+      "shape of every element";
+    if (hasInk) {
+      p += "; treat the rough hand-drawn lines and shapes as the structural " +
+        "blueprint and realise them as polished, real forms in the same positions";
+    }
+    if (photos.length) {
+      p += ". The reference also contains " + photos.length +
+        (photos.length === 1 ? " real photo" : " real photos") +
+        " — keep " + (photos.length === 1 ? "it" : "them") +
+        " intact in the same place, blending the new render around " +
+        (photos.length === 1 ? "it" : "them") + " rather than redrawing " +
+        (photos.length === 1 ? "it" : "them");
+    }
+    if (noteText.length) {
+      p += ". Preserve this text exactly as legible labels where it appears: " +
+        noteText.map((t) => '"' + t.replace(/\s+/g, " ").slice(0, 120) + '"').join("; ");
+    }
+    p += ". Do not add borders, captions, or watermarks.";
+
+    const png = await compositeRegion(r);
+    const place = { x: r.x + r.w + 24, y: r.y,
+                    w: Math.max(190, r.w), h: Math.max(150, r.h) };
+    await generateImage(p, "image", png, place);
   };
 })();
 
