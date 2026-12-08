@@ -140,6 +140,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #ohCard .v{font-size:12.5px}
 #ohCard .v b{font-size:17px;font-variant-numeric:tabular-nums}
 #ohCard .stale{color:#e6b800}
+#ohCard .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
 @media (prefers-reduced-motion: reduce){#ohCard .dot.up{animation:none}}
 </style>
 </head>
@@ -425,8 +426,20 @@ setInterval(voice,25000);
     $("ohage").className = d.stale ? "stale" : "muted";
     $("ohage").textContent = (d.stale?"stale · ":"") + ago(d.ageS);
 
-    // Which room is anyone actually in?
-    const here = (d.presence||[]).filter(p=>p.room).sort((a,b)=>b.at-a.at)[0];
+    /* Which room is anyone actually in?
+       This card previously highlighted a room from ANY presence record, and
+       the first thing it showed was a synthetic test client left behind by a
+       hysteresis test — reported as "you are here" for fifteen minutes while
+       Matthew was in the other room. A dashboard that cannot tell a real
+       device from a leftover is worse than one that says nothing, so:
+         * presence must be FRESH, not merely present, and
+         * the client that supplied it is named on screen, so a wrong room is
+           traceable to whatever claimed it rather than looking like fact. */
+    const PRESENCE_FRESH_S = 120;
+    const fresh = (d.presence||[])
+      .filter(p => p.room && (Date.now() - p.at)/1000 < PRESENCE_FRESH_S)
+      .sort((a,b) => b.at - a.at);
+    const here = fresh[0] || null;
     const hereRoom = here ? here.room : null;
 
     const rooms = d.rooms && d.rooms.length ? d.rooms : [];
@@ -459,6 +472,11 @@ setInterval(voice,25000);
     if(typeof L.hr==="number") bits.push('<span class="v"><b>'+Math.round(L.hr)+'</b><br><span class="muted">bpm</span></span>');
     if(typeof L.spo2==="number") bits.push('<span class="v"><b>'+Math.round(L.spo2)+'%</b><br><span class="muted">SpO2</span></span>');
     if(bits.length) html += '<div class="vitals">'+bits.join("")+'</div>';
+
+    html += '<div class="src">' + (here
+      ? 'presence from <b>'+esc(here.client)+'</b> · '+ago(Math.round((Date.now()-here.at)/1000))
+      : 'no device is reporting presence — rooms shown, location unknown. '
+        + 'The phone app has to post to /rooms/proximity.') + '</div>';
 
     $("ohbody").innerHTML = html;
   }
