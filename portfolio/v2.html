@@ -2861,11 +2861,20 @@ import * as THREE from "three";
      finish reading a sentence and decide to answer; short enough that a page
      left open does not sit there with a live microphone. */
   const LISTEN_MS = 14000;
-  const GREETINGS = [
-    "I'm up. Ask me anything.",
-    "Dashboard's live. What do you need?",
-    "Listening.",
-  ];
+  /* ONE fixed opening line, not a random pick from a list.
+     A greeting that changes every reload makes the page feel like it is
+     improvising at you, and worse, it removes the only cue you have for
+     whether anything is actually different this time. Same words every cold
+     start means the DIFFERENT words below genuinely mean something. */
+  const OPENING = "I'm up. Ask me anything.";
+  const RESUMING = "Welcome back.";
+
+  /* How long a conversation stays warm. Reload inside this window and Jarvis
+     picks up rather than reintroducing himself; come back tomorrow and he
+     starts clean. Thirty minutes is roughly "same sitting" - short enough
+     that yesterday is never greeted as a continuation, long enough to survive
+     a reload while you go and read something. */
+  const RESUME_MS = 30 * 60 * 1000;
 
   const SPEAKING = 0, LISTENING = 1, THINKING = 2, IDLE = 3;
   let state = IDLE, rec = null, listenTimer = null, disposed = false;
@@ -3139,11 +3148,49 @@ import * as THREE from "three";
     try { health = await bridge("/health", null, 4000); } catch { health = null; }
     if (!health || !health.ok) return;             // stay asleep, silently
 
+    /* NOTE: `turns` counts exchanges held in the BRIDGE's memory, which is
+       wiped when the bridge process restarts. OpenClaw's own session survives
+       that, so after a bridge restart Jarvis will introduce himself again
+       while the agent still remembers everything. Greeting you twice is the
+       harmless direction to be wrong in; claiming to remember a conversation
+       that has been lost is not. */
+
     if (!wake()) return;                           // no WebGL, no Jarvis
+
+    /* Is the conversation still warm? The bridge keeps one session key, so
+       OpenClaw has the history either way - what this decides is only whether
+       to SAY hello again. Recency comes from /history, which already carries
+       a timestamp per exchange, so this needs no change to the bridge.
+       Only fetched when there is something to fetch. */
+    let resume = null;
+    if (health.turns > 0) {
+      try {
+        const h = await bridge("/history", null, 4000);
+        const items = (h && h.items) || [];
+        const last = items[items.length - 1];
+        if (last && typeof last.at === "number") {
+          const ageMs = Date.now() - last.at * 1000;   // bridge stores SECONDS
+          if (ageMs >= 0 && ageMs < RESUME_MS) resume = { last, ageMs };
+        }
+      } catch {}
+    }
+
     state = SPEAKING;
-    const line = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
-    say('<b>Jarvis</b> ' + esc(line));
-    // Fixed string, spoken by the machine. No OpenClaw turn is spent on hello.
+    const line = resume ? RESUMING : OPENING;
+    if (resume) {
+      const mins = Math.max(1, Math.round(resume.ageMs / 60000));
+      /* Show what we were on, do not speak it. Reading your own last question
+         back at you is uncanny, and it is also the thing most likely to be
+         misheard twice. The caption can afford detail that the speaker
+         cannot. */
+      say('<b>Jarvis</b> ' + esc(RESUMING)
+        + ' <i>picking up from ' + mins + 'm ago \u2014 "'
+        + esc(String(resume.last.you || "").slice(0, 70)) + '"</i>');
+    } else {
+      say('<b>Jarvis</b> ' + esc(line));
+    }
+    // Fixed string, spoken by the machine. No OpenClaw turn is spent on hello
+    // in either case: resuming is still not a question.
     try { await bridge("/speak", { text: line }, 8000); } catch {}
     startListening();
   }
