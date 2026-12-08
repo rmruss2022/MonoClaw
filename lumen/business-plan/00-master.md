@@ -26,9 +26,9 @@ This cashes out in two advantages the incumbents can't easily copy. First, we **
 
 **The product is a single daily loop, not a content library.** You practice; the practice produces visible, earned progress; that progress reinforces an identity ("I'm someone who does this"); the identity brings you back tomorrow. Everything in the app serves one of two jobs — bring the user back, or justify the subscription — or it's cut. The pieces: a guided sit with on-device synthesized sound; an earned-progress system (streaks, levels, weekly leagues) that makes an otherwise invisible payoff legible; a reflective journal that accumulates, over time, into a concrete long-term plan; and one consistent guiding voice instead of an endless catalog. The moat is that unlike a library — which gets weaker the more you consume it — this gets *stronger* with use, because your accumulated history is the thing you'd lose by leaving.
 
-**Stage.** Live on the App Store. The product is built and in users' hands; the remaining work is shipping a *finished* v1 — closing out the final polish and validating the purchase path end to end. Subscription plumbing is wired (a key bug was fixed; the Apple-side keys still need uploading before purchases validate — until then revenue is gated). The push-notification service is built; SMS is built and gated on carrier registration; the long-term-plan journal system is live. We're also distributable as an installable PWA (offline-capable) as a secondary channel.
+**Stage.** Live on the App Store, with the product largely built and in users' hands. The gap to a real business is narrow and well-defined: finish a polished v1 and switch on paid subscriptions. Everything that makes the product *work* — the practice, progression, journal, and retention mechanics — already ships; what remains is monetization and final polish, not core engineering. (Delivery checklist — purchase validation, messaging, store metadata — lives in the Cost doc, not here.)
 
-**The goal.** Ship the finished v1 (validate purchases, close the remaining polish), stand up the organic content engine, and prove D7 retention and trial→paid payback before spending on paid acquisition. This plan is the operating manual for that run.
+**The goal.** Turn on paid subscriptions, stand up the organic content engine, and prove D7 retention and trial→paid payback before spending a dollar on paid acquisition. This plan is the operating manual for that run.
 
 **North Star.** Weekly **practices completed** (felt reps), not installs. Retention targets: D1 ≥ 35% / D7 ≥ 15% / D30 ≥ 7% — beating Headspace's roughly 30/12/6.
 
@@ -61,8 +61,8 @@ Line items and unit economics: hosting, domain, Apple Developer Program, subscri
 | Risk | Likelihood | Mitigation |
 |---|---|---|
 | **Activation cliff** — most users churn in 3 days | High | First session under 60s to a *felt* win; name the identity in onboarding ("Who are you becoming?"); set the daily ritual + push permission in session 1, right after the first good session. |
-| **Purchases silently fail** — subscription keys not uploaded (we're live but revenue is gated) | Live now | Upload the three Apple-side keys into the subscription dashboard; verify configured status and run a real sandbox purchase before the finished v1 ships. |
-| **App Store rejection on the v1 update** (thin-wrapper, account-deletion, or metadata flags) | Low–Medium (already passed review once) | We're already live, so the baseline is approved; keep in-app account delete (built), the privacy-policy URL, the location string, and the native-feeling features (journeys, journal, map, leagues) intact so the finished-v1 update clears review too. |
+| **No revenue until the paywall is live** — the app is on the store but monetization isn't switched on | Live now | A small, well-understood delivery task (steps in the Cost doc); the real risk is *time spent not earning*, so treat it as the top priority before any marketing spend. |
+| **App Store rejection on the v1 update** | Low — already passed review once | We're already live, so the baseline is approved; the native-feeling depth (journeys, journal, map, leagues) keeps us well past the "thin wrapper" line. |
 | **Category confusion** — read as "another meditation app" | Medium | Lead every asset with identity over relief; own the "state-raising" frame; the austere aesthetic as the differentiator. |
 | **Virality without retention** | Medium | Guardrail: never chase a viral format that doesn't lift D7; North Star is felt reps, not installs. |
 | **Founder bandwidth** | High | Batch content in single outings; automate notifications; defer B2B and paid UA until retention is proven. |
@@ -71,7 +71,7 @@ Line items and unit economics: hosting, domain, Apple Developer Program, subscri
 ## 90-day action plan
 
 ### Phase 1 — Prime (weeks 1–2)
-Close the finishing blockers for v1: upload the Apple-side subscription keys and verify (run a real sandbox purchase); confirm in-app account delete, privacy policy URL, and location string; cut and submit the finished build from the Mac. We're already on the store, so this is a completion-and-update push, not a cold launch. In parallel: stand up @realized on Instagram and TikTok, bank roughly three weeks of content, put up the Gateway-branded landing page, and seed the two warm creators plus a handful of micro-creators with gifted access. Register carrier compliance for SMS.
+Switch on paid subscriptions and submit the finished-v1 update (we're already on the store, so this is a completion push, not a cold launch — the exact delivery checklist lives in the Cost doc). In parallel: stand up @realized on Instagram and TikTok, bank roughly three weeks of content, put up the Gateway-branded landing page, and seed the two warm creators plus a handful of micro-creators with gifted access.
 
 ### Phase 2 — Launch (weeks 3–6)
 Product Hunt plus an "anti-Calm" PR beat. Daily short-form (1–2/day across four content pillars). Turn on the daily state-card push and the in-app share card. Fire the review prompt right after a felt win or a league-up. Start ASO keyword tests (icon and screenshots). Open the paywall *after* the first felt win with a 7-day trial on the headline annual.
