@@ -3589,6 +3589,19 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .si-top{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto}
 .si-step{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;max-width:460px;width:100%;margin:0 auto;gap:4px;animation:siIn .42s cubic-bezier(.2,.8,.2,1)}
 @keyframes siIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* Directional slide engine for paged path screens (season/becoming/deep/anchor).
+   The incoming .si-step is built in the DOM already, then slid in; the outgoing
+   clone is slid out in the same beat, so cards move rather than pop 0->1. */
+.si-screen.si-sliding{overflow:hidden}
+.si-screen.si-sliding .si-step{animation:none!important}
+.si-step.si-slide{will-change:transform,opacity;transition:transform .4s cubic-bezier(.22,.9,.26,1),opacity .4s ease}
+.si-step.si-ghost{position:absolute;left:0;right:0;z-index:1;pointer-events:none}
+.si-step.si-from-right{transform:translateX(42px);opacity:0}
+.si-step.si-from-left{transform:translateX(-42px);opacity:0}
+.si-step.si-to-left{transform:translateX(-42px);opacity:0}
+.si-step.si-to-right{transform:translateX(42px);opacity:0}
+.si-step.si-settled{transform:none;opacity:1}
+@media (prefers-reduced-motion:reduce){.si-step.si-slide{transition:opacity .2s ease}.si-step.si-from-right,.si-step.si-from-left{transform:none}.si-step.si-to-left,.si-step.si-to-right{transform:none}}
 .si-step-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--gold);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);margin-bottom:14px}
 .si-step-ic .i{width:26px;height:26px}
 .si-eye{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:6px}
@@ -6617,8 +6630,8 @@ function renderAnchorDetail(a){
     +(isLast?`<span class="si-prev-sp"></span>`:`<button class="btn gold si-next" id="anDNext">Next ›</button>`)
     +`</div></div></div>`;
   const x=$('#anX');if(x)x.onclick=_anExit;
-  const pv=$('#anDPrev');if(pv)pv.onclick=()=>{if(anDetStep>0){anDetStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorDetail(a);}else{renderAnchorPicker();}};
-  const nx=$('#anDNext');if(nx)nx.onclick=()=>{anDetStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorDetail(a);};
+  const pv=$('#anDPrev');if(pv)pv.onclick=()=>{if(anDetStep>0){anDetStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderAnchorDetail(a));}else{renderAnchorPicker();}};
+  const nx=$('#anDNext');if(nx)nx.onclick=()=>{anDetStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderAnchorDetail(a));};
   const mn=$('#anMine');if(mn)mn.onclick=()=>{setAnchor(a.key);try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast(ic(a.ic,'g')+' '+a.name+' is your anchor ✨');}catch(e){}renderAnchorDetail(a);};
   const pr=$('#anPractice');if(pr)pr.onclick=()=>{if(!isMine)setAnchor(a.key);_anStep=0;renderAnchorPractice(getAnchor()||resolveAnchor(a));};
   const rm=$('#anRemove');if(rm)rm.onclick=()=>{clearAnchor();try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast('Anchor removed');}catch(e){}renderAnchorPicker();};
@@ -6673,10 +6686,10 @@ function renderAnchorPractice(a){
     +`<button class="btn gold si-next" id="anNext">${isLast?(_anFromSit?`${ic('play')} Begin your sit`:`${ic('check')} Done`):'Next ›'}</button>`
     +`</div></div></div>`;
   const x=$('#anX');if(x)x.onclick=_anExit;
-  const pv=$('#anPrev');if(pv)pv.onclick=()=>{_anStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorPractice(a);};
+  const pv=$('#anPrev');if(pv)pv.onclick=()=>{_anStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderAnchorPractice(a));};
   const nx=$('#anNext');if(nx)nx.onclick=()=>{
     try{Haptics.light&&Haptics.light();}catch(e){}
-    if(!isLast){_anStep++;renderAnchorPractice(a);return;}
+    if(!isLast){_anStep++;siStepGo('next',()=>renderAnchorPractice(a));return;}
     _anStep=0;
     if(_anFromSit){_anFromSit=false;_anClose();_startSitCore();}
     else{try{Haptics.success&&Haptics.success();}catch(e){}_anExit();}
@@ -8756,7 +8769,7 @@ function renderDeepStage(ex){
       +`</div>`
       +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="dpNext">Begin, one step at a time ›</button></div></div></div>`;
     const x=$('#dpX');if(x)x.onclick=toTree;
-    const nx=$('#dpNext');if(nx)nx.onclick=()=>{dpStep=1;try{Haptics.light&&Haptics.light();}catch(e){}renderDeepStage(ex);};
+    const nx=$('#dpNext');if(nx)nx.onclick=()=>{dpStep=1;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderDeepStage(ex));};
     return;
   }
   // ---- One write page per question: the question as the prompt, its own answer box ----
@@ -8771,10 +8784,10 @@ function renderDeepStage(ex){
     +`<textarea class="ss-ta" id="dptx" placeholder="Answer this one… take your time.">${esc(_dpAns[qi]||'')}</textarea>`
     +`<div class="si-foot"><div class="si-nav">${qi>0?`<button class="si-prev" id="dpPrev">${ic('chevL')||'‹'} Back</button>`:`<button class="si-prev" id="dpPrev">${ic('chevL')||'‹'} Guide</button>`}<button class="btn gold si-next" id="dpNext2">${isLast?`${ic('seal','seal-ic')} Seal this sitting`:'Next question ›'}</button></div></div></div>`;
   const x=$('#dpX');if(x)x.onclick=toTree;
-  const pv=$('#dpPrev');if(pv)pv.onclick=()=>{saveInFlight();dpStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderDeepStage(ex);};
+  const pv=$('#dpPrev');if(pv)pv.onclick=()=>{saveInFlight();dpStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderDeepStage(ex));};
   $('#dpNext2').onclick=async()=>{
     saveInFlight();
-    if(!isLast){dpStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderDeepStage(ex);return;}
+    if(!isLast){dpStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderDeepStage(ex));return;}
     const text=stitched();if(!text){toast('Write at least one answer first');return;}
     const words=(text.match(/\S+/g)||[]).length;
     const btn=$('#dpNext2');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing & reflecting…`;
@@ -9053,9 +9066,9 @@ function renderSeasonIntro(){
     +`</div>`
   +`</section>`;
   const close=$('#siClose');if(close)close.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
-  const prev=$('#siPrev');if(prev)prev.onclick=()=>{if(siStep>0){siStep--;renderJournal();}};
+  const prev=$('#siPrev');if(prev)prev.onclick=()=>{if(siStep>0){siStep--;siStepGo('prev',()=>renderJournal());}};
   const next=$('#siNext');if(next)next.onclick=()=>{
-    if(!last){siStep++;renderJournal();return;}
+    if(!last){siStep++;siStepGo('next',()=>renderJournal());return;}
     // Final step: drop straight into the first season sitting (the actual lesson).
     try{Sound.book();}catch(e){}
     journalMode='season';jSeason='';seasonBeginToStage();
@@ -9267,8 +9280,8 @@ function renderSeasonStage(){
     $('#app').innerHTML=`<div class="si-screen si-screen-gold"><div class="si-top"><button class="ss-x" id="ssX">${ic('close')}</button><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)} · ${saStep+1} of ${nA}</div><div class="si-dots sa-dots">${dots}</div></div></div>`
       +`<div class="si-step sa-step"><div class="sa-ic">${ic('spark','si-step-ic')}</div><div class="sa-sub">${promptIntro}</div><h2 class="si-step-t sa-area">${saStep+1}. ${esc(area)}</h2><div class="sa-hint">What does progress here look like this season? What would “working toward it” actually involve?</div><textarea class="ss-ta sa-ta" id="ssptx" placeholder="Take your time…">${esc(_saPer[area]||'')}</textarea></div>`
       +`<div class="si-foot"><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
-    const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;renderSeasonStage();};
-    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:()=>{_skPathMode='season';journalMode='season';_pathStageFromTree=null;_skDeckOpen=false;jScreen='trees';renderJournal();}});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
+    const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;siStepGo('prev',()=>renderSeasonStage());};
+    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:()=>{_skPathMode='season';journalMode='season';_pathStageFromTree=null;_skDeckOpen=false;jScreen='trees';renderJournal();}});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderSeasonStage());}};
     const x=$('#ssX');if(x)x.onclick=()=>{_saStageKey=null;saStep=0;_saPer={};back();};
     return;
   } else if(s.kind==='quote'){
@@ -9421,7 +9434,7 @@ function renderBecomingStage(){
       +`</div>`
       +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="bcNext">Begin, one step at a time ›</button></div></div></div>`;
     const x=$('#bsX');if(x)x.onclick=back;
-    const nx=$('#bcNext');if(nx)nx.onclick=()=>{bcStep=1;try{Haptics.light&&Haptics.light();}catch(e){}renderJournal();};
+    const nx=$('#bcNext');if(nx)nx.onclick=()=>{bcStep=1;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderJournal());};
     return;
   }
 
@@ -9437,10 +9450,10 @@ function renderBecomingStage(){
     +`<textarea class="ss-ta" id="bstx" placeholder="Answer this one… take your time.">${esc(_bcAns[qi]||'')}</textarea>`
     +`<div class="si-foot"><div class="si-nav">${qi>0?`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Back</button>`:`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Guide</button>`}<button class="btn gold si-next" id="bcNext2">${isLast?`${ic('seal','seal-ic')} Seal this stage`:'Next question ›'}</button></div></div></div>`;
   const x=$('#bsX');if(x)x.onclick=back;
-  const pv=$('#bcPrev');if(pv)pv.onclick=()=>{saveInFlight();bcStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderJournal();};
+  const pv=$('#bcPrev');if(pv)pv.onclick=()=>{saveInFlight();bcStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderJournal());};
   $('#bcNext2').onclick=async()=>{
     saveInFlight();
-    if(!isLast){bcStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderJournal();return;}
+    if(!isLast){bcStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderJournal());return;}
     const tx=stitched();
     if(!tx){toast('Answer at least one question first.');return;}
     const wasDone=_bcDone(s.key);
@@ -9455,6 +9468,57 @@ function renderBecomingStage(){
     _bcStageKey=null;bcStep=0;_bcAns=[];
     showPathSealed({eyebrow:'A stage of becoming',title:wasDone?'Kept':'Sealed',poem:wasDone?'You returned, and said it truer.':'One more stage of who you’re becoming is named.',lines:[{n:words,l:'words'},{n:(idx>=0?idx+1:'★'),l:'of '+BECOMING_STAGES.length},{n:'✦',l:'sealed'}],cta:'Done',onDone:back});
   };
+}
+// ===== Paged-screen slide engine =====================================
+// Wrap a step re-render so the new .si-step card slides in (from the right on
+// "next", from the left on "prev") while the previous card slides out in the same
+// beat. The incoming card is fully built in the DOM before it animates, so it
+// moves into place instead of popping from 0 to 1 opacity.
+let _siSliding=false;
+function siStepGo(dir, render){
+  try{
+    const reduce=matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const old=document.querySelector('.si-screen .si-step');
+    // No current card, already mid-slide, or reduced motion -> just render.
+    if(!old||_siSliding){render();return;}
+    const screen=old.closest('.si-screen');
+    // Snapshot the outgoing card's geometry so the ghost can overlay its exact band.
+    const or_=old.getBoundingClientRect();
+    const sr=screen.getBoundingClientRect();
+    const ghost=old.cloneNode(true);
+    _siSliding=true;
+    render();
+    const fresh=document.querySelector('.si-screen .si-step');
+    const newScreen=fresh?fresh.closest('.si-screen'):null;
+    if(!fresh||!newScreen){_siSliding=false;return;}
+    newScreen.classList.add('si-sliding');
+    // Pin the ghost over the band the old card occupied, then mount it.
+    ghost.classList.add('si-slide','si-ghost');
+    ghost.style.top=(or_.top-sr.top)+'px';
+    ghost.style.height=or_.height+'px';
+    ghost.style.maxWidth=getComputedStyle(old).maxWidth;
+    newScreen.appendChild(ghost);
+    // Incoming card starts off to the side (loaded, not yet visible as in-place).
+    fresh.classList.add('si-slide', dir==='prev'?'si-from-left':'si-from-right');
+    // Force layout so the start state is committed before we transition.
+    void fresh.offsetWidth;
+    requestAnimationFrame(()=>{
+      fresh.classList.remove('si-from-left','si-from-right');
+      fresh.classList.add('si-settled');
+      ghost.classList.add(dir==='prev'?'si-to-right':'si-to-left');
+    });
+    let done=false;
+    const cleanup=()=>{
+      if(done)return;done=true;
+      try{ghost.remove();}catch(e){}
+      try{fresh.classList.remove('si-slide','si-settled');}catch(e){}
+      try{newScreen.classList.remove('si-sliding');}catch(e){}
+      _siSliding=false;
+    };
+    fresh.addEventListener('transitionend',cleanup,{once:true});
+    // Safety net in case transitionend never fires.
+    setTimeout(cleanup, reduce?260:520);
+  }catch(e){_siSliding=false;try{render();}catch(_){}}
 }
 async function renderJournal(){
   if(!_journalPledged()){renderJournalWelcome();return;}
@@ -13544,7 +13608,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v166';
+const CACHE = 'lumen-v167';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
