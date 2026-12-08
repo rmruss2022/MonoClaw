@@ -142,7 +142,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #ohCard .stale{color:#e6b800}
 #ohOrbWrap{position:relative;margin:4px -18px 10px;border-radius:14px;overflow:hidden;
   background:#06070d}
-#orb{width:100%;height:280px;display:block}
+#orb{width:100%;height:360px;display:block}
 #orb canvas{display:block;width:100%!important;height:100%!important}
 #ohOrbHud{position:absolute;left:18px;bottom:14px;pointer-events:none}
 #ohOxWrap{position:absolute;right:14px;top:14px;width:150px;height:150px;border-radius:12px;
@@ -151,8 +151,12 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #orbOx canvas{display:block;width:100%!important;height:100%!important}
 #ohOxMid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
   pointer-events:none;line-height:1.1}
-#ohOxMid b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;
-  text-shadow:0 0 14px rgba(63,232,255,.5)}
+#ohOxMid b{font-size:34px;font-weight:200;letter-spacing:-.045em;line-height:1;
+  font-family:"SF Pro Display",-apple-system,"Helvetica Neue",Inter,system-ui,sans-serif;
+  font-variant-numeric:tabular-nums lining-nums;color:#eafaff;
+  text-shadow:0 0 20px rgba(63,232,255,.55),0 0 48px rgba(63,232,255,.22)}
+#ohOxMid b sup{font-size:13px;font-weight:400;top:-.75em;position:relative;
+  color:#8fd9ea;text-shadow:none;margin-left:1px}
 #ohOxMid span{display:block;font-size:9px;letter-spacing:.11em;text-transform:uppercase;color:#8793ad}
 @media(max-width:700px){#ohOxWrap{width:108px;height:108px}}
 #ohBpm{font-size:46px;font-weight:800;line-height:1;letter-spacing:-.03em;
@@ -162,7 +166,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #ohBpm span{font-size:13px;font-weight:700;color:#8793ad;margin-left:6px;
   -webkit-text-fill-color:#8793ad}
 #ohOrbNote{font-size:11.5px;margin-top:3px}
-@media(max-width:700px){#orb{height:220px}}
+@media(max-width:700px){#orb{height:260px}}
 #ohCard .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
 @media (prefers-reduced-motion: reduce){#ohCard .dot.up{animation:none}}
 </style>
@@ -204,7 +208,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
     <div id="ohOrbWrap">
       <div id="orb"></div>
       <div id="ohOxWrap"><div id="orbOx"></div>
-        <div id="ohOxMid"><b id="ohOxVal">—</b><span>SpO₂</span></div></div>
+        <div id="ohOxMid"><div><b id="ohOxVal">—</b><span>SpO₂</span></div></div></div>
       <div id="ohOrbHud">
         <div id="ohBpm">—<span>bpm</span></div>
         <div id="ohOrbNote" class="muted">—</div>
@@ -503,7 +507,7 @@ setInterval(voice,25000);
     window.__ohBpm  = typeof L.hr==="number" ? L.hr : null;
     window.__ohSpo2 = typeof L.spo2==="number" ? L.spo2 : null;
     { const ov=document.getElementById("ohOxVal");
-      if(ov) ov.textContent = typeof L.spo2==="number" ? Math.round(L.spo2)+"%" : "—"; }
+      if(ov) ov.innerHTML = typeof L.spo2==="number" ? Math.round(L.spo2)+"<sup>%</sup>" : "—"; }
     window.__ohLive = hrLive;
     const bp=document.getElementById("ohBpm");
     if(bp) bp.innerHTML = (typeof L.hr==="number" ? Math.round(L.hr) : "—")+"<span>bpm</span>";
@@ -512,7 +516,10 @@ setInterval(voice,25000);
       : hrLive ? '<span style="color:#5ddfa0">live</span> · SpO₂ '+(L.spo2??"—")+"%"
                // v2 ago() takes ELAPSED SECONDS; the open-home page ago() takes a
       // TIMESTAMP. Passing one to the other produced "499086796h ago".
-      : '<span class="stale">replay</span> · last reading '+ago(Math.round((Date.now()-U.hr)/1000));
+      : (ring.connected
+          ? '<span class="stale">no PPG measurement running</span> · ring linked'
+          : '<span class="stale">ring not connected</span>')
+        + ' · last HR '+ago(Math.round((Date.now()-U.hr)/1000));
     const bits=[];
     if(ring.connected!==undefined) bits.push('<span class="v"><b>'+(ring.connected?"yes":"no")+'</b><br><span class="muted">ring linked</span></span>');
     if(ring.hz) bits.push('<span class="v"><b>'+ring.hz.toFixed(1)+'</b><br><span class="muted">Hz</span></span>');
@@ -609,7 +616,7 @@ if (host) {
     /* Load-bearing. gl_PointSize divides by view depth, so pulling the camera
        in enlarges every SPRITE as well as the subject, and 34k additive
        sprites tip into a solid white disc. Scale the geometry instead. */
-    cam.position.set(0, 0, 5.2);
+    cam.position.set(0, 0, 6.1);
 
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setClearColor(0x05040c, 1);   // opaque: bloom-free, no alpha games
@@ -625,7 +632,7 @@ if (host) {
        instead captures the concavity, because the dimple is simply a region
        with no points in it. */
     const N = 34000;
-    const SCALE = 1.5;
+    const SCALE = 1.62;
     const pos = new Float32Array(N * 3);
     const seed = new Float32Array(N);
 
@@ -650,6 +657,14 @@ if (host) {
       seed[got] = Math.random();
       got++;
     }
+    /* CENTRE ON Y. The implicit heart is taller above its origin than below
+       (y spanned -1.42..1.85), so it sat high in frame and the lobes clipped
+       against the top edge. Recentring is what makes it safe to scale up. */
+    { let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < got; i++) { const y = pos[i*3+1]; if(y<lo)lo=y; if(y>hi)hi=y; }
+      const mid = (lo + hi) * 0.5;
+      for (let i = 0; i < got; i++) pos[i*3+1] -= mid; }
+
     // If the shell came up short the buffer tail would be zeros, which draws a
     // bright knot at the origin. Fold any shortfall back onto real points.
     for (let i = got; i < N; i++) {
@@ -664,7 +679,7 @@ if (host) {
 
     const uni = {
       uTime:{value:0}, uSqueeze:{value:0}, uWave:{value:0}, uPhase:{value:0},
-      uHue:{value:0.80}, uLive:{value:0}, uSize:{value:2.3}, uGlitch:{value:0},
+      uHue:{value:0.985}, uLive:{value:0}, uSize:{value:2.3}, uGlitch:{value:0},
       uAlpha:{value:1.0},
     };
 
@@ -707,7 +722,7 @@ if (host) {
           vGlow  = band*1.1 + uSqueeze*0.55 + nz*0.22 + vRim*0.35;
           vec4 mv = modelViewMatrix * vec4(p,1.0);
           vDepth = -mv.z;
-          gl_PointSize = uSize * (0.75 + vGlow) * (9.0 / -mv.z);
+          gl_PointSize = uSize * (0.75 + vGlow) * (10.6 / -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
@@ -726,19 +741,19 @@ if (host) {
 
           // magenta core -> cyan rim, the hologram read
           float mixv = clamp(vRim*0.9 + vGlow*0.25, 0.0, 1.0);
-          float h = mix(uHue, 0.52, mixv);
-          float sat = mix(0.30, 0.95, uLive);
-          vec3 col = hsl(h, sat, 0.40 + vGlow*0.30);
+          float h = mix(uHue, 0.945, mixv);   // rim warms toward rose, never cyan
+          float sat = mix(0.72, 1.0, uLive);   // replay is dimmer, still RED
+          vec3 col = hsl(h, sat, 0.26 + vGlow*0.17);
 
           // travelling scanlines + hologram flicker
-          float scan = 0.82 + 0.18*sin(gl_FragCoord.y*0.55 - uTime*7.0);
+          float scan = 0.90 + 0.10*sin(gl_FragCoord.y*0.55 - uTime*7.0);
           float flick = 0.94 + 0.06*sin(uTime*41.0 + vSeed*9.0);
 
           // Three clouds are drawn (heart + two chromatic ghosts), so the
           // exposure budget is shared three ways. Tuned for the SUM, not for
           // one pass — the first attempt lit all three at full strength and
           // 102k additive sprites went straight to white.
-          float alpha = a * (0.022 + vGlow*0.075) * scan * flick * uAlpha;
+          float alpha = a * (0.050 + vGlow*0.125) * scan * flick * uAlpha * (0.78 + 0.22*uLive);
           gl_FragColor = vec4(col, alpha);
         }`,
     });
@@ -757,11 +772,11 @@ if (host) {
       m.uniforms.uLive = uni.uLive;
       m.uniforms.uGlitch = uni.uGlitch;
       m.uniforms.uSize = { value: 1.8 };
-      m.uniforms.uAlpha = { value: 0.40 };
+      m.uniforms.uAlpha = { value: 0.30 };
       return m;
     };
-    const ghostA = new THREE.Points(geo, ghostMat(0.86));
-    const ghostB = new THREE.Points(geo, ghostMat(0.50));
+    const ghostA = new THREE.Points(geo, ghostMat(0.955));
+    const ghostB = new THREE.Points(geo, ghostMat(0.035));
     scene.add(ghostA); scene.add(ghostB);
 
     // ---- holo grid floor -------------------------------------------------
@@ -820,11 +835,11 @@ if (host) {
 
       const live = window.__ohLive ? 1 : 0;
       uni.uLive.value += (live - uni.uLive.value) * Math.min(1, dt*1.5);
-      const spo2 = window.__ohSpo2;
-      // 90 -> 100 maps amber..magenta; low SpO2 should look wrong, not pretty
-      const h = typeof spo2==="number"
-        ? 0.07 + Math.max(0,Math.min(1,(spo2-90)/10)) * 0.79 : 0.80;
-      uni.uHue.value += (h - uni.uHue.value) * Math.min(1, dt*1.2);
+      /* The heart is RED, full stop. SpO2 used to drive this hue, but it now
+         has its own visual next door, and one metric steering two pictures
+         means a glance at either can mislead about the other. One metric, one
+         home. */
+      uni.uHue.value = 0.985;
 
       // glitch bursts, rare and short
       glitch = Math.max(0, glitch - dt*3.2);
@@ -853,6 +868,8 @@ if (host) {
   }
 }
 </script>
+
+
 
 
 
