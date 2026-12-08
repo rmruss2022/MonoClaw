@@ -4774,6 +4774,11 @@ nav button.on .ic .i{color:#e9e9e9;filter:drop-shadow(0 0 9px rgba(233,233,233,.
 .dp-steps{margin-top:14px;display:flex;flex-direction:column;gap:8px;text-align:left}
 .dp-steps .bc-prompt{align-items:center}
 .dp-step-no{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--gold) 26%,transparent);border:1px solid color-mix(in srgb,var(--gold) 50%,transparent);color:var(--gold);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.dp-pop{opacity:0;transform:translateY(10px);animation:dpPop .42s cubic-bezier(.22,.9,.3,1) forwards;animation-delay:var(--d,0s)}
+@keyframes dpPop{to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.dp-pop{animation:none;opacity:1;transform:none}}
+.dp-qno{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);opacity:.9;margin-bottom:6px;font-weight:700}
+.dp-wdots{margin-left:auto}
 .keeper-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);display:flex;align-items:center;gap:6px}
 .keeper-lbl .i{width:14px;height:14px}
 .keeper-refl{margin:6px 0 0;font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--text)}
@@ -7747,8 +7752,9 @@ let bcStep=0;                // Becoming stage composer: paged prompt step (0..q
 let saStep=0;                // Season perarea stage: current focus-area page (0..areas.length-1)
 let _saStageKey=null;        // guard: reset saStep when the perarea stage key changes
 let _saPer={};               // in-flight per-area answers while paging
-let dpStep=0;                // Deep sitting composer: paged step (0 = guide/opening page, 1 = write page)
+let dpStep=0;                // Deep sitting composer: paged step (0 = guide page, 1..N = one write page per question)
 let _dpKey=null;             // guard: reset dpStep when the pillar+chapter changes
+let _dpAns=[];               // in-flight per-question answers while paging the Deep write flow
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
 function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';go('journal');}
 
@@ -8255,24 +8261,28 @@ async function renderDeepCompose(){
   _sealReturnTree={pillar:journalPillar};
   renderDeepStage(ex);
 }
-// Deep sitting, in the same paginated gold aesthetic as Season & Becoming:
-// a guide page (Keeper opening + the steps to walk) then the write page.
+// Deep sitting, in the same paginated gold aesthetic as Season & Becoming,
+// and walked one step at a time: a guide page (Keeper opening + the questions
+// staggering in), then ONE write page per question with its own answer box.
+// The per-question answers are stitched into a single sealed Deep entry.
 function renderDeepStage(ex){
   const pillar=journalPillar;
   const dpKey=pillar+'::'+(ex.chapter||journalChapter||'');
-  if(_dpKey!==dpKey){_dpKey=dpKey;dpStep=0;}
-  if(dpStep>1)dpStep=1;if(dpStep<0)dpStep=0;
+  if(_dpKey!==dpKey){_dpKey=dpKey;dpStep=0;_dpAns=[];}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
   const title=ex.title||pillar;
-  const steps=(ex.steps||[]);
-  const prompt=ex.invitation||ex.title||pillar;
+  // The questions to walk: prefer the guided steps; otherwise a single invitation page.
+  const qs=(ex.steps&&ex.steps.length)?ex.steps.slice():[ex.invitation||ex.title||pillar];
+  const nQ=qs.length;
+  const total=nQ+1;                 // guide page (0) + one write page per question
+  if(dpStep>nQ)dpStep=nQ;if(dpStep<0)dpStep=0;
   const eye=esc(pillar);
-  const toTree=()=>{try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_dpKey=null;dpStep=0;journalChapter=null;_skPathMode='deep';_skStart=pillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};
-  const dots=[0,1].map(i=>`<span class="si-dot${i===dpStep?' on':''}${i<dpStep?' done':''}"></span>`).join('');
+  const toTree=()=>{try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_dpKey=null;dpStep=0;_dpAns=[];journalChapter=null;_skPathMode='deep';_skStart=pillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===dpStep?' on':''}${i<dpStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(picon(pillar),'g')} ${eye}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="dpX">${ic('close')}</button></div>`;
   if(dpStep===0){
-    // ---- Guide page: pillar + chapter progress, the Keeper's opening, the steps to walk ----
-    const stepsHTML=steps.length?`<div class="bc-prompts dp-steps">`+steps.map((s,i)=>`<div class="bc-prompt"><span class="dp-step-no">${i+1}</span>${esc(s)}</div>`).join('')+`</div>`:'';
+    // ---- Guide page: pillar + chapter progress, the Keeper's opening, the questions (staggered in) ----
+    const stepsHTML=qs.length?`<div class="bc-prompts dp-steps">`+qs.map((s,i)=>`<div class="bc-prompt dp-pop" style="--d:${i*0.09}s"><span class="dp-step-no">${i+1}</span>${esc(s)}</div>`).join('')+`</div>`:'';
     $('#app').innerHTML=`<div class="si-screen si-screen-gold">${top}`
       +`<div class="si-step">`
         +`<div class="si-step-ic">${ic(picon(pillar))}</div>`
@@ -8282,31 +8292,36 @@ function renderDeepStage(ex){
         +(ex.opening?`<div class="keeper-note dp-keeper"><div class="keeper-lbl">${ic('lumen','g')} The Keeper</div><p class="keeper-refl">“${esc(ex.opening)}”</p></div>`:'')
         +stepsHTML
       +`</div>`
-      +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="dpNext">Begin writing ›</button></div></div></div>`;
+      +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="dpNext">Begin, one step at a time ›</button></div></div></div>`;
     const x=$('#dpX');if(x)x.onclick=toTree;
     const nx=$('#dpNext');if(nx)nx.onclick=()=>{dpStep=1;try{Haptics.light&&Haptics.light();}catch(e){}renderDeepStage(ex);};
     return;
   }
-  // ---- Write page: invitation + textarea + collapsible steps, sealed as a deep entry ----
-  const details=steps.length?(`<details class="bc-det"><summary>${ic('spark')} Steps to walk <span class="bc-det-cue">›</span></summary>`
-    +`<div class="bc-prompts">`+steps.map((s,i)=>`<div class="bc-prompt"><span class="dp-step-no">${i+1}</span>${esc(s)}</div>`).join('')+`</div></details>`):'';
+  // ---- One write page per question: the question as the prompt, its own answer box ----
+  const qi=dpStep-1;
+  const q=qs[qi];
+  const isLast=qi===nQ-1;
+  const saveInFlight=()=>{const v=(($('#dptx')||{}).value||'').trim();_dpAns[qi]=v;};
+  const stitched=()=>qs.map((qq,i)=>`${qq}\n${(_dpAns[i]||'').trim()}`).filter((_,i)=>(_dpAns[i]||'').trim()).join('\n\n');
   $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap bc-write">`
-    +`<div class="ss-top"><button class="ss-x" id="dpX">${ic('close')}</button><div><div class="ss-eyebrow">${ic(picon(pillar),'g')} ${eye}</div></div><button class="bc-back-prompts" id="dpBack">${ic('chevL')||'‹'} Guide</button></div>`
-    +`<div class="ss-prompt"><div class="ss-prompt-q">${esc(prompt)}</div></div>`
-    +details
-    +`<textarea class="ss-ta" id="dptx" placeholder="Take it one step at a time…"></textarea>`
-    +`<button class="ss-save" id="dpSave">${ic('seal','seal-ic')} Seal this sitting</button></div>`;
+    +`<div class="ss-top"><button class="ss-x" id="dpX">${ic('close')}</button><div><div class="ss-eyebrow">${ic(picon(pillar),'g')} ${eye} · ${qi+1} of ${nQ}</div></div><div class="si-dots sa-dots dp-wdots">${dots}</div></div>`
+    +`<div class="ss-prompt"><div class="dp-qno">Question ${qi+1}</div><div class="ss-prompt-q">${esc(q)}</div></div>`
+    +`<textarea class="ss-ta" id="dptx" placeholder="Answer this one… take your time.">${esc(_dpAns[qi]||'')}</textarea>`
+    +`<div class="si-foot"><div class="si-nav">${qi>0?`<button class="si-prev" id="dpPrev">${ic('chevL')||'‹'} Back</button>`:`<button class="si-prev" id="dpPrev">${ic('chevL')||'‹'} Guide</button>`}<button class="btn gold si-next" id="dpNext2">${isLast?`${ic('seal','seal-ic')} Seal this sitting`:'Next question ›'}</button></div></div></div>`;
   const x=$('#dpX');if(x)x.onclick=toTree;
-  const bp=$('#dpBack');if(bp)bp.onclick=()=>{dpStep=0;renderDeepStage(ex);};
-  $('#dpSave').onclick=async()=>{
-    const t=(($('#dptx')||{}).value||'').trim();if(!t){toast('Write a few words first');return;}
-    const words=(t.match(/\S+/g)||[]).length;
-    const btn=$('#dpSave');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing & reflecting…`;
+  const pv=$('#dpPrev');if(pv)pv.onclick=()=>{saveInFlight();dpStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderDeepStage(ex);};
+  $('#dpNext2').onclick=async()=>{
+    saveInFlight();
+    if(!isLast){dpStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderDeepStage(ex);return;}
+    const text=stitched();if(!text){toast('Write at least one answer first');return;}
+    const words=(text.match(/\S+/g)||[]).length;
+    const btn=$('#dpNext2');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing & reflecting…`;
     try{
-      const r=await api('journal','POST',{text:t,prompt,share:false,kind:'deep',pillar,place:'',chapter:ex.chapter||journalChapter||null});
+      const r=await api('journal','POST',{text,prompt:(ex.invitation||ex.title||pillar),share:false,kind:'deep',pillar,place:'',chapter:ex.chapter||journalChapter||null});
       try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(_){}
       if(r&&r.week)jWeek={counts:r.week.counts};
       try{Haptics.medium();}catch(e){}
+      _dpKey=null;dpStep=0;_dpAns=[];
       showJournalSealed(r,words,false);
     }catch(e){toast(e);btn.disabled=false;btn.innerHTML=orig;}
   };
@@ -8916,57 +8931,58 @@ function renderBecomingEntry(){
   const c=$('#beClose');if(c)c.onclick=back;const b2=$('#beBack');if(b2)b2.onclick=back;
 }
 let _bcStageKey=null;        // tracks which stage bcStep belongs to, so re-renders don't reset the page
+let _bcAns=[];               // in-flight per-question answers while paging a Becoming stage
 function renderBecomingStage(){
   const s=BECOMING_STAGES.find(x=>x.key===becomingStageKey);
   if(!s){jScreen='becomingmap';return renderJournal();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
-  // Entering a fresh stage: start at the first prompt page.
-  if(_bcStageKey!==s.key){_bcStageKey=s.key;bcStep=0;}
   const st=_bcStage(s.key);
   const qs=s.qs||[];
   const nQ=qs.length;
-  const total=nQ+1;                 // prompt pages + the write page
+  const total=nQ+1;                 // guide page (0) + one write page per question
+  // Entering a fresh stage: start on the guide page with empty answers.
+  if(_bcStageKey!==s.key){_bcStageKey=s.key;bcStep=0;_bcAns=[];}
   if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;_bcAns=[];if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}${i<bcStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="bsX">${ic('close')}</button></div>`;
 
-  if(bcStep<nQ){
-    // ---- A single full-screen prompt page ----
-    const q=qs[bcStep];
+  if(bcStep===0){
+    // ---- Guide page: stage, its invitation, and the questions to walk (staggering in) ----
+    const stepsHTML=qs.length?`<div class="bc-prompts dp-steps">`+qs.map((q,i)=>`<div class="bc-prompt dp-pop" style="--d:${i*0.09}s"><span class="dp-step-no">${i+1}</span>${esc(q)}</div>`).join('')+`</div>`:'';
     $('#app').innerHTML=`<div class="si-screen si-screen-gold">${top}`
       +`<div class="si-step">`
         +`<div class="si-step-ic">${ic(s.ic)}</div>`
-        +`<div class="si-eye">${esc(s.title)} · Prompt ${bcStep+1} of ${nQ}</div>`
-        +`<h2 class="si-step-t bc-q">${esc(q)}</h2>`
-        +`<p class="si-step-d bc-q-hint">Sit with it. When you're ready, keep going — you'll write at the end.</p>`
+        +`<div class="si-eye">${esc(s.title)}</div>`
+        +`<h2 class="si-step-t">${esc(s.inv)}</h2>`
+        +stepsHTML
       +`</div>`
-      +`<div class="si-foot">`
-        +`<div class="si-nav">`
-          +(bcStep>0?`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Back</button>`:`<span class="si-prev-sp"></span>`)
-          +`<button class="btn gold si-next" id="bcNext">${bcStep===nQ-1?'Begin writing':'Next prompt'} ›</button>`
-        +`</div></div></div>`;
+      +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="bcNext">Begin, one step at a time ›</button></div></div></div>`;
     const x=$('#bsX');if(x)x.onclick=back;
-    const pv=$('#bcPrev');if(pv)pv.onclick=()=>{bcStep--;renderJournal();};
-    const nx=$('#bcNext');if(nx)nx.onclick=()=>{bcStep++;renderJournal();};
+    const nx=$('#bcNext');if(nx)nx.onclick=()=>{bcStep=1;try{Haptics.light&&Haptics.light();}catch(e){}renderJournal();};
     return;
   }
 
-  // ---- The write page: invitation + textarea + collapsible prompt details ----
-  const details=`<details class="bc-det"><summary>${ic('spark')} Prompts to consider <span class="bc-det-cue">›</span></summary>`
-    +`<div class="bc-prompts">`+qs.map(q=>`<div class="bc-prompt">${ic('spark')} ${esc(q)}</div>`).join('')+`</div></details>`;
+  // ---- One write page per question: the question as the prompt, its own answer box ----
+  const qi=bcStep-1;
+  const q=qs[qi];
+  const isLast=qi===nQ-1;
+  const saveInFlight=()=>{const v=(($('#bstx')||{}).value||'').trim();_bcAns[qi]=v;};
+  const stitched=()=>qs.map((qq,i)=>`${qq}\n${(_bcAns[i]||'').trim()}`).filter((_,i)=>(_bcAns[i]||'').trim()).join('\n\n');
   $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap bc-write">`
-    +`<div class="ss-top"><button class="ss-x" id="bsX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div><button class="bc-back-prompts" id="bsBack">${ic('chevL')||'‹'} Prompts</button></div>`
-    +`<div class="ss-prompt"><div class="ss-prompt-q">${esc(s.inv)}</div></div>`
-    +details
-    +`<textarea class="ss-ta" id="bstx" placeholder="Take your time…">${esc(st.text||'')}</textarea>`
-    +`<button class="ss-save" id="bsSave">${ic('seal','seal-ic')} Seal this stage</button></div>`;
+    +`<div class="ss-top"><button class="ss-x" id="bsX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)} · ${qi+1} of ${nQ}</div></div><div class="si-dots sa-dots dp-wdots">${dots}</div></div>`
+    +`<div class="ss-prompt"><div class="dp-qno">Question ${qi+1}</div><div class="ss-prompt-q">${esc(q)}</div></div>`
+    +`<textarea class="ss-ta" id="bstx" placeholder="Answer this one… take your time.">${esc(_bcAns[qi]||'')}</textarea>`
+    +`<div class="si-foot"><div class="si-nav">${qi>0?`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Back</button>`:`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Guide</button>`}<button class="btn gold si-next" id="bcNext2">${isLast?`${ic('seal','seal-ic')} Seal this stage`:'Next question ›'}</button></div></div></div>`;
   const x=$('#bsX');if(x)x.onclick=back;
-  const bp=$('#bsBack');if(bp)bp.onclick=()=>{bcStep=Math.max(0,nQ-1);renderJournal();};
-  $('#bsSave').onclick=async()=>{
-    const tx=(($('#bstx')||{}).value||'').trim();
-    if(!tx){toast('Write a line first.');return;}
+  const pv=$('#bcPrev');if(pv)pv.onclick=()=>{saveInFlight();bcStep--;try{Haptics.light&&Haptics.light();}catch(e){}renderJournal();};
+  $('#bcNext2').onclick=async()=>{
+    saveInFlight();
+    if(!isLast){bcStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderJournal();return;}
+    const tx=stitched();
+    if(!tx){toast('Answer at least one question first.');return;}
     const wasDone=_bcDone(s.key);
+    const btn=$('#bcNext2');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing…`;
     becomingDoc.stages[s.key]={done:true,text:tx,updated:new Date().toISOString()};
     await becomingSave();
     // Seal a real journal entry for this stage (first time through), so it shows in the archive.
@@ -8974,6 +8990,7 @@ function renderBecomingStage(){
     try{Haptics.medium();}catch(e){}
     const words=tx.split(/\s+/).filter(Boolean).length;
     const idx=BECOMING_STAGES.findIndex(x=>x.key===s.key);
+    _bcStageKey=null;bcStep=0;_bcAns=[];
     showPathSealed({eyebrow:'A stage of becoming',title:wasDone?'Kept':'Sealed',poem:wasDone?'You returned, and said it truer.':'One more stage of who you’re becoming is named.',lines:[{n:words,l:'words'},{n:(idx>=0?idx+1:'★'),l:'of '+BECOMING_STAGES.length},{n:'✦',l:'sealed'}],cta:'Done',onDone:back});
   };
 }
@@ -13065,7 +13082,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v162';
+const CACHE = 'lumen-v163';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
