@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PermissionsAndroid, Platform } from "react-native";
 
+import { api } from "@/api/client";
 import { useCommand } from "@/api/hooks";
 
 import { RingLink, type RingTelemetry } from "./ble";
@@ -69,6 +70,19 @@ const STATE_POST_MS = 20_000;
    powers the sensor LEDs, and a tight loop would flatten the ring in an
    afternoon. Fifteen minutes gives a usable trend without the cost. */
 const HEALTH_EVERY_MS = 15 * 60_000;
+/* How often the phone listens for the room beacons, and for how long.
+   45 s with a 4 s window: long enough to catch several advertisements from
+   every node (they advertise every 300-350 ms), short enough that walking
+   between rooms shows up before it stops mattering. The radio is already
+   powered for the ring link, so the marginal cost is the scan window. */
+const PROX_EVERY_MS = 45_000;
+const PROX_SCAN_MS = 4_000;
+/* The hub's beacon list only changes when a node is added or moved. */
+const BEACON_MAP_TTL_MS = 10 * 60_000;
+/* Named, not anonymous. A presence record that cannot be traced back to a real
+   device is how a leftover test client once showed on the dashboard as
+   Matthew's actual location for fifteen minutes. */
+const PROX_CLIENT = "matt-iphone";
 
 /**
  * Android needs runtime permission before a scan returns anything at all —
@@ -107,6 +121,11 @@ export function useRing(): RingHook {
   const manager = useRef<any>(null);
   const lastStatePost = useRef(0);
   const lastHealth = useRef(0);
+  const lastProx = useRef(0);
+  const beaconMap = useRef<{ at: number; byName: Record<string, string> }>({
+    at: 0,
+    byName: {},
+  });
   const alive = useRef(true);
 
   // One recorder for the life of the screen. It must outlive individual
@@ -219,6 +238,59 @@ export function useRing(): RingHook {
                     }
                   })
                   .catch(() => {});
+              }
+            }
+
+            /* ---- room presence -------------------------------------------
+               The hub has had a full RSSI model (EMA smoothing, a 6 dB switch
+               margin, reading TTLs) since the beginning and NOTHING has ever
+               fed it, so every snapshot carried `presence: []` and both
+               dashboards said "location unknown" while two beacons advertised
+               in two rooms. This is the missing half.
+
+               Resolving by NAME is not a shortcut: iOS will not give an app a
+               BLE MAC, and the hub keys beacons by MAC, so the hub's own list
+               is the only thing that can join the two. */
+            if (Date.now() - lastProx.current > PROX_EVERY_MS) {
+              lastProx.current = Date.now();
+              const rl: any = link.current;
+              if (rl?.scanBeacons) {
+                void (async () => {
+                  try {
+                    const map = beaconMap.current;
+                    if (Date.now() - map.at > BEACON_MAP_TTL_MS) {
+                      const r: any = await api("/rooms").catch(() => null);
+                      const list: any[] = Array.isArray(r?.beacons) ? r.beacons : [];
+                      if (list.length) {
+                        const byName: Record<string, string> = {};
+                        for (const b of list) {
+                          if (b?.name && b?.id)
+                            byName[String(b.name).toLowerCase()] = String(b.id);
+                        }
+                        beaconMap.current = { at: Date.now(), byName };
+                      }
+                    }
+                    const byName = beaconMap.current.byName;
+                    const heard: Array<{ name: string; rssi: number }> =
+                      await rl.scanBeacons(PROX_SCAN_MS, { names: Object.keys(byName) });
+                    const readings = heard
+                      .map((h) => ({ id: byName[h.name.toLowerCase()], rssi: h.rssi }))
+                      // An unmapped name tells the hub nothing and it drops it
+                      // anyway; not sending it keeps the log honest about what
+                      // was actually usable.
+                      .filter((r) => !!r.id);
+                    if (readings.length) {
+                      void runRef.current("/rooms/proximity", {
+                        client: PROX_CLIENT,
+                        readings,
+                      }).catch(() => {});
+                      note(
+                        `heard ${readings.length} beacon${readings.length === 1 ? "" : "s"}: ` +
+                          heard.map((h) => `${h.name} ${h.rssi}`).join(", "),
+                      );
+                    }
+                  } catch {}
+                })();
               }
             }
           }

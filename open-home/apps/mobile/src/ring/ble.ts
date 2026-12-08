@@ -170,6 +170,7 @@ export class RingLink {
      throughput from 6.5 Hz to 0.8 when it was measured. So the poll loop
      yields while a reading is in flight rather than racing it. */
   private measuring = false;
+  private scanning = false;
   private readingWaiters = new Set<(v: { kind: number; value: number | null; error: number }) => void>();
 
   constructor(manager: any, cfg: RingCallbacks) {
@@ -205,6 +206,73 @@ export class RingLink {
    * is last because it is the only one that cannot find a connected ring, and
    * the slowest.
    */
+  /**
+   * Listen for the room nodes and report how loud each one is.
+   *
+   * iOS NEVER hands an app a BLE MAC. `device.id` is a CoreBluetooth UUID that
+   * is private to this phone and this install, while the hub keys its beacons
+   * by MAC, so the two can never be joined on id. The only stable join is the
+   * ADVERTISED NAME, which is why this returns names and leaves resolution to
+   * the caller, who holds the hub's beacon list.
+   *
+   * Strongest sample per name, not the last one seen: advertisements land every
+   * ~300 ms and RSSI swings about 10 dBm at rest, so "the last packet" is close
+   * to a coin flip. The hub smooths with an EMA afterwards, but handing it the
+   * max of a short window costs nothing and removes the worst jitter before it
+   * can ever reach the hysteresis.
+   *
+   * Scanning is skipped outright while a measurement is in flight. The ring
+   * serves one command at a time, and the accelerometer stream has already been
+   * measured collapsing from 6.5 Hz to 0.8 when two things talked at once.
+   */
+  async scanBeacons(
+    ms = 4000,
+    opts: { prefix?: string; names?: string[] } = {},
+  ): Promise<Array<{ name: string; rssi: number }>> {
+    if (this.scanning || this.measuring) return [];
+    const prefix = (opts.prefix ?? "oh-node-").toLowerCase();
+    const want = new Set((opts.names ?? []).map((n) => n.toLowerCase()));
+    this.scanning = true;
+    const best = new Map<string, { name: string; rssi: number }>();
+    try {
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          try {
+            this.manager.stopDeviceScan();
+          } catch {}
+          resolve();
+        };
+        const timer = setTimeout(done, ms);
+        try {
+          this.manager.startDeviceScan(null, null, (err: any, dev: any) => {
+            if (err) {
+              clearTimeout(timer);
+              done();
+              return;
+            }
+            const name: string = String(dev?.name ?? dev?.localName ?? "");
+            if (!name) return;
+            const lower = name.toLowerCase();
+            if (!(lower.startsWith(prefix) || want.has(lower))) return;
+            const rssi = Number(dev?.rssi);
+            if (!Number.isFinite(rssi)) return;
+            const cur = best.get(name);
+            if (!cur || rssi > cur.rssi) best.set(name, { name, rssi });
+          });
+        } catch {
+          clearTimeout(timer);
+          done();
+        }
+      });
+    } finally {
+      this.scanning = false;
+    }
+    return [...best.values()];
+  }
+
   async find(timeoutMs = 20000): Promise<any> {
     const known = await this.retrieveKnown();
     if (known) return known;
