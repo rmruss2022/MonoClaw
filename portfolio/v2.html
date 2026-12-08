@@ -115,6 +115,32 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 .empty{color:var(--faint);font-size:11.5px;padding:14px 0}
 #err{padding:50px 0;color:var(--dim);font-size:13px}
 #err a{color:var(--hot)}
+
+/* Open Home room board. The layout is deliberately a row of rooms rather than
+   a table of devices: the question this answers is "where am I and what is
+   alive there", not "list my hardware". */
+#ohCard .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+#ohCard .room{border:1px solid var(--line,#23283a);border-radius:12px;padding:13px 14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.03),transparent);position:relative;overflow:hidden}
+#ohCard .room.here{border-color:#4f8cff;box-shadow:0 0 0 1px rgba(79,140,255,.35),0 8px 30px rgba(79,140,255,.13)}
+#ohCard .rname{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
+#ohCard .pill{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  padding:2px 7px;border-radius:999px;border:1px solid currentColor;opacity:.95}
+#ohCard .pill.here{color:#4f8cff}
+#ohCard .dev{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12.5px;padding:5px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:6px}
+#ohCard .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;margin-right:7px}
+#ohCard .dot.up{background:#5ddfa0;box-shadow:0 0 0 0 rgba(93,223,160,.55);animation:ohb 2.6s ease-in-out infinite}
+#ohCard .dot.down{background:#ef5350}
+#ohCard .dot.na{background:#5b6479}
+@keyframes ohb{50%{box-shadow:0 0 0 6px rgba(93,223,160,0)}}
+#ohCard .muted{color:var(--dim,#8793ad);font-size:12px;font-weight:600}
+#ohCard .vitals{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;
+  border-top:1px solid rgba(255,255,255,.06);padding-top:11px}
+#ohCard .v{font-size:12.5px}
+#ohCard .v b{font-size:17px;font-variant-numeric:tabular-nums}
+#ohCard .stale{color:#e6b800}
+@media (prefers-reduced-motion: reduce){#ohCard .dot.up{animation:none}}
 </style>
 </head>
 <body>
@@ -147,6 +173,11 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 </div>
 
 <div id="grid">
+  <section class="card sp12" id="ohCard">
+    <div class="ch"><b>Open Home · rooms</b><span id="ohage" class="muted"></span></div>
+    <div id="ohbody">loading…</div>
+  </section>
+
   <section class="card sp4" id="voiceCard">
     <div class="ch"><b>Voice</b><a href="/voice">open →</a></div>
     <div id="vstat">
@@ -369,6 +400,79 @@ setInterval(voice,25000);
     _curLay=lay; localStorage.setItem("mirrorLay",lay); setSeg(lay); build(lay);
   });});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")document.getElementById("mirror").classList.remove("on");});
+})();
+</script>
+<script>
+/* Open Home board. Reads the snapshot the Pi pushes to /api/openhome, because
+   the hub is on a LAN this server cannot reach. Everything here is explicit
+   about staleness: a room that was right four minutes ago is not a status. */
+(function(){
+  const $=(id)=>document.getElementById(id);
+  const esc=(t)=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function ago(s){
+    if(s==null) return "never";
+    if(s<60) return s+"s ago";
+    if(s<3600) return Math.round(s/60)+"m ago";
+    return Math.round(s/3600)+"h ago";
+  }
+
+  function render(d){
+    if(!d || d.seen===false || !d.nodes){
+      $("ohbody").innerHTML='<div class="muted">No snapshot yet. The Pi pushes one every 30s.</div>';
+      return;
+    }
+    $("ohage").className = d.stale ? "stale" : "muted";
+    $("ohage").textContent = (d.stale?"stale · ":"") + ago(d.ageS);
+
+    // Which room is anyone actually in?
+    const here = (d.presence||[]).filter(p=>p.room).sort((a,b)=>b.at-a.at)[0];
+    const hereRoom = here ? here.room : null;
+
+    const rooms = d.rooms && d.rooms.length ? d.rooms : [];
+    let html = '<div class="rooms">';
+    for(const r of rooms){
+      const devs = (d.nodes||[]).filter(n=>n.room===r);
+      const isHere = hereRoom === r;
+      html += '<div class="room'+(isHere?' here':'')+'">';
+      html += '<div class="rname">'+esc(r)+(isHere?' <span class="pill here">you are here</span>':'')+'</div>';
+      for(const n of devs){
+        // `up` is null for third-party beacons we cannot ping; showing them as
+        // "down" would be a lie about something we simply do not measure.
+        const cls = n.up===true?"up":n.up===false?"down":"na";
+        const state = n.up===true?"online":n.up===false?"offline":"beacon";
+        html += '<div class="dev"><span><span class="dot '+cls+'"></span>'+esc(n.name||n.id)+'</span>'
+             +  '<span class="muted">'+state+(n.ip?' · '+esc(n.ip):'')+'</span></div>';
+      }
+      if(!devs.length) html += '<div class="muted" style="margin-top:6px">no devices</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+
+    // Ring + body vitals, only when there is something true to show.
+    const ring=d.ring||{}, L=(d.health&&d.health.latest)||{};
+    const bits=[];
+    if(ring.connected!==undefined) bits.push('<span class="v"><b>'+(ring.connected?"yes":"no")+'</b><br><span class="muted">ring linked</span></span>');
+    if(ring.hz) bits.push('<span class="v"><b>'+ring.hz.toFixed(1)+'</b><br><span class="muted">Hz</span></span>');
+    if(typeof ring.battery==="number") bits.push('<span class="v"><b>'+ring.battery+'%</b><br><span class="muted">ring battery</span></span>');
+    if(typeof ring.wakesFired==="number") bits.push('<span class="v"><b>'+ring.wakesFired+'</b><br><span class="muted">wakes</span></span>');
+    if(typeof L.hr==="number") bits.push('<span class="v"><b>'+Math.round(L.hr)+'</b><br><span class="muted">bpm</span></span>');
+    if(typeof L.spo2==="number") bits.push('<span class="v"><b>'+Math.round(L.spo2)+'%</b><br><span class="muted">SpO2</span></span>');
+    if(bits.length) html += '<div class="vitals">'+bits.join("")+'</div>';
+
+    $("ohbody").innerHTML = html;
+  }
+
+  async function tick(){
+    try{
+      const r = await fetch("/api/openhome",{credentials:"same-origin"});
+      if(!r.ok) throw new Error(r.status);
+      render(await r.json());
+    }catch(e){
+      $("ohbody").innerHTML='<div class="muted">could not reach /api/openhome</div>';
+    }
+  }
+  tick(); setInterval(tick, 15000);
 })();
 </script>
 </body>

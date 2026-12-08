@@ -3648,6 +3648,46 @@ def _enrich_status(projects):
 # jacket is the single most losable thing in this system, and losing it must
 # cost you upload access, not the whole dashboard. The key can only write
 # audio; it cannot read a transcript back.
+# ------------------------------------------------------------- openhome ----
+# The openhome hub lives on the Pi, on Matthew's LAN, which this droplet
+# cannot reach. So the Pi PUSHES a snapshot here and the dashboard reads it
+# from disk. One file, last-write-wins: this is a status board, not a log, and
+# a stale snapshot that says so is better than a growing store nobody prunes.
+OPENHOME_FILE = '/root/atlas/openhome.json'
+# Its own key, deliberately not the memo key and not the dash key. A hub on a
+# LAN is a different blast radius from a recorder on a keyring, and sharing a
+# credential between them means losing one costs you both.
+OPENHOME_KEY_FILE = '/root/atlas/openhome-key'
+
+
+def _openhome_key():
+    try:
+        with open(OPENHOME_KEY_FILE) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def _openhome_authorised(handler):
+    want = _openhome_key()
+    if not want:
+        return False
+    return (handler.headers.get('X-Openhome-Key', '') or '') == want
+
+
+def _openhome_read():
+    try:
+        with open(OPENHOME_FILE) as f:
+            d = json.load(f)
+    except Exception:
+        return {'seen': False}
+    d['ageS'] = max(0, int(time.time() - d.get('at', 0)))
+    # The dashboard must be able to say "this is stale" rather than render a
+    # three-hour-old room as if it were live.
+    d['stale'] = d['ageS'] > 180
+    return d
+
+
 MEMO_DIR = '/root/atlas/memos'
 MEMO_KEY_FILE = '/root/atlas/memo-key'
 MEMO_MAX = 40 * 1024 * 1024
@@ -4831,6 +4871,12 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send(json.dumps({'error': str(e)[:200], 'projects': {}}),
                            'application/json; charset=utf-8')
+        elif p == '/api/openhome':
+            if not _authorised(self):
+                return _deny(self)
+            self._send(json.dumps(_openhome_read(),
+                                  separators=(',', ':')).encode(),
+                       'application/json; charset=utf-8')
         elif p == '/api/v2':
             if not _authorised(self):
                 return _deny(self)
@@ -5025,6 +5071,28 @@ class H(BaseHTTPRequestHandler):
             return {}
 
     def do_POST(self):
+        p = urllib.parse.urlparse(self.path).path
+        if p == '/api/openhome':
+            # Device-key gated, like /api/memo. Writes are atomic via rename so
+            # the dashboard can never read a half-written snapshot.
+            if not _openhome_authorised(self):
+                return _deny(self)
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                body = self.rfile.read(n) if n else b'{}'
+                d = json.loads(body or b'{}')
+            except Exception:
+                self.send_response(400); self.end_headers()
+                self.wfile.write(b'bad json'); return
+            d['at'] = int(time.time())
+            tmp = OPENHOME_FILE + '.part'
+            with open(tmp, 'w') as f:
+                json.dump(d, f, separators=(',', ':'))
+            os.replace(tmp, OPENHOME_FILE)
+            self._send(json.dumps({'ok': True}).encode(),
+                       'application/json; charset=utf-8')
+            return
+
         p = self._route()
         # ---- Twilio inbound SMS: authenticated by signature, not by key ----
         if p == '/api/sms':
