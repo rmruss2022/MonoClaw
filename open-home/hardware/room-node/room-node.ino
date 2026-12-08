@@ -132,20 +132,36 @@ static int post(const String &path, const String &json) {
 // beacon id the phone will report is this node's BLE address — which the node
 // is the only thing that knows. So it tells the hub, rather than a human
 // copying a MAC into a form.
-static bool registerBeacon() {
+// ONE payload builder. The first version of this file had registerBeacon()
+// include speakerId and heartbeat() leave it out, and because the hub's
+// setBeacon REPLACES the record rather than merging it, the first heartbeat
+// silently deleted the speakerId the registration had just set. Sixty seconds
+// after boot the node quietly forgot which speaker its room owns, and nothing
+// anywhere reported an error.
+//
+// Two code paths that must produce the same payload will drift. There is now
+// one.
+static String beaconJson() {
   String j = String("{\"id\":\"") + bleMac + "\",\"room\":\"" + ROOM_NAME +
              "\",\"name\":\"" + NODE_NAME + "\"";
   if (strlen(SPEAKER_ID)) j += String(",\"speakerId\":\"") + SPEAKER_ID + "\"";
   j += "}";
-  int code = post("/rooms/beacons", j);
+  return j;
+}
+
+// Self-registration is the feature. hardware/openhome-pod-mesh.md lists
+// "Plug in -> it joins. Zero-config onboarding." as a requirement, and the
+// beacon id the phone will report is this node's BLE address -- which the
+// node is the only thing that knows. So it tells the hub, rather than a human
+// copying a MAC into a form.
+static bool registerBeacon() {
+  int code = post("/rooms/beacons", beaconJson());
   Serial.printf("[hub] register %s -> HTTP %d\n", bleMac.c_str(), code);
   return code == 200;
 }
 
 static void heartbeat() {
-  String j = String("{\"id\":\"") + bleMac + "\",\"room\":\"" + ROOM_NAME +
-             "\",\"name\":\"" + NODE_NAME + "\"}";
-  int code = post("/rooms/beacons", j);
+  int code = post("/rooms/beacons", beaconJson());
   Serial.printf("[hub] heartbeat -> %d   wifi %d dBm   up %lus\n",
                 code, WiFi.RSSI(), millis() / 1000);
 }
