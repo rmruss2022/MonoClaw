@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>openhome · health</title>
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
+<meta name="theme-color" content="#0b0a12" />
+<style>
+  :root{--bg:#0b0a12;--panel:#181527;--panel2:#1b1730;--line:#2a2540;--text:#ece9f5;--muted:#9a93b8;
+        --accent:#f5c977;--accent-dim:#b78a2e;--hr:#ff5c7a;--ox:#4cc3ff;--hrv:#9b7cff;--step:#5ddfa0;--danger:#ef5350;--radius:14px}
+  *{box-sizing:border-box}
+  html,body{overflow-x:hidden;max-width:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  header.top{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top,0px) + 14px) 22px 12px;
+             border-bottom:1px solid var(--line);background:linear-gradient(180deg,#13111d,var(--bg))}
+  .brand a{color:var(--text);text-decoration:none;display:flex;align-items:center;gap:10px;font-weight:700}
+  nav{display:flex;gap:4px;flex-wrap:wrap}
+  nav a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;padding:6px 11px;border-radius:999px;border:1px solid transparent}
+  nav a:hover{color:var(--text);background:var(--panel2);border-color:var(--line)}
+  nav a.active{color:var(--accent);border-color:var(--accent-dim);background:rgba(245,201,119,.08)}
+  main{padding:22px;max-width:760px;margin:0 auto;display:grid;gap:18px;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+  h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .muted{color:var(--muted)} .small{font-size:12px}
+  .row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}
+
+  /* ---- the heart ----
+     A pulse you can see from across the room. The animation DURATION is
+     driven by the measured bpm rather than being decorative: at 60 bpm it
+     beats once a second, at 120 twice. A fake rhythm next to a real number
+     is worse than no animation, because it teaches you to distrust both. */
+  .hero{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;
+        background:radial-gradient(120% 140% at 0% 0%,#2a1620,#13111d);border:1px solid #4a2030}
+  .heart{width:92px;height:92px;position:relative;flex:none}
+  .heart svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 14px rgba(255,92,122,.45))}
+  .heart.beating svg{animation:beat var(--period,1s) ease-in-out infinite}
+  @keyframes beat{
+    0%{transform:scale(1)} 8%{transform:scale(1.16)} 16%{transform:scale(1.02)}
+    24%{transform:scale(1.10)} 40%{transform:scale(1)} 100%{transform:scale(1)}
+  }
+  .ring-pulse{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,92,122,.5);opacity:0}
+  .beating .ring-pulse{animation:ripple var(--period,1s) ease-out infinite}
+  @keyframes ripple{0%{transform:scale(.7);opacity:.55}70%{opacity:0}100%{transform:scale(1.7);opacity:0}}
+  .big{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .unit{font-size:15px;font-weight:600;color:var(--muted);margin-left:6px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;position:relative;overflow:hidden}
+  .tile .v{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  .tile .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+  .spark{display:block;width:100%;height:42px;margin-top:8px}
+  .spark path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .spark .area{stroke:none;opacity:.14}
+
+  /* SpO2 ring gauge */
+  .gauge{width:74px;height:74px;transform:rotate(-90deg)}
+  .gauge circle{fill:none;stroke-width:8;stroke-linecap:round}
+  .gauge .bg{stroke:#241f38}
+  .gauge .fg{stroke:var(--ox);transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+
+  /* breathing ring for "live" */
+  .live{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
+  .dot.on{background:#5ddfa0;animation:breathe 2.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(93,223,160,.5)}50%{box-shadow:0 0 0 7px rgba(93,223,160,0)}}
+
+  .stale{opacity:.42}
+  .empty{color:var(--muted);font-size:13px;padding:10px 0}
+  .bar{height:7px;border-radius:99px;background:#241f38;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5ddfa0,#f5c977);transition:width .8s ease}
+  @media (prefers-reduced-motion: reduce){
+    .heart.beating svg,.beating .ring-pulse,.dot.on{animation:none}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><a href="/">openhome</a></div>
+  <nav>
+    <a href="/">home</a><a href="/control">control</a><a href="/climate">climate</a>
+    <a href="/lights">lights</a><a href="/music">music</a><a href="/health" class="active">health</a>
+  </nav>
+</header>
+
+<main>
+  <section class="card hero">
+    <div class="heart" id="heart">
+      <div class="ring-pulse"></div>
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 28S4 20.5 4 12.6A6.6 6.6 0 0 1 16 8.9 6.6 6.6 0 0 1 28 12.6C28 20.5 16 28 16 28Z"
+              fill="#ff5c7a"/>
+      </svg>
+    </div>
+    <div>
+      <div class="row between">
+        <h2 style="margin:0">Heart rate</h2>
+        <span class="live"><span class="dot" id="livedot"></span><span id="livetxt">waiting</span></span>
+      </div>
+      <div><span class="big" id="hr">--</span><span class="unit">bpm</span></div>
+      <div class="small muted" id="hrsub">no reading yet</div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="tile">
+      <div class="k">Blood oxygen</div>
+      <div class="row" style="gap:14px;margin-top:6px">
+        <svg class="gauge" viewBox="0 0 80 80">
+          <circle class="bg" cx="40" cy="40" r="32"></circle>
+          <circle class="fg" id="oxarc" cx="40" cy="40" r="32"
+                  stroke-dasharray="201" stroke-dashoffset="201"></circle>
+        </svg>
+        <div><div class="v" id="spo2">--<span class="unit">%</span></div>
+             <div class="small muted" id="spo2sub">—</div></div>
+      </div>
+    </div>
+
+    <div class="tile">
+      <div class="k">HRV</div>
+      <div class="v" id="hrv">--<span class="unit">ms</span></div>
+      <svg class="spark" id="hrvspark" viewBox="0 0 200 42" preserveAspectRatio="none"></svg>
+    </div>
+
+    <div class="tile">
+      <div class="k">Steps today</div>
+      <div class="v" id="steps">--</div>
+      <div class="bar" style="margin-top:10px"><i id="stepbar" style="width:0%"></i></div>
+      <div class="small muted" id="stepsub">goal 8,000</div>
+    </div>
+
+    <div class="tile">
+      <div class="k">Ring</div>
+      <div class="v" id="batt">--<span class="unit">%</span></div>
+      <div class="bar" style="margin-top:10px"><i id="battbar" style="width:0%"></i></div>
+      <div class="small muted" id="ringsub">—</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Heart rate, last hour</h2>
+    <svg class="spark" id="hrspark" style="height:120px" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+    <div class="small muted" id="hrstats">—</div>
+  </section>
+
+  <section class="card">
+    <h2>Gestures</h2>
+    <div class="row between"><span class="muted small">wakes fired</span><b id="wakes">—</b></div>
+    <div class="row between"><span class="muted small">sample rate</span><b id="hz">—</b></div>
+    <div class="row between"><span class="muted small">signal</span><b id="rssi">—</b></div>
+    <div class="small muted" id="gsub" style="margin-top:8px">—</div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const STALE_MS = 10 * 60 * 1000;   // a reading older than this is history, not status
+
+function path(points, w, h, pad = 4) {
+  if (points.length < 2) return { line: "", area: "" };
+  const xs = points.map(p => p.t), ys = points.map(p => p.v);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  // A flat series has zero range; without this the curve divides by zero and
+  // vanishes, which reads as "sensor broken" rather than "steady".
+  if (y1 - y0 < 1e-6) { y0 -= 1; y1 += 1; }
+  const sx = t => ((t - x0) / (x1 - x0 || 1)) * w;
+  const sy = v => h - pad - ((v - y0) / (y1 - y0)) * (h - pad * 2);
+  const d = points.map((p, i) => `${i ? "L" : "M"}${sx(p.t).toFixed(1)},${sy(p.v).toFixed(1)}`).join("");
+  return { line: d, area: `${d}L${w},${h}L0,${h}Z` };
+}
+
+function spark(el, pts, colour) {
+  const vb = el.viewBox.baseVal;
+  if (!pts || pts.length < 2) { el.innerHTML = ""; return false; }
+  const { line, area } = path(pts, vb.width, vb.height);
+  el.innerHTML =
+    `<path class="area" d="${area}" fill="${colour}"></path>` +
+    `<path d="${line}" stroke="${colour}"></path>`;
+  return true;
+}
+
+function fmtAgo(ms) {
+  if (!ms) return "never";
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  return `${Math.round(s / 3600)}h ago`;
+}
+
+async function tick() {
+  let d;
+  try {
+    const r = await fetch("/health/data", { credentials: "same-origin" });
+    if (!r.ok) throw new Error(String(r.status));
+    d = await r.json();
+  } catch (e) {
+    $("livetxt").textContent = "hub unreachable";
+    $("livedot").classList.remove("on");
+    return;
+  }
+
+  const L = d.latest || {}, U = d.updated || {}, S = d.series || {}, ring = d.ring || {};
+  const hrAge = U.hr ? Date.now() - U.hr : Infinity;
+  const hrLive = hrAge < STALE_MS;
+
+  // ---- heart ----
+  const heart = $("heart");
+  if (typeof L.hr === "number") {
+    $("hr").textContent = Math.round(L.hr);
+    // The beat period IS the measurement. 60/bpm seconds per beat.
+    heart.style.setProperty("--period", (60 / Math.max(30, L.hr)).toFixed(2) + "s");
+    heart.classList.toggle("beating", hrLive);
+    heart.classList.toggle("stale", !hrLive);
+    $("hrsub").textContent = hrLive ? `updated ${fmtAgo(U.hr)}` : `last reading ${fmtAgo(U.hr)} — not live`;
+  } else {
+    $("hrsub").textContent = "no reading yet — the app has to run a measurement";
+  }
+
+  $("livedot").classList.toggle("on", !!ring.connected);
+  $("livetxt").textContent = ring.connected ? "ring connected" : "ring not connected";
+
+  // ---- spo2 ----
+  if (typeof L.spo2 === "number") {
+    $("spo2").innerHTML = Math.round(L.spo2) + '<span class="unit">%</span>';
+    // 70-100 mapped onto the arc: a full circle for 90% would imply 90 is the
+    // ceiling, and it is not.
+    const frac = Math.max(0, Math.min(1, (L.spo2 - 70) / 30));
+    $("oxarc").style.strokeDashoffset = String(201 - 201 * frac);
+    $("spo2sub").textContent = fmtAgo(U.spo2);
+  } else { $("spo2sub").textContent = "no reading"; }
+
+  // ---- hrv ----
+  if (typeof L.hrv === "number") $("hrv").innerHTML = Math.round(L.hrv) + '<span class="unit">ms</span>';
+  spark($("hrvspark"), S.hrv, "#9b7cff");
+
+  // ---- steps ----
+  if (typeof L.steps === "number") {
+    $("steps").textContent = L.steps.toLocaleString();
+    $("stepbar").style.width = Math.min(100, (L.steps / 8000) * 100) + "%";
+    $("stepsub").textContent = `goal 8,000 · ${fmtAgo(U.steps)}`;
+  }
+
+  // ---- ring battery ----
+  if (typeof ring.battery === "number") {
+    $("batt").innerHTML = ring.battery + '<span class="unit">%</span>';
+    $("battbar").style.width = ring.battery + "%";
+    $("ringsub").textContent = ring.charging ? "charging" : "on battery";
+  }
+
+  // ---- hour chart ----
+  const hadHr = spark($("hrspark"), S.hr, "#ff5c7a");
+  const sum = (d.summary || {}).hr;
+  $("hrstats").textContent = hadHr && sum
+    ? `${sum.n} readings · min ${sum.min} · median ${sum.median} · max ${sum.max}`
+    : "no heart-rate history yet";
+
+  // ---- gestures ----
+  $("wakes").textContent = ring.wakesFired ?? "—";
+  $("hz").textContent = ring.hz ? ring.hz.toFixed(1) + " Hz" : "—";
+  $("rssi").textContent = ring.rssi ? ring.rssi + " dBm" : "—";
+  const g = ring.gestures || {};
+  const parts = Object.entries(g).map(([k, v]) => `${k.replace("_", " ")} ${v}`);
+  $("gsub").textContent = parts.length ? parts.join(" · ") : "no gestures recorded";
+}
+
+tick();
+setInterval(tick, 5000);
+</script>
+</body>
+</html>

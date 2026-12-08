@@ -40,6 +40,7 @@ import * as devEmulator from "./devEmulator.ts";
 import * as auth from "./auth.ts";
 import * as proximity from "./proximity.ts";
 import * as ring from "./ring.ts";
+import * as health from "./health.ts";
 import * as presence from "./presence.ts";
 import * as connectivity from "./connectivity.ts";
 import { execFile as _execFile } from "node:child_process";
@@ -69,6 +70,7 @@ const SPEAKERS = new URL("../../../apps/app/speakers.html", import.meta.url);
 const LIGHTS = new URL("../../../apps/app/lights.html", import.meta.url);
 const SETUP = new URL("../../../apps/app/setup.html", import.meta.url);
 const CLIMATE = new URL("../../../apps/app/climate.html", import.meta.url);
+const HEALTH = new URL("../../../apps/app/health.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
 
@@ -811,6 +813,53 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   // Telemetry in, from whichever client owns the BLE connection: the Pi today,
   // the phone when it is away from the house. Both post the same shape.
   if (url === "/ring" && req.method === "GET") { json(res, ring.get()); return; }
+
+  // ---- Health telemetry ----
+  // Whichever client owns the BLE link pushes readings here. Deliberately NOT
+  // folded into /ring/state: gesture telemetry arrives every 20 s on a timer,
+  // while a heart-rate reading arrives whenever a measurement completes, which
+  // is minutes apart and often not at all. One endpoint would mean either
+  // spamming empty health fields or dropping gesture ticks.
+  if (url === "/ring/health" && req.method === "POST") {
+    const body = await readBody(req);
+    let p: any = {};
+    try { p = JSON.parse(body || "{}"); } catch {}
+    const took: string[] = [];
+    for (const m of ["hr", "spo2", "hrv", "steps"] as const) {
+      if (typeof p[m] === "number" && health.record(m, p[m])) took.push(m);
+    }
+    health.patchDevice(p);
+    // Report what was ACCEPTED, not what arrived. A PPG sensor on a finger
+    // that moved returns confident nonsense rather than an error, so values
+    // are range-checked; a rejected reading must not look like a success.
+    json(res, { ok: true, accepted: took });
+    return;
+  }
+  if (url === "/health/data" && req.method === "GET") {
+    const h = health.get();
+    json(res, {
+      ...h,
+      summary: {
+        hr: health.summary("hr"),
+        spo2: health.summary("spo2"),
+        hrv: health.summary("hrv"),
+      },
+      ring: ring.get(),
+    });
+    return;
+  }
+  if (url === "/vitals" || url === "/vitals.html") {
+    try {
+      const html = await readFile(HEALTH, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "vitals_not_found" }, 500);
+    }
+    return;
+  }
   // Zero the wake counter, so you can stand in the room, tap, and watch a
   // number move — instead of reading a journal over SSH to find out whether
   // your own hand worked.

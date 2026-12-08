@@ -1,0 +1,16 @@
+import { buildPacket, startReading, stopReading, parseReading, parseBattery, Reading } from "./health.ts";
+let f=0; const ok=(n:string,c:boolean)=>{console.log((c?"  ok   ":"  FAIL ")+n); if(!c)f++;};
+const p = startReading(Reading.HEART_RATE);
+ok("packet is 16 bytes", p.length===16);
+ok("command byte is 0x69", p[0]===0x69);
+ok("payload is [kind, START]", p[1]===1 && p[2]===1);
+let sum=0; for(let i=0;i<15;i++) sum+=p[i];
+ok("checksum is low byte of sum of first 15", p[15]===(sum&0xff));
+ok("stop uses 0x6a", stopReading(Reading.SPO2)[0]===0x6a);
+ok("parse a good HR reading", parseReading(new Uint8Array([0x69,1,0,72]))?.value===72);
+const err = parseReading(new Uint8Array([0x69,1,3,0]));
+ok("an error code yields null, not 0", err?.value===null && err?.error===3);
+ok("non-matching packet -> null", parseReading(new Uint8Array([0xa1,3,0,0]))===null);
+ok("battery parses", parseBattery(new Uint8Array([0x03,64,0]))===64);
+ok("checksum wraps past 255", buildPacket(0xff,[0xff,0xff])[15]===((0xff+0xff+0xff)&0xff));
+console.log(f?`  ${f} FAILED`:"  all passed"); if(f) process.exit(1);
