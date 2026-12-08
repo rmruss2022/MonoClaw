@@ -32,6 +32,45 @@ import { Buffer } from "buffer";
 import { Engine, type Gesture, type Sample } from "./gestures.ts";
 import { Reading, startReading, stopReading, parseReading } from "./health.ts";
 
+/**
+ * The service UUID every openhome room node advertises.
+ *
+ * Not a feature flag and not cosmetic: on iOS this string is the ONLY thing
+ * that lets a backgrounded app receive scan results at all. Keep it byte-
+ * identical to OH_ROOM_SERVICE_UUID in hardware/room-node/room-node.ino --
+ * a mismatch does not fail loudly, it just means the phone never hears a node
+ * again once it is backgrounded, which is indistinguishable from being out of
+ * range.
+ */
+export const OH_ROOM_SERVICE_UUID = "9ee692c8-13e4-41cf-baa0-a9a6828ff6e3";
+
+/**
+ * Pull a room node's id out of its manufacturer data.
+ *
+ * Wire format, set by room-node.ino:  ff ff | 02 | aa bb cc
+ * react-native-ble-plx hands this over base64 WITH the two company-id octets
+ * still on the front -- 0xFFFF, the "no registered company" id -- so byte 2 is
+ * the payload version and bytes 3..5 are the last three octets of the node's
+ * BLE address. Returns lowercase hex with no separators, e.g. "25511a".
+ *
+ * Deliberately strict: a wrong-length or wrong-version payload returns
+ * undefined rather than a guess, because a guessed id would be reported to the
+ * hub as a real sighting of a node that may be in another room.
+ */
+export function parseNodeSuffix(manufacturerData?: string | null): string | undefined {
+  if (!manufacturerData) return undefined;
+  let b: Buffer;
+  try {
+    b = Buffer.from(manufacturerData, "base64");
+  } catch {
+    return undefined;
+  }
+  if (b.length !== 6) return undefined;
+  if (b[0] !== 0xff || b[1] !== 0xff) return undefined;
+  if (b[2] !== 0x02) return undefined;
+  return [b[3], b[4], b[5]].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
 export const RING_SERVICE = "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e";
 /**
  * The 16-bit id the ring ADVERTISES, expanded to its 128-bit form. Distinct
@@ -225,15 +264,43 @@ export class RingLink {
    * serves one command at a time, and the accelerometer stream has already been
    * measured collapsing from 6.5 Hz to 0.8 when two things talked at once.
    */
+  /**
+   * Range the room nodes.
+   *
+   * TWO MODES, AND THE DIFFERENCE IS NOT AN OPTIMISATION.
+   *
+   * `filtered` passes OH_ROOM_SERVICE_UUID to startDeviceScan. iOS only hands
+   * a BACKGROUNDED app scan results for peripherals advertising a service it
+   * named up front; scan with null, as this did, and the callback simply stops
+   * firing the moment the app leaves the foreground. Nothing errors. Measured
+   * 2026-12-08: ring state posted by this same loop was ONE SECOND old while
+   * room presence had expired entirely with nothing reported for over fifteen
+   * minutes. Notifications from an already-connected peripheral are exempt from
+   * the restriction and scanning is not, so the ring looked perfectly healthy
+   * while location went dark -- two mechanisms, one of them switched off.
+   *
+   * Unfiltered is still the better scan when we are allowed it, because third
+   * party beacons (the X10) advertise no service of ours and are invisible to
+   * the filtered one. So: foreground scans wide, background scans narrow.
+   *
+   * IDENTITY COMES OUT OF THE MANUFACTURER DATA, NOT THE NAME. iOS reduces the
+   * advertisement dictionary it gives a backgrounded app and the Complete Local
+   * Name is the first thing to go -- and the firmware moved the name into the
+   * scan response anyway, because a 128-bit service UUID plus a name does not
+   * fit in one 31-octet advertisement. The nodes put three octets of their BLE
+   * address in manufacturer data instead, which does survive. The name is kept
+   * as a fallback so an un-reflashed node still works from the foreground.
+   */
   async scanBeacons(
     ms = 4000,
-    opts: { prefix?: string; names?: string[] } = {},
-  ): Promise<Array<{ name: string; rssi: number }>> {
+    opts: { prefix?: string; names?: string[]; filtered?: boolean } = {},
+  ): Promise<Array<{ name: string; rssi: number; suffix?: string }>> {
     if (this.scanning || this.measuring) return [];
     const prefix = (opts.prefix ?? "oh-node-").toLowerCase();
     const want = new Set((opts.names ?? []).map((n) => n.toLowerCase()));
+    const filtered = opts.filtered === true;
     this.scanning = true;
-    const best = new Map<string, { name: string; rssi: number }>();
+    const best = new Map<string, { name: string; rssi: number; suffix?: string }>();
     try {
       await new Promise<void>((resolve) => {
         let settled = false;
@@ -247,21 +314,38 @@ export class RingLink {
         };
         const timer = setTimeout(done, ms);
         try {
-          this.manager.startDeviceScan(null, null, (err: any, dev: any) => {
-            if (err) {
-              clearTimeout(timer);
-              done();
-              return;
-            }
-            const name: string = String(dev?.name ?? dev?.localName ?? "");
-            if (!name) return;
-            const lower = name.toLowerCase();
-            if (!(lower.startsWith(prefix) || want.has(lower))) return;
-            const rssi = Number(dev?.rssi);
-            if (!Number.isFinite(rssi)) return;
-            const cur = best.get(name);
-            if (!cur || rssi > cur.rssi) best.set(name, { name, rssi });
-          });
+          this.manager.startDeviceScan(
+            filtered ? [OH_ROOM_SERVICE_UUID] : null,
+            // Duplicates are the measurement. One advertisement per peripheral
+            // per scan gives one RSSI sample, and a single RSSI sample is noise
+            // (+/-10 dBm at rest) rather than a distance.
+            { allowDuplicates: true },
+            (err: any, dev: any) => {
+              if (err) {
+                clearTimeout(timer);
+                done();
+                return;
+              }
+              const rssi = Number(dev?.rssi);
+              if (!Number.isFinite(rssi)) return;
+              const name: string = String(dev?.name ?? dev?.localName ?? "");
+              const suffix = parseNodeSuffix(dev?.manufacturerData);
+              // A filtered scan has already proved this is one of ours, so a
+              // nameless advertisement is expected there and must not be
+              // dropped. An unfiltered scan sees the whole room and still has
+              // to decide, so it keeps the old name test.
+              if (!suffix) {
+                if (!name) return;
+                const lower = name.toLowerCase();
+                if (!filtered && !(lower.startsWith(prefix) || want.has(lower))) return;
+              }
+              // Key on the stable thing. Keying on the name would merge two
+              // nodes whose names iOS declined to send.
+              const key = suffix ?? name;
+              const cur = best.get(key);
+              if (!cur || rssi > cur.rssi) best.set(key, { name, rssi, suffix });
+            },
+          );
         } catch {
           clearTimeout(timer);
           done();

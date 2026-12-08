@@ -49,6 +49,11 @@ export interface Beacon {
   name?: string;
   /** Speaker this beacon implies, so "play here" knows where to send audio. */
   speakerId?: string;
+  /**
+   * A human has asserted where this beacon physically is, and a node's own
+   * self-registration must not overwrite it. See setBeacon().
+   */
+  pinned?: boolean;
 }
 
 interface Smoothed { rssi: number; at: number }
@@ -73,11 +78,56 @@ function save(s: Store) {
 }
 
 /** Register (or update) a beacon and the room it sits in. */
-export function setBeacon(b: Beacon): Beacon[] {
+/**
+ * Create or update a beacon.
+ *
+ * `pin` is the difference between a correction and a suggestion. A room node
+ * re-registers itself every 60 seconds with the ROOM_NAME compiled into its
+ * firmware, and this function merges, so for as long as that node has power
+ * its flashed opinion of which room it is in wins. Forever, and silently.
+ *
+ * That is not hypothetical. On 2026-12-08 the two nodes' rooms were measurably
+ * transposed, the registry was corrected through this exact API, the API
+ * returned 200 -- and the correction was gone inside a minute, with nothing
+ * logged anywhere. A write that an unrelated background process will quietly
+ * revert is worse than a write that fails, because it looks like it worked.
+ *
+ * So a write carrying `pin: true` marks the record, and from then on any write
+ * that does NOT mention `pin` may no longer change `room` or `speakerId`.
+ * `pin: false` releases it again.
+ *
+ * Deciding this on the PAYLOAD rather than on who is calling is deliberate: a
+ * node and an operator authenticate identically against this hub (the firmware
+ * logs in with the same passphrase and gets the same bearer token), so caller
+ * identity was never actually available to key off. What is available is that
+ * the firmware has no reason to send `pin` and never does.
+ *
+ * Everything else still flows from the node, including registering a beacon
+ * nobody has ever seen before. Pinning a room is not refusing to learn the
+ * hardware.
+ */
+export function setBeacon(b: Beacon, pin?: boolean): Beacon[] {
   const s = load();
   const i = s.beacons.findIndex(x => x.id.toLowerCase() === b.id.toLowerCase());
-  if (i >= 0) s.beacons[i] = { ...s.beacons[i], ...b };
-  else s.beacons.push(b);
+  // Spreading explicit `undefined` OVERWRITES: { ...prev, ...{ name: undefined } }
+  // has no name. The HTTP route builds exactly that shape for every field the
+  // caller omitted, so a partial update used to erase what it did not mention.
+  const patch = Object.fromEntries(
+    Object.entries(b).filter(([, v]) => v !== undefined),
+  ) as Partial<Beacon>;
+  if (i >= 0) {
+    const prev = s.beacons[i];
+    const next = { ...prev, ...patch } as Beacon;
+    if (prev.pinned && pin === undefined) {
+      next.room = prev.room;
+      next.speakerId = prev.speakerId;
+    }
+    if (pin === true) next.pinned = true;
+    if (pin === false) delete next.pinned;
+    s.beacons[i] = next;
+  } else {
+    s.beacons.push(pin === true ? ({ ...b, pinned: true } as Beacon) : b);
+  }
   save(s);
   return s.beacons;
 }

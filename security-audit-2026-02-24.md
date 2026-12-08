@@ -34,7 +34,7 @@
   - NVIDIA API Key: `nvapi-dyzVlyiLuuP8UGaI...`
   - Telegram Bot: `8450341551:AAGgm2Dz86fTqmW9FbI7X1kMmbwuhsuazQI`
   - Discord Token: `MTQ2OTUyNzU2NzY5NzcxMTEzNA.GlG1Ge...`
-  - Brave Search: `[REDACTED — rotated 2026-12-02]`
+  - Brave Search: `[REDACTED — removed from repo 2026-12-02; ROTATION PENDING]`
   - Multiple webhook/auth tokens
 - **Impact:** Full bot takeover, API abuse, billing fraud
 - **Action:** IMMEDIATE - Rotate all tokens and move to .env

@@ -20,7 +20,7 @@
  * rather than crashing the screen on import.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PermissionsAndroid, Platform } from "react-native";
+import { AppState, PermissionsAndroid, Platform } from "react-native";
 
 import { api } from "@/api/client";
 import { useCommand } from "@/api/hooks";
@@ -122,9 +122,18 @@ export function useRing(): RingHook {
   const lastStatePost = useRef(0);
   const lastHealth = useRef(0);
   const lastProx = useRef(0);
-  const beaconMap = useRef<{ at: number; byName: Record<string, string> }>({
+  // Two indexes over the same hub beacon list. `bySuffix` is the one that works
+  // in the background (see scanBeacons); `byName` stays as the fallback for a
+  // node that has not been reflashed with the service UUID yet, and for third
+  // party beacons like the X10 that only ever had a name.
+  const beaconMap = useRef<{
+    at: number;
+    byName: Record<string, string>;
+    bySuffix: Record<string, string>;
+  }>({
     at: 0,
     byName: {},
+    bySuffix: {},
   });
   const alive = useRef(true);
 
@@ -263,18 +272,42 @@ export function useRing(): RingHook {
                       const list: any[] = Array.isArray(r?.beacons) ? r.beacons : [];
                       if (list.length) {
                         const byName: Record<string, string> = {};
+                        const bySuffix: Record<string, string> = {};
                         for (const b of list) {
-                          if (b?.name && b?.id)
-                            byName[String(b.name).toLowerCase()] = String(b.id);
+                          if (!b?.id) continue;
+                          const id = String(b.id);
+                          if (b?.name) byName[String(b.name).toLowerCase()] = id;
+                          // Last three octets of the address, which is what the
+                          // node advertises. The hub stores ids colon-separated
+                          // and in mixed case across entries, so normalise both
+                          // sides rather than trusting either.
+                          const hex = id.toLowerCase().replace(/[^0-9a-f]/g, "");
+                          if (hex.length === 12) bySuffix[hex.slice(-6)] = id;
                         }
-                        beaconMap.current = { at: Date.now(), byName };
+                        beaconMap.current = { at: Date.now(), byName, bySuffix };
                       }
                     }
-                    const byName = beaconMap.current.byName;
-                    const heard: Array<{ name: string; rssi: number }> =
-                      await rl.scanBeacons(PROX_SCAN_MS, { names: Object.keys(byName) });
+                    const { byName, bySuffix } = beaconMap.current;
+                    // Foreground scans wide and sees everything including the
+                    // beacons that are not ours; backgrounded, iOS returns
+                    // nothing at all unless we name a service, so there we
+                    // trade the third party beacons for working at all.
+                    const foreground = AppState.currentState === "active";
+                    const heard: Array<{ name: string; rssi: number; suffix?: string }> =
+                      await rl.scanBeacons(PROX_SCAN_MS, {
+                        names: Object.keys(byName),
+                        filtered: !foreground,
+                      });
                     const readings = heard
-                      .map((h) => ({ id: byName[h.name.toLowerCase()], rssi: h.rssi }))
+                      .map((h) => ({
+                        // Suffix first: it is the identifier that survives a
+                        // background scan, and it cannot be ambiguous the way
+                        // two nodes sharing a stale name can.
+                        id:
+                          (h.suffix && bySuffix[h.suffix]) ||
+                          byName[h.name.toLowerCase()],
+                        rssi: h.rssi,
+                      }))
                       // An unmapped name tells the hub nothing and it drops it
                       // anyway; not sending it keeps the log honest about what
                       // was actually usable.
@@ -285,8 +318,11 @@ export function useRing(): RingHook {
                         readings,
                       }).catch(() => {});
                       note(
-                        `heard ${readings.length} beacon${readings.length === 1 ? "" : "s"}: ` +
-                          heard.map((h) => `${h.name} ${h.rssi}`).join(", "),
+                        `heard ${readings.length} beacon${readings.length === 1 ? "" : "s"}` +
+                          ` (${foreground ? "fg/wide" : "bg/filtered"}): ` +
+                          heard
+                            .map((h) => `${h.suffix ?? h.name || "?"} ${h.rssi}`)
+                            .join(", "),
                       );
                     }
                   } catch {}

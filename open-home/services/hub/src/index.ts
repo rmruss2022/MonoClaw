@@ -984,12 +984,22 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       if (!b.id) { json(res, { error: "id_required" }, 400); return; }
       const list = b.remove
         ? proximity.removeBeacon(String(b.id))
-        : proximity.setBeacon({
-            id: String(b.id),
-            room: String(b.room ?? ""),
-            name: b.name ? String(b.name) : undefined,
-            speakerId: b.speakerId ? String(b.speakerId) : undefined,
-          });
+        : proximity.setBeacon(
+            {
+              id: String(b.id),
+              // An omitted room must stay omitted, not become "". setBeacon
+              // drops undefined before merging, and "" is not undefined -- it
+              // is an assertion that this beacon belongs to a room with no
+              // name, which groups it under a blank heading on every dashboard.
+              room: b.room === undefined ? (undefined as unknown as string) : String(b.room),
+              name: b.name ? String(b.name) : undefined,
+              speakerId: b.speakerId ? String(b.speakerId) : undefined,
+            },
+            // Only a payload that actually mentions `pin` gets a say; the room
+            // nodes never send it, which is what protects a human correction
+            // from being reverted by a 60-second heartbeat.
+            typeof b.pin === "boolean" ? b.pin : undefined,
+          );
       json(res, { ok: true, beacons: list });
     } catch { json(res, { error: "bad_json" }, 400); }
     return;

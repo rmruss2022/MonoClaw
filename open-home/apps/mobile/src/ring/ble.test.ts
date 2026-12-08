@@ -13,7 +13,23 @@
  *
  *   node --experimental-strip-types src/ring/ble.test.ts
  */
-import { RingLink, RING_SERVICE, RING_SERVICE_SHORT } from "./ble.ts";
+import {
+  RingLink,
+  RING_SERVICE,
+  RING_SERVICE_SHORT,
+  OH_ROOM_SERVICE_UUID,
+  parseNodeSuffix,
+} from "./ble.ts";
+import { Buffer } from "buffer";
+
+/** Build the manufacturer-data blob room-node.ino actually emits. */
+function mfg(version: number, a: number, b: number, c: number) {
+  return Buffer.from([0xff, 0xff, version, a, b, c]).toString("base64");
+}
+
+function assert(cond: unknown, msg: string) {
+  if (!cond) throw new Error(msg);
+}
 
 function fakeDevice(id: string) {
   return {
@@ -58,6 +74,56 @@ function fakeManager(opts: {
 }
 
 const tests: Array<[string, () => Promise<string>]> = [
+  ["node suffix parses the real wire format", async () => {
+    // 7c:d5:44:25:51:1a -- the node that actually sits in the living room.
+    assert(parseNodeSuffix(mfg(0x02, 0x25, 0x51, 0x1a)) === "25511a",
+      "did not decode the advertised suffix");
+    return "ff ff 02 25 51 1a -> 25511a";
+  }],
+
+  ["suffix pads single-digit octets", async () => {
+    // 0x0e formatted without padding gives "e", which silently produces a
+    // 5-character key that matches nothing in the hub's index -- a node that
+    // is heard perfectly and then dropped for being unknown.
+    assert(parseNodeSuffix(mfg(0x02, 0x67, 0x1b, 0x0e)) === "671b0e",
+      "lost the leading zero");
+    return "0x0e -> '0e', not 'e'";
+  }],
+
+  ["a guess is never returned", async () => {
+    // Each of these is some OTHER device's advertisement. Returning a
+    // best-effort id for any of them would report a sighting of a node that
+    // may be in a different room, which is worse than reporting nothing.
+    assert(parseNodeSuffix(undefined) === undefined, "undefined input");
+    assert(parseNodeSuffix(null) === undefined, "null input");
+    assert(parseNodeSuffix("") === undefined, "empty input");
+    assert(parseNodeSuffix(Buffer.from([0x4c, 0x00, 0x02, 0x15]).toString("base64")) === undefined,
+      "accepted an Apple (0x004c) advertisement");
+    assert(parseNodeSuffix(mfg(0x02, 1, 2, 3).slice(0, 4)) === undefined,
+      "accepted a truncated payload");
+    assert(parseNodeSuffix(Buffer.from([0xff, 0xff, 0x02, 1, 2, 3, 4]).toString("base64")) === undefined,
+      "accepted an over-long payload");
+    return "wrong company, wrong length and junk all return undefined";
+  }],
+
+  ["an unknown payload version is refused, not guessed", async () => {
+    // If the firmware ever moves the bytes around, the phone must stop
+    // reporting rather than keep reporting the old offsets confidently.
+    assert(parseNodeSuffix(mfg(0x03, 0x25, 0x51, 0x1a)) === undefined,
+      "accepted a future payload version");
+    return "version 0x03 -> undefined until the parser is taught it";
+  }],
+
+  ["the room service UUID is the exact string the firmware advertises", async () => {
+    // A mismatch here does not throw. It means a backgrounded phone never
+    // hears a node again, which looks identical to being out of range -- so
+    // the constant is pinned by a test rather than by hoping.
+    assert(OH_ROOM_SERVICE_UUID === "9ee692c8-13e4-41cf-baa0-a9a6828ff6e3",
+      "OH_ROOM_SERVICE_UUID drifted from hardware/room-node/room-node.ino");
+    assert(OH_ROOM_SERVICE_UUID !== RING_SERVICE, "room service collided with the ring service");
+    return "pinned to room-node.ino";
+  }],
+
   ["already connected to the phone -> found without scanning", async () => {
     const dev = fakeDevice("RING-1");
     const mgr = fakeManager({ connected: { [RING_SERVICE]: [dev] } });

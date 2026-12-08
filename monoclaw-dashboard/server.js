@@ -153,6 +153,43 @@ async function getProjectStats(projectPath) {
     }
 }
 
+// ── Standalone sites ────────────────────────────────────────────────────────
+// Entries that are not directories in the monorepo, so scanMonorepo() cannot
+// find them: published pages, external deploys, projects living outside
+// MonoClaw. Appended to the scan result in getDashboardData().
+//
+// `icon` is interpolated as raw text into .project-icon (font-size 2.5rem),
+// so a short text mark works and no emoji is required.
+const EXTERNAL_SITES = [
+    {
+        id: 'belt-01',
+        name: 'BELT-01 / Vipera',
+        description: 'Leather belt specification \u2014 sizing convention, size run, ' +
+                     'materials, construction, render plates, and the Vipera ' +
+                     'python-skin direction. Source: ~/Desktop/atelier',
+        icon: 'B1',
+        language: 'HTML',
+        type: 'site',
+        url: 'https://claude.ai/artifact/JtP6Z2bRmF1ci6FzkeB1X2',
+        localPath: path.join(process.env.HOME, 'Desktop/atelier')
+    }
+];
+
+// Give a standalone site the same card fields a scanned project has, taking
+// mtime and git info from its local source directory when there is one.
+async function resolveExternalSites() {
+    const out = [];
+    for (const site of EXTERNAL_SITES) {
+        let stats = { lastModified: null, fileCount: 0, gitInfo: null };
+        if (site.localPath && fs.existsSync(site.localPath)) {
+            stats = await getProjectStats(site.localPath);
+        }
+        const { localPath, ...info } = site;
+        out.push({ path: localPath || site.url, ...info, ...stats });
+    }
+    return out;
+}
+
 async function scanMonorepo() {
     const projects = [];
     
@@ -199,8 +236,10 @@ async function scanMonorepo() {
 }
 
 async function getDashboardData() {
-    const projects = await scanMonorepo();
-    
+    const scanned = await scanMonorepo();
+    const sites = await resolveExternalSites();
+    const projects = [...sites, ...scanned];
+
     return {
         monoClawPath: MONOCLAW_PATH,
         totalProjects: projects.length,

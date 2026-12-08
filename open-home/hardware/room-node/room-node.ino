@@ -30,6 +30,25 @@
 
 #include "node_config.h"
 
+// A FIXED, SHARED service UUID — every room node advertises this same one.
+//
+// This single line is what makes presence survive the app being backgrounded,
+// and it was measured on 2026-12-08: the hub held ring state that was ONE
+// SECOND old (connected, streaming, battery fine) while room presence had zero
+// entries, expired past its 15-minute TTL with nothing reported for over a
+// quarter of an hour. The app was alive the whole time.
+//
+// The cause is an iOS rule, not a bug: a backgrounded app is only handed scan
+// results for peripherals advertising a service UUID it NAMED UP FRONT in
+// scanForPeripherals(withServices:). Pass nil — which is what the app did —
+// and iOS returns nothing at all once you leave the foreground. Notifications
+// from an already-connected peripheral are exempt, which is exactly why the
+// ring looked perfectly healthy while the room went dark. Two different
+// mechanisms, one of them silently switched off.
+//
+// Keep this byte-identical to OH_ROOM_SERVICE_UUID in apps/mobile/src/ring/ble.ts.
+#define OH_ROOM_SERVICE_UUID "9ee692c8-13e4-41cf-baa0-a9a6828ff6e3"
+
 static String bleMac;        // our advertised address: the id the phone reports
 static String token;         // hub session, re-fetched on 401
 static uint32_t lastBeat = 0;
@@ -49,16 +68,56 @@ static void startBeacon() {
   bleMac = BLE.getAddress().toString().c_str();
   bleMac.toLowerCase();
 
+  // ---- the advertisement PDU: 31 octets, and all of them are spoken for ----
+  //
+  //   flags                      3
+  //   complete 128-bit UUID     18   <- the only thing iOS can filter on
+  //   manufacturer data          8
+  //                            ---
+  //                             29   (2 spare)
+  //
+  // The Complete Local Name moved OUT of this packet and into the scan
+  // response, and it had to: 18 octets for the UUID plus 16 for
+  // "oh-node-living" is 34 before the flags are counted. The library skips an
+  // overflowing field WITH A WARNING AND CARRIES ON, so had the name stayed
+  // here the UUID would simply have been dropped and the node would advertise,
+  // register, heartbeat and look entirely healthy while being invisible to the
+  // one scan that matters. The payload is printed below for exactly that
+  // reason — a budget you did not verify is a budget you do not have.
   BLEAdvertisementData adv;
   adv.setFlags(BLEAdvFlag::GeneralDisc | BLEAdvFlag::BrEdrNotSupported);
-  adv.setName(NODE_NAME);
+  adv.addServiceUUID(BLEUUID(OH_ROOM_SERVICE_UUID));
+
+  // WHICH node this is, carried in a field that survives a background scan.
+  // iOS reduces the advertisement dictionary it hands a backgrounded app and
+  // the Complete Local Name is the first casualty, so identity cannot live in
+  // the name — the name is for humans reading a debug log. Three octets of the
+  // BLE address are plenty to tell two nodes apart, and the phone resolves the
+  // suffix back to the full id against the hub's own beacon list.
+  //
+  // Parsed out of the formatted string rather than the raw address bytes on
+  // purpose: esp_bd_addr_t byte order has bitten this project before, and the
+  // string is the same thing the hub is keyed by, so if they ever disagree the
+  // string is the one that is right.
+  uint8_t mfg[4];
+  mfg[0] = 0x02;                                   // payload version
+  for (int i = 0; i < 3; i++) {
+    mfg[1 + i] = (uint8_t)strtoul(bleMac.substring(9 + i * 3, 11 + i * 3).c_str(), nullptr, 16);
+  }
   // 0xFFFF is the "no registered company" id, which is the honest choice for
   // a one-off rather than squatting on someone else's.
-  uint8_t mfg[3] = {0x4F, 0x48, 0x01};   // 'O','H', version
   adv.setManufacturerData(0xFFFF, mfg, sizeof(mfg));
+
+  // ---- the scan response PDU: a second 31 octets, free, for the name ----
+  // Delivered on a foreground scan and ignored on a background one, which maps
+  // exactly onto who needs it: people debugging, not the ranging code.
+  BLEAdvertisementData scanResp;
+  scanResp.setName(NODE_NAME);
 
   BLEAdvertising a = BLE.getAdvertising();
   a.setAdvertisementData(adv);
+  a.setScanResponseData(scanResp);
+  a.setScanResponse(true);
   // MILLISECONDS, not the 0.625 ms BLE units the raw HCI command takes --
   // handing this 0x01E0 expecting 300 ms would quietly give 480.
   // Slow enough to be cheap, fast enough that a phone walking between rooms
@@ -67,6 +126,16 @@ static void startBeacon() {
   a.start();
 
   Serial.printf("[ble] advertising as %s, addr %s\n", NODE_NAME, bleMac.c_str());
+  Serial.printf("[ble] room: %s   service: %s\n", ROOM_NAME, OH_ROOM_SERVICE_UUID);
+  Serial.printf("[ble] adv payload %u/31 bytes:", (unsigned)adv.length());
+  for (size_t i = 0; i < adv.length(); i++) Serial.printf(" %02x", adv.data()[i]);
+  Serial.printf("\n[ble] scanrsp payload %u/31 bytes\n", (unsigned)scanResp.length());
+  // The UUID is 16 of those bytes. If the count comes back under 29 something
+  // was skipped and the node is NOT discoverable in the background.
+  if (adv.length() < 29) {
+    Serial.println("[ble] *** ADVERTISEMENT TRUNCATED - background presence will NOT work ***");
+  }
+  Serial.printf("[ble] node id suffix advertised: %02x%02x%02x\n", mfg[1], mfg[2], mfg[3]);
 }
 
 // --------------------------------------------------------------- Wi-Fi ---
