@@ -71,7 +71,7 @@
         "@kingstinct/react-native-healthkit",
         {
           "NSHealthShareUsageDescription": "openhome reads your steps, energy, sleep and nutrition from Apple Health so your dashboard can show today at a glance.",
-          "NSHealthUpdateUsageDescription": false,
+          "NSHealthUpdateUsageDescription": "openhome never writes to Apple Health. Apple requires this string for any app carrying the HealthKit entitlement, including read-only ones.",
           "background": false
         }
       ]
