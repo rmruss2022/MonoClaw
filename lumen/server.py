@@ -5211,6 +5211,12 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .guide-bond .gb-go{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(135deg,#cfe0ff,#9fb4d6);color:#0b0d12;font-size:15px;font-weight:600;cursor:pointer}
 .guide-bond .gb-skip{width:100%;padding:10px;margin-top:8px;border:none;background:none;color:rgba(236,233,226,.5);font-size:13px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.guide-bond .gb-orb{animation:none}}
+/* ---- post-sit arch-passage cinematic ---- */
+.arch-pass{position:fixed;inset:0;z-index:130;background:#050506;opacity:0;transition:opacity .4s}
+.arch-pass.on{opacity:1}
+.arch-pass-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.arch-pass-skip{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0) + 28px);text-align:center;color:rgba(236,233,226,.4);font-size:12.5px;letter-spacing:.3px;animation:apskip 2.6s ease-in-out infinite;pointer-events:none}
+@keyframes apskip{0%,100%{opacity:.25}50%{opacity:.6}}
 @media (prefers-reduced-motion:reduce){.jr-guide-btn,.guide-x,.guide-card-go,.gfb-arch{transition:none}}
 .sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:transparent}
 .sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
@@ -7647,7 +7653,110 @@ async function shareMeditation(d){
   try{await navigator.clipboard.writeText(text+' '+url);toast(ic('check','g')+' Link copied — share it anywhere');return;}catch(e){}
   toast('Sharing isn’t available on this device.');
 }
+/* ======================================================================
+   ARCH PASSAGE — the post-sit cinematic. An isometric view of the spirit dog
+   trotting under one tall, organic, luminous arch (a threshold crossed), a
+   single star above the apex, glow bleeding from within. ~3.6s, tap to skip.
+   ====================================================================== */
+async function _playArchPassage(done){
+  let THREE=null;try{THREE=await import('three');}catch(e){THREE=null;}
+  if(!THREE){done&&done();return;}
+  // overlay host (above everything; its own transient GL context, disposed after)
+  const host=document.createElement('div');host.className='arch-pass';
+  host.innerHTML=`<canvas class="arch-pass-cv"></canvas><div class="arch-pass-skip">Tap to continue</div>`;
+  document.body.appendChild(host);requestAnimationFrame(()=>host.classList.add('on'));
+  const cv=host.querySelector('.arch-pass-cv');
+  const W=()=>innerWidth,H=()=>innerHeight;
+  const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0x050506);
+  scene.fog=new THREE.FogExp2(0x050506,0.05);
+  // isometric-ish camera looking slightly down, as in the sketch
+  const cam=new THREE.PerspectiveCamera(42,W()/H(),0.1,120);
+  cam.position.set(6.4,5.2,9.2);cam.lookAt(0,1.4,-1.5);
+  // lights: a cool ambient + a warm glow at the arch mouth (bloom-by-geometry)
+  scene.add(new THREE.HemisphereLight(0x8899bb,0x050506,0.5));
+  const back=new THREE.PointLight(0xffffff,2.6,22);back.position.set(0,2.4,-3.2);scene.add(back);
+  const front=new THREE.DirectionalLight(0xcfe0ff,0.5);front.position.set(5,8,6);scene.add(front);
+  // --- the glowing threshold floor (soft disc of light under the arch) ---
+  const halo=new THREE.Mesh(new THREE.CircleGeometry(4.2,48),new THREE.MeshBasicMaterial({color:0xf3f0ea,transparent:true,opacity:0.55}));
+  halo.rotation.x=-Math.PI/2;halo.position.set(0,0.01,-2.2);scene.add(halo);
+  const halo2=new THREE.Mesh(new THREE.CircleGeometry(7.5,48),new THREE.MeshBasicMaterial({color:0xcfd4dc,transparent:true,opacity:0.14}));
+  halo2.rotation.x=-Math.PI/2;halo2.position.set(0,0.005,-2.2);scene.add(halo2);
+  // --- the organic arch (modeled on the reference: tall, bone-white, irregular) ---
+  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.4);scene.add(arch);
+  // --- a single star above the apex ---
+  const star=new THREE.Mesh(new THREE.SphereGeometry(0.08,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
+  star.position.set(0.15,6.5,-2.6);scene.add(star);
+  const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.3}));
+  starGlow.position.copy(star.position);scene.add(starGlow);
+  // --- the spirit dog, trotting toward + under the arch ---
+  const accRGB=_hexToRGB('#eaf0ff');
+  const dog=_makeGhostDog(THREE,accRGB);dog.group.position.set(0,0,3.2);scene.add(dog.group);
+  const motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
+  // --- play ---
+  let raf=0,disposed=false,ended=false;const clock=new THREE.Clock();
+  const DUR=3.6, walkFrom=3.2, walkTo=-3.4;
+  try{Sound.chime&&Sound.chime();}catch(e){}
+  const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
+    try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
+    host.classList.remove('on');setTimeout(()=>{host.remove();done&&done();},360);};
+  host.addEventListener('click',finish);
+  window.addEventListener('resize',()=>{renderer.setSize(W(),H(),false);cam.aspect=W()/H();cam.updateProjectionMatrix();});
+  function frame(){
+    if(disposed)return;raf=requestAnimationFrame(frame);
+    const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
+    const p=Math.min(1,tm/DUR);const e=_easeInOut(p);
+    const z=walkFrom+(walkTo-walkFrom)*e;
+    dog.group.position.z=z;dog.group.rotation.y=Math.PI; // face into the arch (-z)
+    _dogWalk(dog,tm,p<0.92);
+    // dog fades into light as it passes under the arch
+    const fade=z<-1.6?Math.max(0,1-(-1.6-z)/1.8):1;
+    dog.group.traverse(o=>{if(o.material&&o.material.transparent){if(o.material._o0===undefined)o.material._o0=o.material.opacity;o.material.opacity=o.material._o0*fade;}});
+    // star + halo breathe
+    starGlow.scale.setScalar(1+Math.sin(tm*3)*0.25);
+    halo.material.opacity=0.5+Math.sin(tm*2)*0.06;
+    back.intensity=2.4+Math.sin(tm*2.4)*0.5;
+    motes.drift(dt,tm);
+    renderer.render(scene,cam);
+    if(p>=1&&!ended){setTimeout(finish,220);} // a breath after it crosses, then reveal
+  }
+  frame();
+}
+// A tall, slightly irregular, bone-white arch that glows from within — built
+// from a stack of lathed segments with jittered radius so it reads organic,
+// not a clean torus. Emissive so it luminesces against the black.
+function _makeOrganicArch(THREE){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0xf4f1ea,emissive:0xece7db,emissiveIntensity:0.55,roughness:0.85,metalness:0.0});
+  // Build a half-arch path (one leg + half the crown) then mirror for symmetry-ish.
+  // Use a Catmull-Rom curve through control points shaped like the reference.
+  const pts=[
+    new THREE.Vector3(-2.05,0.0,0), new THREE.Vector3(-2.0,1.4,0), new THREE.Vector3(-1.9,3.0,0),
+    new THREE.Vector3(-1.55,4.6,0), new THREE.Vector3(-0.85,5.7,0), new THREE.Vector3(0.0,6.05,0),
+    new THREE.Vector3(0.9,5.65,0), new THREE.Vector3(1.6,4.55,0), new THREE.Vector3(1.95,3.0,0),
+    new THREE.Vector3(2.05,1.4,0), new THREE.Vector3(2.1,0.0,0)
+  ];
+  const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.4);
+  // Tube with varying radius: thicker at the feet, thinner at the crown (organic).
+  const tube=new THREE.TubeGeometry(curve,120,0.34,10,false);
+  const pos=tube.attributes.position;const v=new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);
+    // slight carved, bone-like surface jitter
+    const n=Math.sin(v.y*3.1+v.x*2.0)*0.028+Math.sin(v.y*7.0+v.z*4.0)*0.014;
+    pos.setXYZ(i,v.x+n*0.4,v.y,v.z+n);}
+  pos.needsUpdate=true;tube.computeVertexNormals();
+  const mesh=new THREE.Mesh(tube,mat);g.add(mesh);
+  // feet flare: two cones splaying where the legs meet the ground
+  [-1.95,2.0].forEach(x=>{const foot=new THREE.Mesh(new THREE.ConeGeometry(0.55,0.7,12,1,true),mat);foot.position.set(x,0.18,0);foot.rotation.x=Math.PI;g.add(foot);});
+  return g;
+}
 function showRewards(res,minutes){
+  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(reduce){_showRewardsCard(res,minutes);return;}
+  _playArchPassage(()=>_showRewardsCard(res,minutes));
+}
+function _showRewardsCard(res,minutes){
   $('#nav').classList.remove('hidden');bindNav();
   // Tell the spirit guide you finished a sit so it celebrates (and reacts to a
   // fresh streak milestone or level-up in the same breath).
@@ -14225,7 +14334,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v176';
+const CACHE = 'lumen-v177';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
