@@ -915,7 +915,12 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     // {connected, hz} on every telemetry tick, so with both absent from this
     // list the hub logged "[ring] state {}" and ring state read connected:
     // null while the ring was plainly working.
-    for (const k of ["rssi", "battery", "charging", "worn", "steps", "heartRate", "firmware", "hz", "connected"]) {
+    // measureFail/measureFailKind: a PPG attempt that produced nothing. This
+    // list is why the diagnostic was invisible for sixteen hours - a field the
+    // phone sends and this loop does not name is dropped in silence, which has
+    // now cost us hz once and connected once. Add the key WITH the sender.
+    for (const k of ["rssi", "battery", "charging", "worn", "steps", "heartRate",
+                     "firmware", "hz", "connected", "measureFail", "measureFailKind"]) {
       if (p[k] !== undefined) patch[k] = p[k];
     }
     // battery arrives either flat or nested, depending on which client sent it

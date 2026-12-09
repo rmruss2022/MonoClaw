@@ -244,6 +244,22 @@ export function useRing(): RingHook {
                     // of "nothing" must not land in the archive as a reading.
                     if (body.hr !== undefined || body.spo2 !== undefined) {
                       void runRef.current("/ring/health", body).catch(() => {});
+                    } else {
+                      /* A measurement that yielded NOTHING is still a fact, and
+                         until now it was a fact that existed only in the app's
+                         own on-screen log - unreadable from anywhere else. The
+                         ring went sixteen hours without a reading while staying
+                         connected, worn and streaming, and answering "why" meant
+                         asking a human to open a phone and read a list. Post the
+                         miss so the dashboard can distinguish "nothing is trying"
+                         from "it tries every fifteen minutes and the sensor
+                         returns nothing". Deliberately NOT sent to /ring/health:
+                         a miss must never land in the archive looking like a
+                         reading. */
+                      void runRef.current("/ring/state", {
+                        measureFail: Date.now(),
+                        measureFailKind: "no usable hr or spo2",
+                      }).catch(() => {});
                     }
                   })
                   .catch(() => {});
