@@ -7030,7 +7030,7 @@ async function renderGuideWalk(key){
         <div class="guide-card-sub" id="gcSub"></div>
         <button class="guide-card-go" id="gcGo">Open lesson</button>
       </div>
-      <div class="guide-hint" id="guideHint">Drag to look around · tap an arch to open · tap your guide to pet</div>
+      <div class="guide-hint" id="guideHint">Drag to look around · pinch to zoom · tap an arch to open · tap your guide to pet</div>
     </div>
     <div class="guide-fallback" id="guideFallback" hidden></div>
   </div>`;
@@ -7110,41 +7110,55 @@ function _buildGuideScene(THREE,cfg){
   let walkT=0;const walkDur=reduce?0.0001:Math.max(1.6,Math.min(4.5,nextIdx*0.6+1.2));
   let arrived=false, celebrateT=-1;
   // ---- camera: third-person chase, orbitable by drag ----
-  let orbit=0, orbitTarget=0, pitch=0.16;
+  let orbit=0, orbitTarget=0, pitch=0.16, camDist=7.2;
   const camFollow=()=>{
-    const r=7.2;const ox=Math.sin(orbit)*r, oz=Math.cos(orbit)*r;
+    const r=camDist;const ox=Math.sin(orbit)*r, oz=Math.cos(orbit)*r;
     cam.position.set(dog.group.position.x+ox, 3.1+pitch*6, dogZ+oz+1.5);
     cam.lookAt(dog.group.position.x, 1.1, dogZ-1.5);
   };
-  // ---- interaction: drag-orbit + tap (arch open / pet dog) ----
+  // ---- interaction: drag-orbit + pinch-zoom + tap (arch open / pet dog) ----
+  // Driven by raw touch events with preventDefault so iOS WKWebView never steals
+  // the gesture as a page scroll (which was canceling the drag mid-move). Mouse
+  // falls back to pointer events.
   const ray=new THREE.Raycaster();const ndc=new THREE.Vector2();
-  let down=null, moved=0;
-  const pxy=(e)=>{const t=e.touches?e.touches[0]:e;return {x:t.clientX,y:t.clientY};};
-  let _capId=null;
-  const _release=()=>{if(_capId!=null){try{canvas.releasePointerCapture&&canvas.releasePointerCapture(_capId);}catch(_){}_capId=null;}};
-  canvas.addEventListener('pointerdown',(e)=>{down=pxy(e);moved=0;_capId=e.pointerId;});
-  canvas.addEventListener('pointermove',(e)=>{if(!down)return;const p=pxy(e);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);
-    // Only grab the pointer once a real drag starts, never for a tap — an
-    // un-released capture on iOS WKWebView can freeze the whole page.
-    if(moved>8&&_capId!=null){try{canvas.setPointerCapture&&canvas.setPointerCapture(_capId);}catch(_){}}
-    orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));down=p;});
-  const endTap=(e)=>{
-    if(down&&moved<8){ // a tap, not a drag
-      const p=pxy(e);const r=canvas.getBoundingClientRect();
-      ndc.x=((p.x-r.left)/r.width)*2-1;ndc.y=-((p.y-r.top)/r.height)*2+1;
-      ray.setFromCamera(ndc,cam);
-      const dHit=ray.intersectObject(dog.group,true);
-      if(dHit.length){_petDog(dog);try{Haptics.light&&Haptics.light();}catch(_){}}
-      else{const aHit=ray.intersectObjects(archGroup.children,true);
-        if(aHit.length){let o=aHit[0].object;while(o&&!o.userData.node)o=o.parent;
-          if(o&&o.userData.node)_guideShowCard(o.userData.node);}
-        else _guideHideCard();}
-    }
-    down=null;_release();
+  let down=null, moved=0, pinchD0=0;     // camDist (zoom) declared above with the camera
+  const xy=(t)=>({x:t.clientX,y:t.clientY});
+  const _tap=(x,y)=>{
+    const r=canvas.getBoundingClientRect();
+    ndc.x=((x-r.left)/r.width)*2-1;ndc.y=-((y-r.top)/r.height)*2+1;
+    ray.setFromCamera(ndc,cam);
+    const dHit=ray.intersectObject(dog.group,true);
+    if(dHit.length){_petDog(dog);try{Haptics.light&&Haptics.light();}catch(_){}return;}
+    const aHit=ray.intersectObjects(archGroup.children,true);
+    if(aHit.length){let o=aHit[0].object;while(o&&!o.userData.node)o=o.parent;if(o&&o.userData.node){_guideShowCard(o.userData.node);return;}}
+    _guideHideCard();
   };
-  canvas.addEventListener('pointerup',endTap);
-  canvas.addEventListener('pointercancel',()=>{down=null;_release();});
-  canvas.addEventListener('lostpointercapture',()=>{_capId=null;});
+  // --- touch (primary on iOS) ---
+  canvas.addEventListener('touchstart',(e)=>{
+    if(e.touches.length===1){down=xy(e.touches[0]);moved=0;}
+    else if(e.touches.length===2){const a=xy(e.touches[0]),b=xy(e.touches[1]);pinchD0=Math.hypot(a.x-b.x,a.y-b.y);down=null;}
+  },{passive:true});
+  canvas.addEventListener('touchmove',(e)=>{
+    if(e.touches.length===2){ // pinch to zoom
+      const a=xy(e.touches[0]),b=xy(e.touches[1]);const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(pinchD0>0){camDist=Math.max(3.5,Math.min(16,camDist*(pinchD0/d)));}pinchD0=d;
+      e.preventDefault();return;
+    }
+    if(!down)return;const p=xy(e.touches[0]);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);
+    orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));down=p;
+    e.preventDefault(); // keep the gesture; stop the page from scrolling it away
+  },{passive:false});
+  canvas.addEventListener('touchend',(e)=>{
+    if(down&&moved<10){const p=down;_tap(p.x,p.y);}
+    down=null;pinchD0=0;
+  });
+  canvas.addEventListener('touchcancel',()=>{down=null;pinchD0=0;});
+  // --- mouse fallback (desktop) ---
+  let mdown=null;
+  canvas.addEventListener('mousedown',(e)=>{mdown=xy(e);moved=0;});
+  canvas.addEventListener('mousemove',(e)=>{if(!mdown)return;const p=xy(e);const dx=p.x-mdown.x,dy=p.y-mdown.y;moved+=Math.abs(dx)+Math.abs(dy);orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));mdown=p;});
+  window.addEventListener('mouseup',(e)=>{if(mdown&&moved<10){_tap(e.clientX,e.clientY);}mdown=null;});
+  canvas.addEventListener('wheel',(e)=>{camDist=Math.max(3.5,Math.min(16,camDist+e.deltaY*0.01));e.preventDefault();},{passive:false});
   // ---- render loop ----
   const clock=new THREE.Clock();let hintFaded=false;
   function frame(){
@@ -14211,7 +14225,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v175';
+const CACHE = 'lumen-v176';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
