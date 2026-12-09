@@ -5159,11 +5159,11 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .jr-guide-btn{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:rgba(236,233,226,.06);border:1px solid rgba(236,233,226,.14);color:#ece9e2;cursor:pointer;transition:transform .15s,background .2s}
 .jr-guide-btn:active{transform:scale(.92)}
 .jr-guide-btn:hover{background:rgba(236,233,226,.12)}
-.guide-screen{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 10%,#10131b 0%,#070809 70%,#050607 100%);overflow:hidden}
+.guide-screen{position:fixed;inset:0;z-index:80;background:radial-gradient(120% 90% at 50% 10%,#10131b 0%,#070809 70%,#050607 100%);overflow:hidden}
 .guide-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .guide-ov{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column}
-.guide-top{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0) + 14px) 16px 0;pointer-events:auto}
-.guide-x{width:40px;height:40px;border-radius:50%;background:rgba(10,12,16,.55);border:1px solid rgba(236,233,226,.16);color:#ece9e2;font-size:24px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
+.guide-top{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0) + 14px) 16px 0;pointer-events:auto;position:relative;z-index:90}
+.guide-x{width:44px;height:44px;border-radius:50%;background:rgba(10,12,16,.65);border:1px solid rgba(236,233,226,.16);color:#ece9e2;font-size:24px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;pointer-events:auto;position:relative;z-index:91;touch-action:manipulation}
 .guide-x:active{transform:scale(.92)}
 .guide-ttl{display:flex;flex-direction:column;line-height:1.2}
 .guide-ttl b{color:#f2efe9;font-size:16px;font-weight:600}
@@ -7034,14 +7034,19 @@ async function renderGuideWalk(key){
     </div>
     <div class="guide-fallback" id="guideFallback" hidden></div>
   </div>`;
-  $('#guideBack').onclick=()=>{
-    _guideDispose();
+  const _guideExit=(ev)=>{
+    if(ev){try{ev.preventDefault();ev.stopPropagation();}catch(e){}}
+    try{_guideDispose();}catch(e){}
     try{$('#nav').classList.remove('hidden');}catch(e){}
     try{Guide&&Guide._resumeCorner&&Guide._resumeCorner();}catch(e){}
     // From a single journey, return to that journey; from the guide's combined
-    // home world, return to whatever tab the user was last on.
-    if(combined){go(TAB||'meditate');}else{renderJourney(key);}
+    // home world, return to whatever tab the user was last on. Guard every path
+    // so a render error can never leave the walk frozen on screen.
+    try{if(combined){go(TAB||'meditate');}else{renderJourney(key);}}
+    catch(e){try{go('meditate');}catch(_){}}
   };
+  const _bk=$('#guideBack');
+  if(_bk){_bk.onclick=_guideExit;_bk.addEventListener('pointerup',_guideExit);} // iOS WKWebView sometimes drops click after a captured canvas pointer
   const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   let THREE;
   try{THREE=await import('three');}catch(e){THREE=null;}
@@ -7115,8 +7120,14 @@ function _buildGuideScene(THREE,cfg){
   const ray=new THREE.Raycaster();const ndc=new THREE.Vector2();
   let down=null, moved=0;
   const pxy=(e)=>{const t=e.touches?e.touches[0]:e;return {x:t.clientX,y:t.clientY};};
-  canvas.addEventListener('pointerdown',(e)=>{down=pxy(e);moved=0;canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);});
-  canvas.addEventListener('pointermove',(e)=>{if(!down)return;const p=pxy(e);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));down=p;});
+  let _capId=null;
+  const _release=()=>{if(_capId!=null){try{canvas.releasePointerCapture&&canvas.releasePointerCapture(_capId);}catch(_){}_capId=null;}};
+  canvas.addEventListener('pointerdown',(e)=>{down=pxy(e);moved=0;_capId=e.pointerId;});
+  canvas.addEventListener('pointermove',(e)=>{if(!down)return;const p=pxy(e);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);
+    // Only grab the pointer once a real drag starts, never for a tap — an
+    // un-released capture on iOS WKWebView can freeze the whole page.
+    if(moved>8&&_capId!=null){try{canvas.setPointerCapture&&canvas.setPointerCapture(_capId);}catch(_){}}
+    orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));down=p;});
   const endTap=(e)=>{
     if(down&&moved<8){ // a tap, not a drag
       const p=pxy(e);const r=canvas.getBoundingClientRect();
@@ -7129,10 +7140,11 @@ function _buildGuideScene(THREE,cfg){
           if(o&&o.userData.node)_guideShowCard(o.userData.node);}
         else _guideHideCard();}
     }
-    down=null;
+    down=null;_release();
   };
   canvas.addEventListener('pointerup',endTap);
-  canvas.addEventListener('pointercancel',()=>{down=null;});
+  canvas.addEventListener('pointercancel',()=>{down=null;_release();});
+  canvas.addEventListener('lostpointercapture',()=>{_capId=null;});
   // ---- render loop ----
   const clock=new THREE.Clock();let hintFaded=false;
   function frame(){
@@ -14199,7 +14211,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v174';
+const CACHE = 'lumen-v175';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
