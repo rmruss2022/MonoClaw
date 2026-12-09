@@ -126,6 +126,12 @@ function clean(key: string, v: unknown): number | undefined {
   return Math.round(v * 10) / 10;
 }
 
+function cleanTs(v: unknown): number | undefined {
+  if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+  if (v < Date.UTC(2015, 0, 1) || v > Date.now() + 36 * 3600 * 1000) return undefined;
+  return v;
+}
+
 function pick<T extends object>(src: any, keys: string[]): T | undefined {
   if (!src || typeof src !== "object") return undefined;
   const out: any = {};
@@ -168,10 +174,12 @@ export function record(p: any): DailyEntry | null {
 
   const sleep = pick<Sleep>(p.sleep,
     ["asleepMin", "inBedMin", "deepMin", "remMin", "coreMin", "awakeMin"]);
-  if (sleep || typeof p?.sleep?.start === "number") {
+  if (sleep || cleanTs(p?.sleep?.start) !== undefined) {
     next.sleep = { ...(prev?.sleep ?? {}), ...(sleep ?? {}) };
-    if (typeof p.sleep?.start === "number") next.sleep.start = p.sleep.start;
-    if (typeof p.sleep?.end === "number") next.sleep.end = p.sleep.end;
+    const start = cleanTs(p.sleep?.start);
+    const end = cleanTs(p.sleep?.end);
+    if (start !== undefined) next.sleep.start = start;
+    if (end !== undefined) next.sleep.end = end;
   }
 
   if (Array.isArray(p.denied)) {

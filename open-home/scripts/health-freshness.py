@@ -6,13 +6,19 @@ through ssh: the first version of that watcher reported "condition not met"
 for a command whose stdout was empty, which looks identical to a real
 negative. A watcher that cannot fail loudly is not a watcher.
 """
-import json, time
+import json, sys, time
 
 SNAP = "/root/atlas/openhome.json"
-d = json.load(open(SNAP))
+try:
+    d = json.load(open(SNAP))
+except (OSError, ValueError) as e:
+    print(json.dumps({"error": "snapshot_unreadable", "path": SNAP, "detail": str(e)}))
+    sys.exit(2)
 h = d.get("health") or {}
 u, L = h.get("updated") or {}, h.get("latest") or {}
-ring = d.get("ring") or {}
+ring = d.get("ring")
+if not isinstance(ring, dict):
+    ring = {}
 now = time.time() * 1000
 
 
