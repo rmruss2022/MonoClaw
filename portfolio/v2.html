@@ -323,6 +323,8 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 #jarvis{position:fixed;right:18px;bottom:18px;width:176px;height:176px;z-index:60;
   pointer-events:none;opacity:0;transition:opacity .6s ease;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))}
 #jarvis.awake{opacity:1;pointer-events:auto}
+/* Present but unable to speak: dimmed, still legible, still clickable. */
+#jarvis.awake.mute{opacity:.72}
 #jarvisOrb{position:absolute;inset:0}
 #jarvisOrb canvas{display:block;width:100%!important;height:100%!important;
   border-radius:50%;cursor:pointer}
@@ -3144,9 +3146,42 @@ import * as THREE from "three";
     // bridge only answers on the Mac that runs it. On any other machine
     // Jarvis should simply not appear rather than throwing CORS errors at a
     // console nobody asked to read.
-    let health = null;
-    try { health = await bridge("/health", null, 4000); } catch { health = null; }
-    if (!health || !health.ok) return;             // stay asleep, silently
+    /* WAKE FIRST, PROBE SECOND.
+       This used to return before drawing anything if the bridge could not be
+       reached, so a blocked fetch and a missing feature looked identical:
+       nothing on screen, no explanation. That is the exact failure I guarded
+       against for the microphone and then shipped anyway for the bridge.
+       Jarvis now always appears on load; what varies is whether he can talk.
+
+       And the fetch really can be blocked even with the bridge running.
+       Chrome's Local Network Access rules gate a public https origin
+       reaching 127.0.0.1 behind a permission, which is precisely why the
+       bridge serves its own copy of the voice UI at http://127.0.0.1:18811/
+       - a page served BY loopback is same-origin and needs no permission. */
+    if (!wake()) return;                           // no WebGL, nothing to draw
+    wrap.classList.add("awake");
+    state = IDLE;
+
+    let health = null, reach = "";
+    try {
+      health = await bridge("/health", null, 4000);
+    } catch (e) {
+      health = null;
+      reach = (e && e.name === "AbortError") ? "timed out" : "blocked";
+    }
+    if (!health || !health.ok) {
+      const BRIDGE_UNREACHABLE = reach === "timed out"
+        ? "the voice bridge did not answer"
+        : "this browser blocked the call to the voice bridge";
+      say('<b>Jarvis</b> is here but silent \u2014 ' + BRIDGE_UNREACHABLE
+        + '. <i>He only speaks on the Mac that runs it; open '
+        + '<u>127.0.0.1:18811</u> there to talk.</i>');
+      // Stay on screen, dim and idle, rather than vanishing. Clicking still
+      // retries, because a permission prompt answered late should not need a
+      // page reload.
+      host.addEventListener("click", () => { void boot(); }, { once: true });
+      return;
+    }
 
     /* NOTE: `turns` counts exchanges held in the BRIDGE's memory, which is
        wiped when the bridge process restarts. OpenClaw's own session survives
@@ -3154,8 +3189,6 @@ import * as THREE from "three";
        while the agent still remembers everything. Greeting you twice is the
        harmless direction to be wrong in; claiming to remember a conversation
        that has been lost is not. */
-
-    if (!wake()) return;                           // no WebGL, no Jarvis
 
     /* Is the conversation still warm? The bridge keeps one session key, so
        OpenClaw has the history either way - what this decides is only whether
@@ -3175,6 +3208,7 @@ import * as THREE from "three";
       } catch {}
     }
 
+    window.__jarvisBridgeOk = true;
     state = SPEAKING;
     const line = resume ? RESUMING : OPENING;
     if (resume) {
@@ -3201,6 +3235,9 @@ import * as THREE from "three";
   // Clicking the orb always re-wakes him, including after he has gone quiet.
   wrap.addEventListener("click", () => {
     if (state !== IDLE) return;
+    // If the bridge was never reached, a click should re-probe rather than
+    // open a microphone that has nowhere to send audio.
+    if (!window.__jarvisBridgeOk) { void boot(); return; }
     if (!gl) wake();
     wrap.classList.add("awake");
     startListening();
