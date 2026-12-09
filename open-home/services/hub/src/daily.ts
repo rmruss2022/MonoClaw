@@ -81,10 +81,37 @@ export interface DailyEntry {
   denied?: string[];
 }
 
+/* PERSISTED, unlike the vitals SERIES.
+   The distinction is what the data is for. A heart-rate chart is a live view
+   and losing six hours of it on a restart is survivable. A DAY is an account:
+   what you ate, how you slept, whether you closed your rings. Losing that
+   because a hub restarted means the day is simply gone - the phone only sends
+   deltas it currently knows, and HealthKit is not going to re-tell us about
+   breakfast. On 2026-12-09 a one-line deploy wiped exactly this kind of state
+   and the dashboard went blank, which is how this rule got written down. */
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+
+const DAILY_FILE = new URL("../.data/daily-health.json", import.meta.url);
+const DAILY_DIR = new URL("../.data/", import.meta.url);
+
 /** Keep a fortnight. Enough for a weekly view and a week of context either
  *  side; past that it is a question for a real store, not for RAM. */
 const CAP_DAYS = 14;
 const days = new Map<DayKey, DailyEntry>();
+
+try {
+  const saved = JSON.parse(readFileSync(DAILY_FILE, "utf8"));
+  if (Array.isArray(saved)) {
+    for (const e of saved) if (e && typeof e.day === "string") days.set(e.day, e);
+  }
+} catch { /* first boot */ }
+
+function persist(): void {
+  try {
+    mkdirSync(DAILY_DIR, { recursive: true });
+    writeFileSync(DAILY_FILE, JSON.stringify([...days.values()]));
+  } catch { /* never let an archive write break the live path */ }
+}
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -194,6 +221,7 @@ export function record(p: any): DailyEntry | null {
     const sorted = [...days.keys()].sort();
     for (const k of sorted.slice(0, days.size - CAP_DAYS)) days.delete(k);
   }
+  persist();
   return next;
 }
 
