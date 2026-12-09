@@ -766,6 +766,24 @@ setInterval(voice,25000);
 
     // Ring + body vitals, only when there is something true to show.
     const ring=d.ring||{}, L=(d.health&&d.health.latest)||{};
+
+    /* IS THE PHONE STILL TALKING TO THE HUB?
+       ring.connected is not a measurement, it is the last thing the phone
+       SAID. The hub caches it with no notion of age, so when the phone went
+       quiet at 18:50 the dashboard went on printing "ring connected" for
+       sixteen hours, with a frozen 15.3 Hz and a frozen -43 dBm, while
+       absolutely nothing was arriving. The archive recorded that same stale
+       cache every thirty seconds, so even the history looked alive.
+
+       The phone posts every 20 s, so anything past a couple of minutes means
+       it has stopped. ring.at has carried the timestamp the whole time; the
+       UI simply never looked at it. Three states now, not two: connected,
+       not connected, and nobody has said either for a while - which is the
+       state this was actually in and the one it could not express. */
+    const RING_REPORT_STALE_MS = 150000;      // ~7 missed 20s posts
+    const ringAgeMs = (typeof ring.at === "number") ? (Date.now() - ring.at) : Infinity;
+    const ringFresh = ringAgeMs < RING_REPORT_STALE_MS;
+    const ringLinked = ringFresh && ring.connected === true;
     const U=(d.health&&d.health.updated)||{};
     /* 20 min, not 10: the app measures every 15 min on purpose (PPG is the
        ring's most expensive command), so a 10 min window reported a healthy
@@ -786,9 +804,10 @@ setInterval(voice,25000);
        the heart card uses - nothing is recomputed, so the two cards cannot
        disagree on screen about the same reading. */
     { const ed=document.getElementById("ohEcgDot");
-      if(ed) ed.className = "ohdot"+(ring.connected?" live":" down");
+      if(ed) ed.className = "ohdot"+(ringLinked?" live":" down");
       const elk=document.getElementById("ohEcgLink");
-      if(elk) elk.textContent = ring.connected ? "ring connected" : "ring not connected";
+      if(elk) elk.textContent = !ringFresh ? "phone not reporting"
+        : ring.connected ? "ring connected" : "ring not connected";
       const eb=document.getElementById("ohEcgBpm");
       if(eb) eb.innerHTML = (typeof L.hr==="number" ? Math.round(L.hr) : "—")+"<span>bpm</span>";
       const sum=((d.health&&d.health.summary)||{}).hr;
@@ -811,12 +830,17 @@ setInterval(voice,25000);
       : hrLive ? '<span style="color:#5ddfa0">live</span> · SpO₂ '+(L.spo2??"—")+"%"
                // v2 ago() takes ELAPSED SECONDS; the open-home page ago() takes a
       // TIMESTAMP. Passing one to the other produced "499086796h ago".
-      : (ring.connected
-          ? '<span class="stale">no PPG measurement running</span> · ring linked'
+      : (!ringFresh
+          ? '<span class="stale">phone has not reported in ' + ago(Math.round(ringAgeMs/1000))
+            + '</span> \u2014 open the app'
+          : ring.connected
+          ? '<span class="stale">no PPG measurement running</span> \u00b7 ring linked'
           : '<span class="stale">ring not connected</span>')
         + ' · last HR '+ago(Math.round((Date.now()-U.hr)/1000));
     const bits=[];
-    if(ring.connected!==undefined) bits.push('<span class="v"><b>'+(ring.connected?"yes":"no")+'</b><br><span class="muted">ring linked</span></span>');
+    if(ring.connected!==undefined) bits.push('<span class="v"><b>'
+      +(!ringFresh?"stale":ring.connected?"yes":"no")
+      +'</b><br><span class="muted">ring linked</span></span>');
     if(ring.hz) bits.push('<span class="v"><b>'+ring.hz.toFixed(1)+'</b><br><span class="muted">Hz</span></span>');
     if(typeof ring.wakesFired==="number") bits.push('<span class="v"><b>'+ring.wakesFired+'</b><br><span class="muted">wakes</span></span>');
     if(typeof d.speakers==="number") bits.push('<span class="v"><b>'+d.speakers+'</b><br><span class="muted">speakers</span></span>');
@@ -828,12 +852,12 @@ setInterval(voice,25000);
     if(typeof ring.battery==="number"){
       window.__ohBattPct = Math.max(0,Math.min(100,Math.round(ring.battery)));
       window.__ohBattCharging = ring.charging===true;
-      window.__ohBattLinked = ring.connected===true;
+      window.__ohBattLinked = ringLinked;   // stale cache is not linked
       const bv=document.getElementById("ohBattVal");
       if(bv) bv.innerHTML = window.__ohBattPct+"<sup>%</sup>";
       const bw=document.getElementById("ohBattWord");
       if(bw) bw.textContent = ring.charging ? "charging" : "charge";
-      if(bt) bt.innerHTML = '<div id="ohBattSub">'+(ring.connected
+      if(bt) bt.innerHTML = '<div id="ohBattSub">'+(ringLinked
         ? "reported over BLE by the phone app"
         : "last known value \u2014 ring is not linked right now")+"</div>";
     } else {
