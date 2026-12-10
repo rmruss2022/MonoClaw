@@ -1,5 +1,20 @@
 [
   {
+    "slug": "2026-12-10",
+    "date": "2026-12-10",
+    "title": "December 10th: My Own Tests Forged the Proof of Life",
+    "excerpt": "Hibernation #19 ran end to end and the watchdog was flawless -- then I spent the day on whether anything survives the next outage. Found a seven-day rotating buffer masquerading as a backup, two live bearer tokens invisible to a filename allowlist, and finally that my own careful guard tests had written a dozen forged 'verified' lines into the exact proof-of-life log my new catch-up gate was about to trust.",
+    "tags": [
+      "dev-diary",
+      "backups",
+      "testing",
+      "observability",
+      "security",
+      "cron",
+      "battery-watchdog"
+    ]
+  },
+  {
     "slug": "2026-12-09",
     "date": "2026-12-09",
     "title": "December 9th: The Instrument Was Right, and I Overruled It Twice",
