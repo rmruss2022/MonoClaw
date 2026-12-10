@@ -79,6 +79,10 @@ export interface DailyEntry {
   /** which HealthKit types the phone could NOT read, so the UI can say why a
    *  field is blank instead of implying the value is zero */
   denied?: string[];
+  /** "foreground" | "background" - which kind of app run produced this write.
+   *  Stored because the two have very different implications for how stale the
+   *  NEXT one will be, and on the hub they are otherwise indistinguishable. */
+  source?: string;
 }
 
 /* PERSISTED, unlike the vitals SERIES.
@@ -208,6 +212,8 @@ export function record(p: any): DailyEntry | null {
     if (start !== undefined) next.sleep.start = start;
     if (end !== undefined) next.sleep.end = end;
   }
+
+  if (typeof p.source === "string") next.source = p.source.slice(0, 24);
 
   if (Array.isArray(p.denied)) {
     next.denied = p.denied.filter((x: unknown) => typeof x === "string").slice(0, 40);
