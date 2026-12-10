@@ -41,10 +41,10 @@ export interface HealthState {
    So last-known survives, and the TIMESTAMP survives with it. A value without
    its age would be worse than nothing: it would show a sixteen-hour-old
    reading as current. */
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { durableStore } from "./durableStore.ts";
 
-const LATEST_FILE = new URL("../.data/health-latest.json", import.meta.url);
 const LATEST_DIR = new URL("../.data/", import.meta.url);
+const store = durableStore<{ latest?: any; updated?: any; at?: number }>(LATEST_DIR, "health-latest.json", "health");
 
 const CAP = 720; // ~6 h at one sample per 30 s, bounded so memory cannot grow
 const series: Record<Metric, Point[]> = { hr: [], spo2: [], hrv: [], steps: [] };
@@ -54,22 +54,18 @@ const state: HealthState = { seen: false, at: 0, latest: {}, updated: {} };
 /* Restore last-known on boot. Deliberately restores ONLY latest/updated and
    never the series: replaying old points into the ring buffer would redraw a
    chart out of data that is no longer being collected. */
-try {
-  const saved = JSON.parse(readFileSync(LATEST_FILE, "utf8"));
+{
+  const saved = store.load({});
   if (saved && typeof saved === "object") {
     Object.assign(state.latest, saved.latest ?? {});
     Object.assign(state.updated, saved.updated ?? {});
     if (typeof saved.at === "number") state.at = saved.at;
     if (Object.keys(state.latest).length) state.seen = true;
   }
-} catch { /* first boot, or nothing worth keeping */ }
+}
 
 function persist(): void {
-  try {
-    mkdirSync(LATEST_DIR, { recursive: true });
-    writeFileSync(LATEST_FILE,
-      JSON.stringify({ latest: state.latest, updated: state.updated, at: state.at }));
-  } catch { /* a dashboard that forgets is bad; a hub that dies writing is worse */ }
+  store.save({ latest: state.latest, updated: state.updated, at: state.at });
 }
 
 /** Plausibility bounds. A PPG sensor on a finger that has moved reports

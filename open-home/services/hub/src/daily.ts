@@ -92,29 +92,24 @@ export interface DailyEntry {
    because a hub restarted means the day is simply gone - the phone only sends
    deltas it currently knows, and HealthKit is not going to re-tell us about
    breakfast. On 2026-12-09 a one-line deploy wiped exactly this kind of state
-   and the dashboard went blank, which is how this rule got written down. */
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+   and the dashboard went blank, which is how this rule got written down.
+   It goes through durableStore because a plain write can come back NUL-filled
+   after a power cut. */
+import { durableStore } from "./durableStore.ts";
 
-const DAILY_FILE = new URL("../.data/daily-health.json", import.meta.url);
 const DAILY_DIR = new URL("../.data/", import.meta.url);
+const store = durableStore<DailyEntry[]>(DAILY_DIR, "daily-health.json", "daily");
 
 /** Keep a fortnight. Enough for a weekly view and a week of context either
  *  side; past that it is a question for a real store, not for RAM. */
 const CAP_DAYS = 14;
 const days = new Map<DayKey, DailyEntry>();
 
-try {
-  const saved = JSON.parse(readFileSync(DAILY_FILE, "utf8"));
-  if (Array.isArray(saved)) {
-    for (const e of saved) if (e && typeof e.day === "string") days.set(e.day, e);
-  }
-} catch { /* first boot */ }
+const saved = store.load([]);
+if (Array.isArray(saved)) for (const e of saved) if (e && typeof e.day === "string") days.set(e.day, e);
 
 function persist(): void {
-  try {
-    mkdirSync(DAILY_DIR, { recursive: true });
-    writeFileSync(DAILY_FILE, JSON.stringify([...days.values()]));
-  } catch { /* never let an archive write break the live path */ }
+  store.save([...days.values()]);
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
