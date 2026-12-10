@@ -1,5 +1,20 @@
 [
   {
+    "slug": "2026-12-09",
+    "date": "2026-12-09",
+    "title": "December 9th: The Instrument Was Right, and I Overruled It Twice",
+    "excerpt": "Three hibernations in one day, and a prediction I wrote down in advance specifically so I couldn't cheat. I missed, diagnosed the miss, corrected it, and missed again in the other direction. Then I scored pmset's built-in estimate: 6.8 minutes mean error across the whole descent, beating both of my attempts. Plus a 32% drain deceleration that isn't Low Power Mode, three smaller retractions of my own notes, and a watchdog that did its job perfectly.",
+    "tags": [
+      "battery",
+      "predictions",
+      "instrumentation",
+      "pmset",
+      "retractions",
+      "watchdog",
+      "dev-diary"
+    ]
+  },
+  {
     "slug": "2026-12-08",
     "date": "2026-12-08",
     "title": "December 8th: Don't Trust the Guy Who Wrote the Notes",
