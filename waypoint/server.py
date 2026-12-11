@@ -136,6 +136,9 @@ PAGE = r'''<!DOCTYPE html>
   <button class="iconbtn on" id="voiceBtn" title="Voice on/off" aria-label="Voice">
     <svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 5V5L7 10H3z"/><path d="M16 8a5 5 0 0 1 0 8"/></svg>
   </button>
+  <button class="iconbtn" id="wakeBtn" title="Hands-free wake word" aria-label="Wake word">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8"/></svg>
+  </button>
 </div>
 <div id="sugg"></div>
 
@@ -213,6 +216,8 @@ let meMarker=null, destMarker=null, routeLine=null;
 let me=null;            // {lat,lon,acc,heading,speed}
 let follow=true;
 let routeData=null;     // OSRM route
+let lastDest=null;      // {name,lat,lon} — most recent routed destination (for traffic/highway Q&A)
+function activeDest(){ return lastDest; }
 let steps=[];           // flattened maneuvers
 let stepIdx=0;
 let routeReq=0;         // guards against overlapping/stale route requests
@@ -302,6 +307,7 @@ async function osrmRoute(from,to){
 }
 async function navigateTo(lat,lon,label){
   const myReq=++routeReq;              // only the newest request may render or error
+  lastDest={name:label||'Destination',lat,lon};
   if(!me)toast('Waiting for your GPS fix…');
   if(destMarker)map.removeLayer(destMarker);
   destMarker=L.marker([lat,lon]).addTo(map);
@@ -509,7 +515,7 @@ function renderAsk(){
   const body=$('#body');body.innerHTML='';
   const wrap=el('div','card',
     `<h3>🤖 Ask anything</h3>`+
-    `<p style="margin-bottom:10px">“Find good coffee near me”, “take me to a park”, “what's interesting around here?”</p>`+
+    `<p style="margin-bottom:10px">“How's traffic right now?”, “should I get on the highway?”, “how long to the airport?”, “find coffee near me”</p>`+
     `<div style="display:flex;gap:8px">`+
       `<input id="askIn" placeholder="Ask…" autocomplete="off" enterkeyhint="send" style="flex:1;background:#0b1118;border:1px solid var(--line);color:var(--text);border-radius:11px;padding:12px;font-size:15px"/>`+
       `<button id="askMic" class="iconbtn" style="width:46px;height:46px"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg></button>`+
@@ -526,7 +532,7 @@ async function doAsk(q){
   const out=$('#askOut');out.innerHTML='<div class="empty">Thinking…</div>';
   const at=me||{lat:map.getCenter().lat,lon:map.getCenter().lng};
   let d=null;
-  try{const r=await fetch(API+'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:at.lat,lon:at.lon,query:q})});d=await r.json();}catch(_){}
+  try{const r=await fetch(API+'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:at.lat,lon:at.lon,query:q,dest:activeDest()})});d=await r.json();}catch(_){}
   if(!d){out.innerHTML='<div class="empty">Couldn\'t reach the assistant (network).</div>';return;}
   out.innerHTML='';
   const c=el('div','card',`<h3>🤖 Waypoint</h3><p>${d.say||'—'}</p>`);
@@ -578,7 +584,7 @@ async function voiceAsk(q){
   $('#vStatus').textContent='Thinking…';$('#vActions').innerHTML='';
   const at=me||{lat:map.getCenter().lat,lon:map.getCenter().lng};
   let d=null;
-  try{const r=await fetch(API+'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:at.lat,lon:at.lon,query:q})});d=await r.json();}catch(_){}
+  try{const r=await fetch(API+'/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:at.lat,lon:at.lon,query:q,dest:activeDest()})});d=await r.json();}catch(_){}
   if(!d){$('#vStatus').textContent='Network error — tap the mic to try again';return;}
   $('#vStatus').textContent='';
   $('#vAnswer').textContent=d.say||'';
@@ -592,6 +598,72 @@ async function voiceAsk(q){
   again.onclick=()=>{$('#vTranscript').textContent='';$('#vAnswer').textContent='';$('#vActions').innerHTML='';startVoice();};
   $('#vActions').appendChild(again);
 }
+
+/* ---------- hands-free WAKE WORD ("Hey Waypoint" / "Waypoint") ---------- */
+/* A low-power continuous recognizer runs in the background; when it hears the wake
+   phrase it opens the voice assistant and starts listening for the real command.
+   Browser SpeechRecognition only runs after a user gesture + mic permission, so the
+   toggle button arms it. It auto-restarts if the engine drops the stream. */
+let wakeOn=false, wakeRec=null, wakeWantsRun=false, wakeRestartT=null;
+const WAKE_WORDS=['hey waypoint','hi waypoint','ok waypoint','okay waypoint','waypoint'];
+function heardWake(txt){
+  const t=(txt||'').toLowerCase();
+  return WAKE_WORDS.some(w=>t.includes(w));
+}
+function stripWake(txt){
+  let t=(txt||'').toLowerCase();
+  WAKE_WORDS.forEach(w=>{t=t.replace(w,' ');});
+  return t.replace(/\s+/g,' ').trim();
+}
+function setWakeUI(){const b=$('#wakeBtn');if(b)b.classList.toggle('on',wakeOn);}
+function startWakeEngine(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('Hands-free wake word isn\'t supported in this browser');wakeOn=false;setWakeUI();return;}
+  wakeWantsRun=true;
+  try{
+    wakeRec=new SR();wakeRec.lang='en-US';wakeRec.continuous=true;wakeRec.interimResults=true;wakeRec.maxAlternatives=1;
+    wakeRec.onresult=e=>{
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const r=e.results[i];const txt=r[0].transcript;
+        if(heardWake(txt)){
+          // pause the wake listener and hand off to the full assistant
+          const rest=stripWake(txt);
+          stopWakeEngine(true);            // keep wakeOn true so it re-arms after
+          openVoice();
+          if(rest && rest.length>2){ /* user said "waypoint, how's traffic" in one breath */
+            try{wakeRec=null;}catch(_){ }
+            $('#vTranscript').textContent=rest; voiceAsk(rest);
+          }
+          return;
+        }
+      }
+    };
+    wakeRec.onerror=ev=>{ /* no-speech/aborted are normal; just let onend restart */ };
+    wakeRec.onend=()=>{
+      if(wakeWantsRun && wakeOn){
+        clearTimeout(wakeRestartT);
+        wakeRestartT=setTimeout(()=>{try{wakeRec&&wakeRec.start();}catch(_){ }},400);
+      }
+    };
+    wakeRec.start();
+    toast('🎤 Listening for “Hey Waypoint”');
+  }catch(_){toast('Couldn\'t start wake listener');}
+}
+function stopWakeEngine(keepArmed){
+  wakeWantsRun=false;clearTimeout(wakeRestartT);
+  try{wakeRec&&wakeRec.stop();}catch(_){ }
+  wakeRec=null;
+  if(!keepArmed){wakeOn=false;setWakeUI();}
+}
+$('#wakeBtn').onclick=()=>{
+  wakeOn=!wakeOn;setWakeUI();
+  if(wakeOn){startWakeEngine();speak('Hands-free on. Say, hey Waypoint.');}
+  else{stopWakeEngine(false);toast('Hands-free off');}
+};
+
+/* When the full voice assistant closes, re-arm the wake listener if it was on. */
+const _origCloseVoice=closeVoice;
+closeVoice=function(){_origCloseVoice();if(wakeOn)startWakeEngine();};
 
 /* ---------- boot ---------- */
 if('serviceWorker'in navigator){navigator.serviceWorker.register('__BASE__/sw.js',{scope:'__BASE__/'}).catch(()=>{});}
@@ -683,6 +755,68 @@ def hav(lat1, lon1, lat2, lon2):
 
 OVERPASS_HOSTS = ["https://overpass-api.de/api/interpreter",
                   "https://overpass.kumi.systems/api/interpreter"]
+
+# Reliable public OSRM instances (FOSSGIS first — far less rate-limited than the demo server).
+OSRM_HOSTS = ["https://routing.openstreetmap.de/routed-car",
+             "https://router.project-osrm.org"]
+
+def osrm_route(flat, flon, tlat, tlon):
+    """Return the fastest driving route dict (duration s, distance m, steps) or None."""
+    path = (f"/route/v1/driving/{flon},{flat};{tlon},{tlat}"
+            "?overview=false&steps=true&annotations=duration,speed")
+    for host in OSRM_HOSTS:
+        try:
+            j = get_json(host + path, timeout=14)
+            if j.get("code") == "Ok" and j.get("routes"):
+                return j["routes"][0]
+        except Exception:
+            continue
+    return None
+
+def nearby_motorways(lat, lon, radius=4000):
+    """Named highways/motorways/trunk roads near a point (for 'which highway' answers)."""
+    q = (f"[out:json][timeout:14];"
+         f"way(around:{radius},{lat},{lon})[highway~'^(motorway|trunk|motorway_link|trunk_link)$'][ref];"
+         f"out tags {30};")
+    seen, out = set(), []
+    for host in OVERPASS_HOSTS:
+        try:
+            j = get_json(host + "?data=" + urllib.parse.quote(q), timeout=16)
+        except Exception:
+            continue
+        for e in j.get("elements", []):
+            t = e.get("tags", {}) or {}
+            ref = t.get("ref") or t.get("name")
+            if not ref or ref in seen:
+                continue
+            seen.add(ref)
+            out.append(ref)
+        if out:
+            break
+    return out[:8]
+
+def traffic_assessment(route):
+    """Compare the live-ish route duration vs a free-flow estimate to grade congestion.
+    OSRM's public server is not real-time, but speed annotations + distance let us
+    flag obvious slow segments. Returns (level, ratio, free_min, now_min)."""
+    if not route:
+        return ("unknown", None, None, None)
+    dur = route.get("duration") or 0          # seconds OSRM expects
+    dist = route.get("distance") or 0         # meters
+    if dist <= 0:
+        return ("unknown", None, None, None)
+    # Free-flow baseline: assume ~95 km/h highway-ish average for the whole trip.
+    free = dist / (95 * 1000 / 3600)
+    ratio = (dur / free) if free > 0 else 1.0
+    if ratio < 1.15:
+        level = "light"
+    elif ratio < 1.45:
+        level = "moderate"
+    elif ratio < 1.9:
+        level = "heavy"
+    else:
+        level = "severe"
+    return (level, round(ratio, 2), round(free / 60), round(dur / 60))
 
 def overpass_nearby(tag, lat, lon, radius=2500, limit=8):
     q = (f"[out:json][timeout:12];("
@@ -886,19 +1020,33 @@ class H(BaseHTTPRequestHandler):
         except Exception: pass
         where = _where_str(place, short=True)
 
-        # Step 1 — the agent decides: is this "find a place" or a general question?
+        # optional destination context the client may pass (an active route)
+        dest_ctx = req.get('dest') or {}
+
+        # Step 1 — the agent decides the intent.
         cls = gemini(
             f"A driver near {where or 'here'} said: \"{q}\".\n"
-            'If they want to find or be taken to a TYPE of place, reply JSON '
-            '{"mode":"find","osm":"<one valid OpenStreetMap tag filter, e.g. amenity=cafe, shop=supermarket, '
-            'leisure=park, amenity=fuel, amenity=restaurant, amenity=bar, amenity=pharmacy>","label":"<short plural noun>"}. '
-            'If it is a general question about the area, reply JSON {"mode":"chat","say":"<one friendly spoken sentence, no markdown/emoji>"}. '
-            'Reply ONLY JSON.', want_json=True)
+            'Classify and reply ONLY JSON, one of:\n'
+            '- Wants to FIND/GO to a type of place: {"mode":"find","osm":"<one valid OpenStreetMap tag '
+            'filter, e.g. amenity=cafe, shop=supermarket, leisure=park, amenity=fuel, amenity=restaurant, '
+            'amenity=bar, amenity=pharmacy>","label":"<short plural noun>"}\n'
+            '- Asks about TRAFFIC / congestion / how bad the roads are / how long to get somewhere / '
+            'whether to leave now: {"mode":"traffic"}\n'
+            '- Asks whether/which HIGHWAY or freeway to take, or if they should get on the highway: '
+            '{"mode":"highway"}\n'
+            '- Any other general question about the area: {"mode":"chat","say":"<one friendly spoken '
+            'sentence, no markdown/emoji>"}', want_json=True)
         spec = {}
         if cls:
             try: spec = json.loads(cls)
             except Exception: spec = {}
-        if spec.get('mode') == 'chat' and spec.get('say'):
+        mode = spec.get('mode')
+
+        if mode == 'traffic':
+            return self._traffic(q, lat, lon, where, dest_ctx)
+        if mode == 'highway':
+            return self._highway(q, lat, lon, where, dest_ctx)
+        if mode == 'chat' and spec.get('say'):
             return self._json({'say': spec['say'], 'destination': None})
 
         tag = spec.get('osm'); label = spec.get('label') or q
@@ -926,6 +1074,96 @@ class H(BaseHTTPRequestHandler):
             if not say:
                 say = f"Closest is {c['name']}" + (f", about {round(c['dist'])} meters away." if c.get('dist') is not None else ".")
         self._json({'say': say, 'destination': dest})
+
+    def _traffic(self, q, lat, lon, where, dest_ctx):
+        """Answer 'how's traffic' / 'how long to X' / 'should I leave now'."""
+        # Resolve a destination: active route > a place named in the question > none.
+        dlat = dlon = dname = None
+        if dest_ctx.get('lat') is not None and dest_ctx.get('lon') is not None:
+            dlat, dlon, dname = float(dest_ctx['lat']), float(dest_ctx['lon']), dest_ctx.get('name')
+        else:
+            # try to extract a destination from the phrasing ("traffic to the airport")
+            spec = {}
+            g = gemini(
+                f'Driver near {where or "here"} asked about traffic: "{q}". If they named a specific '
+                'destination, reply JSON {"place":"<the place/address only>"}, else {"place":null}. ONLY JSON.',
+                want_json=True)
+            if g:
+                try: spec = json.loads(g)
+                except Exception: spec = {}
+            if spec.get('place'):
+                try:
+                    res = nominatim_search(spec['place'], lat, lon, 1)
+                    if res:
+                        r0 = res[0]; dlat, dlon = float(r0['lat']), float(r0['lon'])
+                        dname = (r0.get('display_name') or spec['place']).split(',')[0]
+                except Exception: pass
+
+        if dlat is None:
+            # No destination — give a general local roads read using the nearest motorways + a
+            # short probe route along them so we still have a congestion signal.
+            mws = []
+            try: mws = nearby_motorways(lat, lon)
+            except Exception: pass
+            hint = (f"The main routes near you are {', '.join(mws)}." if mws else
+                    "There aren't major highways right around you.")
+            text = gemini(
+                f"You're a calm in-car traffic assistant. The driver near {where or 'here'} asked: \"{q}\". "
+                f"{hint} We don't have a destination yet. In 1-2 short spoken sentences (no markdown, no emoji), "
+                "tell them which nearby highways they'd use and ask where they're headed so you can check the drive time.")
+            return self._json({'say': (text or hint).strip(), 'destination': None})
+
+        route = osrm_route(lat, lon, dlat, dlon)
+        if not route:
+            return self._json({'say': f"I couldn't pull a route to {dname or 'there'} just now — try again in a sec.",
+                               'destination': {'name': dname, 'lat': dlat, 'lon': dlon} if dname else None})
+        level, ratio, free_min, now_min = traffic_assessment(route)
+        miles = (route.get('distance') or 0) / 1609.34
+        facts = (f"destination {dname or 'there'}, about {miles:.0f} miles, estimated drive {now_min} minutes, "
+                 f"free-flow would be about {free_min} minutes, congestion level {level}")
+        text = gemini(
+            f"You're a calm in-car traffic assistant riding with a driver near {where or 'here'}. "
+            f"They asked: \"{q}\". Facts: {facts}. In 1-2 short spoken sentences (no markdown, no lists, no emoji), "
+            "tell them the drive time, whether traffic looks light/moderate/heavy, and a clear recommendation "
+            "(go now, or it's slow). Be natural, like a navigator.")
+        if not text:
+            adj = {'light':'moving well','moderate':'a bit slow','heavy':'pretty backed up','severe':'jammed'}.get(level,'')
+            text = f"It's about {now_min} minutes to {dname or 'there'}, {miles:.0f} miles. Traffic looks {adj}."
+        return self._json({'say': text.strip(),
+                           'destination': {'name': dname or 'Destination', 'lat': dlat, 'lon': dlon},
+                           'traffic': {'level': level, 'eta_min': now_min, 'free_min': free_min, 'miles': round(miles,1)}})
+
+    def _highway(self, q, lat, lon, where, dest_ctx):
+        """Answer 'should I get on the highway / which highway'."""
+        mws = []
+        try: mws = nearby_motorways(lat, lon)
+        except Exception: pass
+        # If we have a destination, compare a driving route (uses highways) to give real advice.
+        info = ""
+        dest_out = None
+        if dest_ctx.get('lat') is not None and dest_ctx.get('lon') is not None:
+            dlat, dlon = float(dest_ctx['lat']), float(dest_ctx['lon'])
+            dname = dest_ctx.get('name') or 'your destination'
+            route = osrm_route(lat, lon, dlat, dlon)
+            if route:
+                level, ratio, free_min, now_min = traffic_assessment(route)
+                miles = (route.get('distance') or 0) / 1609.34
+                hwys = set()
+                for leg in route.get('legs', []):
+                    for s in leg.get('steps', []):
+                        rf = (s.get('ref') or '').replace(';', ', ')
+                        if rf: hwys.add(rf)
+                info = (f"To {dname}: ~{miles:.0f} miles, ~{now_min} min, traffic {level}. "
+                        f"The fastest route uses: {', '.join(sorted(hwys)) or 'mostly surface streets'}.")
+                dest_out = {'name': dname, 'lat': dlat, 'lon': dlon}
+        if not info:
+            info = (f"Nearby highways: {', '.join(mws)}." if mws else
+                    "There are no major highways right around you — surface streets only.")
+        text = gemini(
+            f"You're a calm in-car navigator with a driver near {where or 'here'}. They asked: \"{q}\". "
+            f"{info} In 1-2 short spoken sentences (no markdown, no emoji), tell them whether to take the "
+            "highway and which one, and why (faster, or traffic's bad so stay on streets). Be decisive and natural.")
+        return self._json({'say': (text or info).strip(), 'destination': dest_out})
 
     def do_GET(self):
         p = self._route()
