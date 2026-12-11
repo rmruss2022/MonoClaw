@@ -19,7 +19,9 @@
         "NSBluetoothAlwaysUsageDescription": "openhome uses Bluetooth to read your ring, so a double tap can wake Jarvis.",
         "NSBluetoothPeripheralUsageDescription": "openhome uses Bluetooth to read your ring, so a double tap can wake Jarvis.",
         "UIBackgroundModes": [
-          "bluetooth-central"
+          "bluetooth-central",
+          "fetch",
+          "processing"
         ]
       }
     },
@@ -74,7 +76,8 @@
           "NSHealthUpdateUsageDescription": "openhome never writes to Apple Health. Apple requires this string for any app carrying the HealthKit entitlement, including read-only ones.",
           "background": false
         }
-      ]
+      ],
+      "expo-background-task"
     ]
   }
 }

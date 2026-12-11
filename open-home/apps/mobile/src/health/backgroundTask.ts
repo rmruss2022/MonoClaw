@@ -56,6 +56,13 @@ TaskManager.defineTask(HEALTH_BG_TASK, async () => {
     const daily = await readDaily();
     if (!daily) return BackgroundTask.BackgroundTaskResult.Success;
 
+    /* HealthKit is encrypted while the phone is locked, so each sum() returns
+       undefined and readDaily yields a bare {day}. Posting that would make a
+       stale day look freshly refreshed by a background wake. It is "nothing to
+       do", not a failure, so return Success to avoid iOS throttling future wakes. */
+    const { day: _day, ...metrics } = daily;
+    if (Object.keys(metrics).length === 0) return BackgroundTask.BackgroundTaskResult.Success;
+
     /* Mark the write as having come from a background wake. Without this,
        "the app is open and posting" and "iOS woke us for 20 seconds" look
        identical on the hub - and they have very different implications for

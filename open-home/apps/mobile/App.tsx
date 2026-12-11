@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import RootNavigator from "@/navigation/RootNavigator";
 import { colors } from "@/theme";
 import { startDailyHealthPump } from "@/health/dailyPump";
+import { registerHealthBackgroundTask } from "@/health/backgroundTask";
 
 function Gate() {
   const { status } = useAuth();
@@ -26,6 +27,11 @@ export default function App() {
      the BLE loop - there, it would stop the moment the ring disconnected and
      the dashboard would show a stale day with nothing saying why. */
   React.useEffect(() => startDailyHealthPump(), []);
+  /* Registered on launch, runs while the app is closed. The foreground
+     pump above and this are not redundant: one keeps the dashboard live
+     while you are looking at it, the other keeps it from going sixteen
+     hours stale while you are not. */
+  React.useEffect(() => { void registerHealthBackgroundTask(); }, []);
 
   return (
     <SafeAreaProvider>
