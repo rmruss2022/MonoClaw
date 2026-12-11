@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1a1206" />
+<title>Roomie — mind your cheetah</title>
+<style>
+  :root{
+    --bg:#140f07; --bg2:#1f1509; --card:#271a0b; --card2:#32230f;
+    --ink:#f6ead2; --mut:#b79a6e; --line:#4a3417;
+    --gold:#f2b705; --tan:#e8a33d; --green:#6fcf5f; --red:#ff6b5e; --blue:#5fb8ff;
+    --spot:#2a1c0a;
+    font-family:ui-rounded,"SF Pro Rounded",system-ui,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(900px 500px at 50% -10%, #3a2a12 0%, transparent 60%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--ink); -webkit-font-smoothing:antialiased;
+    min-height:100%; padding:16px; display:flex; justify-content:center;
+  }
+  .wrap{width:100%; max-width:720px}
+  header{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px}
+  .brand{display:flex; align-items:center; gap:10px}
+  .brand .logo{font-size:26px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+  .brand h1{font-size:19px; margin:0; letter-spacing:.3px}
+  .brand small{display:block; color:var(--mut); font-weight:600; font-size:11px; letter-spacing:.4px; text-transform:uppercase}
+  .lvl{display:flex; flex-direction:column; align-items:flex-end; gap:3px}
+  .lvl b{font-size:13px; color:var(--gold)}
+  .xpbar{width:110px; height:7px; border-radius:99px; background:#3a2a12; overflow:hidden}
+  .xpbar i{display:block; height:100%; background:linear-gradient(90deg,var(--tan),var(--gold)); width:0%}
+
+  .stage{
+    position:relative; border:1px solid var(--line); border-radius:22px; overflow:hidden;
+    background:
+      radial-gradient(420px 220px at 50% 8%, #4a3416 0%, transparent 65%),
+      linear-gradient(180deg,#2a1d0c,#1c1308);
+    box-shadow:inset 0 1px 0 rgba(255,220,150,.08), 0 18px 50px rgba(0,0,0,.5);
+  }
+  .stage .room{display:block; width:100%; height:auto}
+  .mood-tag{
+    position:absolute; top:12px; left:12px; padding:5px 11px; border-radius:99px;
+    font-size:12px; font-weight:800; letter-spacing:.3px;
+    background:rgba(20,14,6,.72); border:1px solid var(--line); backdrop-filter:blur(6px);
+  }
+  .name-tag{
+    position:absolute; top:12px; right:12px; padding:5px 11px; border-radius:99px;
+    font-size:12px; font-weight:800; background:rgba(20,14,6,.72); border:1px solid var(--line);
+    backdrop-filter:blur(6px); cursor:pointer;
+  }
+  .speech{
+    position:absolute; left:50%; bottom:14px; transform:translateX(-50%);
+    max-width:86%; text-align:center; padding:9px 14px; border-radius:16px;
+    background:rgba(246,234,210,.95); color:#2a1c0a; font-weight:700; font-size:13px;
+    box-shadow:0 8px 24px rgba(0,0,0,.45); opacity:0; transition:opacity .25s, transform .25s;
+    pointer-events:none; line-height:1.3;
+  }
+  .speech.show{opacity:1; transform:translateX(-50%) translateY(-2px)}
+  .speech:after{content:""; position:absolute; top:100%; left:50%; margin-left:-7px;
+    border:7px solid transparent; border-top-color:rgba(246,234,210,.95)}
+
+  .needs{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:12px 0}
+  .need{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:11px 12px}
+  .need .top{display:flex; align-items:center; justify-content:space-between; margin-bottom:7px}
+  .need .top span{font-size:12px; font-weight:800; color:var(--mut); letter-spacing:.3px; text-transform:uppercase}
+  .need .top em{font-style:normal; font-size:13px; font-weight:800}
+  .meter{height:9px; border-radius:99px; background:#120c05; overflow:hidden}
+  .meter i{display:block; height:100%; border-radius:99px; transition:width .5s ease}
+
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px; margin-bottom:12px}
+  .panel h2{margin:0 0 10px; font-size:13px; letter-spacing:.4px; text-transform:uppercase; color:var(--mut)}
+  .acts{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  .btn{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    border:1px solid var(--line); background:linear-gradient(180deg,var(--card2),var(--card));
+    color:var(--ink); border-radius:14px; padding:11px 12px; font-size:14px; font-weight:700;
+    cursor:pointer; transition:transform .08s, border-color .15s, opacity .15s;
+  }
+  .btn:hover{border-color:var(--tan)}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.42; cursor:not-allowed}
+  .btn .ico{font-size:20px; width:26px; text-align:center}
+  .btn .l{display:flex; flex-direction:column; line-height:1.15}
+  .btn .l small{color:var(--mut); font-weight:600; font-size:11px}
+  .cool{font-size:11px; color:var(--tan); font-weight:800}
+
+  .bills{display:flex; flex-direction:column; gap:8px}
+  .bill{display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--card2); border:1px solid var(--line); border-radius:13px; padding:10px 12px}
+  .bill .b-l{display:flex; align-items:center; gap:10px}
+  .bill .b-l .ico{font-size:18px}
+  .bill .b-l b{font-size:14px}
+  .bill .b-l small{display:block; color:var(--mut); font-size:11px; font-weight:600}
+  .bill.due small{color:var(--red)}
+  .bill .pay{border:0; background:var(--gold); color:#2a1c0a; font-weight:800; border-radius:10px; padding:7px 13px; cursor:pointer; font-size:13px}
+  .bill.paid{opacity:.5}
+  .bill.paid .pay{background:#3a2a12; color:var(--mut); cursor:default}
+
+  .log{max-height:150px; overflow:auto; font-size:13px; color:var(--mut)}
+  .log div{padding:4px 0; border-bottom:1px dashed #33240f}
+  .log div:last-child{border:0}
+  .log b{color:var(--ink)}
+
+  footer{display:flex; justify-content:space-between; align-items:center; margin-top:4px; color:var(--mut); font-size:11px}
+  footer button{background:none;border:0;color:var(--mut);text-decoration:underline;cursor:pointer;font-size:11px}
+  .coins{color:var(--gold); font-weight:800}
+  @media (max-width:520px){ .acts{grid-template-columns:1fr} .needs{gap:6px} .need{padding:9px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">🐆</div>
+      <div><h1 id="petName">Your Roommate</h1><small>Roomie · mind your cheetah</small></div>
+    </div>
+    <div class="lvl">
+      <b>Lv <span id="lvl">1</span> · <span class="coins">◎<span id="coins">0</span></span></b>
+      <div class="xpbar"><i id="xp"></i></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="mood-tag" id="moodTag">Chill</div>
+    <div class="name-tag" id="renameBtn" title="rename">✎ rename</div>
+    <svg class="room" viewBox="0 0 400 260" id="scene"></svg>
+    <div class="speech" id="speech"></div>
+  </div>
+
+  <div class="needs" id="needs"></div>
+
+  <div class="panel">
+    <h2>Do your chores</h2>
+    <div class="acts" id="chores"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Pay the bills</h2>
+    <div class="bills" id="billList"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Hang out together</h2>
+    <div class="acts" id="outings"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Diary</h2>
+    <div class="log" id="log"></div>
+  </div>
+
+  <footer>
+    <span>Needs decay in real time. Keep all three green.</span>
+    <button id="reset">reset game</button>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const $ = (s)=>document.querySelector(s);
+const KEY = "roomie-save-v1";
+const clamp = (n,a,b)=>Math.max(a,Math.min(b,n));
+const now = ()=>Date.now();
+
+// ---- content -------------------------------------------------------------
+const CHORES = [
+  {id:"dishes", ico:"🍽️", name:"Do the dishes",  sub:"+chores · cheap",   need:"chores", gain:16, cost:0,  cd:55,  xp:4},
+  {id:"trash",  ico:"🗑️", name:"Take out trash",  sub:"+chores",          need:"chores", gain:14, cost:0,  cd:70,  xp:4},
+  {id:"vacuum", ico:"🧹", name:"Vacuum & tidy",    sub:"+chores · big",    need:"chores", gain:28, cost:2,  cd:140, xp:8},
+  {id:"laundry",ico:"🧺", name:"Do the laundry",   sub:"+chores · +bond",  need:"chores", gain:20, cost:1,  cd:120, xp:7, bond:5},
+  {id:"groceries",ico:"🛒",name:"Buy groceries",   sub:"+chores · +bond",  need:"chores", gain:18, cost:4,  cd:160, xp:8, bond:8},
+  {id:"litter", ico:"🐾", name:"Scoop the litter", sub:"+chores · ugh",    need:"chores", gain:22, cost:0,  cd:100, xp:6},
+];
+const OUTINGS = [
+  {id:"walk",  ico:"🌳", name:"Evening walk",    sub:"+bond · free",     need:"bond", gain:14, cost:0,  cd:80,  xp:5},
+  {id:"gym",   ico:"🏃", name:"Go for a run",    sub:"+bond · cheetahs love this", need:"bond", gain:20, cost:0, cd:130, xp:8},
+  {id:"dinner",ico:"🍜", name:"Dinner out",      sub:"+bond · costs ◎",  need:"bond", gain:30, cost:6,  cd:190, xp:12},
+  {id:"movie", ico:"🎬", name:"Movie night",     sub:"+bond · chores too", need:"bond", gain:24, cost:3, cd:170, xp:10, chores:6},
+  {id:"play",  ico:"🧶", name:"Play / chase toy", sub:"+bond · free",     need:"bond", gain:16, cost:0,  cd:90,  xp:5},
+  {id:"nap",   ico:"😴", name:"Nap together",     sub:"+bond · recharge", need:"bond", gain:12, cost:0,  cd:75,  xp:4},
+];
+const BILLS = [
+  {id:"rent",  ico:"🏠", name:"Rent",        amount:25, period:14, grace:1},
+  {id:"power", ico:"💡", name:"Electric",    amount:8,  period:9,  grace:1},
+  {id:"water", ico:"🚰", name:"Water",       amount:5,  period:11, grace:1.5},
+  {id:"net",   ico:"📶", name:"Internet",    amount:7,  period:10, grace:1.5},
+];
+// decay per minute
+const DECAY = {chores:1.6, bills:0.0, bond:1.3}; // bills handled via due dates
+const DAY_MS = 60*1000; // 1 game "day" = 60s of real time (fast so it's playable)
+
+const MOODS = [
+  {min:78, tag:"Thriving", face:"happy", lines:["purrrr 💛","best roommate ever","this place is immaculate","I love our life"]},
+  {min:55, tag:"Content",  face:"happy", lines:["pretty good day","we're vibing","thanks for having my back"]},
+  {min:38, tag:"Restless", face:"meh",   lines:["kinda bored...","place is getting messy","can we do something?"]},
+  {min:20, tag:"Grumpy",   face:"sad",   lines:["ugh. the dishes.","you've been ignoring me","rent's basically due","I'm not okay rn"]},
+  {min:0,  tag:"Miserable",face:"angry", lines:["I'm moving out 😾","this is a disaster","HISS","do you even live here??"]},
+];
+
+// ---- state ---------------------------------------------------------------
+let S = load();
+
+function freshBills(t){
+  return BILLS.map(b=>({id:b.id, due: t + b.period*DAY_MS, paid:false}));
+}
+function newGame(){
+  const t = now();
+  return {
+    name:"Your Roommate",
+    lvl:1, xp:0, coins:20,
+    needs:{chores:70, bills:70, bond:70},
+    cds:{}, bills:freshBills(t),
+    last:t, log:[], created:t,
+  };
+}
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s&&s.needs) return s; }catch(e){}
+  return newGame();
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+
+function addLog(msg){
+  S.log.unshift({t:now(), m:msg});
+  S.log = S.log.slice(0,40);
+}
+function addXP(n){
+  S.xp += n;
+  while(S.xp >= xpNeed(S.lvl)){ S.xp -= xpNeed(S.lvl); S.lvl++; S.coins += 5; addLog(`🎉 Leveled up to <b>Lv ${S.lvl}</b>! +5◎`); say(pick(["we leveled up!","growing strong 💪","level "+S.lvl+"!"])); }
+}
+const xpNeed = (l)=>20 + (l-1)*14;
+
+// ---- simulation -----------------------------------------------------------
+function tick(){
+  const t = now();
+  const mins = (t - S.last)/60000;
+  if(mins>0){
+    S.needs.chores = clamp(S.needs.chores - DECAY.chores*mins, 0, 100);
+    S.needs.bond   = clamp(S.needs.bond   - DECAY.bond*mins,   0, 100);
+    // bills need = how on top of bills you are
+    recalcBills(t);
+    S.last = t;
+  }
+}
+function recalcBills(t){
+  // regenerate any bill that's long overdue into a new cycle, penalize
+  let worst = 100;
+  for(const b of S.bills){
+    const def = BILLS.find(x=>x.id===b.id);
+    if(b.paid){ continue; }
+    const overdue = t - b.due;
+    const graceMs = def.grace*DAY_MS;
+    let health;
+    if(overdue <= 0){
+      // time remaining as fraction of period
+      const frac = (b.due - t) / (def.period*DAY_MS);
+      health = 40 + clamp(frac,0,1)*60; // 40..100
+    } else if(overdue <= graceMs){
+      health = 40 - (overdue/graceMs)*40; // 40..0
+    } else {
+      health = 0;
+      // auto-skip: new cycle starts but took a hit
+      if(!b._penalized){ b._penalized = true; S.coins = Math.max(0,S.coins-def.amount); addLog(`❗ <b>${def.name}</b> went unpaid — auto-drafted ◎${def.amount}, roommate's stressed.`); }
+      b.due = t + def.period*DAY_MS; b.paid=false; b._penalized=false;
+    }
+    worst = Math.min(worst, health);
+  }
+  S.needs.bills = clamp(worst, 0, 100);
+}
+function payBill(id){
+  const b = S.bills.find(x=>x.id===id); if(!b||b.paid) return;
+  const def = BILLS.find(x=>x.id===id);
+  if(S.coins < def.amount){ say("we can't afford "+def.name+" 😬"); flash(); return; }
+  S.coins -= def.amount; b.paid = true;
+  addLog(`💳 Paid <b>${def.name}</b> (◎${def.amount}).`);
+  addXP(5); say(pick(["one less bill 😌","handled.","responsible king"]));
+  // after a short beat, schedule next cycle
+  setTimeout(()=>{ b.due = now() + def.period*DAY_MS; b.paid=false; b._penalized=false; save(); render(); }, 1500);
+  recalcBills(now()); save(); render();
+}
+
+function doAction(a){
+  const t = now();
+  const until = S.cds[a.id]||0;
+  if(t < until){ return; }
+  if(a.cost && S.coins < a.cost){ say("not enough ◎ for that"); flash(); return; }
+  if(a.cost) S.coins -= a.cost;
+  S.needs[a.need] = clamp(S.needs[a.need] + a.gain, 0, 100);
+  if(a.bond)   S.needs.bond   = clamp(S.needs.bond   + a.bond, 0, 100);
+  if(a.chores) S.needs.chores = clamp(S.needs.chores + a.chores, 0, 100);
+  S.cds[a.id] = t + a.cd*1000;
+  S.coins += 1; // small allowance for doing stuff
+  addXP(a.xp);
+  addLog(`${a.ico} ${a.name}. <b>+${a.gain}</b> ${a.need}${a.cost?` · −◎${a.cost}`:''}`);
+  say(reactLine(a));
+  pulse();
+  save(); render();
+}
+function reactLine(a){
+  if(a.need==="bond") return pick(["that was fun! 😸","love hanging with you","again again!","best day"]);
+  return pick(["ahh, clean 🧼","much better","thank you 🙏","cozy now"]);
+}
+
+// ---- mood + cheetah -------------------------------------------------------
+function overall(){ return (S.needs.chores + S.needs.bills + S.needs.bond)/3; }
+function mood(){ const o=overall(); return MOODS.find(m=>o>=m.min)||MOODS[MOODS.length-1]; }
+
+function cheetahSVG(face){
+  // eyes & mouth change with mood
+  const eyes = {
+    happy:`<path d="M150 120 q8 -8 16 0" stroke="#201403" stroke-width="4" fill="none" stroke-linecap="round"/>
+           <path d="M234 120 q8 -8 16 0" stroke="#201403" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    meh:`<circle cx="158" cy="122" r="5" fill="#201403"/><circle cx="242" cy="122" r="5" fill="#201403"/>`,
+    sad:`<path d="M150 126 q8 6 16 0" stroke="#201403" stroke-width="4" fill="none" stroke-linecap="round"/>
+         <path d="M234 126 q8 6 16 0" stroke="#201403" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    angry:`<path d="M148 116 l18 8" stroke="#201403" stroke-width="4" stroke-linecap="round"/>
+           <path d="M252 116 l-18 8" stroke="#201403" stroke-width="4" stroke-linecap="round"/>
+           <circle cx="160" cy="124" r="4" fill="#201403"/><circle cx="240" cy="124" r="4" fill="#201403"/>`,
+  }[face];
+  const mouth = {
+    happy:`<path d="M182 150 q18 16 36 0" stroke="#201403" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    meh:`<path d="M186 152 h28" stroke="#201403" stroke-width="4" stroke-linecap="round"/>`,
+    sad:`<path d="M182 156 q18 -12 36 0" stroke="#201403" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    angry:`<path d="M182 158 q18 -14 36 0" stroke="#201403" stroke-width="4" fill="none" stroke-linecap="round"/>
+           <path d="M190 150 l4 6 4 -6" fill="#fff"/><path d="M206 150 l4 6 4 -6" fill="#fff"/>`,
+  }[face];
+  // spots
+  let spots="";
+  const pts=[[150,150],[250,150],[140,180],[260,178],[170,195],[230,196],[200,205],[130,150],[270,150]];
+  for(const[x,y]of pts) spots+=`<circle cx="${x}" cy="${y}" r="4.5" fill="#6b3f12" opacity=".8"/>`;
+  return `
+  <!-- room backdrop -->
+  <rect x="0" y="180" width="400" height="80" fill="#241809"/>
+  <rect x="24" y="150" width="70" height="40" rx="5" fill="#3a2a12"/><!-- couch -->
+  <rect x="306" y="120" width="70" height="70" rx="6" fill="#30220f"/><rect x="316" y="130" width="50" height="26" rx="3" fill="#4a3416"/><!-- shelf -->
+  <circle cx="340" cy="60" r="16" fill="#f2b705" opacity=".25"/><!-- lamp glow -->
+  <!-- cheetah -->
+  <g id="cat">
+    <ellipse cx="200" cy="215" rx="70" ry="16" fill="#000" opacity=".25"/>
+    <!-- tail -->
+    <path id="tail" d="M268 170 q50 -6 44 -56" stroke="#e9a43c" stroke-width="13" fill="none" stroke-linecap="round"/>
+    <circle cx="310" cy="118" r="7" fill="#6b3f12"/>
+    <!-- body -->
+    <ellipse cx="200" cy="178" rx="62" ry="46" fill="#eeab42"/>
+    ${spots}
+    <!-- head -->
+    <circle cx="200" cy="120" r="54" fill="#f2b84f"/>
+    <!-- ears -->
+    <circle cx="160" cy="80" r="15" fill="#f2b84f"/><circle cx="240" cy="80" r="15" fill="#f2b84f"/>
+    <circle cx="160" cy="80" r="7" fill="#6b3f12"/><circle cx="240" cy="80" r="7" fill="#6b3f12"/>
+    <!-- tear marks -->
+    <path d="M176 134 q-6 26 -2 40" stroke="#201403" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M224 134 q6 26 2 40" stroke="#201403" stroke-width="5" fill="none" stroke-linecap="round"/>
+    ${eyes}
+    <!-- nose -->
+    <path d="M194 138 h12 l-6 8 z" fill="#201403"/>
+    ${mouth}
+    <!-- head spots -->
+    <circle cx="170" cy="100" r="3.5" fill="#6b3f12"/><circle cx="230" cy="100" r="3.5" fill="#6b3f12"/>
+    <circle cx="200" cy="92" r="3.5" fill="#6b3f12"/>
+  </g>`;
+}
+
+// ---- speech / fx ----------------------------------------------------------
+let speechTimer=null;
+function say(txt){
+  const el=$("#speech"); el.textContent=txt; el.classList.add("show");
+  clearTimeout(speechTimer); speechTimer=setTimeout(()=>el.classList.remove("show"), 2600);
+}
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function pulse(){ const c=$("#cat"); if(!c) return; c.style.transition="transform .18s"; c.style.transform="translateY(-7px) scale(1.03)"; setTimeout(()=>c.style.transform="",200); }
+function flash(){ const s=$(".stage"); s.style.boxShadow="0 0 0 2px var(--red) inset"; setTimeout(()=>s.style.boxShadow="",300); }
+
+// ---- render ---------------------------------------------------------------
+const needMeta={
+  chores:{label:"Chores", color:"var(--green)"},
+  bills: {label:"Bills",  color:"var(--blue)"},
+  bond:  {label:"Bonding",color:"var(--gold)"},
+};
+function meterColor(v){ return v>=55?"var(--green)":v>=30?"var(--tan)":"var(--red)"; }
+
+function render(){
+  // header
+  $("#petName").textContent = S.name;
+  $("#lvl").textContent = S.lvl;
+  $("#coins").textContent = S.coins;
+  $("#xp").style.width = Math.round(100*S.xp/xpNeed(S.lvl))+"%";
+
+  // mood + cheetah
+  const m = mood();
+  $("#moodTag").textContent = m.tag;
+  $("#scene").innerHTML = cheetahSVG(m.face);
+
+  // needs
+  const nWrap=$("#needs"); nWrap.innerHTML="";
+  for(const k of ["chores","bills","bond"]){
+    const v=Math.round(S.needs[k]); const meta=needMeta[k];
+    const d=document.createElement("div"); d.className="need";
+    d.innerHTML=`<div class="top"><span>${meta.label}</span><em style="color:${meterColor(v)}">${v}</em></div>
+      <div class="meter"><i style="width:${v}%;background:${meterColor(v)}"></i></div>`;
+    nWrap.appendChild(d);
+  }
+
+  renderActs("#chores", CHORES);
+  renderActs("#outings", OUTINGS);
+  renderBills();
+  renderLog();
+  save();
+}
+function renderActs(sel, list){
+  const wrap=$(sel); wrap.innerHTML="";
+  const t=now();
+  for(const a of list){
+    const until=S.cds[a.id]||0; const rem=Math.ceil((until-t)/1000);
+    const b=document.createElement("button"); b.className="btn"; b.disabled=rem>0;
+    b.innerHTML=`<span class="ico">${a.ico}</span><span class="l">${a.name}<small>${a.sub}</small></span>
+      ${rem>0?`<span class="cool" style="margin-left:auto">${rem}s</span>`:``}`;
+    b.onclick=()=>doAction(a);
+    wrap.appendChild(b);
+  }
+}
+function renderBills(){
+  const wrap=$("#billList"); wrap.innerHTML="";
+  const t=now();
+  for(const b of S.bills){
+    const def=BILLS.find(x=>x.id===b.id);
+    const daysLeft=(b.due-t)/DAY_MS;
+    const due = daysLeft<=1.5 && !b.paid;
+    const el=document.createElement("div");
+    el.className="bill"+(b.paid?" paid":"")+(due?" due":"");
+    let status = b.paid?"paid ✓" : daysLeft>0?`due in ${daysLeft.toFixed(1)} days`:`OVERDUE`;
+    el.innerHTML=`<div class="b-l"><span class="ico">${def.ico}</span>
+        <span><b>${def.name}</b><small>◎${def.amount} · ${status}</small></span></div>
+      <button class="pay">${b.paid?"paid":"Pay ◎"+def.amount}</button>`;
+    el.querySelector(".pay").onclick=()=>payBill(b.id);
+    wrap.appendChild(el);
+  }
+}
+function renderLog(){
+  const wrap=$("#log"); wrap.innerHTML="";
+  if(!S.log.length){ wrap.innerHTML='<div style="color:var(--mut)">Your cheetah just moved in. Keep the needs up.</div>'; return; }
+  for(const e of S.log){
+    const d=document.createElement("div");
+    const ago=timeAgo(e.t);
+    d.innerHTML=`${e.m} <span style="float:right;opacity:.6">${ago}</span>`;
+    wrap.appendChild(d);
+  }
+}
+function timeAgo(t){ const s=Math.floor((now()-t)/1000); if(s<60)return s+"s"; const mi=Math.floor(s/60); if(mi<60)return mi+"m"; return Math.floor(mi/60)+"h"; }
+
+// ---- idle chatter + moody nags -------------------------------------------
+function ambient(){
+  if(Math.random()<0.5){ say(pick(mood().lines)); }
+}
+
+// ---- events ---------------------------------------------------------------
+$("#reset").onclick=()=>{ if(confirm("Reset the whole game? Your cheetah won't remember you.")){ S=newGame(); save(); render(); } };
+$("#renameBtn").onclick=()=>{ const n=prompt("Name your roommate:", S.name==="Your Roommate"?"":S.name); if(n&&n.trim()){ S.name=n.trim().slice(0,22); say("call me "+S.name+" 😸"); save(); render(); } };
+$("#scene").addEventListener("click",()=>{ S.needs.bond=clamp(S.needs.bond+2,0,100); say(pick(["*chirp*","petting 🥰","mrrp","😻"])); pulse(); save(); render(); });
+
+// ---- loop -----------------------------------------------------------------
+function frame(){ tick(); render(); }
+window.addEventListener("load",()=>{
+  tick(); render();
+  setInterval(frame, 1000);          // sim + cooldowns
+  setInterval(ambient, 15000);       // idle chatter
+  if(S.log.length===0){ setTimeout(()=>say("hey roomie 👋 take care of me?"),700); }
+});
+</script>
+</body>
+</html>
