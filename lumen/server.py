@@ -7708,7 +7708,7 @@ async function _playArchPassage(done){
     const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
     const p=Math.min(1,tm/DUR);const e=_easeInOut(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
-    dog.group.position.z=z;dog.group.rotation.y=Math.PI; // face into the arch (-z)
+    dog.group.position.z=z;dog.group.rotation.y=Math.PI/2; // face into the arch (-z); dog's nose is +x, +PI/2 aims it at -z
     _dogWalk(dog,tm,p<0.92);
     // dog fades into light as it passes under the arch
     const fade=z<-1.6?Math.max(0,1-(-1.6-z)/1.8):1;
@@ -7728,7 +7728,7 @@ async function _playArchPassage(done){
 // not a clean torus. Emissive so it luminesces against the black.
 function _makeOrganicArch(THREE){
   const g=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({color:0xf4f1ea,emissive:0xece7db,emissiveIntensity:0.55,roughness:0.85,metalness:0.0});
+  const mat=new THREE.MeshStandardMaterial({color:0xf4f1ea,emissive:0xf0ebdd,emissiveIntensity:0.9,roughness:0.8,metalness:0.0,side:THREE.DoubleSide});
   // Build a half-arch path (one leg + half the crown) then mirror for symmetry-ish.
   // Use a Catmull-Rom curve through control points shaped like the reference.
   const pts=[
@@ -7739,7 +7739,7 @@ function _makeOrganicArch(THREE){
   ];
   const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.4);
   // Tube with varying radius: thicker at the feet, thinner at the crown (organic).
-  const tube=new THREE.TubeGeometry(curve,120,0.34,10,false);
+  const tube=new THREE.TubeGeometry(curve,140,0.5,14,false);
   const pos=tube.attributes.position;const v=new THREE.Vector3();
   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);
     // slight carved, bone-like surface jitter
@@ -7748,7 +7748,7 @@ function _makeOrganicArch(THREE){
   pos.needsUpdate=true;tube.computeVertexNormals();
   const mesh=new THREE.Mesh(tube,mat);g.add(mesh);
   // feet flare: two cones splaying where the legs meet the ground
-  [-1.95,2.0].forEach(x=>{const foot=new THREE.Mesh(new THREE.ConeGeometry(0.55,0.7,12,1,true),mat);foot.position.set(x,0.18,0);foot.rotation.x=Math.PI;g.add(foot);});
+  [-2.0,2.05].forEach(x=>{const foot=new THREE.Mesh(new THREE.ConeGeometry(0.72,0.95,16,1,false),mat);foot.position.set(x,0.3,0);foot.rotation.x=Math.PI;g.add(foot);});
   return g;
 }
 function showRewards(res,minutes){
@@ -14334,7 +14334,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v177';
+const CACHE = 'lumen-v178';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
