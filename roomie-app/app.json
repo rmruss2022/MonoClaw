@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Roomie",
+    "slug": "roomie",
+    "scheme": "roomie",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "owner": "tigertroll14",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#140f07"
+        }
+      ]
+    ],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "casa.bedrock.roomie",
+      "appleTeamId": "CKYAQ94KAH",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "casa.bedrock.roomie",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#140f07"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a106d368-66d2-4a6a-8270-ce91b86bcfac"
+      }
+    }
+  }
+}
