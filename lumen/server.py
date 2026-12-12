@@ -7793,8 +7793,10 @@ async function _playArchPassage(done){
     m._born=0;prints.push(m);};
   let lastPrintZ=99, printSide=1;
   // --- play ---
-  let raf=0,disposed=false,ended=false,arrived=false,arrivedT=-1;const clock=new THREE.Clock();
-  const DUR=2.9, walkFrom=3.6, walkTo=-0.9; // stops JUST before/under the arch mouth
+  let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
+  // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
+  // into the portal light and dissolve as it crosses.
+  const DUR=4.2, walkFrom=3.6, walkTo=-4.8, GATE=-2.6;
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
@@ -7807,22 +7809,19 @@ async function _playArchPassage(done){
     const p=Math.min(1,tm/DUR);const e=_easeInOut(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
     dog.group.position.z=z;
-    const walking=p<0.97;
+    const walking=p<1;
     _clayDogWalk(dog,tm,walking);
     // leave a footprint roughly every 0.5 units of travel, alternating sides
-    if(walking&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
+    // (only up to the gate — none beyond, where it's dissolving into light)
+    if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
     // fade footprints up when fresh, then let them linger softly
     prints.forEach(m=>{m._born+=dt;const a=Math.min(1,m._born*2.2);m.material.opacity=0.55*a;});
-    if(!walking&&!arrived){arrived=true;arrivedT=tm;}
-    if(arrived){
-      _clayDogSettle(dog,tm); // gentle wag + look up to the star
-      const since=tm-arrivedT;
-      // let it settle for a beat, then reveal Continue + begin the dissolve
-      if(since>0.9&&!cta.classList.contains('on'))cta.classList.add('on');
-      // dissolve the dog into the light passing through the arch (back to 0)
-      if(since>1.3){const f=Math.max(0,1-(since-1.3)/2.4);dog.setOpacity(f*f);}
-      // footprints fade away as the dog dissolves
-      if(since>1.3){prints.forEach(m=>{m.material.opacity*=0.985;});}
+    // dissolve as it passes THROUGH the gate into the light (z: gate -> behind arch)
+    if(z<=GATE){const f=Math.max(0,1-(GATE-z)/1.8);dog.setOpacity(f*f);}
+    // once it's crossing the threshold, reveal Continue and start fading the prints
+    if(z<=GATE+0.1){
+      if(!ctaShown){ctaShown=true;cta.classList.add('on');}
+      prints.forEach(m=>{m.material.opacity*=0.99;});
     }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
@@ -14455,7 +14454,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v180';
+const CACHE = 'lumen-v181';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
