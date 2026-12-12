@@ -7816,8 +7816,8 @@ async function _playArchPassage(done){
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
     // fade footprints up when fresh, then let them linger softly
     prints.forEach(m=>{m._born+=dt;const a=Math.min(1,m._born*2.2);m.material.opacity=0.55*a;});
-    // dissolve as it passes THROUGH the gate into the light; fully gone ~3 units past
-    if(z<=GATE){const f=Math.max(0,1-(GATE-z)/3.0);dog.setOpacity(f*f);}
+    // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
+    if(z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
     // once it's crossing the threshold, reveal Continue and start fading the prints
     if(z<=GATE+0.1){
       if(!ctaShown){ctaShown=true;cta.classList.add('on');}
@@ -14454,7 +14454,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v182';
+const CACHE = 'lumen-v183';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
