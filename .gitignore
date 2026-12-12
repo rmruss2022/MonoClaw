@@ -83,3 +83,9 @@ portfolio/library.old.html
 # ("cannot copy a socket file"). Untracked was not enough -- it has to be
 # IGNORED for the archiver to skip it.
 .openclaw/
+
+# Night Sweep run logs + Expo/agent scratch
+nightsweep/work/*-claude-*.log
+roomie-app/.build.log
+roomie-app/.claude/
+**/memory/.dreams/
