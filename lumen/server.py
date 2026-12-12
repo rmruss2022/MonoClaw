@@ -7750,8 +7750,8 @@ async function _playArchPassage(done){
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
   // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch)
-  const cam=new THREE.PerspectiveCamera(42,W()/H(),0.1,160);
-  cam.position.set(7.6,6.0,12.6);cam.lookAt(0,2.4,-3.0);
+  const cam=new THREE.PerspectiveCamera(44,W()/H(),0.1,220);
+  cam.position.set(10.6,8.2,17.4);cam.lookAt(0,2.6,-3.4);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.35));
@@ -14454,7 +14454,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v183';
+const CACHE = 'lumen-v184';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
