@@ -7750,8 +7750,8 @@ async function _playArchPassage(done){
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
   // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch)
-  const cam=new THREE.PerspectiveCamera(40,W()/H(),0.1,120);
-  cam.position.set(5.6,4.4,8.8);cam.lookAt(0,2.2,-2.0);
+  const cam=new THREE.PerspectiveCamera(42,W()/H(),0.1,160);
+  cam.position.set(7.6,6.0,12.6);cam.lookAt(0,2.4,-3.0);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.35));
@@ -7796,7 +7796,7 @@ async function _playArchPassage(done){
   let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
   // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
   // into the portal light and dissolve as it crosses.
-  const DUR=4.2, walkFrom=3.6, walkTo=-4.8, GATE=-2.6;
+  const DUR=5.0, walkFrom=3.6, walkTo=-7.0, GATE=-2.6;
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
@@ -7816,8 +7816,8 @@ async function _playArchPassage(done){
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
     // fade footprints up when fresh, then let them linger softly
     prints.forEach(m=>{m._born+=dt;const a=Math.min(1,m._born*2.2);m.material.opacity=0.55*a;});
-    // dissolve as it passes THROUGH the gate into the light (z: gate -> behind arch)
-    if(z<=GATE){const f=Math.max(0,1-(GATE-z)/1.8);dog.setOpacity(f*f);}
+    // dissolve as it passes THROUGH the gate into the light; fully gone ~3 units past
+    if(z<=GATE){const f=Math.max(0,1-(GATE-z)/3.0);dog.setOpacity(f*f);}
     // once it's crossing the threshold, reveal Continue and start fading the prints
     if(z<=GATE+0.1){
       if(!ctaShown){ctaShown=true;cta.classList.add('on');}
@@ -14454,7 +14454,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v181';
+const CACHE = 'lumen-v182';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
