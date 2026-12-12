@@ -3194,12 +3194,45 @@ import * as THREE from "three";
       reach = (e && e.name === "AbortError") ? "timed out" : "blocked";
     }
     if (!health || !health.ok) {
-      const BRIDGE_UNREACHABLE = reach === "timed out"
-        ? "the voice bridge did not answer"
-        : "this browser blocked the call to the voice bridge";
-      say('<b>Jarvis</b> is here but silent \u2014 ' + BRIDGE_UNREACHABLE
-        + '. <i>He only speaks on the Mac that runs it; open '
-        + '<u>127.0.0.1:18811</u> there to talk.</i>');
+      /* ASK THE BROWSER WHY, do not guess.
+         Chrome 156 replaced Private Network Access with LOCAL NETWORK ACCESS:
+         the Access-Control-Allow-Private-Network header the bridge still sends
+         is now a no-op, and a public https origin reaching 127.0.0.1 is gated
+         behind a user PERMISSION instead. Dismiss that prompt once and every
+         later call fails silently and permanently.
+
+         "blocked" was therefore a guess that covered two completely different
+         situations - a permission you can grant in one click, and a bridge
+         that is not running on this machine at all - and sent you to the wrong
+         fix for whichever one you had. The Permissions API knows which it is,
+         so ask it. */
+      let perm = null;
+      try {
+        if (navigator.permissions && navigator.permissions.query) {
+          const st = await navigator.permissions.query({ name: "loopback-network" });
+          perm = st && st.state;        // granted | denied | prompt
+        }
+      } catch { perm = null; }          // older browsers do not know the name
+
+      let BRIDGE_UNREACHABLE;
+      if (reach === "timed out") {
+        BRIDGE_UNREACHABLE = "the voice bridge did not answer";
+      } else if (perm === "denied") {
+        BRIDGE_UNREACHABLE = "Chrome is blocking access to apps on this device";
+      } else if (perm === "prompt") {
+        BRIDGE_UNREACHABLE = "Chrome has not been allowed to reach apps on this device yet";
+      } else {
+        BRIDGE_UNREACHABLE = "this browser blocked the call to the voice bridge";
+      }
+
+      const HOWTO = (perm === "denied" || perm === "prompt")
+        ? '<i>Click the icon left of the address bar \u2192 Site settings \u2192 '
+          + 'allow <b>Apps on device</b>, then reload. Or open '
+          + '<u>127.0.0.1:18811</u> on the Mac, which needs no permission.</i>'
+        : '<i>He only speaks on the Mac that runs it; open '
+          + '<u>127.0.0.1:18811</u> there to talk.</i>';
+
+      say('<b>Jarvis</b> is here but silent \u2014 ' + BRIDGE_UNREACHABLE + '. ' + HOWTO);
       // Stay on screen, dim and idle, rather than vanishing. Clicking still
       // retries, because a permission prompt answered late should not need a
       // page reload.
