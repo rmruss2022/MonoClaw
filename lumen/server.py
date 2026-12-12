@@ -7660,66 +7660,76 @@ async function shareMeditation(d){
    trotting under one tall, organic, luminous arch (a threshold crossed), a
    single star above the apex, glow bleeding from within. ~3.6s, tap to skip.
    ====================================================================== */
-// A chunky, rounded clay spirit-dog: solid matte body with a faint inner glow so
-// it reads as a little luminous companion against the dark, claymation-style.
-// Native nose faces +x; the scene rotates it to walk along -z.
+// Ghost-dog companion built to the design spec: matte white clay body, perky
+// triangular ears, defined muzzle, collar + tag, glowing blue eyes, and a
+// translucent blue vapor tail. Native nose faces +x; scene rotates it onto -z.
 function _makeClayDog(THREE){
   const group=new THREE.Group();
-  const body=new THREE.Color(0xf2eee6), glow=new THREE.Color(0x9fb4e8);
-  const clay=(c=body,em=0.14)=>new THREE.MeshStandardMaterial({color:c,emissive:glow,emissiveIntensity:em,roughness:0.95,metalness:0.0});
-  // torso: a fat rounded capsule, tilted a touch
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.5,0.85,10,18),clay());torso.rotation.z=Math.PI/2;torso.position.set(0,1.02,0);group.add(torso);
-  const rump=new THREE.Mesh(new THREE.SphereGeometry(0.52,20,16),clay());rump.position.set(-0.62,1.02,0);rump.scale.set(1,1.04,1);group.add(rump);
-  const chest=new THREE.Mesh(new THREE.SphereGeometry(0.5,20,16),clay());chest.position.set(0.62,1.0,0);group.add(chest);
-  // head group (so we can bob + look up)
-  const headG=new THREE.Group();headG.position.set(1.12,1.46,0);group.add(headG);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(0.44,22,18),clay());head.scale.set(1.02,0.98,0.96);headG.add(head);
-  const snout=new THREE.Mesh(new THREE.CapsuleGeometry(0.2,0.26,6,12),clay());snout.rotation.z=Math.PI/2;snout.position.set(0.4,-0.08,0);headG.add(snout);
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.1,12,10),clay(new THREE.Color(0x3a3a44),0.0));nose.position.set(0.6,-0.06,0);headG.add(nose);
-  // floppy-ish ears
-  const earGeo=new THREE.CapsuleGeometry(0.1,0.32,5,10);
-  const earL=new THREE.Mesh(earGeo,clay(new THREE.Color(0xeae6dd),0.1));earL.position.set(-0.06,0.3,0.26);earL.rotation.set(0.3,0,0.5);headG.add(earL);
-  const earR=earL.clone();earR.position.z=-0.26;earR.rotation.set(-0.3,0,0.5);headG.add(earR);
-  // glowing eyes
-  const eyeMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:glow,emissiveIntensity:1.6});
-  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.066,10,10),eyeMat);eyeL.position.set(0.3,0.1,0.18);headG.add(eyeL);
-  const eyeR=eyeL.clone();eyeR.position.z=-0.18;headG.add(eyeR);
-  // legs — rounded nubs, animated by rotation
-  const legGeo=new THREE.CapsuleGeometry(0.14,0.5,6,12);
-  const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,clay());l.position.set(x,0.46,z);group.add(l);return l;};
-  const legs=[mkLeg(0.6,0.3),mkLeg(0.6,-0.3),mkLeg(-0.52,0.3),mkLeg(-0.52,-0.3)];
-  // paws
-  legs.forEach(l=>{const paw=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),clay());paw.position.set(0,-0.3,0);paw.scale.set(1,0.7,1.1);l.add(paw);});
-  // curly tail
-  const tailG=new THREE.Group();tailG.position.set(-1.05,1.2,0);group.add(tailG);
-  const tail=new THREE.Mesh(new THREE.CapsuleGeometry(0.11,0.55,6,12),clay());tail.rotation.z=-1.1;tail.position.set(-0.18,0.24,0);tailG.add(tail);
-  const tailTip=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,10),clay(new THREE.Color(0xeae6dd),0.2));tailTip.position.set(-0.36,0.5,0);tailG.add(tailTip);
-  group.scale.setScalar(0.8);
-  return {group,headG,tailG,legs,earL,earR,torso,head,_baseHeadX:0};
+  const CLAY=new THREE.Color(0xf4f1ec), BLUE=new THREE.Color(0x7cc8ff);
+  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:BLUE,emissiveIntensity:em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true});
+  const solids=[]; const C=(m)=>{solids.push(m);return m;};
+  // --- torso: chest tapering to a tucked waist + rounded haunch ---
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(0.5,22,18),clay());chest.position.set(0.5,1.02,0);chest.scale.set(1.05,1.08,0.98);group.add(C(chest));
+  const belly=new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.7,10,18),clay());belly.rotation.z=Math.PI/2;belly.position.set(-0.02,0.98,0);group.add(C(belly));
+  const haunch=new THREE.Mesh(new THREE.SphereGeometry(0.52,22,18),clay());haunch.position.set(-0.6,1.0,0);haunch.scale.set(1.08,1.1,1.02);group.add(C(haunch));
+  const neck=new THREE.Mesh(new THREE.CapsuleGeometry(0.3,0.34,8,14),clay());neck.rotation.z=0.5;neck.position.set(0.86,1.28,0);group.add(C(neck));
+  // --- collar + round tag ---
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.33,0.055,10,24),clay(new THREE.Color(0x6b7486),0.0));collar.position.set(0.98,1.34,0);collar.rotation.y=0.0;collar.rotation.x=0.35;group.add(collar);
+  const tag=new THREE.Mesh(new THREE.CircleGeometry(0.09,16),clay(new THREE.Color(0xd9dde6),0.1));tag.position.set(1.06,1.08,0.02);group.add(tag);
+  // --- head: rounded skull + defined muzzle + black nose ---
+  const headG=new THREE.Group();headG.position.set(1.14,1.52,0);group.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.4,24,20),clay());head.scale.set(1.0,1.0,0.94);headG.add(C(head));
+  const cheekL=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,12),clay());cheekL.position.set(0.14,-0.12,0.2);headG.add(C(cheekL));
+  const cheekR=cheekL.clone();cheekR.position.z=-0.2;headG.add(C(cheekR));
+  const muzzle=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.3,8,14),clay());muzzle.rotation.z=Math.PI/2;muzzle.position.set(0.42,-0.12,0);muzzle.scale.set(1,0.82,0.92);headG.add(C(muzzle));
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.095,14,12),new THREE.MeshStandardMaterial({color:0x2c2c34,roughness:0.5,transparent:true,opacity:1}));nose.position.set(0.63,-0.08,0);headG.add(C(nose));
+  // --- perky triangular ears (pointed up + slightly out) ---
+  const earGeo=new THREE.ConeGeometry(0.17,0.5,4);
+  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.position.set(-0.04,0.42,0.22);earL.rotation.set(0.1,Math.PI/4,-0.22);headG.add(C(earL));
+  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.position.set(-0.04,0.42,-0.22);earR.rotation.set(-0.1,Math.PI/4,-0.22);headG.add(C(earR));
+  // --- glowing blue eyes ---
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xeaf6ff,emissive:BLUE,emissiveIntensity:2.4,transparent:true,opacity:1});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.058,12,12),eyeMat);eyeL.position.set(0.3,0.06,0.17);headG.add(C(eyeL));
+  const eyeR=eyeL.clone();eyeR.position.z=-0.17;headG.add(C(eyeR));
+  // --- legs: front straighter, rear tucked; rounded paws ---
+  const legGeo=new THREE.CapsuleGeometry(0.13,0.52,6,12);
+  const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,clay());l.position.set(x,0.44,z);group.add(l);C(l);
+    const paw=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),clay());paw.position.set(0.04,-0.3,0);paw.scale.set(1.1,0.68,1.1);l.add(paw);C(paw);return l;};
+  const legs=[mkLeg(0.66,0.28),mkLeg(0.66,-0.28),mkLeg(-0.56,0.28),mkLeg(-0.56,-0.28)];
+  // --- translucent blue vapor tail (additive wisp, not solid) ---
+  const tailG=new THREE.Group();tailG.position.set(-1.02,1.1,0);group.add(tailG);
+  const vapor=(r,y,x,s)=>{const m=new THREE.Mesh(new THREE.ConeGeometry(r,0.4,10),
+    new THREE.MeshBasicMaterial({color:BLUE,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending}));
+    m.position.set(x,y,0);m.material.opacity=s;tailG.add(m);return m;};
+  const tailWisps=[vapor(0.2,0.1,-0.1,0.5),vapor(0.17,0.42,-0.26,0.42),vapor(0.13,0.72,-0.46,0.32),vapor(0.09,0.98,-0.7,0.22)];
+  tailWisps.forEach(w=>w.rotation.z=-0.7);
+  group.scale.setScalar(0.82);
+  function setOpacity(o){solids.forEach(m=>{if(m.material){m.material.opacity=o;}});
+    tailWisps.forEach((w,i)=>{w.material.opacity=[0.5,0.42,0.32,0.22][i]*o;});}
+  return {group,headG,tailG,tailWisps,legs,earL,earR,chest,belly,setOpacity};
 }
 function _clayDogWalk(dog,tm,moving){
-  const s=moving?tm*8.5:0;
-  // trotting gait: diagonal pairs
-  dog.legs[0].rotation.x=Math.sin(s)*0.7; dog.legs[3].rotation.x=Math.sin(s)*0.7;
-  dog.legs[1].rotation.x=-Math.sin(s)*0.7; dog.legs[2].rotation.x=-Math.sin(s)*0.7;
-  // springy body bounce + slight squash
-  const bob=Math.abs(Math.sin(s*0.5));
-  dog.group.position.y=(moving?bob*0.12:0);
-  dog.torso.scale.y=1-(moving?bob*0.05:0);
-  // happy ear + head + tail motion
-  dog.headG.rotation.z=Math.sin(tm*2.4)*0.06;
-  dog.headG.rotation.y=Math.sin(tm*1.3)*0.08;
-  dog.earL.rotation.x=0.3+Math.sin(s)*0.18; dog.earR.rotation.x=-0.3-Math.sin(s)*0.18;
-  dog.tailG.rotation.z=Math.sin(tm*7)*0.4;
+  const s=moving?tm*7.2:0;
+  // calm trotting gait: diagonal pairs, modest reach
+  dog.legs[0].rotation.x=Math.sin(s)*0.5; dog.legs[3].rotation.x=Math.sin(s)*0.5;
+  dog.legs[1].rotation.x=-Math.sin(s)*0.5; dog.legs[2].rotation.x=-Math.sin(s)*0.5;
+  // very subtle body rise (no frantic bounce)
+  dog.group.position.y=(moving?Math.abs(Math.sin(s*0.5))*0.05:0);
+  // gentle, slow head + ears + tail sway (this was the "shaking" — now calm)
+  dog.headG.rotation.z=Math.sin(tm*1.6)*0.04;
+  dog.headG.rotation.y=Math.sin(tm*0.9)*0.05;
+  dog.earL.rotation.z=-0.22+Math.sin(tm*2.0)*0.05; dog.earR.rotation.z=-0.22-Math.sin(tm*2.0)*0.05;
+  dog.tailG.rotation.z=0.1+Math.sin(tm*2.6)*0.22;      // slow wag
+  dog.tailG.rotation.x=Math.sin(tm*1.7)*0.08;
 }
 function _clayDogSettle(dog,tm){
-  // arrived: sit-ish, wag tail, lift head toward the star
-  dog.group.position.y=Math.sin(tm*1.8)*0.025; // soft breathing
-  dog.legs.forEach(l=>l.rotation.x*=0.85);
-  dog.headG.rotation.z=-0.28+Math.sin(tm*1.4)*0.04; // look up at the star
-  dog.headG.rotation.y=Math.sin(tm*0.8)*0.05;
-  dog.tailG.rotation.z=Math.sin(tm*9)*0.55;          // happy wag
-  dog.earL.rotation.x=0.4+Math.sin(tm*3)*0.06; dog.earR.rotation.x=-0.4-Math.sin(tm*3)*0.06;
+  // arrived: settle, breathe, slow wag, lift head toward the star
+  dog.group.position.y=Math.sin(tm*1.4)*0.02;
+  dog.legs.forEach(l=>l.rotation.x*=0.9);
+  dog.headG.rotation.z=-0.22+Math.sin(tm*1.1)*0.03;    // look up at the star
+  dog.headG.rotation.y=Math.sin(tm*0.7)*0.04;
+  dog.tailG.rotation.z=0.1+Math.sin(tm*3.2)*0.3;        // gentle happy wag
+  dog.tailG.rotation.x=Math.sin(tm*1.9)*0.1;
 }
 async function _playArchPassage(done){
   let THREE=null;try{THREE=await import('three');}catch(e){THREE=null;}
@@ -7774,8 +7784,16 @@ async function _playArchPassage(done){
   const accRGB=_hexToRGB('#eaf0ff');
   const dog=_makeClayDog(THREE);dog.group.position.set(0,0,3.6);dog.group.rotation.y=Math.PI/2;scene.add(dog.group);
   const motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
+  // --- glowing footprints left behind on the ground as it walks ---
+  const printGeo=new THREE.CircleGeometry(0.12,16);
+  const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending});
+  const prints=[];
+  const dropPrint=(z,side)=>{const m=new THREE.Mesh(printGeo,printMat());
+    m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(side*0.22,0.03,z);scene.add(m);
+    m._born=0;prints.push(m);};
+  let lastPrintZ=99, printSide=1;
   // --- play ---
-  let raf=0,disposed=false,ended=false,arrived=false;const clock=new THREE.Clock();
+  let raf=0,disposed=false,ended=false,arrived=false,arrivedT=-1;const clock=new THREE.Clock();
   const DUR=2.9, walkFrom=3.6, walkTo=-0.9; // stops JUST before/under the arch mouth
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
@@ -7791,8 +7809,21 @@ async function _playArchPassage(done){
     dog.group.position.z=z;
     const walking=p<0.97;
     _clayDogWalk(dog,tm,walking);
-    if(!walking&&!arrived){arrived=true;setTimeout(()=>{cta.classList.add('on');},360);}
-    if(arrived){_clayDogSettle(dog,tm);} // tail wag + look up to the star
+    // leave a footprint roughly every 0.5 units of travel, alternating sides
+    if(walking&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
+    // fade footprints up when fresh, then let them linger softly
+    prints.forEach(m=>{m._born+=dt;const a=Math.min(1,m._born*2.2);m.material.opacity=0.55*a;});
+    if(!walking&&!arrived){arrived=true;arrivedT=tm;}
+    if(arrived){
+      _clayDogSettle(dog,tm); // gentle wag + look up to the star
+      const since=tm-arrivedT;
+      // let it settle for a beat, then reveal Continue + begin the dissolve
+      if(since>0.9&&!cta.classList.contains('on'))cta.classList.add('on');
+      // dissolve the dog into the light passing through the arch (back to 0)
+      if(since>1.3){const f=Math.max(0,1-(since-1.3)/2.4);dog.setOpacity(f*f);}
+      // footprints fade away as the dog dissolves
+      if(since>1.3){prints.forEach(m=>{m.material.opacity*=0.985;});}
+    }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
     portal.intensity=5.6+Math.sin(tm*1.8)*0.6;
@@ -14424,7 +14455,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v179';
+const CACHE = 'lumen-v180';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
