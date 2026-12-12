@@ -5215,8 +5215,10 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .arch-pass{position:fixed;inset:0;z-index:130;background:#050506;opacity:0;transition:opacity .4s}
 .arch-pass.on{opacity:1}
 .arch-pass-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-.arch-pass-skip{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0) + 28px);text-align:center;color:rgba(236,233,226,.4);font-size:12.5px;letter-spacing:.3px;animation:apskip 2.6s ease-in-out infinite;pointer-events:none}
-@keyframes apskip{0%,100%{opacity:.25}50%{opacity:.6}}
+.arch-pass-cta{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0) + 40px);display:flex;justify-content:center;opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.9,.25,1.1);pointer-events:none}
+.arch-pass-cta.on{opacity:1;transform:none;pointer-events:auto}
+.arch-pass-btn{appearance:none;border:1px solid rgba(240,237,228,.35);background:rgba(240,237,228,.08);backdrop-filter:blur(6px);color:#f2eee6;font-size:15px;font-weight:600;letter-spacing:.3px;padding:13px 40px;border-radius:999px;cursor:pointer;box-shadow:0 0 28px -6px rgba(240,237,228,.4);transition:transform .15s,background .2s}
+.arch-pass-btn:active{transform:scale(.97);background:rgba(240,237,228,.16)}
 @media (prefers-reduced-motion:reduce){.jr-guide-btn,.guide-x,.guide-card-go,.gfb-arch{transition:none}}
 .sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:transparent}
 .sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
@@ -7658,68 +7660,146 @@ async function shareMeditation(d){
    trotting under one tall, organic, luminous arch (a threshold crossed), a
    single star above the apex, glow bleeding from within. ~3.6s, tap to skip.
    ====================================================================== */
+// A chunky, rounded clay spirit-dog: solid matte body with a faint inner glow so
+// it reads as a little luminous companion against the dark, claymation-style.
+// Native nose faces +x; the scene rotates it to walk along -z.
+function _makeClayDog(THREE){
+  const group=new THREE.Group();
+  const body=new THREE.Color(0xf2eee6), glow=new THREE.Color(0x9fb4e8);
+  const clay=(c=body,em=0.14)=>new THREE.MeshStandardMaterial({color:c,emissive:glow,emissiveIntensity:em,roughness:0.95,metalness:0.0});
+  // torso: a fat rounded capsule, tilted a touch
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.5,0.85,10,18),clay());torso.rotation.z=Math.PI/2;torso.position.set(0,1.02,0);group.add(torso);
+  const rump=new THREE.Mesh(new THREE.SphereGeometry(0.52,20,16),clay());rump.position.set(-0.62,1.02,0);rump.scale.set(1,1.04,1);group.add(rump);
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(0.5,20,16),clay());chest.position.set(0.62,1.0,0);group.add(chest);
+  // head group (so we can bob + look up)
+  const headG=new THREE.Group();headG.position.set(1.12,1.46,0);group.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.44,22,18),clay());head.scale.set(1.02,0.98,0.96);headG.add(head);
+  const snout=new THREE.Mesh(new THREE.CapsuleGeometry(0.2,0.26,6,12),clay());snout.rotation.z=Math.PI/2;snout.position.set(0.4,-0.08,0);headG.add(snout);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.1,12,10),clay(new THREE.Color(0x3a3a44),0.0));nose.position.set(0.6,-0.06,0);headG.add(nose);
+  // floppy-ish ears
+  const earGeo=new THREE.CapsuleGeometry(0.1,0.32,5,10);
+  const earL=new THREE.Mesh(earGeo,clay(new THREE.Color(0xeae6dd),0.1));earL.position.set(-0.06,0.3,0.26);earL.rotation.set(0.3,0,0.5);headG.add(earL);
+  const earR=earL.clone();earR.position.z=-0.26;earR.rotation.set(-0.3,0,0.5);headG.add(earR);
+  // glowing eyes
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:glow,emissiveIntensity:1.6});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.066,10,10),eyeMat);eyeL.position.set(0.3,0.1,0.18);headG.add(eyeL);
+  const eyeR=eyeL.clone();eyeR.position.z=-0.18;headG.add(eyeR);
+  // legs — rounded nubs, animated by rotation
+  const legGeo=new THREE.CapsuleGeometry(0.14,0.5,6,12);
+  const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,clay());l.position.set(x,0.46,z);group.add(l);return l;};
+  const legs=[mkLeg(0.6,0.3),mkLeg(0.6,-0.3),mkLeg(-0.52,0.3),mkLeg(-0.52,-0.3)];
+  // paws
+  legs.forEach(l=>{const paw=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),clay());paw.position.set(0,-0.3,0);paw.scale.set(1,0.7,1.1);l.add(paw);});
+  // curly tail
+  const tailG=new THREE.Group();tailG.position.set(-1.05,1.2,0);group.add(tailG);
+  const tail=new THREE.Mesh(new THREE.CapsuleGeometry(0.11,0.55,6,12),clay());tail.rotation.z=-1.1;tail.position.set(-0.18,0.24,0);tailG.add(tail);
+  const tailTip=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,10),clay(new THREE.Color(0xeae6dd),0.2));tailTip.position.set(-0.36,0.5,0);tailG.add(tailTip);
+  group.scale.setScalar(0.8);
+  return {group,headG,tailG,legs,earL,earR,torso,head,_baseHeadX:0};
+}
+function _clayDogWalk(dog,tm,moving){
+  const s=moving?tm*8.5:0;
+  // trotting gait: diagonal pairs
+  dog.legs[0].rotation.x=Math.sin(s)*0.7; dog.legs[3].rotation.x=Math.sin(s)*0.7;
+  dog.legs[1].rotation.x=-Math.sin(s)*0.7; dog.legs[2].rotation.x=-Math.sin(s)*0.7;
+  // springy body bounce + slight squash
+  const bob=Math.abs(Math.sin(s*0.5));
+  dog.group.position.y=(moving?bob*0.12:0);
+  dog.torso.scale.y=1-(moving?bob*0.05:0);
+  // happy ear + head + tail motion
+  dog.headG.rotation.z=Math.sin(tm*2.4)*0.06;
+  dog.headG.rotation.y=Math.sin(tm*1.3)*0.08;
+  dog.earL.rotation.x=0.3+Math.sin(s)*0.18; dog.earR.rotation.x=-0.3-Math.sin(s)*0.18;
+  dog.tailG.rotation.z=Math.sin(tm*7)*0.4;
+}
+function _clayDogSettle(dog,tm){
+  // arrived: sit-ish, wag tail, lift head toward the star
+  dog.group.position.y=Math.sin(tm*1.8)*0.025; // soft breathing
+  dog.legs.forEach(l=>l.rotation.x*=0.85);
+  dog.headG.rotation.z=-0.28+Math.sin(tm*1.4)*0.04; // look up at the star
+  dog.headG.rotation.y=Math.sin(tm*0.8)*0.05;
+  dog.tailG.rotation.z=Math.sin(tm*9)*0.55;          // happy wag
+  dog.earL.rotation.x=0.4+Math.sin(tm*3)*0.06; dog.earR.rotation.x=-0.4-Math.sin(tm*3)*0.06;
+}
 async function _playArchPassage(done){
   let THREE=null;try{THREE=await import('three');}catch(e){THREE=null;}
   if(!THREE){done&&done();return;}
   // overlay host (above everything; its own transient GL context, disposed after)
   const host=document.createElement('div');host.className='arch-pass';
-  host.innerHTML=`<canvas class="arch-pass-cv"></canvas><div class="arch-pass-skip">Tap to continue</div>`;
+  host.innerHTML=`<canvas class="arch-pass-cv"></canvas>`+
+    `<div class="arch-pass-cta"><button class="arch-pass-btn" type="button">Continue</button></div>`;
   document.body.appendChild(host);requestAnimationFrame(()=>host.classList.add('on'));
   const cv=host.querySelector('.arch-pass-cv');
+  const cta=host.querySelector('.arch-pass-cta');
+  const btn=host.querySelector('.arch-pass-btn');
   const W=()=>innerWidth,H=()=>innerHeight;
   const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
-  const scene=new THREE.Scene();scene.background=new THREE.Color(0x050506);
-  scene.fog=new THREE.FogExp2(0x050506,0.05);
-  // isometric-ish camera looking slightly down, as in the sketch
-  const cam=new THREE.PerspectiveCamera(42,W()/H(),0.1,120);
-  cam.position.set(6.4,5.2,9.2);cam.lookAt(0,1.4,-1.5);
-  // lights: a cool ambient + a warm glow at the arch mouth (bloom-by-geometry)
-  scene.add(new THREE.HemisphereLight(0x8899bb,0x050506,0.5));
-  const back=new THREE.PointLight(0xffffff,2.6,22);back.position.set(0,2.4,-3.2);scene.add(back);
-  const front=new THREE.DirectionalLight(0xcfe0ff,0.5);front.position.set(5,8,6);scene.add(front);
-  // --- the glowing threshold floor (soft disc of light under the arch) ---
-  const halo=new THREE.Mesh(new THREE.CircleGeometry(4.2,48),new THREE.MeshBasicMaterial({color:0xf3f0ea,transparent:true,opacity:0.55}));
-  halo.rotation.x=-Math.PI/2;halo.position.set(0,0.01,-2.2);scene.add(halo);
-  const halo2=new THREE.Mesh(new THREE.CircleGeometry(7.5,48),new THREE.MeshBasicMaterial({color:0xcfd4dc,transparent:true,opacity:0.14}));
-  halo2.rotation.x=-Math.PI/2;halo2.position.set(0,0.005,-2.2);scene.add(halo2);
-  // --- the organic arch (modeled on the reference: tall, bone-white, irregular) ---
-  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.4);scene.add(arch);
-  // --- a single star above the apex ---
-  const star=new THREE.Mesh(new THREE.SphereGeometry(0.08,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
-  star.position.set(0.15,6.5,-2.6);scene.add(star);
-  const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.3}));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
+  scene.fog=new THREE.FogExp2(0x060607,0.045);
+  // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch)
+  const cam=new THREE.PerspectiveCamera(40,W()/H(),0.1,120);
+  cam.position.set(5.6,4.4,8.8);cam.lookAt(0,2.2,-2.0);
+  // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
+  //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
+  scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.35));
+  // portal source: warm-white light behind the arch, low to the ground
+  const portal=new THREE.PointLight(0xfff6ea,6.0,26,1.4);portal.position.set(0,1.6,-4.6);scene.add(portal);
+  // gentle fill so the near face of the clay reads (not pure silhouette)
+  const fill=new THREE.DirectionalLight(0xdfe6f5,0.55);fill.position.set(5,6,7);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,0.5);rim.position.set(-4,5,-3);scene.add(rim);
+  // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
+  //     brightest near the ground, fading up — this IS the light the arch blocks. ---
+  const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+    const grd=g.createRadialGradient(128,168,8,128,150,150);
+    grd.addColorStop(0,'rgba(255,251,243,0.95)');grd.addColorStop(0.35,'rgba(240,238,230,0.6)');
+    grd.addColorStop(0.7,'rgba(180,186,200,0.16)');grd.addColorStop(1,'rgba(10,10,14,0)');
+    g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(8.2,9),
+    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  portalPlane.position.set(0,3.4,-4.2);scene.add(portalPlane);
+  // floor pool of light where the portal meets the ground
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);scene.add(pool);
+  // --- the clay arch ---
+  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);scene.add(arch);
+  // --- a single bright star above the apex ---
+  const star=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
+  star.position.set(0.1,6.35,-2.9);scene.add(star);
+  const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}));
   starGlow.position.copy(star.position);scene.add(starGlow);
-  // --- the spirit dog, trotting toward + under the arch ---
+  // --- the spirit dog (clay look), trotting in to stand beneath the arch ---
   const accRGB=_hexToRGB('#eaf0ff');
-  const dog=_makeGhostDog(THREE,accRGB);dog.group.position.set(0,0,3.2);scene.add(dog.group);
+  const dog=_makeClayDog(THREE);dog.group.position.set(0,0,3.6);dog.group.rotation.y=Math.PI/2;scene.add(dog.group);
   const motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
   // --- play ---
-  let raf=0,disposed=false,ended=false;const clock=new THREE.Clock();
-  const DUR=3.6, walkFrom=3.2, walkTo=-3.4;
+  let raf=0,disposed=false,ended=false,arrived=false;const clock=new THREE.Clock();
+  const DUR=2.9, walkFrom=3.6, walkTo=-0.9; // stops JUST before/under the arch mouth
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
-    host.classList.remove('on');setTimeout(()=>{host.remove();done&&done();},360);};
-  host.addEventListener('click',finish);
+    host.classList.remove('on');setTimeout(()=>{host.remove();done&&done();},380);};
+  btn.addEventListener('click',(ev)=>{ev.stopPropagation();finish();});
   window.addEventListener('resize',()=>{renderer.setSize(W(),H(),false);cam.aspect=W()/H();cam.updateProjectionMatrix();});
   function frame(){
     if(disposed)return;raf=requestAnimationFrame(frame);
     const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
     const p=Math.min(1,tm/DUR);const e=_easeInOut(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
-    dog.group.position.z=z;dog.group.rotation.y=Math.PI/2; // face into the arch (-z); dog's nose is +x, +PI/2 aims it at -z
-    _dogWalk(dog,tm,p<0.92);
-    // dog fades into light as it passes under the arch
-    const fade=z<-1.6?Math.max(0,1-(-1.6-z)/1.8):1;
-    dog.group.traverse(o=>{if(o.material&&o.material.transparent){if(o.material._o0===undefined)o.material._o0=o.material.opacity;o.material.opacity=o.material._o0*fade;}});
-    // star + halo breathe
-    starGlow.scale.setScalar(1+Math.sin(tm*3)*0.25);
-    halo.material.opacity=0.5+Math.sin(tm*2)*0.06;
-    back.intensity=2.4+Math.sin(tm*2.4)*0.5;
+    dog.group.position.z=z;
+    const walking=p<0.97;
+    _clayDogWalk(dog,tm,walking);
+    if(!walking&&!arrived){arrived=true;setTimeout(()=>{cta.classList.add('on');},360);}
+    if(arrived){_clayDogSettle(dog,tm);} // tail wag + look up to the star
+    // portal + star breathe
+    starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
+    portal.intensity=5.6+Math.sin(tm*1.8)*0.6;
+    portalPlane.material.opacity=0.9+Math.sin(tm*1.6)*0.08;
+    pool.material.opacity=0.72+Math.sin(tm*2.0)*0.08;
     motes.drift(dt,tm);
     renderer.render(scene,cam);
-    if(p>=1&&!ended){setTimeout(finish,220);} // a breath after it crosses, then reveal
   }
   frame();
 }
@@ -7728,27 +7808,37 @@ async function _playArchPassage(done){
 // not a clean torus. Emissive so it luminesces against the black.
 function _makeOrganicArch(THREE){
   const g=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({color:0xf4f1ea,emissive:0xf0ebdd,emissiveIntensity:0.9,roughness:0.8,metalness:0.0,side:THREE.DoubleSide});
-  // Build a half-arch path (one leg + half the crown) then mirror for symmetry-ish.
-  // Use a Catmull-Rom curve through control points shaped like the reference.
+  // Matte clay / plaster: no emissive. It reads because soft lights model its form
+  // and a glowing portal sits behind it (added in the scene). Flat roughness = claymation.
+  const mat=new THREE.MeshStandardMaterial({color:0xe9e5dc,roughness:1.0,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
+  // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
+  // splay into wide melted feet at the ground.
   const pts=[
-    new THREE.Vector3(-2.05,0.0,0), new THREE.Vector3(-2.0,1.4,0), new THREE.Vector3(-1.9,3.0,0),
-    new THREE.Vector3(-1.55,4.6,0), new THREE.Vector3(-0.85,5.7,0), new THREE.Vector3(0.0,6.05,0),
-    new THREE.Vector3(0.9,5.65,0), new THREE.Vector3(1.6,4.55,0), new THREE.Vector3(1.95,3.0,0),
-    new THREE.Vector3(2.05,1.4,0), new THREE.Vector3(2.1,0.0,0)
+    new THREE.Vector3(-1.75,0.0,0), new THREE.Vector3(-1.62,0.9,0), new THREE.Vector3(-1.72,2.1,0),
+    new THREE.Vector3(-1.66,3.4,0), new THREE.Vector3(-1.30,4.6,0), new THREE.Vector3(-0.66,5.5,0),
+    new THREE.Vector3(0.0,5.78,0),
+    new THREE.Vector3(0.70,5.46,0), new THREE.Vector3(1.34,4.55,0), new THREE.Vector3(1.70,3.4,0),
+    new THREE.Vector3(1.78,2.1,0), new THREE.Vector3(1.70,0.9,0), new THREE.Vector3(1.86,0.0,0)
   ];
-  const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.4);
-  // Tube with varying radius: thicker at the feet, thinner at the crown (organic).
-  const tube=new THREE.TubeGeometry(curve,140,0.5,14,false);
+  const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.5);
+  // Thick, slightly varying tube. Radius tapers toward the crown (thinner at top).
+  const SEG=160,RAD=14;
+  const tube=new THREE.TubeGeometry(curve,SEG,0.46,RAD,false);
   const pos=tube.attributes.position;const v=new THREE.Vector3();
   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);
-    // slight carved, bone-like surface jitter
-    const n=Math.sin(v.y*3.1+v.x*2.0)*0.028+Math.sin(v.y*7.0+v.z*4.0)*0.014;
-    pos.setXYZ(i,v.x+n*0.4,v.y,v.z+n);}
+    const u=i/pos.count;
+    // taper: pinch the tube radius toward the top (u~0.5 is apex)
+    const taper=1-0.28*Math.sin(Math.min(1,v.y/5.78)*Math.PI);
+    // lumpy clay surface: low-freq bulges + fine bumps
+    const bump=Math.sin(v.y*2.1+v.x*1.7)*0.06+Math.sin(v.y*5.3+v.z*3.1)*0.03+Math.sin(v.y*11.0)*0.012;
+    const cx=(v.x)*taper; const cz=(v.z)*taper;
+    pos.setXYZ(i,cx+bump*0.5,v.y,cz+bump);}
   pos.needsUpdate=true;tube.computeVertexNormals();
-  const mesh=new THREE.Mesh(tube,mat);g.add(mesh);
-  // feet flare: two cones splaying where the legs meet the ground
-  [-2.0,2.05].forEach(x=>{const foot=new THREE.Mesh(new THREE.ConeGeometry(0.72,0.95,16,1,false),mat);foot.position.set(x,0.3,0);foot.rotation.x=Math.PI;g.add(foot);});
+  const mesh=new THREE.Mesh(tube,mat);mesh.castShadow=false;g.add(mesh);
+  // melted feet: wide, soft spheres where legs sink into the glowing floor
+  [[-1.75,0.0],[1.86,0.0]].forEach(([x,z])=>{
+    const foot=new THREE.Mesh(new THREE.SphereGeometry(0.62,18,14),mat);
+    foot.position.set(x,0.1,z);foot.scale.set(1.15,0.7,1.15);g.add(foot);});
   return g;
 }
 function showRewards(res,minutes){
@@ -14334,7 +14424,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v178';
+const CACHE = 'lumen-v179';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
