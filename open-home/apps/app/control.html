@@ -16,7 +16,13 @@
   img{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none;user-select:none}
   .core img{pointer-events:none}
   /* App chrome */
-  .topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0) + 14px) 20px 12px}
+  .topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0) + 14px) 20px 12px;z-index:20}
+  /* .stage is position:absolute inset:0 with NO z-index, and so is this bar.
+     With both on z-index:auto the stacking falls back to DOM order, and the
+     stage comes later - so it painted over the whole nav and swallowed every
+     click on Home/Music/Lights/etc. The links were never broken; they were
+     covered. 20 sits above the stage, the tabs (9) and the house panel (7),
+     and below the 60-level overlays which should stay on top. */
   .home{display:flex;align-items:center;gap:9px}
   .home img{height:22px;display:block}
   .home b{font-size:16px;font-weight:700}
@@ -31,6 +37,11 @@
   .live .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
   .clock{font-variant-numeric:tabular-nums}
   /* Stage */
+  #houseIso{position:relative;width:100%;height:46vh;min-height:260px;max-height:440px;
+    border-radius:14px;overflow:hidden;background:rgba(255,255,255,.02);margin-bottom:10px}
+  #houseIso canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+  #houseNote{font-size:11px;line-height:1.5;color:var(--muted,#8b93a7);margin:0 2px 14px}
+  #houseNote b{color:var(--ink,#e7ecf7);font-weight:600}
   .stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
   .greeting{position:absolute;top:calc(env(safe-area-inset-top,0) + 104px);width:100%;text-align:center}
   .greeting h1{font-size:24px;font-weight:700;margin:0;letter-spacing:-.02em}
@@ -191,7 +202,7 @@ h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spa
     </div>
   </div>
 
-  <div class="house" id="view-house"><div id="houseGrid"></div></div>
+  <div class="house" id="view-house"><div id="houseIso"></div><div id="houseNote"></div><div id="houseGrid"></div></div>
 
 <script>
 // 8 actions, one per 45°. Angle clockwise from East (screen coords: +y down).
@@ -611,5 +622,381 @@ var st=[].concat.apply([],Array.from({length:70},function(){return[{x:Math.rando
 (function loop(){x.clearRect(0,0,c.width,c.height);for(var i=0;i<st.length;i++){var s=st[i];s.a+=0.015;var o=.25+.35*Math.sin(s.a);x.fillStyle='rgba(220,210,255,'+o+')';x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}requestAnimationFrame(loop);})();
 })();
 </script>
+
+<script type="module">
+/* ============================================================================
+   THE HOUSE, ISOMETRIC - hub edition.
+
+   Same model as the one on the dash, moved to where it was actually asked for.
+   The difference is the data source: this runs ON the hub, so it reads the
+   hub's own /rooms directly instead of the snapshot the Pi pushes to the
+   droplet. That means no staleness window at all here - if this is wrong, the
+   hub is wrong.
+
+   One thing the dash version has that this one cannot: node up/down. That is
+   computed by the pusher pinging each node's LAN address, and the hub itself
+   never does it. So beacons here are drawn as present-but-unprobed rather
+   than coloured green or red, because inventing a colour for something we do
+   not measure is how a diagram starts lying.
+
+   FROM THE REAL FLOORPLAN (sent 2026-12-13), feet-inches converted:
+     Living Area 11'-10" x 10'-6"   Kitchen 11'-4" x 12'-5"
+     Bedroom     11'-4"  x  9'-3"   Bedroom 12'-0" x  9'-7"
+   Bath and hall are estimated - the plan does not label them.
+   ========================================================================= */
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+const HOUSE = {
+  rooms: [
+    { name: "Living Area", hub: "Living Room", x: 0,    z: 0,    w: 3.61, d: 3.20, h: 2.6 },
+    { name: "Kitchen",     hub: null,          x: 3.75, z: 0,    w: 3.45, d: 3.79, h: 2.6 },
+    { name: "Bath",        hub: null,          x: 0,    z: 3.35, w: 2.13, d: 2.44, h: 2.6, estimated: true },
+    { name: "Hall",        hub: null,          x: 2.25, z: 3.95, w: 1.45, d: 2.10, h: 2.6, estimated: true },
+    { name: "Bedroom",     hub: "Bedroom",     x: 0,    z: 5.95, w: 3.45, d: 2.82, h: 2.6 },
+    { name: "Bedroom 2",   hub: null,          x: 3.60, z: 5.95, w: 3.66, d: 2.92, h: 2.6 },
+  ],
+  /* Door openings, as gaps in a named wall. `at` is the gap centre along
+     that wall measured from the room's own origin; `w` is its width.
+     Without these every room is a sealed cell, which is why the first
+     pass read as six separate boxes rather than one apartment - the
+     reference render's passages are most of what makes it legible. */
+  doors: [
+    { room: "Living Area", side: "E", at: 1.9,  w: 2.2 },   // open to kitchen
+    { room: "Living Area", side: "S", at: 2.6,  w: 1.1 },   // down to hall
+    { room: "Kitchen",     side: "W", at: 1.9,  w: 2.2 },
+    { room: "Hall",        side: "N", at: 0.7,  w: 1.0 },
+    { room: "Hall",        side: "W", at: 1.0,  w: 0.85 },  // to bath
+    { room: "Hall",        side: "S", at: 0.7,  w: 0.9 },
+    { room: "Bath",        side: "E", at: 1.5,  w: 0.85 },
+    { room: "Bedroom",     side: "N", at: 2.6,  w: 0.9 },
+    { name: "_",           side: "N", at: 0,    w: 0 },
+    { room: "Bedroom 2",   side: "N", at: 0.7,  w: 0.9 },
+  ],
+};
+
+/* Materials read off the listing photos rather than invented: honey oak
+   floors, crisp white walls, espresso flat-slab kitchen cabinets, stainless
+   appliances, a black range, a dark teal vanity against small black mosaic
+   tile, white bedding with a grey throw. */
+const PAL = {
+  oak:      0xc19a6b,
+  wall:     0xe8eaef,
+  espresso: 0x3a2f28,
+  steel:    0xb9bec4,
+  black:    0x1b1b1d,
+  white:    0xf2f2ef,
+  grey:     0x9aa0ab,
+  teal:     0x2f4a53,
+  rattan:   0xbe9a6a,
+  plant:    0x3f7d4f,
+  tileblk:  0x17181a,
+};
+
+/* Furniture as boxes and cylinders, positioned in ROOM-LOCAL coordinates
+   (0,0 = that room's north-west corner). Primitives on purpose: the point of
+   this pass is placement and proportion, so that swapping any one of these
+   for a Blender mesh later is a drop-in rather than a re-layout. */
+const FURNITURE = {
+  "Kitchen": [
+    // dark run along the right wall, with uppers above it
+    { t:"box", x:3.05, z:0.1,  w:0.62, d:3.5,  h:0.9,  y:0,    c:"espresso" },
+    { t:"box", x:3.15, z:0.1,  w:0.38, d:2.2,  h:0.7,  y:1.45, c:"espresso" },
+    // counter top
+    { t:"box", x:3.03, z:0.08, w:0.66, d:3.54, h:0.05, y:0.9,  c:"grey" },
+    // stainless fridge, tall, nearest the living area
+    { t:"box", x:3.0,  z:3.62, w:0.7,  d:0.72, h:1.85, y:0,    c:"steel" },
+    // black range + stainless hood
+    { t:"box", x:3.07, z:1.5,  w:0.6,  d:0.62, h:0.92, y:0,    c:"black" },
+    { t:"box", x:3.12, z:1.52, w:0.5,  d:0.58, h:0.12, y:1.6,  c:"steel" },
+    // sink
+    { t:"box", x:3.12, z:2.45, w:0.44, d:0.5,  h:0.06, y:0.92, c:"steel" },
+    // bar-height table with two woven stools
+    { t:"box", x:1.5,  z:1.75, w:1.25, d:0.75, h:0.07, y:0.98, c:"espresso" },
+    { t:"cyl", x:1.62, z:1.9,  r:0.045, h:0.98, y:0,   c:"black" },
+    { t:"cyl", x:2.6,  z:1.9,  r:0.045, h:0.98, y:0,   c:"black" },
+    { t:"cyl", x:1.25, z:2.1,  r:0.21, h:0.1,  y:0.62, c:"rattan" },
+    { t:"cyl", x:1.25, z:1.35, r:0.21, h:0.1,  y:0.62, c:"rattan" },
+  ],
+  "Living Area": [
+    // kept deliberately sparse - the photos show an open room, and inventing
+    // a sofa that is not there would be the same sin as the phantom garage
+    { t:"cyl", x:0.42, z:2.72, r:0.26, h:0.3, y:0,   c:"white" },
+    { t:"cyl", x:0.42, z:2.72, r:0.1,  h:1.0, y:0.3, c:"plant" },
+  ],
+  "Bedroom": [
+    { t:"box", x:0.55, z:0.45, w:1.55, d:2.0,  h:0.4,  y:0,    c:"white" },
+    { t:"box", x:0.55, z:0.45, w:1.55, d:0.55, h:0.12, y:0.4,  c:"grey" },
+    { t:"box", x:0.5,  z:0.3,  w:1.65, d:0.14, h:0.55, y:0.1,  c:"white" },
+    { t:"box", x:2.35, z:0.5,  w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
+    { t:"cyl", x:2.9,  z:2.3,  r:0.2,  h:0.26, y:0,    c:"white" },
+    { t:"cyl", x:2.9,  z:2.3,  r:0.09, h:0.85, y:0.26, c:"plant" },
+  ],
+  "Bedroom 2": [
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" },
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" },
+    { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" },
+    { t:"box", x:2.55, z:0.55, w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
+  ],
+  "Bath": [
+    { t:"box", x:0.9,  z:0.18, w:1.15, d:0.72, h:0.5,  y:0,    c:"white" },  // tub
+    { t:"box", x:0.12, z:1.5,  w:0.38, d:0.6,  h:0.4,  y:0,    c:"white" },  // toilet
+    { t:"box", x:0.12, z:0.85, w:0.42, d:0.5,  h:0.72, y:0,    c:"teal"  },  // vanity
+    { t:"box", x:0.1,  z:0.82, w:0.46, d:0.56, h:0.08, y:0.72, c:"white" },  // basin
+  ],
+  "Hall": [
+    // the stacked washer/dryer closet from the photo
+    { t:"box", x:0.95, z:0.15, w:0.62, d:0.62, h:0.85, y:0,    c:"white" },
+    { t:"box", x:0.95, z:0.15, w:0.62, d:0.62, h:0.85, y:0.87, c:"white" },
+  ],
+};
+
+const host = document.getElementById("houseIso");
+if (host) {
+  let r3 = null;
+  try { r3 = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+  catch (e) { r3 = null; }
+
+  if (!r3) {
+    host.style.display = "none";
+  } else {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scene = new THREE.Scene();
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    const ISO = Math.atan(Math.SQRT1_2);
+    /* ===================== ARCHITECTURAL MODEL LOOK =====================
+       Matched against a reference render. Four things carried almost all the
+       difference, and none of them was the furniture:
+         1. WALLS OPAQUE WHITE, not translucent grey-blue. Transparency made
+            every surface murky; white against a dark field is the entire
+            architectural-model read.
+         2. A FLAT DARK FIELD behind it, and no grey plinth underneath. The
+            model should float on colour, not sit on a slab.
+         3. REAL SHADOWS. Contact shadow is what stops furniture looking like
+            stickers lying on the floor.
+         4. DOORWAYS. Sealed rooms read as six boxes; openings read as a flat.
+       ==================================================================== */
+    r3.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    r3.setClearColor(0x1b2740, 1);
+    r3.shadowMap.enabled = true;
+    r3.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.appendChild(r3.domElement);
+
+    const W = HOUSE.rooms.reduce((m, r) => Math.max(m, r.x + r.w), 0);
+    const D = HOUSE.rooms.reduce((m, r) => Math.max(m, r.z + r.d), 0);
+    const cx = W / 2, cz = D / 2;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5570, 2.2));
+    const key = new THREE.DirectionalLight(0xffffff, 2.6);
+    key.position.set(-7, 13, 5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    const sc = key.shadow.camera;
+    sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 40;
+    key.shadow.bias = -0.0012;
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7); fill.position.set(9, 6, -7);
+    scene.add(key, fill);
+
+    // No plinth. The reference floats the model on flat colour; a slab just
+    // reads as a grey tray the apartment is sitting in.
+
+    const group = new THREE.Group();
+    scene.add(group);
+    const rooms = [];
+
+    /* WAIST-HEIGHT CUTAWAY, not solid blocks.
+       The previous version drew each room as a full-height box, which looks
+       tidy and makes the inside impossible to see - any furniture placed in
+       it would have been hidden behind its own ceiling. Rooms are now an oak
+       floor plus thin wall slabs cut off at 0.95 m, which is what makes this
+       read as a floorplan you can look into rather than a bar chart. */
+    const WALL_H = 0.95, WALL_T = 0.1;
+    const mat = (c, o) => new THREE.MeshStandardMaterial({
+      color: PAL[c] ?? c, roughness: c === "steel" ? 0.35 : 0.8,
+      metalness: c === "steel" ? 0.8 : 0.05,
+      transparent: o !== undefined, opacity: o === undefined ? 1 : o,
+    });
+
+    for (const r of HOUSE.rooms) {
+      const live = !!r.hub;
+
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(r.w, 0.06, r.d),
+        new THREE.MeshStandardMaterial({
+          color: PAL.oak, roughness: 0.72,
+        }));
+      floor.position.set(r.x + r.w / 2, 0.03, r.z + r.d / 2);
+      floor.receiveShadow = true;
+      group.add(floor);
+
+      /* Opaque for every room, instrumented or not. Dimming four of six rooms
+         to signal "no sensor here" was fighting the whole look, and it was
+         saying it twice: the caption and the absence of dots already carry
+         that fact without turning most of the flat into fog. */
+      const wm = new THREE.MeshStandardMaterial({ color: PAL.wall, roughness: 0.92 });
+      const seg = (wx, wz, ww, wd) => {
+        if (ww <= 0.001 || wd <= 0.001) return;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(ww, WALL_H, wd), wm);
+        b.position.set(wx, WALL_H / 2 + 0.06, wz);
+        b.castShadow = true; b.receiveShadow = true;
+        group.add(b);
+      };
+      const doors = (HOUSE.doors || []).filter((d) => d.room === r.name);
+      // Split a run at each opening rather than drawing through it.
+      const run = (side, len, place) => {
+        const gaps = doors.filter((d) => d.side === side)
+          .map((d) => [d.at - d.w / 2, d.at + d.w / 2])
+          .sort((a, b) => a[0] - b[0]);
+        let at = 0;
+        for (const [g0, g1] of gaps) {
+          if (g0 > at) place(at, Math.min(g0, len) - at);
+          at = Math.max(at, g1);
+        }
+        if (at < len) place(at, len - at);
+      };
+      run("N", r.w, (a, l) => seg(r.x + a + l / 2, r.z + WALL_T / 2, l, WALL_T));
+      run("S", r.w, (a, l) => seg(r.x + a + l / 2, r.z + r.d - WALL_T / 2, l, WALL_T));
+      run("W", r.d, (a, l) => seg(r.x + WALL_T / 2, r.z + a + l / 2, WALL_T, l));
+      run("E", r.d, (a, l) => seg(r.x + r.w - WALL_T / 2, r.z + a + l / 2, WALL_T, l));
+
+      for (const f of (FURNITURE[r.name] || [])) {
+        const geo = f.t === "cyl"
+          ? new THREE.CylinderGeometry(f.r, f.r, f.h, 16)
+          : new THREE.BoxGeometry(f.w, f.h, f.d);
+        const o = new THREE.Mesh(geo, mat(f.c));
+        o.castShadow = true; o.receiveShadow = true;
+        o.position.set(r.x + f.x + (f.t === "cyl" ? 0 : f.w / 2),
+                       0.06 + (f.y || 0) + f.h / 2,
+                       r.z + f.z + (f.t === "cyl" ? 0 : f.d / 2));
+        group.add(o);
+      }
+
+      // invisible proxy: the glow/colour logic below still wants one mesh per
+      // room, and the floor is the honest thing to tint
+      const m = floor;
+      const g = new THREE.BoxGeometry(r.w, WALL_H, r.d);
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(g),
+        new THREE.LineBasicMaterial({ color: live ? 0x3c5a7a : 0x6a7c99,
+          transparent: true, opacity: 0.12 }));
+      edge.position.set(r.x + r.w / 2, WALL_H / 2 + 0.06, r.z + r.d / 2);
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(r.w * 0.92, r.d * 0.92),
+        new THREE.MeshBasicMaterial({ color: 0x4f8cff, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(m.position.x, 0.06, m.position.z);
+      group.add(edge, glow);
+
+      const cv = document.createElement("canvas");
+      cv.width = 256; cv.height = 64;
+      const g2 = cv.getContext("2d");
+      g2.font = "600 26px -apple-system,system-ui,sans-serif";
+      g2.textAlign = "center"; g2.textBaseline = "middle";
+      g2.fillStyle = live ? "rgba(224,238,255,.95)" : "rgba(150,168,196,.72)";
+      g2.fillText(r.name, 128, 32);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+      label.scale.set(2.2, 0.55, 1);
+      label.position.set(m.position.x, 1.5, m.position.z);
+      group.add(label);
+
+      rooms.push({ def: r, mesh: m, edge, glow, dots: [], targetGlow: 0 });
+    }
+
+    function fit() {
+      const b = host.getBoundingClientRect();
+      const w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
+      r3.setSize(w, h, false);
+      // 0.62 + 0.8 left the flat floating in empty slab once the walls came
+      // down to waist height; the model is physically smaller now.
+      const span = Math.max(W, D) * 0.55 + 0.6;
+      const a = w / h;
+      cam.left = -span * a; cam.right = span * a; cam.top = span; cam.bottom = -span;
+      cam.updateProjectionMatrix();
+    }
+    fit();
+    addEventListener("resize", fit);
+    // The House tab starts hidden (display:none), so the first fit() measures
+    // zero. Re-measure whenever it becomes visible or nothing is ever drawn.
+    if ("ResizeObserver" in window) new ResizeObserver(fit).observe(host);
+
+    let yaw = Math.PI * 0.25, dragging = false, lastX = 0;
+    function place() {
+      const d2 = 60;
+      cam.position.set(cx + Math.cos(yaw) * d2 * Math.cos(ISO),
+                       Math.sin(ISO) * d2,
+                       cz + Math.sin(yaw) * d2 * Math.cos(ISO));
+      cam.lookAt(cx, 1.1, cz);
+    }
+    /* stopPropagation, not just a local handler: this page binds a radial
+       gesture on the stage underneath, and without it a drag to spin the house
+       also spins the action dial. */
+    host.addEventListener("pointerdown", (e) => {
+      dragging = true; lastX = e.clientX; e.stopPropagation();
+    });
+    addEventListener("pointerup", () => { dragging = false; });
+    addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.006; lastX = e.clientX; e.stopPropagation();
+    });
+
+    function paint(d) {
+      const beacons = d.beacons || [];
+      const here = ((d.presence || [])[0] || {}).room || null;
+      for (const r of rooms) {
+        for (const dot of r.dots) group.remove(dot);
+        r.dots = [];
+        const mine = r.def.hub ? beacons.filter((b) => b.room === r.def.hub) : [];
+        mine.forEach((b, i) => {
+          /* Amber, uniformly. The hub does not probe whether a node is
+             reachable - the pusher does that - so green or red here would be
+             a colour we did not measure. */
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12),
+            new THREE.MeshBasicMaterial({ color: 0xffc247 }));
+          dot.position.set(r.def.x + 0.65 + i * 0.55, 1.25,
+                           r.def.z + r.def.d - 0.65);
+          group.add(dot); r.dots.push(dot);
+        });
+        r.targetGlow = here && r.def.hub && here === r.def.hub ? 0.62 : 0;
+      }
+      const note = document.getElementById("houseNote");
+      if (note) {
+        const dark = HOUSE.rooms.filter((x) => !x.hub).map((x) => x.name);
+        note.innerHTML =
+          (here ? "You are in the <b>" + here + "</b>. " : "No position reported. ")
+          + "Drawn from the real floorplan; bath and hall are estimated. "
+          + "<b>" + dark.join(", ") + "</b> are outlined because the hub has no node "
+          + "in them — they cannot light up, which is not the same as empty. "
+          + "Dots are beacons; the hub does not probe whether they are reachable, "
+          + "so none is coloured as up or down.";
+      }
+    }
+
+    async function pull() {
+      try {
+        const r = await fetch("/rooms", { credentials: "same-origin", cache: "no-store" });
+        if (r.ok) paint(await r.json());
+      } catch {}
+    }
+    pull();
+    setInterval(pull, 15000);
+
+    (function frame() {
+      requestAnimationFrame(frame);
+      const tab = document.getElementById("view-house");
+      if (!tab || tab.style.display === "none" || document.hidden) return;
+      if (!dragging && !reduce) yaw += 0.0012;
+      place();
+      for (const r of rooms) {
+        const t = r.targetGlow;
+        r.glow.material.opacity += (t - r.glow.material.opacity) * 0.06;
+        if (r.def.hub) r.mesh.material.color.lerp(
+          new THREE.Color(t > 0.1 ? 0xd8b183 : PAL.oak), 0.06);
+      }
+      r3.render(scene, cam);
+    })();
+  }
+}
+</script>
+
 </body>
 </html>
