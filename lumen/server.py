@@ -7768,14 +7768,21 @@ async function _playArchPassage(done){
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
   // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch).
-  // Pulled back + narrower FOV so the arch sits smaller, further in the distance.
-  const cam=new THREE.PerspectiveCamera(34,W()/H(),0.1,260);
-  cam.position.set(15.2,11.4,25.0);cam.lookAt(0,2.4,-3.4);
+  const cam=new THREE.PerspectiveCamera(44,W()/H(),0.1,260);
+  cam.position.set(10.6,8.2,17.4);cam.lookAt(0,2.2,-5.6);
+  // WORLD group: everything (arch, portal, dog, ground glow, star, motes) lives
+  // in here so we can shrink + push the whole scene deeper. Scaling the group
+  // keeps every proportion intact while making the arch read small & distant,
+  // with lots of empty space around it in frame.
+  const world=new THREE.Group();
+  world.scale.setScalar(0.5);          // half size
+  world.position.set(0,0,-7.0);        // pushed back into the distance
+  scene.add(world);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.35));
   // portal source: warm-white light behind the arch, low to the ground
-  const portal=new THREE.PointLight(0xfff6ea,6.0,26,1.4);portal.position.set(0,1.6,-4.6);scene.add(portal);
+  const portal=new THREE.PointLight(0xfff6ea,6.0,26,1.4);portal.position.set(0,1.6,-4.6);world.add(portal);
   // gentle fill so the near face of the clay reads (not pure silhouette)
   const fill=new THREE.DirectionalLight(0xdfe6f5,0.55);fill.position.set(5,6,7);scene.add(fill);
   const rim=new THREE.DirectionalLight(0xffffff,0.5);rim.position.set(-4,5,-3);scene.add(rim);
@@ -7788,27 +7795,27 @@ async function _playArchPassage(done){
     g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
   const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(8.2,9),
     new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  portalPlane.position.set(0,3.4,-4.2);scene.add(portalPlane);
+  portalPlane.position.set(0,3.4,-4.2);world.add(portalPlane);
   // floor pool of light where the portal meets the ground
   const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);scene.add(pool);
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);world.add(pool);
   // --- the clay arch ---
-  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);scene.add(arch);
+  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);world.add(arch);
   // --- a single bright star above the apex ---
   const star=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
-  star.position.set(0.1,6.35,-2.9);scene.add(star);
+  star.position.set(0.1,6.35,-2.9);world.add(star);
   const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}));
-  starGlow.position.copy(star.position);scene.add(starGlow);
+  starGlow.position.copy(star.position);world.add(starGlow);
   // --- the spirit dog (clay look), trotting in to stand beneath the arch ---
   const accRGB=_hexToRGB('#eaf0ff');
-  const dog=_makeClayDog(THREE);dog.group.position.set(0,0,3.6);dog.group.rotation.y=Math.PI/2;scene.add(dog.group);
-  const motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
+  const dog=_makeClayDog(THREE);dog.group.position.set(0,0,3.6);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
   // --- glowing footprints left behind on the ground as it walks ---
   const printGeo=new THREE.CircleGeometry(0.12,16);
   const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending});
   const prints=[];
   const dropPrint=(z,side)=>{const m=new THREE.Mesh(printGeo,printMat());
-    m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(side*0.22,0.03,z);scene.add(m);
+    m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(side*0.22,0.03,z);world.add(m);
     m._born=0;prints.push(m);};
   let lastPrintZ=99, printSide=1;
   // --- play ---
