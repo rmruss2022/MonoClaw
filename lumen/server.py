@@ -3589,6 +3589,19 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .si-top{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto}
 .si-step{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;max-width:460px;width:100%;margin:0 auto;gap:4px;animation:siIn .42s cubic-bezier(.2,.8,.2,1)}
 @keyframes siIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* Directional slide engine for paged path screens (season/becoming/deep/anchor).
+   The incoming .si-step is built in the DOM already, then slid in; the outgoing
+   clone is slid out in the same beat, so cards move rather than pop 0->1. */
+.si-screen.si-sliding{overflow:hidden}
+.si-screen.si-sliding .si-step{animation:none!important}
+.si-step.si-slide{will-change:transform,opacity;transition:transform .4s cubic-bezier(.22,.9,.26,1),opacity .4s ease}
+.si-step.si-ghost{position:absolute;left:0;right:0;z-index:1;pointer-events:none}
+.si-step.si-from-right{transform:translateX(42px);opacity:0}
+.si-step.si-from-left{transform:translateX(-42px);opacity:0}
+.si-step.si-to-left{transform:translateX(-42px);opacity:0}
+.si-step.si-to-right{transform:translateX(42px);opacity:0}
+.si-step.si-settled{transform:none;opacity:1}
+@media (prefers-reduced-motion:reduce){.si-step.si-slide{transition:opacity .2s ease}.si-step.si-from-right,.si-step.si-from-left{transform:none}.si-step.si-to-left,.si-step.si-to-right{transform:none}}
 .si-step-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:var(--gold);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);margin-bottom:14px}
 .si-step-ic .i{width:26px;height:26px}
 .si-eye{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:6px}
@@ -4770,6 +4783,93 @@ nav button.on .ic .i{color:#e9e9e9;filter:drop-shadow(0 0 9px rgba(233,233,233,.
 .ach.on .e .i{filter:drop-shadow(0 0 6px var(--gold))}
 /* journal intelligence: Keeper reflections + insights */
 .keeper-note{margin-top:12px;padding:12px 14px;border:1px solid rgba(233,233,233,.28);border-radius:14px;background:rgba(233,233,233,.06);text-align:left}
+.dp-keeper{margin:14px 0 2px}
+.dp-steps{margin-top:14px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.dp-steps .bc-prompt{align-items:center}
+.dp-step-no{flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--gold) 26%,transparent);border:1px solid color-mix(in srgb,var(--gold) 50%,transparent);color:var(--gold);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.dp-pop{opacity:0;transform:translateY(10px);animation:dpPop .42s cubic-bezier(.22,.9,.3,1) forwards;animation-delay:var(--d,0s)}
+@keyframes dpPop{to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.dp-pop{animation:none;opacity:1;transform:none}}
+.dp-qno{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);opacity:.9;margin-bottom:6px;font-weight:700}
+.dp-wdots{margin-left:auto}
+/* ── Anchors ── */
+.an-screen .an-intro{padding-bottom:4px}
+.an-lede{color:var(--ink-2,#b9b3a6);font-size:14px;line-height:1.6;margin:10px 0 0;max-width:34em}
+.an-intro .an-lede{margin-left:auto;margin-right:auto}
+/* Scrollable middle region between the fixed si-top and (optional) si-foot. */
+.an-screen.an-pick,.an-screen.an-detail{overflow:hidden}
+.an-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 20px 24px;display:flex;flex-direction:column}
+.an-pick .an-intro{text-align:center;padding:8px 0 4px}
+.an-pick .an-intro .si-step-ic{margin:0 auto 10px}
+.an-dscroll{justify-content:center;gap:0;text-align:center;padding-top:8px}
+.an-dstep{display:flex;flex-direction:column;align-items:center;gap:0;width:100%;max-width:34em;margin:0 auto}
+.an-dstep .si-step-ic{margin:0 auto 12px}
+.an-dstep .an-lede{margin-left:auto;margin-right:auto}
+.an-dstep .an-steps{text-align:left;align-self:stretch;margin-top:14px}
+.an-hero-img{width:100%;max-width:300px;aspect-ratio:4/3;border-radius:18px;background-size:cover;background-position:center;margin:0 auto 16px;border:1px solid color-mix(in srgb,var(--gold) 22%,transparent);box-shadow:0 18px 50px -18px rgba(0,0,0,.7),0 0 0 1px rgba(0,0,0,.2)}
+.an-tags-c{justify-content:center;margin-top:14px}
+.an-hdr-eye{margin-bottom:0}
+.an-inline-btns{margin-top:22px;max-width:360px}
+.an-list{display:flex;flex-direction:column;gap:12px;padding:16px 0 8px}
+.an-card{display:flex;align-items:stretch;gap:13px;text-align:left;width:100%;padding:15px 14px;border-radius:16px;background:color-mix(in srgb,var(--gold) 6%,rgba(255,255,255,.015));border:1px solid color-mix(in srgb,var(--gold) 18%,transparent);color:inherit;cursor:pointer;transition:transform .15s,border-color .2s,background .2s}
+.an-card:active{transform:scale(.985)}
+.an-card:hover{border-color:color-mix(in srgb,var(--gold) 36%,transparent);background:color-mix(in srgb,var(--gold) 9%,rgba(255,255,255,.02))}
+.an-ic{flex:0 0 auto;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;background-color:color-mix(in srgb,var(--gold) 16%,transparent);background-size:cover;background-position:center;border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);color:var(--gold);overflow:hidden;position:relative}
+.an-list .an-card:not(.an-own) .an-ic .i{opacity:0}
+.an-ic .i{width:21px;height:21px}
+.an-body{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.an-name{font-size:15.5px;font-weight:700;color:var(--ink,#efe9dc);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.an-badge{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gold);background:color-mix(in srgb,var(--gold) 18%,transparent);border:1px solid color-mix(in srgb,var(--gold) 34%,transparent);border-radius:999px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px}
+.an-badge .i{width:11px;height:11px}
+.an-trad{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);opacity:.82}
+.an-blurb{font-size:13px;line-height:1.5;color:var(--ink-2,#b9b3a6)}
+.an-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:3px}
+.an-tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-2,#b9b3a6);opacity:.9}
+.an-tag .i{width:12px;height:12px}
+.an-chev{flex:0 0 auto;display:flex;align-items:center;color:var(--gold);opacity:.6}
+.an-chev .i{width:18px;height:18px}
+.an-own .an-ic{background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.an-howlbl{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);display:flex;align-items:center;gap:7px;margin:18px 0 10px;font-weight:700}
+.an-howlbl .i{width:14px;height:14px}
+.an-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}
+.an-steps li{display:flex;align-items:flex-start;gap:11px;font-size:14px;line-height:1.55;color:var(--ink,#efe9dc)}
+.an-pers{font-size:13px;line-height:1.55;color:var(--ink-2,#b9b3a6);margin:18px 0 0;padding:12px 14px;border-radius:13px;background:color-mix(in srgb,var(--gold) 6%,transparent);border:1px solid color-mix(in srgb,var(--gold) 16%,transparent)}
+.an-pers .i{width:14px;height:14px;vertical-align:-2px}
+.an-foot-btns{display:flex;flex-direction:column;gap:10px;width:100%}
+.an-foot-btns .btn{width:100%}
+.an-back{align-self:center;margin-top:2px;opacity:.75;display:inline-flex;align-items:center;gap:6px}
+.an-back .i{width:15px;height:15px}
+.an-wrap .an-input{width:100%;background:rgba(255,255,255,.03);border:1px solid color-mix(in srgb,var(--gold) 22%,transparent);border-radius:12px;color:var(--ink,#efe9dc);font-size:15px;padding:13px 14px;outline:none}
+.an-wrap .an-input:focus{border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
+.an-sub{font-size:12px;color:var(--ink-2,#b9b3a6);margin-top:5px;line-height:1.5}
+/* practice walkthrough */
+.an-practice .an-pstep{display:flex;flex-direction:column;align-items:center;text-align:center;flex:1;justify-content:center;padding:24px 10px;gap:20px}
+.an-pno{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--gold);opacity:.85;font-weight:700}
+.an-ptext{font-size:20px;line-height:1.55;color:var(--ink,#efe9dc);max-width:20em;font-weight:500;margin:0}
+.an-pbreath{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
+.an-pword{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;letter-spacing:.01em;color:var(--ink,#efe9dc);text-align:center;padding:0 6px;text-shadow:0 1px 10px rgba(0,0,0,.6);pointer-events:none}
+/* Personalize fields on the detail stepper */
+.an-flds{display:flex;flex-direction:column;gap:14px;width:100%;max-width:30em;margin:16px auto 0;text-align:left}
+.an-fld{display:flex;flex-direction:column;gap:6px}
+.an-flbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);opacity:.9;font-weight:700}
+.an-finput{width:100%;background:rgba(255,255,255,.03);border:1px solid color-mix(in srgb,var(--gold) 22%,transparent);border-radius:12px;color:var(--ink,#efe9dc);font-size:15px;padding:12px 14px;outline:none;transition:border-color .2s}
+.an-finput:focus{border-color:color-mix(in srgb,var(--gold) 46%,transparent)}
+.an-saved{font-size:11.5px;color:var(--ink-2,#b9b3a6);opacity:.8;margin:14px auto 0;max-width:30em}
+.an-pulse{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--gold) 55%,transparent),transparent 70%);box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 32%,transparent);animation:anBreath 8s ease-in-out infinite}
+@keyframes anBreath{0%,100%{transform:scale(.72);box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 28%,transparent)}50%{transform:scale(1.18);box-shadow:0 0 0 22px rgba(0,0,0,0)}}
+.an-gate .si-step{text-align:center;align-items:center}
+/* home card */
+.an-home{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:14px;border-radius:16px;background:color-mix(in srgb,var(--gold) 7%,rgba(255,255,255,.015));border:1px solid color-mix(in srgb,var(--gold) 20%,transparent);color:inherit;cursor:pointer;transition:transform .15s,border-color .2s}
+.an-home:active{transform:scale(.99)}
+.an-home-ic{flex:0 0 auto;width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--gold) 16%,transparent);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);color:var(--gold)}
+.an-home-ic .i{width:22px;height:22px}
+.an-home-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.an-home-t{font-size:15px;font-weight:700;color:var(--ink,#efe9dc)}
+.an-home-s{font-size:12.5px;color:var(--ink-2,#b9b3a6);line-height:1.45;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.an-home-go{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap}
+.an-home-go .i{width:14px;height:14px}
+.an-home-empty .an-home-ic{background:color-mix(in srgb,var(--gold) 10%,transparent)}
+@media (prefers-reduced-motion:reduce){.an-pulse{animation:none}}
 .keeper-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);display:flex;align-items:center;gap:6px}
 .keeper-lbl .i{width:14px;height:14px}
 .keeper-refl{margin:6px 0 0;font-family:var(--serif);font-size:15px;line-height:1.5;color:var(--text)}
@@ -4886,6 +4986,19 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sktree-eye{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-weight:500!important;font-size:10.5px!important;color:var(--muted)!important}
 .sktree-name{font-family:var(--display)!important;font-weight:360!important;font-size:25px!important;color:#f2efe8!important;line-height:1.1;margin:5px 0 3px}
 .sktree-arc{color:var(--muted)!important;font-size:12.5px;line-height:1.5;max-width:30ch}
+.sknm-ov{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:26px;background:rgba(5,4,9,.6);-webkit-backdrop-filter:blur(7px) saturate(1.04);backdrop-filter:blur(7px) saturate(1.04);opacity:0;transition:opacity .22s ease}
+.sknm-ov.on{opacity:1}
+.sknm{position:relative;width:100%;max-width:360px;background:#0d0d12;border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:26px 24px 22px;box-shadow:0 24px 60px -20px rgba(0,0,0,.8);transform:translateY(10px) scale(.97);opacity:0;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s ease;--skacc:#9aa7c4}
+.sknm-ov.on .sknm{transform:translateY(0) scale(1);opacity:1}
+.sknm-x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(12,12,16,.6);color:#ddd;font-size:16px;line-height:1;cursor:pointer}
+.sknm-orb{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin:2px auto 14px;background:#131316;border:1px solid color-mix(in srgb,var(--skacc) 55%,rgba(255,255,255,.2));box-shadow:0 0 0 1px color-mix(in srgb,var(--skacc) 30%,transparent),0 0 30px -6px color-mix(in srgb,var(--skacc) 70%,transparent)}
+.sknm-orb .i{width:26px;height:26px;color:#f2efe8}
+.sknm-eye{font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.18em;font-size:10px;color:var(--muted);text-align:center;margin-bottom:6px}
+.sknm-title{font-family:var(--display);font-weight:360;font-size:23px;color:#f4f1ea;line-height:1.14;text-align:center;margin:0 0 10px}
+.sknm-body{color:#b9b6ae;font-size:13px;line-height:1.55;text-align:center;margin:0 auto 20px;max-width:30ch}
+.sknm-cta{display:block;width:100%;border:0;border-radius:14px;padding:13px 0;font-size:14.5px;font-weight:700;letter-spacing:.01em;cursor:pointer;color:#0a0a0d;background:color-mix(in srgb,var(--skacc) 82%,#ece9e2);transition:transform .14s ease,filter .14s ease}
+.sknm-cta:active{transform:scale(.97);filter:brightness(1.06)}
+@media (prefers-reduced-motion:reduce){.sknm,.sknm-ov{transition:opacity .15s}}
 .sktree-track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .sktree-track::-webkit-scrollbar{display:none}
 .sktree-slide{flex:0 0 100%;scroll-snap-align:center;padding:6px 2px 10px;min-width:0}
@@ -4900,34 +5013,40 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-node .sk-orb .i{width:22px;height:22px;color:#8f8c84!important;filter:none!important}
 .sk-node.done .sk-orb{border-color:rgba(236,233,226,.55)!important;background:#131316!important;box-shadow:0 0 0 1px rgba(236,233,226,.28),0 0 22px -2px rgba(255,255,255,.4),0 0 40px -6px rgba(255,255,255,.22)!important}
 .sk-node.done .sk-orb .i{color:#f4f1ea!important}
-.sk-node.next .sk-orb{border-color:#ece9e2!important;background:#ece9e2!important;box-shadow:0 0 0 4px rgba(236,233,226,.14),0 0 24px -4px rgba(255,255,255,.5)!important}
+.sk-node.next .sk-orb{border-color:#ece9e2!important;background:#ece9e2!important;box-shadow:0 0 0 4px rgba(236,233,226,.14),0 0 24px -4px rgba(255,255,255,.5)!important;animation:skorbbreath 2.4s ease-in-out infinite}
 .sk-node.next .sk-orb .i{color:#0a0a0d!important}
+/* Currently-selected (next-up) node: breathing glow on the orb so the eye lands
+   on it in every skill tree (journal paths + journeys). */
+@keyframes skorbbreath{0%,100%{box-shadow:0 0 0 3px rgba(236,233,226,.14),0 0 20px -4px rgba(255,255,255,.45)!important;transform:scale(1)}50%{box-shadow:0 0 0 7px rgba(236,233,226,.22),0 0 34px -2px rgba(255,255,255,.85),0 0 60px -6px rgba(255,255,255,.5)!important;transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.sk-node.next .sk-orb{animation:none}}
 .sk-node.locked{cursor:default}
 .sk-node.locked .sk-orb{opacity:.6}
 .sk-node.locked .sk-orb .i{color:#56544e!important}
 .sk-node:not(.locked):active .sk-orb{transform:scale(.93)}
+/* While the path carousel is being scrolled, a finger landing on an orb to swipe
+   must NOT flash the tap-press scale. */
+.sk-caroport.sk-scrolling .sk-node:not(.locked):active .sk-orb{transform:none!important}
 .sk-node .sk-lbl{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);width:98px;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.08em!important;font-size:8px!important;color:var(--muted)!important;text-align:center;line-height:1.35;pointer-events:none;background:radial-gradient(ellipse at center,#08080a 55%,rgba(8,8,10,0) 100%);padding:2px 0}
 .sk-node.sk-left .sk-lbl{left:auto;right:calc(100% + 7px);top:50%;transform:translateY(-50%);width:68px;text-align:right}
 .sk-node.sk-right .sk-lbl{left:calc(100% + 7px);right:auto;top:50%;transform:translateY(-50%);width:68px;text-align:left}
 .sk-node.done .sk-lbl,.sk-node.next .sk-lbl{color:#ddd9ce!important}
 .sk-node .sk-ring{position:absolute;inset:-7px;border-radius:50%;pointer-events:none}
-.sk-node.next .sk-ring{border:1px solid rgba(236,233,226,.35);animation:skpulse 2.6s ease-in-out infinite}
-@keyframes skpulse{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+.sk-node.next .sk-ring{border:1px solid rgba(236,233,226,.5);animation:skpulse 2.6s ease-in-out infinite}
+/* An expanding radar halo that ripples outward from the selected node. */
+.sk-node.next .sk-ring::before,.sk-node.next .sk-ring::after{content:'';position:absolute;inset:0;border-radius:50%;border:1px solid rgba(236,233,226,.55);animation:skripple 2.6s ease-out infinite}
+.sk-node.next .sk-ring::after{animation-delay:1.3s}
+@keyframes skpulse{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:.8;transform:scale(1.08)}}
+@keyframes skripple{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.1)}}
+@media (prefers-reduced-motion:reduce){.sk-node.next .sk-ring{animation:none}.sk-node.next .sk-ring::before,.sk-node.next .sk-ring::after{animation:none;opacity:.4;transform:scale(1.3)}}
 .sk-cap{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 .sk-cap .sk-orb{width:60px;height:60px}
 .sk-progress{display:flex;align-items:center;gap:9px;padding:4px 2px 2px;margin-top:10px}
 .sk-progress .pp-bar{flex:1}
 .sk-pcount{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-size:10px!important;color:var(--muted)!important;white-space:nowrap}
 .sk-dots{display:flex;justify-content:center;gap:7px;padding:14px 0 4px}
-/* Deep tree pillar pager — pinned above the nav; dots + swipe hint for moving between pillars */
-.sktree{display:flex;flex-direction:column;min-height:0;flex:1}
-.sk-pillarpager{flex:0 0 auto;padding:8px 2px calc(64px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--bg) 22%);position:relative;z-index:3}
-.sk-pdots{display:flex;justify-content:center;gap:7px;padding:2px 0 6px}
-.sk-pdot{width:7px;height:7px;border-radius:50%;background:#ffffff26;transition:background .18s,transform .18s;cursor:pointer}
-.sk-pdot.on{background:var(--gold);transform:scale(1.25)}
 .sk-dot{width:6px;height:6px;border-radius:50%;background:rgba(236,233,226,.22);transition:all .2s ease;cursor:pointer}
 .sk-dot.on{background:#ece9e2;width:18px;border-radius:3px}
-.sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding:10px 0 6px;position:relative;z-index:2}
+.sk-swipehint{text-align:center;font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.16em!important;font-size:9.5px!important;color:var(--muted)!important;opacity:.6;padding:4px 0 10px;position:relative;z-index:2}
 /* ── Skill tree: lock the whole screen, scroll ONLY the tree component ───── */
 html.sktree-lock,body.sktree-lock{height:100%;overflow:hidden;position:fixed;inset:0;width:100%;overscroll-behavior:none}
 body.sktree-lock #app{min-height:0;height:100%;padding:0 16px !important;overflow:hidden;display:flex;flex-direction:column}
@@ -4949,8 +5068,13 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-picktitle{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.2em!important;font-size:10px!important;color:var(--muted)!important;margin-bottom:2px}
 .sk-pickgo{margin-top:6px;font-family:inherit;font-size:14px;font-weight:800;color:#0c0c10;background:#ece9e2;border:none;border-radius:13px;padding:13px 30px;cursor:pointer;letter-spacing:.01em;box-shadow:0 0 26px -6px rgba(255,255,255,.5);transition:transform .15s}
 .sk-pickgo:active{transform:scale(.97)}
-.sk-ringmenu{position:relative;width:min(88vw,340px);height:min(88vw,340px);margin:6px auto 2px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.sk-ringmenu{position:relative;width:min(84vw,320px);height:min(84vw,320px);margin:6px auto 38px;flex:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .sk-ringmenu.dragging{cursor:grabbing}
+.sk-ringwrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.sk-ringarrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid rgba(236,233,226,.28);background:rgba(10,10,14,.55);color:#ece9e2;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .15s}
+.sk-ringarrow:active{transform:translateY(-50%) scale(.9)}
+.sk-ringprev{left:max(2px,calc(50% - min(44vw,176px)))}
+.sk-ringnext{right:max(2px,calc(50% - min(44vw,176px)))}
 .sk-ringcore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:112px;height:112px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(circle at 50% 42%,#17171b,#0b0b0e);border:1px solid rgba(236,233,226,.5);box-shadow:0 0 0 1px rgba(236,233,226,.14),0 0 34px -6px rgba(255,255,255,.4),inset 0 0 22px -8px rgba(255,255,255,.25);z-index:2;pointer-events:none;text-align:center;padding:0 8px}
 .sk-ringcoreic .i{width:26px;height:26px;color:#f2efe8}
 .sk-ringcorelbl{font-family:var(--display)!important;font-weight:360;font-size:14px;color:#f2efe8;line-height:1.1;max-width:92px}
@@ -4963,6 +5087,147 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .sk-ringnode.on .sk-ringorb{border-color:#ece9e2;background:#ece9e2;box-shadow:0 0 0 3px rgba(236,233,226,.18),0 0 30px -2px rgba(255,255,255,.85),0 0 60px -8px rgba(255,255,255,.55)}
 .sk-ringnode.on .sk-ringorb .i{color:#0a0a0d}
 .sk-ringnode.on .sk-ringlbl{color:#f2efe8!important}
+/* ── path carousel — native scroll-snap, same mechanic as the journal tab's
+   .jcar path carousel. A horizontal scroll container snaps between the real
+   Season / Deep / Becoming panels; vertical scroll inside each tree is native
+   (perpendicular axis). Cards are a touch wider than one screen so neighbours
+   peek at the edges. ── */
+.sktree{will-change:transform}
+.sk-carohost,.sk-caroport{position:relative;flex:1 1 auto;min-height:0;width:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.sk-carohost::-webkit-scrollbar,.sk-caroport::-webkit-scrollbar{display:none}
+.sk-carotrack{display:flex;height:100%;flex:0 0 auto}
+/* Each path is one near-full-width panel that scroll-snaps horizontally, the
+   same mechanic as the journal path carousel. No fake card chrome — the panel
+   is the real path screen (header + tree), full-bleed, so nothing ghosts or
+   bleeds in from neighbours. A thin accent bar at the top tints each path. */
+.sk-caropanel{flex:0 0 100%;width:100%;height:100%;position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--bg);scroll-snap-align:center;scroll-snap-stop:always}
+.sk-caropanel .sk-scroll,.sk-caropanel .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.sk-cardhdr{flex:0 0 auto;display:flex;align-items:baseline;gap:9px;padding:10px 18px 6px}
+.sk-cardhdr .sk-cardt{font-family:'Fraunces',Georgia,serif;font-size:19px;font-weight:700;color:var(--skacc,#fff);letter-spacing:-.01em;line-height:1}
+.sk-cardhdr .sk-cardeye{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.11em;color:var(--muted)}
+.sk-carodots{flex:0 0 auto;display:flex;justify-content:center;gap:7px;padding:8px 0 calc(10px + env(safe-area-inset-bottom,0px))}
+.sk-carodot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s;cursor:pointer}
+.sk-carodot.on{background:#fff;transform:scale(1.25)}
+/* ── Open path tree, presented INSIDE a card that matches the coverflow .jpcard
+   (rounded, bordered, art header band + scrim + title) so the tree reads as the
+   expanded version of the deck card you tapped, not a bare full-bleed screen. */
+/* The single-tree wrapper must leave room for the fixed bottom nav (~70px +
+   safe-area) so the card's bottom edge sits above the tab bar and is fully
+   visible; the tree scrolls inside the card. */
+.sktree-single.sktree-card{padding:0 0 calc(82px + env(safe-area-inset-bottom,0px));min-height:0;display:flex;flex-direction:column}
+.sk-treering{position:relative;flex:1 1 auto;min-height:0;width:100%;max-width:560px;margin:6px auto 0;perspective:1400px;transform-style:preserve-3d;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.sk-treering .sk-ringcard{position:absolute;top:50%;left:50%;width:100%;max-width:560px;height:100%;margin:0;will-change:transform,opacity;backface-visibility:hidden;transform:translate(-50%,-50%)}
+.sktree-single.sktree-card .sk-cardfoot{flex:0 0 auto;width:100%;max-width:560px;margin:8px auto 0}
+.sktree-single.sktree-card .sk-cardfoot .sk-footprog{padding:0 2px;background:none}
+.sktree-single.sktree-card .sk-cardfoot .sk-footprog .sk-progress{margin-top:0}
+.sk-treecard{min-height:0;position:relative;display:flex;flex-direction:column;width:100%;max-width:560px;border-radius:26px;overflow:hidden;border:1px solid color-mix(in srgb,var(--skacc,#9aa7c4) 42%,rgba(255,255,255,.12));background:#15151c;box-shadow:0 24px 60px -24px rgba(0,0,0,.7)}
+.sk-treering .sk-ringcard.sk-treecard{height:100%}
+/* Inner tree scroller only pans vertically; horizontal gestures belong to the
+   coverflow swipe engine (JS freezes it mid-swipe too). */
+.sk-treering .sk-ringcard .sk-scroll{touch-action:pan-y}
+/* Header image removed — the slide's own header shows the path name again. */
+.sk-treecard .sktree-slide .sktree-head{display:block;padding:18px 20px 4px}
+/* Starfield card background: layered static star dots + a faint top glow. */
+.sk-treecard{background:#0c0c11}
+.sk-treecard::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    radial-gradient(1.4px 1.4px at 12% 18%,rgba(230,230,240,.85),transparent 60%),
+    radial-gradient(1.2px 1.2px at 78% 10%,rgba(230,230,240,.7),transparent 60%),
+    radial-gradient(1px 1px at 33% 42%,rgba(220,220,235,.6),transparent 60%),
+    radial-gradient(1.6px 1.6px at 62% 55%,rgba(235,235,245,.8),transparent 60%),
+    radial-gradient(1px 1px at 88% 38%,rgba(210,210,230,.55),transparent 60%),
+    radial-gradient(1.3px 1.3px at 20% 70%,rgba(230,230,240,.7),transparent 60%),
+    radial-gradient(1px 1px at 50% 82%,rgba(215,215,230,.5),transparent 60%),
+    radial-gradient(1.5px 1.5px at 72% 88%,rgba(235,235,245,.75),transparent 60%),
+    radial-gradient(1px 1px at 8% 92%,rgba(210,210,228,.5),transparent 60%),
+    radial-gradient(1.2px 1.2px at 94% 72%,rgba(225,225,238,.6),transparent 60%),
+    radial-gradient(1px 1px at 44% 24%,rgba(205,205,225,.45),transparent 60%),
+    radial-gradient(1.3px 1.3px at 58% 14%,rgba(225,225,238,.6),transparent 60%),
+    radial-gradient(130% 70% at 50% 0%,color-mix(in srgb,var(--skacc,#9aa7c4) 16%,transparent),transparent 62%);
+  background-repeat:no-repeat}
+.sk-treecard .sk-scroll,.sk-treecard .sk-treewrap,.sk-treecard .sktree-slide,.sk-treecard .sktree-head{position:relative;z-index:1}
+/* Journeys tab: the skill tree lives on a normally-scrolling page (no sktree-lock),
+   so undo the flex:1 full-height assumptions and let the card size to its content
+   while the page scrolls. Same tree visuals as the journal path trees. */
+.jrny-tree.sktree{display:block;overflow:visible;flex:none;min-height:0}
+.jrny-tree.sktree-single{display:block;flex:none}
+.jrny-tree.sktree-single.sktree-card{padding:0 0 22px;display:block}
+.jrny-tree .sk-treecard{height:auto}
+.jrny-tree .sk-scroll{flex:none;overflow:visible;min-height:0;padding-bottom:8px}
+.jrny-tree .sk-cardfoot{margin:10px auto 0}
+/* ---- spirit guide (Three.js ghost-dog walk) ---- */
+.jr-guide-btn{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:rgba(236,233,226,.06);border:1px solid rgba(236,233,226,.14);color:#ece9e2;cursor:pointer;transition:transform .15s,background .2s}
+.jr-guide-btn:active{transform:scale(.92)}
+.jr-guide-btn:hover{background:rgba(236,233,226,.12)}
+.guide-screen{position:fixed;inset:0;z-index:80;background:radial-gradient(120% 90% at 50% 10%,#10131b 0%,#070809 70%,#050607 100%);overflow:hidden}
+.guide-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.guide-ov{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column}
+.guide-top{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0) + 14px) 16px 0;pointer-events:auto;position:relative;z-index:90}
+.guide-x{width:44px;height:44px;border-radius:50%;background:rgba(10,12,16,.65);border:1px solid rgba(236,233,226,.16);color:#ece9e2;font-size:24px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;pointer-events:auto;position:relative;z-index:91;touch-action:manipulation}
+.guide-x:active{transform:scale(.92)}
+.guide-ttl{display:flex;flex-direction:column;line-height:1.2}
+.guide-ttl b{color:#f2efe9;font-size:16px;font-weight:600}
+.guide-ttl span{color:rgba(236,233,226,.55);font-size:12px;margin-top:2px}
+.guide-hint{margin-top:auto;margin-bottom:calc(env(safe-area-inset-bottom,0) + 22px);align-self:center;color:rgba(236,233,226,.55);font-size:12.5px;background:rgba(10,12,16,.5);padding:8px 16px;border-radius:999px;backdrop-filter:blur(8px);transition:opacity .8s;text-align:center;max-width:86vw}
+.guide-hint.fade{opacity:0}
+.guide-card{pointer-events:auto;position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0) + 22px);transform:translateX(-50%) translateY(14px);width:min(360px,88vw);background:rgba(13,16,22,.82);border:1px solid rgba(236,233,226,.14);border-radius:18px;padding:16px 18px 18px;backdrop-filter:blur(14px);box-shadow:0 18px 50px -12px rgba(0,0,0,.7);opacity:0;transition:opacity .25s,transform .25s}
+.guide-card.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.guide-card-eye{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,233,226,.5);margin-bottom:6px}
+.guide-card-ttl{font-size:18px;color:#f2efe9;font-weight:600}
+.guide-card-sub{font-size:13.5px;color:rgba(236,233,226,.62);margin-top:3px;margin-bottom:14px}
+.guide-card-go{width:100%;padding:12px;border-radius:12px;background:#ece9e2;color:#111;font-size:14.5px;font-weight:600;border:none;cursor:pointer;transition:transform .12s,opacity .2s}
+.guide-card-go:active{transform:scale(.97)}
+.guide-card-go:disabled{background:rgba(236,233,226,.12);color:rgba(236,233,226,.4);cursor:default}
+.guide-fallback{position:absolute;inset:0;overflow-y:auto;padding:90px 20px 40px;display:flex;flex-direction:column}
+.gfb-path{display:flex;flex-direction:column;gap:14px;align-items:center;max-width:440px;margin:0 auto;width:100%}
+.gfb-arch{width:100%;padding:16px 18px;border-radius:16px;border:1px solid rgba(236,233,226,.14);background:rgba(13,16,22,.6);color:#f2efe9;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;transition:transform .12s}
+.gfb-arch:active{transform:scale(.98)}
+.gfb-arch span{font-size:15.5px;font-weight:600}
+.gfb-arch em{font-size:12.5px;color:rgba(236,233,226,.55);font-style:normal}
+.gfb-arch.done{border-color:rgba(236,233,226,.4);box-shadow:0 0 22px -8px rgba(255,255,255,.4)}
+.gfb-arch.next{border-color:#ece9e2;box-shadow:0 0 30px -6px rgba(255,255,255,.6)}
+.gfb-arch.locked{opacity:.4;cursor:default}
+.gfb-dog{font-size:30px;text-align:center;margin-top:6px}
+/* ---- persistent spirit-guide corner presence ---- */
+.guide-layer{position:fixed;right:16px;bottom:88px;width:96px;height:96px;z-index:60;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.guide-layer.hidden{display:none}
+.guide-corner-canvas{width:96px;height:96px;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5))}
+.guide-corner-fallback{width:72px;height:72px;border-radius:50%;border:1px solid rgba(236,233,226,.22);background:rgba(13,16,22,.72);color:#f2efe9;font-size:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 24px -8px rgba(207,224,255,.6)}
+.guide-corner-fallback.hidden{display:none}
+.guide-bubble{position:absolute;right:92px;bottom:40px;max-width:200px;padding:9px 13px;border-radius:14px 14px 2px 14px;background:rgba(18,21,28,.94);border:1px solid rgba(207,224,255,.22);color:#eef2fb;font-size:12.5px;line-height:1.35;box-shadow:0 8px 28px -10px rgba(0,0,0,.7);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .28s,transform .28s;pointer-events:none}
+.guide-bubble.show{opacity:1;transform:translateY(0) scale(1)}
+.guide-bubble.hidden{display:none}
+/* ---- first-run bond overlay ---- */
+.guide-bond{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,8,12,.72);backdrop-filter:blur(8px);opacity:0;transition:opacity .3s}
+.guide-bond.on{opacity:1}
+.guide-bond .gb-card{max-width:360px;width:100%;background:rgba(14,17,23,.96);border:1px solid rgba(207,224,255,.18);border-radius:22px;padding:26px 24px;text-align:center;box-shadow:0 20px 60px -20px rgba(0,0,0,.8);transform:translateY(10px);transition:transform .3s}
+.guide-bond.on .gb-card{transform:translateY(0)}
+.guide-bond .gb-orb{font-size:46px;filter:drop-shadow(0 0 26px rgba(207,224,255,.7));margin-bottom:10px;animation:gbfloat 3.4s ease-in-out infinite}
+@keyframes gbfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.guide-bond h3{margin:6px 0 8px;font-size:20px;color:#f2efe9}
+.guide-bond p{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:rgba(236,233,226,.7)}
+.guide-bond input{width:100%;box-sizing:border-box;padding:13px 15px;border-radius:14px;border:1px solid rgba(236,233,226,.18);background:rgba(8,10,14,.7);color:#f2efe9;font-size:15px;text-align:center;margin-bottom:12px}
+.guide-bond input:focus{outline:none;border-color:rgba(207,224,255,.55)}
+.guide-bond .gb-go{width:100%;padding:13px;border-radius:14px;border:none;background:linear-gradient(135deg,#cfe0ff,#9fb4d6);color:#0b0d12;font-size:15px;font-weight:600;cursor:pointer}
+.guide-bond .gb-skip{width:100%;padding:10px;margin-top:8px;border:none;background:none;color:rgba(236,233,226,.5);font-size:13px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.guide-bond .gb-orb{animation:none}}
+/* ---- post-sit arch-passage cinematic ---- */
+.arch-pass{position:fixed;inset:0;z-index:130;background:#050506;opacity:0;transition:opacity .4s}
+.arch-pass.on{opacity:1}
+.arch-pass-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.arch-pass-cta{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0) + 40px);display:flex;justify-content:center;opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.9,.25,1.1);pointer-events:none}
+.arch-pass-cta.on{opacity:1;transform:none;pointer-events:auto}
+.arch-pass-btn{appearance:none;border:1px solid rgba(240,237,228,.35);background:rgba(240,237,228,.08);backdrop-filter:blur(6px);color:#f2eee6;font-size:15px;font-weight:600;letter-spacing:.3px;padding:13px 40px;border-radius:999px;cursor:pointer;box-shadow:0 0 28px -6px rgba(240,237,228,.4);transition:transform .15s,background .2s}
+.arch-pass-btn:active{transform:scale(.97);background:rgba(240,237,228,.16)}
+@media (prefers-reduced-motion:reduce){.jr-guide-btn,.guide-x,.guide-card-go,.gfb-arch{transition:none}}
+.sk-treecard .sk-scroll,.sk-treecard .sk-treewrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:14px;background:transparent}
+.sk-treecard .sk-scroll::-webkit-scrollbar,.sk-treecard .sk-treewrap::-webkit-scrollbar{display:none}
+.sk-treecard .sk-footprog{flex:0 0 auto}
+.sk-treecard{will-change:transform,opacity;transform-origin:50% 60%}
+/* Deep pillar chip: tap to open the ring picker */
+.sk-pillchip{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;background:rgba(18,18,24,.82);border:1px solid rgba(230,227,219,.16);color:#e6e3db;font-size:12px;letter-spacing:.02em;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px rgba(0,0,0,.45);cursor:pointer}
+.sk-pillchip .i{width:14px;height:14px}
+.sk-pillchip-x{opacity:.55;font-size:13px;margin-left:2px}
 /* glow the tree nodes too on hover / slide-over */
 @media(hover:hover){.sk-node:not(.locked):hover .sk-orb{transform:scale(1.08);border-color:#ece9e2!important;box-shadow:0 0 0 2px rgba(236,233,226,.22),0 0 24px -2px rgba(255,255,255,.7),0 0 48px -8px rgba(255,255,255,.45)!important}.sk-node:not(.locked):hover .sk-orb .i{color:#fff!important}.sk-node:not(.locked):hover .sk-lbl{color:#ece9e2!important}}
 </style>
@@ -5004,9 +5269,20 @@ body.sktree-lock #app .brand{flex:0 0 auto}
   <button data-tab="journal"><span class="ic"></span>Journal</button>
   <button data-tab="profile"><span class="ic"></span>You</button>
 </div></nav>
+<!-- Persistent spirit-guide layer. Lives OUTSIDE #app so it survives every tab
+     swap; the corner presence and the full-screen "walk" are two modes of one
+     Three.js scene (never two GL contexts). Hidden until Guide.boot(). -->
+<div id="guideLayer" class="guide-layer hidden" aria-hidden="true">
+  <canvas id="guideCornerCanvas" class="guide-corner-canvas"></canvas>
+  <button id="guideCornerFallback" class="guide-corner-fallback hidden" aria-label="Your guide"></button>
+  <div id="guideBubble" class="guide-bubble hidden"></div>
+</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
+<!-- Three.js (spirit-guide walk). Loaded as an ES module shim so the inline
+     script can lazily import it only when the guide screen is first opened. -->
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script src="/assets/orb.js?v=4" defer></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
@@ -5183,7 +5459,7 @@ const catColor=(code)=>ACH_CAT_COLOR[code]||'#e9e9e9';
 /* starfield */
 (function(){const c=$('.stars'),x=c.getContext('2d');function rs(){c.width=innerWidth;c.height=innerHeight;}rs();addEventListener('resize',rs);
   const st=[...Array(90)].map(()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.3+.2,a:Math.random()}));
-  (function loop(){x.clearRect(0,0,c.width,c.height);for(const s of st){s.a+=0.02;const o=.3+.3*Math.sin(s.a);x.fillStyle=`rgba(215,215,215,${o})`;x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}requestAnimationFrame(loop);})();
+  (function loop(){x.clearRect(0,0,c.width,c.height);for(const s of st){s.a+=0.02;const o=.36+.24*Math.sin(s.a);x.fillStyle=`rgba(215,215,215,${o})`;x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}requestAnimationFrame(loop);})();
 })();
 
 /* ---- Web Audio soundscapes (no asset files) ---- */
@@ -5276,22 +5552,54 @@ const Sound=(function(){
   // Soft nature+spa ambient (real recordings). Loops continuously under the journal
   // as a quiet wash; gentle fade-in so it eases in rather than snapping on. Quiet by
   // design so it never intrudes. ambientStop() fades it out and frees the loop.
-  let _ambPlaying=false,_ambSrc=null,_ambGain=null,_ambVol=0.4;
+  // The source clip is only ~6s, so a plain loop=true gives an audible seam every
+  // 6 seconds and feels far too short. Instead we run a self-crossfading loop:
+  // two overlapping one-shot voices offset by (duration - XF), each with an
+  // equal-power fade in/out so the tail of one dissolves into the head of the
+  // next. The result is an endless, seamless wash from a short sample.
+  const _AMB_XF=1.8;            // crossfade overlap, seconds
+  let _ambPlaying=false,_ambVol=0.4,_ambBus=null,_ambTimer=null,_ambVoices=[];
+  function _ambSchedule(a,buf,at,firstFadeIn){
+    const dur=buf.duration, xf=Math.min(_AMB_XF, dur*0.45);
+    const s=a.createBufferSource(); s.buffer=buf; s.loop=false;
+    const g=a.createGain();
+    // equal-power-ish fade: head in, tail out (skip head fade on the very first
+    // voice — that one uses the slow master fade-in on _ambBus instead).
+    const t0=at, t1=at+dur;
+    if(firstFadeIn){ g.gain.setValueAtTime(1,t0); }
+    else { g.gain.setValueAtTime(0.0001,t0); g.gain.linearRampToValueAtTime(1,t0+xf); }
+    g.gain.setValueAtTime(1,Math.max(t0,t1-xf));
+    g.gain.linearRampToValueAtTime(0.0001,t1);
+    s.connect(g); g.connect(_ambBus);
+    s.start(t0); s.stop(t1+0.05);
+    _ambVoices.push(s); s.onended=()=>{ const i=_ambVoices.indexOf(s); if(i>=0)_ambVoices.splice(i,1); };
+    // schedule the next overlapping voice to begin xf before this one ends
+    const nextAt=t1-xf;
+    const lead=(nextAt-a.currentTime-0.25)*1000;
+    _ambTimer=setTimeout(()=>{ if(_ambPlaying)_ambSchedule(a,buf,nextAt,false); }, Math.max(0,lead));
+    return nextAt;
+  }
   function ambient(vol){ if(!_sfxOn)return false; const buf=_sfxBuf['ambient'];
     if(!buf){ loadSfx(); return false; }
     if(_ambPlaying)return true;
     try{const a=ctx(); if(a.state==='suspended')a.resume();
       _ambVol=(vol==null?0.4:vol);
-      const s=a.createBufferSource(); s.buffer=buf; s.loop=true;
-      const g=a.createGain(); g.gain.setValueAtTime(0.0001,a.currentTime);
-      g.gain.linearRampToValueAtTime(_ambVol,a.currentTime+2.5);
-      s.connect(g); g.connect(a.destination);
-      _ambSrc=s; _ambGain=g; _ambPlaying=true; s.onended=()=>{if(_ambSrc===s){_ambPlaying=false;_ambSrc=null;_ambGain=null;}}; s.start(); return true;
+      _ambBus=a.createGain();
+      _ambBus.gain.setValueAtTime(0.0001,a.currentTime);
+      _ambBus.gain.linearRampToValueAtTime(_ambVol,a.currentTime+2.5);
+      _ambBus.connect(a.destination);
+      _ambPlaying=true; _ambVoices=[];
+      _ambSchedule(a, buf, a.currentTime+0.02, true);
+      return true;
     }catch(e){ _ambPlaying=false; return false; } }
-  function ambientStop(){ if(!_ambPlaying||!_ambSrc)return; try{const a=ctx();const s=_ambSrc;
-    if(_ambGain){_ambGain.gain.cancelScheduledValues(a.currentTime);_ambGain.gain.setValueAtTime(_ambGain.gain.value,a.currentTime);_ambGain.gain.linearRampToValueAtTime(0.0001,a.currentTime+1.2);}
-    setTimeout(()=>{try{s.stop();}catch(e){}},1300); _ambPlaying=false; _ambSrc=null; _ambGain=null;
-  }catch(e){ _ambPlaying=false; _ambSrc=null; _ambGain=null; } }
+  function ambientStop(){ if(!_ambPlaying)return; try{const a=ctx();
+    _ambPlaying=false;
+    if(_ambTimer){clearTimeout(_ambTimer);_ambTimer=null;}
+    if(_ambBus){_ambBus.gain.cancelScheduledValues(a.currentTime);_ambBus.gain.setValueAtTime(_ambBus.gain.value,a.currentTime);_ambBus.gain.linearRampToValueAtTime(0.0001,a.currentTime+1.2);}
+    const voices=_ambVoices.slice(); const bus=_ambBus;
+    setTimeout(()=>{voices.forEach(s=>{try{s.stop();}catch(e){}});try{bus&&bus.disconnect();}catch(e){}},1300);
+    _ambBus=null; _ambVoices=[];
+  }catch(e){ _ambPlaying=false; _ambBus=null; _ambVoices=[]; if(_ambTimer){clearTimeout(_ambTimer);_ambTimer=null;} } }
   function ambientActive(){ return _ambPlaying; }
   // Play a narration clip THROUGH the same context as the soundscape so iOS keeps one
   // audio session (fixes the music cutting out) and duck the music under the voice.
@@ -5309,7 +5617,79 @@ const Sound=(function(){
     }catch(e){fin(true);}
     return {stop:()=>{try{curVoice&&curVoice.stop();}catch(e){}curVoice=null;duck(0.5,0.4);}};
   }
-  return {start,stop,bell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,ambient,ambientStop,ambientActive,loadSfx};
+  // Loud, satisfying page-flip: a short filtered-noise swoosh (paper sweeping
+  // past) capped by a quick low 'thack' as the page lands. Fully synthesized so
+  // it is always available and clearly audible — this is a deliberate, loud cue
+  // for turning between the path cards.
+  function pageturn(){ if(!_sfxOn)return; try{
+    const a=ctx(); if(a.state==='suspended')a.resume(); const T=a.currentTime;
+    // paper swoosh: bright noise swept down through a bandpass, fast attack/decay
+    const src=a.createBufferSource(); src.buffer=noiseBuf(a);
+    const bp=a.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=0.8;
+    bp.frequency.setValueAtTime(5200,T); bp.frequency.exponentialRampToValueAtTime(900,T+0.17);
+    const g=a.createGain(); g.gain.setValueAtTime(0.0001,T);
+    g.gain.linearRampToValueAtTime(0.42,T+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,T+0.2);
+    src.connect(bp); bp.connect(g); g.connect(a.destination);
+    src.start(T); src.stop(T+0.24);
+    // landing thack: short low sine thump just as the page settles
+    const o=a.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(210,T+0.12); o.frequency.exponentialRampToValueAtTime(90,T+0.22);
+    const og=a.createGain(); og.gain.setValueAtTime(0.0001,T+0.12);
+    og.gain.linearRampToValueAtTime(0.3,T+0.135);
+    og.gain.exponentialRampToValueAtTime(0.0001,T+0.26);
+    o.connect(og); og.connect(a.destination); o.start(T+0.12); o.stop(T+0.3);
+  }catch(e){} }
+  // --- "Om & a ding": the opening of a journal. Scored, not sampled, so it is
+  // always instant and matches the app's warm/dark palette. Two layers:
+  //
+  //  1) THE OM  — a low, breathing drone. A fundamental (G2, 98Hz) with a fifth
+  //     and octave stacked softly above it, run through a round lowpass so it
+  //     stays dark and chest-deep rather than buzzy. A slow ~0.9s swell in and a
+  //     long ~3.2s release, with a gentle amplitude LFO so it feels like it is
+  //     breathing rather than sitting static. Two partials sit a hair apart to
+  //     give the drone a slow living beat.
+  //  2) THE DING — a singing bowl / meditation bell, struck ~0.35s after the om
+  //     starts (so the drone is already breathing underneath, like striking a
+  //     bowl at the start of a sit). Real bells are INHARMONIC, so a single sine
+  //     sounds fake; here partials sit at 1, 2.76, 5.40 and 8.93× the strike
+  //     pitch (classic bell ratios) each with its own fast attack and long,
+  //     independent exponential decay — that struck-bowl shimmer that rings and
+  //     slowly dissolves. Two near-unison partials add the characteristic
+  //     "singing" wobble.
+  function omBell(opt){ if(!_sfxOn)return; try{
+    const a=ctx(); if(a.state==='suspended')a.resume(); const T=a.currentTime;
+    opt=opt||{}; const OV=(opt.vol==null?1:opt.vol);
+    // ---- THE OM (drone bed) ----
+    const omBus=a.createGain(); omBus.gain.value=1; omBus.connect(a.destination);
+    const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=440; lp.Q.value=0.6; lp.connect(omBus);
+    const omEnv=a.createGain(); omEnv.gain.setValueAtTime(0.0001,T);
+    omEnv.gain.linearRampToValueAtTime(0.5*OV,T+0.9);     // slow swell
+    omEnv.gain.setValueAtTime(0.5*OV,T+1.4);
+    omEnv.gain.exponentialRampToValueAtTime(0.0001,T+3.2); // long release
+    omEnv.connect(lp);
+    // breathing LFO on the drone amplitude
+    const lfo=a.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.35;
+    const lg=a.createGain(); lg.gain.value=0.12*OV; lfo.connect(lg); lg.connect(omEnv.gain); lfo.start(T); lfo.stop(T+3.4);
+    [[98,'sine',0.6],[98.6,'sine',0.4],[146.83,'triangle',0.28],[196,'sine',0.22]].forEach(([f,ty,lv])=>{
+      const o=a.createOscillator(); o.type=ty; o.frequency.value=f;
+      const g=a.createGain(); g.gain.value=lv; o.connect(g); g.connect(omEnv);
+      o.start(T); o.stop(T+3.4);
+    });
+    // ---- THE DING (singing bowl, struck a beat later) ----
+    const strikeAt=T+0.35, base=(opt.ding||660);
+    const bowlBus=a.createGain(); bowlBus.gain.value=0.9*OV; bowlBus.connect(a.destination);
+    // [ratio, level, decaySeconds]  — inharmonic bell partials
+    [[1,0.5,4.2],[1.004,0.3,4.0],[2.76,0.26,2.8],[5.40,0.13,2.0],[8.93,0.07,1.3]].forEach(([r,lv,dec])=>{
+      const o=a.createOscillator(); o.type='sine'; o.frequency.value=base*r;
+      const g=a.createGain(); g.gain.setValueAtTime(0.0001,strikeAt);
+      g.gain.linearRampToValueAtTime(lv,strikeAt+0.008);          // fast strike attack
+      g.gain.exponentialRampToValueAtTime(0.0001,strikeAt+dec);   // long ring-out
+      o.connect(g); g.connect(bowlBus);
+      o.start(strikeAt); o.stop(strikeAt+dec+0.1);
+    });
+  }catch(e){} }
+  return {start,stop,bell,omBell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,pageturn,ambient,ambientStop,ambientActive,loadSfx};
 })();
 // Haptics bridge: native expo-haptics via the WebView postMessage bridge
 // (window.__lumenHaptic set by the native shell); falls back to the Vibration
@@ -5373,6 +5753,24 @@ function onbLabel(s){if(typeof Q_INTENT==='undefined')return 'Slide '+(s+1);
   const title=(typeof ONB_SLIDES!=='undefined'&&ONB_SLIDES[s])?ONB_SLIDES[s].h:'';
   return (s>=Q_INTENT)?(m[s]||('Step '+s)):('Slide '+(s+1)+(title?' · '+title:''));}
 async function boot(){
+  // --- ARCH PASSAGE PREVIEW -------------------------------------------------
+  // Dev-only standalone view so the post-sit cinematic can be iterated on by just
+  // reloading /arch (or ?preview=arch) — no auth, no meditation flow. The built-in
+  // "Continue" button replays it instead of advancing. Reduced-motion is ignored
+  // here on purpose so the animation always shows.
+  try{
+    var _qp=new URLSearchParams(location.search);
+    if(/\/arch\/?$/.test(location.pathname)||_qp.get('preview')==='arch'){
+      document.documentElement.style.background='#060607';
+      document.body.style.background='#060607';
+      try{var _n=document.getElementById('nav');if(_n)_n.classList.add('hidden');}catch(e){}
+      var _replay=function(){ _playArchPassage(function(){ setTimeout(_replay, 250); }); };
+      // wait a tick so lazy importmap/three is reachable, then loop
+      setTimeout(_replay, 60);
+      return;
+    }
+  }catch(e){}
+  // --------------------------------------------------------------------------
   try{lumenReview('firstopen');}catch(e){}
   try{const r=await api('me');if(r.authed){ME=r.profile;}}catch(e){}
   try{if(window.Sentry&&Sentry.setUser)Sentry.setUser(ME?{id:String(ME.id||''),email:ME.email}:null);}catch(e){}
@@ -5393,6 +5791,14 @@ async function boot(){
   $('#nav').classList.remove('hidden');
   bindNav();
   try{ if(window.__lumenIdentify && ME.email) window.__lumenIdentify(ME.email); }catch(e){}  // tie RevenueCat purchases to this user
+  // Warm all Paths data at app boot so the Paths deck + open trees never show the
+  // “Growing your paths…” loader (which also glitched deck scrolling via a late
+  // DOM swap). Fire-and-forget; errors ignored.
+  try{if(typeof loadDeepTrees==='function'&&!(_skDeepTrees&&_skDeepTrees.length))loadDeepTrees();}catch(e){}
+  try{if(typeof seasonDoc!=='undefined'&&!seasonDoc)api('season').then(r=>{if(r){seasonDoc=r.season;seasonPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
+  try{if(typeof becomingDoc==='undefined'||!becomingDoc)api('becoming').then(r=>{if(r){becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
+  // Wake the spirit guide — the companion that now follows you through the app.
+  try{Guide&&Guide.boot&&Guide.boot();}catch(e){}
   go('meditate');
 }
 // Native StoreKit purchase results come back here via the iOS bridge.
@@ -5469,6 +5875,9 @@ function go(tab){try{_jnyClearFocus();}catch(e){}
   if(tab!=='journal'){try{Sound.ambientStop();}catch(e){}}TAB=tab;try{window.__screen&&window.__screen(tab);}catch(e){}try{track('screen_view',null,tab);}catch(e){}document.querySelectorAll('.jny-finale').forEach(x=>x.remove());
   if(window.speechSynthesis)speechSynthesis.cancel();try{stopNarration();}catch(e){}try{Sound.stop();}catch(e){}
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  // The spirit guide follows you across every tab: show its corner presence on
+  // ordinary tabs and give it a little trot when you move.
+  try{Guide&&Guide.show&&Guide.show();Guide&&Guide._resumeCorner&&Guide._resumeCorner();Guide&&Guide.emit&&Guide.emit('tab',{tab});}catch(e){}
   ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons}[tab])();}
 
 /* ---- auth ---- */
@@ -6221,6 +6630,192 @@ function wireGroupSit(gs){
   }
 }
 function nhAgo(iso){try{var d=new Date(iso);var s=(Date.now()-d.getTime())/1000;if(s<3600)return Math.max(1,Math.round(s/60))+'m ago';if(s<86400)return Math.round(s/3600)+'h ago';var dy=Math.round(s/86400);return dy===1?'1 day ago':dy+' days ago';}catch(e){return'recently';}}
+
+// ─── Anchor screens ──────────────────────────────────────────────────────────────
+// Home-screen card: shows your chosen anchor (tap to practice) or invites you
+// to pick one.
+function anchorCardHTML(){
+  const a=getAnchor();
+  if(a){
+    return `<div class="nh-sec"><div class="nh-sec-h"><h2>Your Anchor</h2><button class="nh-link" id="anChange">Change →</button></div>`
+      +`<button class="an-home" id="anHome" type="button"><span class="an-home-ic">${ic(a.ic)}</span>`
+      +`<span class="an-home-body"><span class="an-home-t">${esc(a.name)}</span>`
+      +`<span class="an-home-s">${esc(a.custom?(a.blurb||'Your practice'):(a.tag||''))}</span></span>`
+      +`<span class="an-home-go">${ic('play')} Practice</span></button></div>`;
+  }
+  return `<div class="nh-sec"><div class="nh-sec-h"><h2>Your Anchor</h2></div>`
+    +`<button class="an-home an-home-empty" id="anHome" type="button"><span class="an-home-ic">${ic('lotus')}</span>`
+    +`<span class="an-home-body"><span class="an-home-t">Choose an anchor</span>`
+    +`<span class="an-home-s">A small daily practice that grounds you — a breath, a word, a ritual.</span></span>`
+    +`<span class="an-home-go">${ic('chevR')}</span></button></div>`;
+}
+
+let _anFromSit=false;        // true when the anchor flow was opened on the way into a sit
+let _anStep=0;               // step index inside the anchor practice walkthrough
+let anDetStep=0;             // paginated anchor-detail stepper page (0..3)
+let _anDetKey=null;          // guard: reset anDetStep when the viewed anchor changes
+function _anClose(){try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}}
+function _anExit(){_anClose();_anFromSit=false;_anStep=0;try{$('#nav').classList.remove('hidden');}catch(e){}renderMeditate();}
+function _anGold(){try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}}
+
+// The picker — choose (or change) your anchor. The card list scrolls between a
+// fixed header and (when entering from a sit) a fixed “skip” footer.
+function renderAnchorPicker(fromSit){
+  if(fromSit!=null)_anFromSit=!!fromSit;
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const cur=_anchorRaw();
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic('compass','g')} Your anchor</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  const cards=ANCHORS.map((a,i)=>`<button class="an-card dp-pop" data-k="${a.key}" style="--d:${i*0.07}s">`
+    +`<span class="an-ic" style="background-image:url('${anchorImg(a.key)}')">${ic(a.ic)}</span>`
+    +`<span class="an-body"><span class="an-name">${esc(a.name)}${cur&&cur.key===a.key?` <span class="an-badge">${ic('check')} yours</span>`:''}</span>`
+    +`<span class="an-trad">${esc(a.tradition)}</span>`
+    +`<span class="an-blurb">${esc(a.blurb)}</span>`
+    +`<span class="an-tags"><span class="an-tag">${ic('leaf','g')} ${esc(a.tag)}</span><span class="an-tag">${ic('clock','g')} ${esc(a.len)}</span></span></span>`
+    +`<span class="an-chev">${ic('chevR')}</span></button>`).join('');
+  const own=`<button class="an-card an-own dp-pop" data-k="custom" style="--d:${ANCHORS.length*0.07}s">`
+    +`<span class="an-ic">${ic('spark')}</span>`
+    +`<span class="an-body"><span class="an-name">Write your own${cur&&cur.key==='custom'?` <span class="an-badge">${ic('check')} yours</span>`:''}</span>`
+    +`<span class="an-blurb">A prayer, a breath, a word, a ritual — shape an anchor that is entirely yours.</span></span>`
+    +`<span class="an-chev">${ic('chevR')}</span></button>`;
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-pick">${top}`
+    +`<div class="an-scroll">`
+    +`<div class="an-intro"><div class="si-step-ic">${ic('lotus')}</div><div class="si-eye">Grounding practice</div>`
+    +`<h2 class="si-step-t">Choose an anchor</h2>`
+    +`<p class="an-lede">An anchor is one small practice you return to — the thing that tethers you to your path. Pick one that meshes with your day and feels like you. You can change it anytime.</p></div>`
+    +`<div class="an-list">${cards}${own}</div>`
+    +`</div>`
+    +(_anFromSit?`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn ghost si-next" id="anSkip">Skip, just sit ›</button></div></div>`:'')
+    +`</div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const sk=$('#anSkip');if(sk)sk.onclick=()=>{_anClose();_startSitCore();};
+  document.querySelectorAll('.an-card').forEach(b=>b.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}if(b.dataset.k==='custom')renderAnchorCustom();else{anDetStep=0;_anDetKey=b.dataset.k;renderAnchorDetail(ANCHORS.find(a=>a.key===b.dataset.k));}});
+}
+
+// Detail — a paginated walk-through (like the Season screens): image → why → how
+// → make-it-yours, with dots + prev/next, each page self-contained & scrollable.
+function renderAnchorDetail(a){
+  if(!a)return renderAnchorPicker();
+  if(_anDetKey!==a.key){_anDetKey=a.key;anDetStep=0;}
+  // Resolve to the DYNAMIC anchor so every page reflects the user's saved wording.
+  a=resolveAnchor(ANCHORS.find(x=>x.key===a.key)||a);
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const isMine=(()=>{const c=_anchorRaw();return c&&c.key===a.key;})();
+  const hasFields=!!(a.fields&&a.fields.length);
+  // Pages: 0 hero · 1 why · 2 how · [3 personalize if fields] · last make-it-yours
+  const PERS=hasFields?3:-1; const LASTI=hasFields?4:3; const total=LASTI+1;
+  if(anDetStep<0)anDetStep=0;if(anDetStep>=total)anDetStep=total-1;
+  const isLast=anDetStep===LASTI;
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===anDetStep?' on':''}${i<anDetStep?' done':''}"></span>`).join('');
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  let body='';
+  if(anDetStep===0){
+    const img=anchorImg(a.key);
+    body=`<div class="an-dstep an-dhero">`
+      +(img?`<div class="an-hero-img dp-pop" style="background-image:url('${img}')"></div>`:`<div class="si-step-ic an-hero-ic">${ic(a.ic)}</div>`)
+      +`<div class="si-eye">${esc(a.tradition)}</div>`
+      +`<h2 class="si-step-t">${esc(a.name)}</h2>`
+      +`<p class="an-lede">${esc(a.blurb)}</p>`
+      +`<div class="an-tags an-tags-c"><span class="an-tag">${ic('leaf','g')} ${esc(a.tag)}</span><span class="an-tag">${ic('clock','g')} ${esc(a.len)}</span></div></div>`;
+  }else if(anDetStep===1){
+    body=`<div class="an-dstep"><div class="si-step-ic">${ic('lumen')}</div><div class="si-eye">Why it works</div>`
+      +`<h2 class="si-step-t">${esc(a.name)}</h2>`
+      +`<p class="an-lede dp-pop" style="--d:.05s">${esc(a.why||a.blurb)}</p></div>`;
+  }else if(anDetStep===2){
+    const steps=`<ol class="an-steps">`+a.steps.map((s,i)=>`<li class="dp-pop" style="--d:${i*0.08}s"><span class="dp-step-no">${i+1}</span><span>${esc(s)}</span></li>`).join('')+`</ol>`;
+    body=`<div class="an-dstep"><div class="si-eye an-hdr-eye">${ic('compass','g')} How to do it</div>`
+      +`<h2 class="si-step-t">${esc(a.name)}</h2>`+steps+`</div>`;
+  }else if(anDetStep===PERS){
+    const c=anchorCfg(a.key);
+    const inputs=a.fields.map((f,i)=>`<div class="an-fld dp-pop" style="--d:${0.05+i*0.07}s"><label class="an-flbl" for="anf_${f.id}">${esc(f.label)}</label>`
+      +`<input class="an-input an-finput" id="anf_${f.id}" data-fid="${f.id}" maxlength="${f.max||60}" placeholder="${esc(f.ph||'')}" value="${esc(c[f.id]||'')}"></div>`).join('');
+    body=`<div class="an-dstep"><div class="si-step-ic">${ic('spark')}</div><div class="si-eye">Make it yours</div>`
+      +`<h2 class="si-step-t">Choose your words</h2>`
+      +(a.personalize?`<p class="an-lede dp-pop" style="--d:.03s">${esc(a.personalize)}</p>`:'')
+      +`<div class="an-flds">${inputs}</div>`
+      +`<p class="an-saved" id="anSaved">Saved as you type — these become your wording in the practice.</p></div>`;
+  }else{
+    body=`<div class="an-dstep"><div class="si-step-ic">${ic('check')}</div><div class="si-eye">${isMine?'This is your anchor':'Ready when you are'}</div>`
+      +`<h2 class="si-step-t">${isMine?'Carry it with you':'Make it yours'}</h2>`
+      +`<p class="an-lede dp-pop" style="--d:.05s">${isMine?'This anchor is set. You’ll find it on your Home Screen and it will meet you at the start of every sit.':'Set this as your anchor and it joins your Home Screen — and greets you at the start of each sit.'}</p>`
+      +`<div class="an-foot-btns an-inline-btns">`
+      +`<button class="btn ${isMine?'ghost':'gold'}" id="anMine">${isMine?`${ic('check')} This is your anchor`:'Make this my anchor'}</button>`
+      +`<button class="btn gold" id="anPractice">${ic('play')} Practice it now</button>`
+      +(isMine?`<button class="lo-btn an-back" id="anRemove">Remove this anchor</button>`:'')
+      +`</div></div>`;
+  }
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-detail">${top}`
+    +`<div class="an-scroll an-dscroll">${body}</div>`
+    +`<div class="si-foot"><div class="si-nav">`
+    +(anDetStep>0?`<button class="si-prev" id="anDPrev">${ic('chevL')} Back</button>`:`<button class="si-prev" id="anDPrev">${ic('chevL')} All anchors</button>`)
+    +(isLast?`<span class="si-prev-sp"></span>`:`<button class="btn gold si-next" id="anDNext">Next ›</button>`)
+    +`</div></div></div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const pv=$('#anDPrev');if(pv)pv.onclick=()=>{if(anDetStep>0){anDetStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderAnchorDetail(a));}else{renderAnchorPicker();}};
+  const nx=$('#anDNext');if(nx)nx.onclick=()=>{anDetStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderAnchorDetail(a));};
+  const mn=$('#anMine');if(mn)mn.onclick=()=>{setAnchor(a.key);try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast(ic(a.ic,'g')+' '+a.name+' is your anchor ✨');}catch(e){}renderAnchorDetail(a);};
+  const pr=$('#anPractice');if(pr)pr.onclick=()=>{if(!isMine)setAnchor(a.key);_anStep=0;renderAnchorPractice(getAnchor()||resolveAnchor(a));};
+  const rm=$('#anRemove');if(rm)rm.onclick=()=>{clearAnchor();try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast('Anchor removed');}catch(e){}renderAnchorPicker();};
+  // Live-save personalization fields as the person types.
+  document.querySelectorAll('.an-finput').forEach(inp=>{inp.oninput=()=>{const o={};o[inp.dataset.fid]=inp.value;setAnchorCfg(a.key,o);};});
+}
+
+// Write-your-own.
+function renderAnchorCustom(){
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const c=_anchorRaw();const existing=(c&&c.key==='custom')?c:null;
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic('spark','g')} Your own anchor</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap an-wrap">${top}`
+    +`<div class="ss-prompt"><div class="ss-prompt-q">Name your anchor</div></div>`
+    +`<input class="an-input" id="anName" maxlength="42" placeholder="e.g. My morning breath" value="${existing?esc(existing.name||''):''}">`
+    +`<div class="ss-prompt" style="margin-top:14px"><div class="ss-prompt-q">What is the practice?</div><div class="an-sub">Describe it in a line or two — a prayer, a breath, a word, a gesture. This is what you’ll return to.</div></div>`
+    +`<textarea class="ss-ta" id="anText" placeholder="e.g. Three slow breaths, then: ‘today, let me be present.’">${existing?esc((existing.steps&&existing.steps[0])||existing.blurb||''):''}</textarea>`
+    +`<div class="si-foot"><div class="si-nav"><button class="si-prev" id="anBack">${ic('chevL')} Back</button><button class="btn gold si-next" id="anSave">${ic('seal','seal-ic')} Make this my anchor</button></div></div></div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const bk=$('#anBack');if(bk)bk.onclick=()=>renderAnchorPicker();
+  const sv=$('#anSave');if(sv)sv.onclick=()=>{
+    const nm=(($('#anName')||{}).value||'').trim();const tx=(($('#anText')||{}).value||'').trim();
+    if(!tx){try{toast('Describe your practice first.');}catch(e){}return;}
+    setAnchor('custom',{name:nm||'My anchor',ic:'lotus',blurb:tx,steps:[tx]});
+    try{Haptics.medium&&Haptics.medium();}catch(e){}try{toast(ic('lotus','g')+' Your anchor is set ✨');}catch(e){}
+    renderAnchorDetail(getAnchor());
+  };
+}
+
+// The guided walkthrough — one step at a time, calm and paced.
+function renderAnchorPractice(a){
+  a=a||getAnchor();if(!a)return renderAnchorPicker();
+  // Always practice the DYNAMIC version so the person's own wording shows up.
+  if(!a.custom&&a.fields)a=resolveAnchor(ANCHORS.find(x=>x.key===a.key)||a);
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const steps=a.steps&&a.steps.length?a.steps:[a.blurb||'Return here.'];
+  const total=steps.length;if(_anStep<0)_anStep=0;if(_anStep>=total)_anStep=total-1;
+  const isLast=_anStep===total-1;
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===_anStep?' on':''}${i<_anStep?' done':''}"></span>`).join('');
+  // On the breathing screens, echo the chosen phrase/word inside the pulse so the
+  // person breathes their own words, not just a generic instruction.
+  let pulseWord='';
+  if(a.phrase){ if(a.phrase.word)pulseWord=a.phrase.word;
+    else if(a.phrase.in!=null||a.phrase.out!=null){ if(_anStep===1)pulseWord=a.phrase.in||''; else if(_anStep===2)pulseWord=a.phrase.out||''; } }
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="anX">${ic('close')}</button></div>`;
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-practice">${top}`
+    +`<div class="an-pstep"><div class="an-pno">Step ${_anStep+1} of ${total}</div>`
+    +`<div class="an-pbreath"><span class="an-pulse"></span>${pulseWord?`<span class="an-pword">${esc(pulseWord)}</span>`:''}</div>`
+    +`<p class="an-ptext dp-pop" style="--d:.05s">${esc(steps[_anStep])}</p></div>`
+    +`<div class="si-foot"><div class="si-nav">`
+    +(_anStep>0?`<button class="si-prev" id="anPrev">${ic('chevL')} Back</button>`:`<span class="si-prev-sp"></span>`)
+    +`<button class="btn gold si-next" id="anNext">${isLast?(_anFromSit?`${ic('play')} Begin your sit`:`${ic('check')} Done`):'Next ›'}</button>`
+    +`</div></div></div>`;
+  const x=$('#anX');if(x)x.onclick=_anExit;
+  const pv=$('#anPrev');if(pv)pv.onclick=()=>{_anStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderAnchorPractice(a));};
+  const nx=$('#anNext');if(nx)nx.onclick=()=>{
+    try{Haptics.light&&Haptics.light();}catch(e){}
+    if(!isLast){_anStep++;siStepGo('next',()=>renderAnchorPractice(a));return;}
+    _anStep=0;
+    if(_anFromSit){_anFromSit=false;_anClose();_startSitCore();}
+    else{try{Haptics.success&&Haptics.success();}catch(e){}_anExit();}
+  };
+}
+
 async function renderMeditate(){
   if(!_mediPledged()){renderMeditatePledge();return;}
   let pres={now:0,today_sessions:0};try{pres=await api('presence');}catch(e){}
@@ -6272,6 +6867,7 @@ async function renderMeditate(){
     <div class="nh-pbody"><div class="nh-ptitle">${esc(PICK.title||'Relax & Recharge')}</div>
       <div class="nh-pmeta"><span><span class="ck">${ic('clock')}</span>${PICK.minutes||10} min</span><span><span class="lf">${ic('leaf')}</span>${esc(PICK.mood||PICK.subtitle||'Calm')}</span></div></div>
     <button class="nh-pplay" id="nhPickPlay">${ic('play')}</button></div></div>`:''}
+  ${anchorCardHTML()}
   ${groupSitCardHTML(gsit)}
   ${horoscopeCardHTML(horo)}
   ${challengeCardHTML(chal)}`;
@@ -6282,6 +6878,8 @@ async function renderMeditate(){
   {const b=$('#nhLevel');if(b)b.onclick=()=>go('profile');}
   {const b=$('#nhPickMore');if(b)b.onclick=()=>go('lessons');}
   {const pk=$('#nhPick');if(pk&&PICK)pk.onclick=()=>{lessonFrom='meditate';lessonDetail(PICK.code);};}
+  {const ah=$('#anHome');if(ah)ah.onclick=()=>{const a=getAnchor();if(a){_anFromSit=false;_anStep=0;renderAnchorPractice(a);}else{renderAnchorPicker(false);}};
+   const ac=$('#anChange');if(ac)ac.onclick=(e)=>{e.stopPropagation();renderAnchorPicker(false);};}
   {const hero=$('#nhHero');if(hero){var im=new Image();im.onload=function(){hero.style.backgroundImage="url('/art/home-hero.jpg?v=123')";};im.src="/art/home-hero.jpg?v=123";}}
   wireGroupSit(gsit);
   document.querySelectorAll('.horo-sign').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('horoscope/sign','POST',{sign:b.dataset.sign});renderMeditate();}catch(e){b.disabled=false;toast(e);}});
@@ -6356,6 +6954,22 @@ async function renderLessons(){
 }
 
 // A single journey — its lessons in order, your next lesson highlighted, tap to open.
+// Build the journal-style skill-tree data shape for a journey (track). Each
+// lesson becomes a chapter node; done = practiced at least once; the single
+// next-up lesson (first unfinished, or a resume) gets the lit "next" ring.
+function _journeyTree(key){
+  const t=TRACKS.find(x=>x.key===key);
+  const ls=LESSONS.filter(l=>l.track===key);
+  const next=_journeyNext(ls);
+  const chapters=ls.map((l,i)=>{
+    const p=lessonProg(l.code);const done=!!(p&&p.count>0);
+    const isNext=!!(next&&l.code===next.code);
+    return {n:i, title:l.title, blurb:l.subtitle, done, next:isNext, code:l.code};
+  });
+  return {pillar:(t?t.name:'Journey'), _label:'Journey', _icon:'lotus', chapters,
+    arc:(t?t.sub:''),
+    sittings:chapters.filter(c=>c.done).length, rounds:0, _codes:ls.map(l=>l.code)};
+}
 function renderJourney(key){
   const t=TRACKS.find(x=>x.key===key);if(!t)return;
   if(window.speechSynthesis)speechSynthesis.cancel();try{Sound.stop();}catch(e){}
@@ -6363,46 +6977,550 @@ function renderJourney(key){
   const ls=LESSONS.filter(l=>l.track===key);
   const total=ls.length;
   const done=ls.filter(l=>{const p=lessonProg(l.code);return p&&p.count>0;}).length;
-  const pct=total?Math.round(100*done/total):0;
   const next=_journeyNext(ls);
-  // Each lesson is a card in a two-column grid. Only completed lessons and the
-  // single next-up lesson are open; everything else is locked (walk them in order).
-  const card=(l,i)=>{
-    const p=lessonProg(l.code);const isDone=p&&p.count>0;const rs=lessonResumeSi(l);
-    const isNext=next&&l.code===next.code;
-    const locked=!isDone&&!isNext;
-    const meta=lessonMins(l)+' min · '+l.segments.length+' steps';
-    const badge=isDone?`<span class="lc-badge done">${ic('check')} Done${p.count>1?' · '+p.count+'×':''}</span>`
-      :isNext?`<span class="lc-badge next">${ic('play')} ${rs>0?'Resume':'Next up'}</span>`
-      :`<span class="lc-badge lock">${ic('lock')} Locked</span>`;
-    return `<button class="lj-card${isDone?' done':''}${isNext?' next':''}${locked?' locked':''}"${locked?'':` data-l="${l.code}"`} style="--a:${l.accent}">
-      <span class="lc-top"><span class="lc-emb">${locked?ic('lock','ljm'):lessonEmblem(l,'ljm')}</span><span class="lc-n">${i+1}</span></span>
-      <span class="lc-title">${esc(l.title)}</span>
-      <span class="lc-sub">${esc(l.subtitle)}</span>
-      <span class="lc-meta">${esc(meta)}</span>${badge}</button>`;
-  };
-  const soonCards=(ROADMAP[key]||[]).map((r,i)=>`<div class="lj-card locked"><span class="lc-top"><span class="lc-emb">${ic('lock','ljm')}</span></span>`
-    +`<span class="lc-title">${esc(r.title)}</span><span class="lc-sub">${esc(r.sub)}</span><span class="lc-badge lock">${ic('lock')} Soon</span></div>`).join('');
+  // Same skill-tree format as the journal path trees: a vertical node tree
+  // (_skSlide) with lit vines between completed nodes. Tap a node to open that
+  // lesson. Locked nodes (not done, not next-up) aren't tappable. The node tree
+  // itself carries navigation, so no separate Continue button or Coming-soon list.
+  const d=_journeyTree(key);
   $('#app').innerHTML=`
-  <div class="brand"><button class="back-btn" id="jrback" title="All journeys">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(t.name)}</b></div>
-  <div class="jrh" style="--a:${t.accent}">
-    <div class="jrh-med">${ls[0]?deityEmblem(ls[0]):''}</div>
-    <div class="jrh-eyebrow">${ic('lotus')} Journey</div>
-    <div class="jrh-name">${esc(t.name)}</div>
-    <div class="jrh-sub">${esc(t.sub)}</div>
-    <div class="jrh-bar"><i style="width:${pct}%"></i></div>
-    <div class="jrh-count">${done} of ${total} lessons complete</div>
-  </div>
-  ${next?`<button class="btn jrnext-btn" id="jrnext" style="margin:2px 0 16px">${ic('seal')} ${done>0?'Continue':'Start'} · ${esc(next.title)} · ${esc(next.subtitle)}</button>`:`<div class="muted center" style="margin:6px 0 14px">${ic('check','g')} You've completed this journey — revisit any lesson below.</div>`}
-  <div class="lj-grid">${ls.map(card).join('')}</div>
-  ${soonCards?`<div class="trk-head" style="--a:${t.accent};margin-top:18px"><div class="trk-name">Coming soon</div></div><div class="lj-grid">${soonCards}</div>`:''}`;
+  <div class="brand"><button class="back-btn" id="jrback" title="All journeys">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(t.name)}</b><button class="jr-guide-btn" id="jrGuide" title="Walk with your guide" aria-label="Walk with your guide">${_pawIcon()}</button></div>
+  <div class="sktree sktree-single sktree-card jrny-tree" style="--skacc:${t.accent}">
+    <div class="sk-treecard sk-ringcard" id="jrTree" style="--skacc:${t.accent}">
+      <div class="sk-scroll">${_skSlide(d,true)}</div>
+    </div>
+    <div class="sk-cardfoot">${_skProgressHTML(d)}</div>
+  </div>`;
   $('#jrback').onclick=()=>go('lessons');
-  const nb=$('#jrnext');if(nb&&next)nb.onclick=()=>{lessonFrom='journey';lessonDetail(next.code);};
-  document.querySelectorAll('.lj-card:not(.locked)').forEach(c=>c.onclick=()=>{lessonFrom='journey';lessonDetail(c.dataset.l);});
+  {const gb=$('#jrGuide');if(gb)gb.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}renderGuideWalk(key);};}
+  // Wire node taps straight to the lesson (no modal) — the data-n index maps
+  // back to the lesson code via the tree's _codes array.
+  document.querySelectorAll('#jrTree .sk-node:not(.locked)').forEach(nd=>{
+    nd.onclick=()=>{const i=parseInt(nd.dataset.n,10);const code=d._codes[i];if(!code)return;
+      try{Haptics.light&&Haptics.light();}catch(e){}lessonFrom='journey';lessonDetail(code);};
+  });
 }
 
+/* ============================================================================
+   SPIRIT GUIDE — a Three.js ghost dog that walks your journey.
+   A translucent, moonlit low-poly dog pads along a misty path of stone arches,
+   one arch per lesson. Completed lessons are lit arches behind the dog; the
+   next-up lesson is the glowing arch ahead; locked ones fade into fog. Tap an
+   arch to open that lesson. The dog idles/breathes, walks forward, wags, and
+   does a happy spin-howl at milestones. Drag to orbit, tap the dog to pet.
+   Three.js is imported lazily (ES module) only when this screen opens.
+   ========================================================================== */
+function _pawIcon(){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="16" rx="4.2" ry="3.4"/><ellipse cx="6.6" cy="10" rx="1.7" ry="2.3"/><ellipse cx="17.4" cy="10" rx="1.7" ry="2.3"/><ellipse cx="9.4" cy="6.6" rx="1.5" ry="2"/><ellipse cx="14.6" cy="6.6" rx="1.5" ry="2"/></svg>';}
+let _guide=null; // live scene handle so we can dispose on leave
+function _guideDispose(){
+  if(!_guide)return;
+  try{if(_guide.raf)cancelAnimationFrame(_guide.raf);}catch(e){}
+  try{window.removeEventListener('resize',_guide.onResize);}catch(e){}
+  try{if(_guide.renderer){_guide.renderer.dispose();const el=_guide.renderer.domElement;if(el&&el.parentNode)el.parentNode.removeChild(el);}}catch(e){}
+  try{if(_guide.renderer&&_guide.renderer.forceContextLoss)_guide.renderer.forceContextLoss();}catch(e){}
+  _guide=null;
+}
+async function renderGuideWalk(key){
+  // key=null → the COMBINED all-tracks walk (the guide's home world); a track key
+  // → that journey only (the paw button inside a single journey).
+  const combined=!key;
+  const t=combined?null:TRACKS.find(x=>x.key===key);if(!combined&&!t)return;
+  if(window.speechSynthesis)speechSynthesis.cancel();try{Sound.stop();}catch(e){}
+  _guideDispose();
+  try{Guide&&Guide._pauseCorner&&Guide._pauseCorner();}catch(e){} // the world borrows the GL focus
+  try{$('#nav').classList.add('hidden');}catch(e){}
+  // Build the ordered lesson list. Combined mode concatenates every track in
+  // editorial order so the whole practice is one continuous path.
+  const srcTracks=combined?TRACKS:[t];
+  let flat=[];srcTracks.forEach(tr=>{LESSONS.filter(l=>l.track===tr.key).forEach(l=>flat.push({l,tr}));});
+  const nextG=combined?_guideGlobalNext(flat):null;
+  const nextKeyLocal=combined?null:_journeyNext(flat.map(x=>x.l));
+  const nodes=flat.map((x,i)=>{const l=x.l;const p=lessonProg(l.code);const done=!!(p&&p.count>0);
+    const isNext=combined?(nextG&&l.code===nextG.code):(nextKeyLocal&&l.code===nextKeyLocal.code);
+    return {i, code:l.code, title:l.title, sub:l.subtitle, done, next:!!isNext, track:x.tr.key, tname:x.tr.name};});
+  const doneN=nodes.filter(n=>n.done).length;
+  const nextIdx=Math.max(0, nodes.findIndex(n=>n.next));
+  const acc=combined?'#dcdcdc':(t.accent||'#dcdcdc');
+  const headTtl=combined?(Guide&&Guide.name?esc(Guide.name):'Your journey'):esc(t.name);
+  $('#app').innerHTML=`
+  <div class="guide-screen" id="guideScreen">
+    <canvas id="guideCanvas" class="guide-canvas"></canvas>
+    <div class="guide-ov">
+      <div class="guide-top">
+        <button class="guide-x" id="guideBack" aria-label="Back">‹</button>
+        <div class="guide-ttl"><b>${headTtl}</b><span>${doneN} of ${nodes.length} lessons walked</span></div>
+      </div>
+      <div class="guide-card" id="guideCard" hidden>
+        <div class="guide-card-eye" id="gcEye"></div>
+        <div class="guide-card-ttl" id="gcTtl"></div>
+        <div class="guide-card-sub" id="gcSub"></div>
+        <button class="guide-card-go" id="gcGo">Open lesson</button>
+      </div>
+      <div class="guide-hint" id="guideHint">Drag to look around · pinch to zoom · tap an arch to open · tap your guide to pet</div>
+    </div>
+    <div class="guide-fallback" id="guideFallback" hidden></div>
+  </div>`;
+  const _guideExit=(ev)=>{
+    if(ev){try{ev.preventDefault();ev.stopPropagation();}catch(e){}}
+    try{_guideDispose();}catch(e){}
+    try{$('#nav').classList.remove('hidden');}catch(e){}
+    try{Guide&&Guide._resumeCorner&&Guide._resumeCorner();}catch(e){}
+    // From a single journey, return to that journey; from the guide's combined
+    // home world, return to whatever tab the user was last on. Guard every path
+    // so a render error can never leave the walk frozen on screen.
+    try{if(combined){go(TAB||'meditate');}else{renderJourney(key);}}
+    catch(e){try{go('meditate');}catch(_){}}
+  };
+  const _bk=$('#guideBack');
+  if(_bk){_bk.onclick=_guideExit;_bk.addEventListener('pointerup',_guideExit);} // iOS WKWebView sometimes drops click after a captured canvas pointer
+  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let THREE;
+  try{THREE=await import('three');}catch(e){THREE=null;}
+  if(!THREE){
+    // Graceful fallback: a flat glowing-arch path, still tappable.
+    const fb=$('#guideFallback');fb.hidden=false;
+    fb.innerHTML=`<div class="gfb-path">`+nodes.map(n=>`<button class="gfb-arch ${n.done?'done':(n.next?'next':'locked')}" data-code="${n.code}"><span>${esc(n.title)}</span><em>${esc(n.sub)}</em></button>`).join('')+`<div class="gfb-dog">🐾</div></div>`;
+    fb.querySelectorAll('.gfb-arch').forEach(b=>b.onclick=()=>{if(b.classList.contains('locked'))return;lessonFrom='journey';lessonDetail(b.dataset.code);});
+    return;
+  }
+  _buildGuideScene(THREE,{key,acc,nodes,nextIdx,reduce,combined});
+}
+// The guide's global "up next" across the WHOLE practice: the first lesson of
+// the first track that still has an unwalked lesson (in editorial order).
+function _guideGlobalNext(flat){for(const x of flat){const p=lessonProg(x.l.code);if(!(p&&p.count>0))return x.l;}return null;}
+function _buildGuideScene(THREE,cfg){
+  const {acc,nodes,nextIdx,reduce}=cfg;
+  const canvas=$('#guideCanvas');const screen=$('#guideScreen');if(!canvas)return;
+  const accRGB=_hexToRGB(acc);
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x0b0d12,0.028);
+  const W=()=>screen.clientWidth||innerWidth, H=()=>screen.clientHeight||innerHeight;
+  const cam=new THREE.PerspectiveCamera(52,W()/H(),0.1,200);
+  // ---- lights (cool moonlight + a warm accent rim) ----
+  scene.add(new THREE.HemisphereLight(0x9fb4d6,0x0a0c10,0.65));
+  const key=new THREE.DirectionalLight(0xcfe0ff,0.9);key.position.set(-4,9,6);scene.add(key);
+  const rim=new THREE.PointLight(new THREE.Color(accRGB.r,accRGB.g,accRGB.b),1.1,40);rim.position.set(3,3,-4);scene.add(rim);
+  // ---- ground: a soft fading disc of mist ----
+  const groundGeo=new THREE.PlaneGeometry(60,220,1,1);
+  const groundMat=new THREE.MeshStandardMaterial({color:0x12151c,roughness:1,metalness:0,transparent:true,opacity:0.9});
+  const ground=new THREE.Mesh(groundGeo,groundMat);ground.rotation.x=-Math.PI/2;ground.position.z=-80;scene.add(ground);
+  // the path: a lighter ribbon down the center
+  const pathMat=new THREE.MeshStandardMaterial({color:0x1c2230,roughness:0.9,emissive:0x0a0e16,emissiveIntensity:0.4});
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(3.2,220),pathMat);path.rotation.x=-Math.PI/2;path.position.set(0,0.01,-80);scene.add(path);
+  // ---- arches: one per lesson, marching into the distance ----
+  const SPACING=7;const archGroup=new THREE.Group();scene.add(archGroup);
+  const arches=[];
+  nodes.forEach((n,i)=>{
+    const z=-i*SPACING;
+    // In the combined walk each arch wears its own track's accent so the eye
+    // can read where meditation ends and devotion begins as one continuous path.
+    const nAcc=n.track?_hexToRGB((TRACKS.find(x=>x.key===n.track)||{}).accent||acc):accRGB;
+    const col=n.done?new THREE.Color(nAcc.r,nAcc.g,nAcc.b)
+      :(n.next?new THREE.Color(1,1,1):new THREE.Color(0x3a4150));
+    const emiss=n.done?0.9:(n.next?1.2:0.06);
+    const arch=_makeArch(THREE,col,emiss,n);
+    arch.position.z=z;arch.userData={node:n};
+    archGroup.add(arch);arches.push(arch);
+  });
+  // ---- the ghost dog (procedural low-poly, translucent) ----
+  const dog=_makeGhostDog(THREE,accRGB);
+  scene.add(dog.group);
+  // light-motes drifting up (reused for milestone bursts)
+  const motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
+  // ---- walk state: dog travels from start toward the next-up arch ----
+  const startZ=2;                       // just in front of the first arch
+  const targetZ=-nextIdx*SPACING+2.4;   // stop a touch ahead of the next lesson
+  let dogZ=startZ;const walkFrom=startZ;const walkTo=targetZ;
+  let walkT=0;const walkDur=reduce?0.0001:Math.max(1.6,Math.min(4.5,nextIdx*0.6+1.2));
+  let arrived=false, celebrateT=-1;
+  // ---- camera: third-person chase, orbitable by drag ----
+  let orbit=0, orbitTarget=0, pitch=0.16, camDist=7.2;
+  const camFollow=()=>{
+    const r=camDist;const ox=Math.sin(orbit)*r, oz=Math.cos(orbit)*r;
+    cam.position.set(dog.group.position.x+ox, 3.1+pitch*6, dogZ+oz+1.5);
+    cam.lookAt(dog.group.position.x, 1.1, dogZ-1.5);
+  };
+  // ---- interaction: drag-orbit + pinch-zoom + tap (arch open / pet dog) ----
+  // Driven by raw touch events with preventDefault so iOS WKWebView never steals
+  // the gesture as a page scroll (which was canceling the drag mid-move). Mouse
+  // falls back to pointer events.
+  const ray=new THREE.Raycaster();const ndc=new THREE.Vector2();
+  let down=null, moved=0, pinchD0=0;     // camDist (zoom) declared above with the camera
+  const xy=(t)=>({x:t.clientX,y:t.clientY});
+  const _tap=(x,y)=>{
+    const r=canvas.getBoundingClientRect();
+    ndc.x=((x-r.left)/r.width)*2-1;ndc.y=-((y-r.top)/r.height)*2+1;
+    ray.setFromCamera(ndc,cam);
+    const dHit=ray.intersectObject(dog.group,true);
+    if(dHit.length){_petDog(dog);try{Haptics.light&&Haptics.light();}catch(_){}return;}
+    const aHit=ray.intersectObjects(archGroup.children,true);
+    if(aHit.length){let o=aHit[0].object;while(o&&!o.userData.node)o=o.parent;if(o&&o.userData.node){_guideShowCard(o.userData.node);return;}}
+    _guideHideCard();
+  };
+  // --- touch (primary on iOS) ---
+  canvas.addEventListener('touchstart',(e)=>{
+    if(e.touches.length===1){down=xy(e.touches[0]);moved=0;}
+    else if(e.touches.length===2){const a=xy(e.touches[0]),b=xy(e.touches[1]);pinchD0=Math.hypot(a.x-b.x,a.y-b.y);down=null;}
+  },{passive:true});
+  canvas.addEventListener('touchmove',(e)=>{
+    if(e.touches.length===2){ // pinch to zoom
+      const a=xy(e.touches[0]),b=xy(e.touches[1]);const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(pinchD0>0){camDist=Math.max(3.5,Math.min(16,camDist*(pinchD0/d)));}pinchD0=d;
+      e.preventDefault();return;
+    }
+    if(!down)return;const p=xy(e.touches[0]);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);
+    orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));down=p;
+    e.preventDefault(); // keep the gesture; stop the page from scrolling it away
+  },{passive:false});
+  canvas.addEventListener('touchend',(e)=>{
+    if(down&&moved<10){const p=down;_tap(p.x,p.y);}
+    down=null;pinchD0=0;
+  });
+  canvas.addEventListener('touchcancel',()=>{down=null;pinchD0=0;});
+  // --- mouse fallback (desktop) ---
+  let mdown=null;
+  canvas.addEventListener('mousedown',(e)=>{mdown=xy(e);moved=0;});
+  canvas.addEventListener('mousemove',(e)=>{if(!mdown)return;const p=xy(e);const dx=p.x-mdown.x,dy=p.y-mdown.y;moved+=Math.abs(dx)+Math.abs(dy);orbitTarget+= -dx*0.006;pitch=Math.max(-0.1,Math.min(0.6,pitch+dy*0.0025));mdown=p;});
+  window.addEventListener('mouseup',(e)=>{if(mdown&&moved<10){_tap(e.clientX,e.clientY);}mdown=null;});
+  canvas.addEventListener('wheel',(e)=>{camDist=Math.max(3.5,Math.min(16,camDist+e.deltaY*0.01));e.preventDefault();},{passive:false});
+  // ---- render loop ----
+  const clock=new THREE.Clock();let hintFaded=false;
+  function frame(){
+    const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
+    // walk
+    if(!arrived){walkT+=dt/walkDur;if(walkT>=1){walkT=1;arrived=true;celebrateT=0;}
+      const e=_easeInOut(walkT);dogZ=walkFrom+(walkTo-walkFrom)*e;_dogWalk(dog,tm,walkT<1&&!reduce);}
+    else{_dogIdle(dog,tm,reduce);}
+    dog.group.position.z=dogZ;
+    // arch glow pulse on the next-up arch
+    arches.forEach((a,i)=>{if(nodes[i].next){a.userData.glow&&(a.userData.glow.material.emissiveIntensity=reduce?1.1:1.0+0.45*Math.sin(tm*2.2));}});
+    // arrival celebration: happy spin + mote burst + arch ignite
+    if(celebrateT>=0&&!reduce){celebrateT+=dt;_dogCelebrate(dog,celebrateT);
+      motes.burst(dog.group.position.x,1.2,dogZ,celebrateT);
+      if(celebrateT>2.0){celebrateT=-1;try{Haptics.success&&Haptics.success();}catch(_){}}}
+    else{motes.drift(dt,tm);}
+    camFollow();
+    // orbit ease
+    orbit+=(orbitTarget-orbit)*Math.min(1,dt*6);
+    if(!hintFaded&&tm>3.2){const h=$('#guideHint');if(h){h.classList.add('fade');}hintFaded=true;}
+    renderer.render(scene,cam);
+    _guide.raf=requestAnimationFrame(frame);
+  }
+  const onResize=()=>{renderer.setSize(W(),H(),false);cam.aspect=W()/H();cam.updateProjectionMatrix();};
+  window.addEventListener('resize',onResize);onResize();
+  _guide={renderer,scene,cam,onResize,raf:0};
+  frame();
+}
+// ---- geometry + animation helpers ---------------------------------------
+function _hexToRGB(h){h=(h||'#dddddd').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return {r:((n>>16)&255)/255,g:((n>>8)&255)/255,b:(n&255)/255};}
+function _easeInOut(x){return x<0.5?2*x*x:1-Math.pow(-2*x+2,2)/2;}
+function _makeArch(THREE,col,emiss,node){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:emiss,roughness:0.5,metalness:0.1,transparent:true,opacity:node.next?0.96:(node.done?0.9:0.55)});
+  const pillarGeo=new THREE.CylinderGeometry(0.16,0.2,2.6,6);
+  const pL=new THREE.Mesh(pillarGeo,mat);pL.position.set(-1.5,1.3,0);g.add(pL);
+  const pR=new THREE.Mesh(pillarGeo,mat);pR.position.set(1.5,1.3,0);g.add(pR);
+  // the arch top: a torus half
+  const top=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.17,8,24,Math.PI),mat);
+  top.position.set(0,2.6,0);g.add(top);
+  // glowing keystone orb (the part that pulses for the next-up arch)
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(0.26,16,16),new THREE.MeshStandardMaterial({color:0xffffff,emissive:col,emissiveIntensity:emiss+0.3,transparent:true,opacity:0.95}));
+  orb.position.set(0,4.0,0);g.add(orb);g.userData.glow=orb;
+  // a faint light ring on the ground for lit arches
+  if(node.done||node.next){const ring=new THREE.Mesh(new THREE.RingGeometry(1.1,1.5,32),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.3,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=0.02;g.add(ring);}
+  return g;
+}
+function _makeGhostDog(THREE,accRGB){
+  const group=new THREE.Group();group.position.y=0;
+  const ghost=(c=0xe8edf6,op=0.42,emiss=0.25)=>new THREE.MeshStandardMaterial({color:c,emissive:new THREE.Color(accRGB.r,accRGB.g,accRGB.b),emissiveIntensity:emiss,transparent:true,opacity:op,roughness:0.35,metalness:0.0,depthWrite:false});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.95,6,12),ghost());body.rotation.z=Math.PI/2;body.position.set(0,1.0,0);group.add(body);
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(0.46,14,12),ghost());chest.position.set(0.6,1.05,0);group.add(chest);
+  // head
+  const headG=new THREE.Group();headG.position.set(1.05,1.35,0);group.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.4,16,14),ghost());headG.add(head);
+  const snout=new THREE.Mesh(new THREE.CapsuleGeometry(0.16,0.28,4,8),ghost());snout.rotation.z=Math.PI/2;snout.position.set(0.36,-0.06,0);headG.add(snout);
+  const earL=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.42,4),ghost(0xeef2fb,0.5,0.3));earL.position.set(-0.08,0.42,0.24);earL.rotation.set(0.2,0,-0.2);headG.add(earL);
+  const earR=earL.clone();earR.position.z=-0.24;earR.rotation.x=-0.2;headG.add(earR);
+  // glowing eyes
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:new THREE.Color(accRGB.r,accRGB.g,accRGB.b),emissiveIntensity:1.4});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),eyeMat);eyeL.position.set(0.28,0.08,0.17);headG.add(eyeL);
+  const eyeR=eyeL.clone();eyeR.position.z=-0.17;headG.add(eyeR);
+  // legs (simple tapered; animated by rotation)
+  const legGeo=new THREE.CapsuleGeometry(0.11,0.6,4,8);
+  const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,ghost(0xe8edf6,0.4,0.2));l.position.set(x,0.5,z);group.add(l);return l;};
+  const legs=[mkLeg(0.55,0.28),mkLeg(0.55,-0.28),mkLeg(-0.45,0.28),mkLeg(-0.45,-0.28)];
+  // tail (wisp)
+  const tailG=new THREE.Group();tailG.position.set(-0.85,1.1,0);group.add(tailG);
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.9,6),ghost(0xeef2fb,0.45,0.35));tail.rotation.z=-0.9;tail.position.set(-0.3,0.2,0);tailG.add(tail);
+  group.scale.setScalar(0.85);
+  // orient the dog to face -z (into the path)
+  group.rotation.y=Math.PI/2;
+  return {group,headG,tailG,legs,earL,earR,body,_pet:0};
+}
+function _makeMotes(THREE,accRGB){
+  const N=120;const pos=new Float32Array(N*3);const vel=new Float32Array(N);
+  for(let i=0;i<N;i++){pos[i*3]= (Math.random()-0.5)*18; pos[i*3+1]=Math.random()*8; pos[i*3+2]=-Math.random()*60; vel[i]=0.2+Math.random()*0.5;}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const mat=new THREE.PointsMaterial({color:new THREE.Color(accRGB.r,accRGB.g,accRGB.b),size:0.09,transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending});
+  const points=new THREE.Points(geo,mat);
+  return {points,
+    drift:(dt)=>{const p=geo.attributes.position.array;for(let i=0;i<N;i++){p[i*3+1]+=vel[i]*dt;if(p[i*3+1]>8){p[i*3+1]=0;p[i*3]=(Math.random()-0.5)*18;p[i*3+2]=-Math.random()*60;}}geo.attributes.position.needsUpdate=true;},
+    burst:(x,y,z,t)=>{if(t<0.05){const p=geo.attributes.position.array;for(let i=0;i<40;i++){p[i*3]=x+(Math.random()-0.5)*1.4;p[i*3+1]=y+Math.random()*0.5;p[i*3+2]=z+(Math.random()-0.5)*1.4;vel[i]=1.2+Math.random()*1.8;}geo.attributes.position.needsUpdate=true;}
+      const p=geo.attributes.position.array;for(let i=0;i<40;i++){p[i*3+1]+=vel[i]*0.03;}geo.attributes.position.needsUpdate=true;}};
+}
+function _dogWalk(dog,tm,moving){
+  const s=moving?tm*9:0;
+  dog.legs[0].rotation.x=Math.sin(s)*0.6;dog.legs[3].rotation.x=Math.sin(s)*0.6;
+  dog.legs[1].rotation.x=-Math.sin(s)*0.6;dog.legs[2].rotation.x=-Math.sin(s)*0.6;
+  dog.group.position.y=Math.abs(Math.sin(s*1.0))*0.06;
+  dog.tailG.rotation.z=Math.sin(tm*6)*0.3;
+  dog.headG.rotation.z=Math.sin(tm*2)*0.05;
+}
+function _dogIdle(dog,tm,reduce){
+  if(reduce){dog.group.position.y=0;return;}
+  dog.group.position.y=Math.sin(tm*1.6)*0.04;           // breathing
+  dog.tailG.rotation.z=Math.sin(tm*2.2)*0.5+0.1;        // slow wag
+  dog.headG.rotation.y=Math.sin(tm*0.7)*0.12;           // gentle look
+  dog.body.material.opacity=0.42+Math.sin(tm*1.6)*0.05; // soft glow pulse
+  dog.legs.forEach(l=>l.rotation.x*= 0.9);
+}
+function _dogCelebrate(dog,ct){
+  dog.group.rotation.y=Math.PI/2+Math.sin(ct*6)*0.5;    // happy wiggle-spin
+  dog.group.position.y=Math.abs(Math.sin(ct*7))*0.35;   // little hops
+  dog.tailG.rotation.z=Math.sin(ct*18)*0.8;             // frantic wag
+  dog.headG.rotation.x=-0.35+Math.sin(ct*4)*0.1;        // head up (howl)
+  if(ct>1.9)dog.group.rotation.y=Math.PI/2;
+}
+function _petDog(dog){
+  dog._pet=1;const start=performance.now();
+  const anim=()=>{const e=(performance.now()-start)/600;if(e>=1){dog.group.scale.setScalar(0.85);dog.headG.rotation.x=0;return;}
+    const w=Math.sin(e*Math.PI);dog.group.scale.setScalar(0.85+0.06*w);dog.tailG.rotation.z=Math.sin(e*30)*0.9;dog.headG.rotation.x=-0.2*w;requestAnimationFrame(anim);};
+  requestAnimationFrame(anim);
+}
+function _guideShowCard(node){
+  const card=$('#guideCard');if(!card)return;card.hidden=false;card.classList.add('on');
+  $('#gcEye').textContent=node.done?'Completed':(node.next?'Up next':'Locked');
+  $('#gcTtl').textContent=node.title;$('#gcSub').textContent=node.sub;
+  const go=$('#gcGo');go.textContent=node.done?'Revisit lesson':(node.next?'Begin lesson':'Locked');
+  go.disabled=(!node.done&&!node.next);
+  go.onclick=()=>{if(go.disabled)return;_guideDispose();lessonFrom='journey';lessonDetail(node.code);};
+}
+function _guideHideCard(){const card=$('#guideCard');if(card){card.hidden=true;card.classList.remove('on');}}
+
+/* ======================================================================
+   SPIRIT GUIDE — the persistent companion that follows you through the app.
+   One small always-on WebGL scene lives in #guideLayer (a fixed sibling of
+   #nav, outside #app, so it survives every go(tab) swap). Tapping it opens the
+   full combined walk (renderGuideWalk(null), its own transient scene). The two
+   never share a GL context; the corner pauses its RAF while the world is open.
+   ====================================================================== */
+const Guide=(function(){
+  const LS_BOND='guideBonded', LS_NAME='guideName', LS_POS='guidePos';
+  let booted=false, THREE=null, renderer=null, scene=null, cam=null;
+  let dog=null, motes=null, clock=null, raf=0, paused=false, disposed=false;
+  let mode='idle';            // idle | walk | wag | celebrate | nap
+  let modeUntil=0;            // timestamp (ms) when a transient mode ends
+  let lastInteract=Date.now();
+  let napped=false;
+  let stageFed=0, stageName='Spark';
+  let napTimer=null;
+  const STAGE_SCALE={Spark:0.80,Glimmer:0.92,Radiant:1.04,Celestial:1.18};
+  const STAGE_GLOW={Spark:0.9,Glimmer:1.2,Radiant:1.6,Celestial:2.1};
+  const api={name:'',stage:'Spark'};
+
+  function _layer(){return document.getElementById('guideLayer');}
+  function _canvas(){return document.getElementById('guideCornerCanvas');}
+  function _bubble(){return document.getElementById('guideBubble');}
+  function _fb(){return document.getElementById('guideCornerFallback');}
+
+  // --- growth: pull equipped companion's fed/stage so the guide grows with you
+  async function refreshStage(){
+    try{const d=await api_safe();if(!d)return;
+      const eq=d.equipped; const c=(d.companions||[]).find(x=>x.code===eq)||(d.companions||[])[0];
+      if(c){stageFed=c.fed||0;stageName=c.stage||'Spark';api.stage=stageName;}
+      _applyStage();
+    }catch(e){}
+  }
+  async function api_safe(){try{return await api_companions();}catch(e){return null;}}
+  function api_companions(){return api('companions');} // uses the app's api() helper
+  function _applyStage(){
+    if(!dog)return;
+    const s=STAGE_SCALE[stageName]||0.8;dog.group.scale.setScalar(s*0.9);
+    const g=STAGE_GLOW[stageName]||0.9;
+    try{dog.body.material.emissiveIntensity=0.22*(g/0.9);}catch(e){}
+  }
+
+  // --- persistence: parked corner position (bottom-right by default)
+  function _loadPos(){try{const p=JSON.parse(localStorage.getItem(LS_POS)||'null');return p&&typeof p.r==='number'?p:{r:16,b:88};}catch(e){return {r:16,b:88};}}
+  function _savePos(p){try{localStorage.setItem(LS_POS,JSON.stringify(p));}catch(e){}}
+  function _applyPos(p){const l=_layer();if(!l)return;l.style.right=p.r+'px';l.style.bottom=p.b+'px';}
+
+  function bubble(text,ms){const b=_bubble();if(!b)return;b.textContent=text;b.classList.remove('hidden');b.classList.add('show');
+    clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('show');setTimeout(()=>b.classList.add('hidden'),280);},ms||2600);}
+
+  function setMode(m,durMs){mode=m;modeUntil=durMs?Date.now()+durMs:0;if(m!=='nap'){napped=false;lastInteract=Date.now();}}
+
+  // --- reactions: the single event bus the whole app talks to -------------
+  function emit(kind,payload){
+    payload=payload||{};
+    if(!booted) return;
+    switch(kind){
+      case 'sit':        // meditation finished
+        setMode('celebrate',2400);bubble('That was beautiful. Rest here a moment.',3000);
+        try{Haptics.success&&Haptics.success();}catch(e){}
+        if(payload.motes){_moteFlyIn(payload.motes);}refreshStage();break;
+      case 'lesson':     // a lesson completed
+        setMode('wag',2000);bubble('One more arch lit. I felt that.',2800);refreshStage();break;
+      case 'streak':
+        setMode('celebrate',2600);bubble((payload.n||'')+' days together. I’m proud of you.',3200);break;
+      case 'level':
+        setMode('celebrate',2800);bubble('You’ve grown — and so have I.',3000);break;
+      case 'tab':        // user switched tabs; trot-follow
+        setMode('walk',900);break;
+      case 'wake':
+        if(napped){setMode('wag',1200);napped=false;}break;
+    }
+  }
+
+  function _moteFlyIn(n){ // a little burst of motes toward the corner guide
+    if(!motes||!dog)return;try{motes.burst(0,0.4,0,0.001);}catch(e){}
+  }
+
+  // --- the corner scene ---------------------------------------------------
+  async function _build(){
+    const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const cv=_canvas();if(!cv)return false;
+    try{THREE=await import('three');}catch(e){THREE=null;}
+    if(!THREE){ // no WebGL → a tappable paw puck
+      const fb=_fb();if(fb){fb.classList.remove('hidden');fb.innerHTML='🐾';fb.onclick=()=>{try{Haptics.light&&Haptics.light();}catch(e){}renderGuideWalk(null);};}
+      return true;
+    }
+    const accRGB=_hexToRGB('#cfe0ff');
+    renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    const SZ=96;renderer.setSize(SZ,SZ,false);
+    scene=new THREE.Scene();
+    cam=new THREE.PerspectiveCamera(42,1,0.1,50);cam.position.set(2.4,1.7,3.2);cam.lookAt(0,1.0,0);
+    scene.add(new THREE.HemisphereLight(0x9fb4d6,0x0a0c10,0.8));
+    const key=new THREE.DirectionalLight(0xcfe0ff,0.9);key.position.set(-2,4,3);scene.add(key);
+    const rim=new THREE.PointLight(new THREE.Color(accRGB.r,accRGB.g,accRGB.b),1.0,20);rim.position.set(2,2,-2);scene.add(rim);
+    dog=_makeGhostDog(THREE,accRGB);dog.group.position.set(0,0,0);dog.group.rotation.y=Math.PI*0.62;scene.add(dog.group);
+    motes=_makeMotes(THREE,accRGB);scene.add(motes.points);
+    clock=new THREE.Clock();
+    _applyStage();
+    function frame(){
+      if(disposed)return;
+      raf=requestAnimationFrame(frame);
+      if(paused)return;
+      const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;const now=Date.now();
+      // transient modes expire back to idle/nap
+      if(modeUntil&&now>modeUntil){mode= napped?'nap':'idle';modeUntil=0;}
+      // idle → nap after a while of no interaction (respect reduced motion: no nap droop)
+      if(!reduce&&mode==='idle'&&now-lastInteract>40000&&!napped){napped=true;mode='nap';bubble('Resting my eyes… 💤',2200);}
+      if(reduce){dog.group.position.y=0;}
+      else if(mode==='walk'){_dogWalk(dog,tm,true);}
+      else if(mode==='wag'){_dogIdle(dog,tm,false);dog.tailG.rotation.z=Math.sin(tm*18)*0.8;}
+      else if(mode==='celebrate'){_dogCelebrate(dog,(modeUntil-now)/1000*-1+2.4);motes.burst(0,0.4,0,(modeUntil-now>2300)?0.001:1);}
+      else if(mode==='nap'){dog.group.position.y=-0.04;dog.headG.rotation.x=0.35;dog.tailG.rotation.z=0;dog.body.material.opacity=0.30+Math.sin(tm*0.8)*0.03;}
+      else {_dogIdle(dog,tm,false);}
+      dog.group.rotation.y=Math.PI*0.62+(mode==='idle'?Math.sin(tm*0.4)*0.08:0);
+      motes.drift(dt,tm);
+      renderer.render(scene,cam);
+    }
+    frame();
+    return true;
+  }
+
+  function _bindCorner(){
+    const l=_layer();const cv=_canvas();if(!l)return;
+    let down=null,moved=0;
+    const pxy=(e)=>{const t=e.touches?e.touches[0]:e;return {x:t.clientX,y:t.clientY};};
+    const onDown=(e)=>{down=pxy(e);moved=0;};
+    const onMove=(e)=>{if(!down)return;const p=pxy(e);const dx=p.x-down.x,dy=p.y-down.y;moved+=Math.abs(dx)+Math.abs(dy);
+      if(moved>8){ // drag to re-park
+        const pos=_loadPos();pos.r=Math.max(8,Math.min(innerWidth-104,pos.r-dx));pos.b=Math.max(72,Math.min(innerHeight-104,pos.b-dy));_applyPos(pos);_savePos(pos);down=p;}};
+    const onUp=()=>{if(down&&moved<8){ // a tap → pet, then open the world
+        lastInteract=Date.now();emit('wake');
+        if(dog){_petDog(dog);}try{Haptics.light&&Haptics.light();}catch(e){}
+        setTimeout(()=>{renderGuideWalk(null);},180);
+      }down=null;};
+    l.addEventListener('pointerdown',onDown);l.addEventListener('pointermove',onMove);
+    l.addEventListener('pointerup',onUp);l.addEventListener('pointercancel',()=>{down=null;});
+  }
+
+  function _pauseCorner(){paused=true;hide();}        // world is open: pause RAF + hide corner
+  function _resumeCorner(){paused=false;lastInteract=Date.now();napped=false;if(booted)show();}
+
+  function show(){const l=_layer();if(l){l.classList.remove('hidden');l.setAttribute('aria-hidden','false');}}
+  function hide(){const l=_layer();if(l){l.classList.add('hidden');l.setAttribute('aria-hidden','true');}}
+
+  // first-run bond: "a guide has found you" + naming
+  function _needsBond(){try{return !localStorage.getItem(LS_BOND);}catch(e){return false;}}
+  function _bond(){
+    try{api.name=localStorage.getItem(LS_NAME)||'';}catch(e){}
+    if(!_needsBond()){show();return;}
+    const ov=document.createElement('div');ov.className='guide-bond';
+    ov.innerHTML=`<div class="gb-card">
+      <div class="gb-orb">🐾</div>
+      <h3>A guide has found you</h3>
+      <p>A small spirit will walk with you through your practice — lighting an arch for every step you take. What will you call it?</p>
+      <input id="gbName" maxlength="18" placeholder="Name your guide" autocomplete="off" />
+      <button id="gbGo" class="gb-go">Begin together</button>
+      <button id="gbSkip" class="gb-skip">Maybe later</button>
+    </div>`;
+    document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add('on'));
+    const finish=(nm)=>{try{localStorage.setItem(LS_BOND,'1');if(nm)localStorage.setItem(LS_NAME,nm);}catch(e){}api.name=nm||'';
+      ov.classList.remove('on');setTimeout(()=>ov.remove(),300);show();
+      setTimeout(()=>bubble(nm?('Hello. I’m '+nm+'.'):'I’m here. Let’s walk.',3200),500);};
+    ov.querySelector('#gbGo').onclick=()=>{const v=(ov.querySelector('#gbName').value||'').trim();finish(v);};
+    ov.querySelector('#gbSkip').onclick=()=>finish('');
+  }
+
+  async function boot(){
+    if(booted)return;booted=true;
+    _applyPos(_loadPos());
+    const ok=await _build();if(!ok){booted=false;return;}
+    _bindCorner();
+    await refreshStage();
+    document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!document.hidden){lastInteract=Date.now();}});
+    _bond();
+  }
+
+  function dispose(){disposed=true;cancelAnimationFrame(raf);try{renderer&&renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}renderer=null;scene=null;}
+
+  return {boot,emit,show,hide,refreshStage,dispose,_pauseCorner,_resumeCorner,
+    get name(){return api.name;},get stage(){return api.stage;}};
+})();
+
 let timerInt=null;
-async function startSession(){
+// Entry point for a sit. If the user has an anchor, offer to ground with it
+// first; otherwise go straight into the timer.
+function startSession(){
+  const a=getAnchor();
+  if(a){ _anFromSit=true; _anStep=0; renderAnchorGate(a); return; }
+  _startSitCore();
+}
+// A short gate: “ground with your anchor, or sit now.”
+function renderAnchorGate(a){
+  a=a||getAnchor();if(!a){return _startSitCore();}
+  _anGold();try{$('#nav').classList.add('hidden');}catch(e){}
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(a.ic,'g')} ${esc(a.name)}</div></div><button class="lo-btn" id="agX">${ic('close')}</button></div>`;
+  $('#app').innerHTML=`<div class="si-screen si-screen-gold an-screen an-gate">${top}`
+    +`<div class="si-step"><div class="si-step-ic">${ic(a.ic)}</div><div class="si-eye">Before you sit</div>`
+    +`<h2 class="si-step-t">Ground with your anchor</h2>`
+    +`<p class="an-lede">Take a moment with <b>${esc(a.name)}</b> to settle in — then drop into your sit.</p></div>`
+    +`<div class="si-foot"><div class="an-foot-btns">`
+    +`<button class="btn gold si-next" id="agGo">${ic('lotus')} Ground, then sit</button>`
+    +`<button class="btn ghost si-next" id="agSkip">Skip to the sit ›</button>`
+    +`</div></div></div>`;
+  const x=$('#agX');if(x)x.onclick=_anExit;
+  const go1=$('#agGo');if(go1)go1.onclick=()=>{_anFromSit=true;_anStep=0;try{Haptics.light&&Haptics.light();}catch(e){}renderAnchorPractice(a);};
+  const sk=$('#agSkip');if(sk)sk.onclick=()=>{_anFromSit=false;_anClose();_startSitCore();};
+}
+async function _startSitCore(){
+  _anFromSit=false;_anClose();
   try{await api('session/start','POST',{});}catch(e){}
   getGeo();  // capture location now (user gesture) so it's ready by the time the sit ends
   Sound.bell();Sound.start(pick.sound);try{Haptics.medium();}catch(e){}
@@ -6555,8 +7673,252 @@ async function shareMeditation(d){
   try{await navigator.clipboard.writeText(text+' '+url);toast(ic('check','g')+' Link copied — share it anywhere');return;}catch(e){}
   toast('Sharing isn’t available on this device.');
 }
+/* ======================================================================
+   ARCH PASSAGE — the post-sit cinematic. An isometric view of the spirit dog
+   trotting under one tall, organic, luminous arch (a threshold crossed), a
+   single star above the apex, glow bleeding from within. ~3.6s, tap to skip.
+   ====================================================================== */
+// Ghost-dog companion built to the design spec: matte white clay body, perky
+// triangular ears, defined muzzle, collar + tag, glowing blue eyes, and a
+// translucent blue vapor tail. Native nose faces +x; scene rotates it onto -z.
+function _makeClayDog(THREE){
+  const group=new THREE.Group();
+  const CLAY=new THREE.Color(0xf4f1ec), BLUE=new THREE.Color(0x7cc8ff);
+  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:BLUE,emissiveIntensity:em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true});
+  const solids=[]; const C=(m)=>{solids.push(m);return m;};
+  // --- torso: chest tapering to a tucked waist + rounded haunch ---
+  const chest=new THREE.Mesh(new THREE.SphereGeometry(0.5,22,18),clay());chest.position.set(0.5,1.02,0);chest.scale.set(1.05,1.08,0.98);group.add(C(chest));
+  const belly=new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.7,10,18),clay());belly.rotation.z=Math.PI/2;belly.position.set(-0.02,0.98,0);group.add(C(belly));
+  const haunch=new THREE.Mesh(new THREE.SphereGeometry(0.52,22,18),clay());haunch.position.set(-0.6,1.0,0);haunch.scale.set(1.08,1.1,1.02);group.add(C(haunch));
+  const neck=new THREE.Mesh(new THREE.CapsuleGeometry(0.3,0.34,8,14),clay());neck.rotation.z=0.5;neck.position.set(0.86,1.28,0);group.add(C(neck));
+  // --- collar + round tag ---
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.33,0.055,10,24),clay(new THREE.Color(0x6b7486),0.0));collar.position.set(0.98,1.34,0);collar.rotation.y=0.0;collar.rotation.x=0.35;group.add(collar);
+  const tag=new THREE.Mesh(new THREE.CircleGeometry(0.09,16),clay(new THREE.Color(0xd9dde6),0.1));tag.position.set(1.06,1.08,0.02);group.add(tag);
+  // --- head: rounded skull + defined muzzle + black nose ---
+  const headG=new THREE.Group();headG.position.set(1.14,1.52,0);group.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.4,24,20),clay());head.scale.set(1.0,1.0,0.94);headG.add(C(head));
+  const cheekL=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,12),clay());cheekL.position.set(0.14,-0.12,0.2);headG.add(C(cheekL));
+  const cheekR=cheekL.clone();cheekR.position.z=-0.2;headG.add(C(cheekR));
+  const muzzle=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.3,8,14),clay());muzzle.rotation.z=Math.PI/2;muzzle.position.set(0.42,-0.12,0);muzzle.scale.set(1,0.82,0.92);headG.add(C(muzzle));
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.095,14,12),new THREE.MeshStandardMaterial({color:0x2c2c34,roughness:0.5,transparent:true,opacity:1}));nose.position.set(0.63,-0.08,0);headG.add(C(nose));
+  // --- perky triangular ears (pointed up + slightly out) ---
+  const earGeo=new THREE.ConeGeometry(0.17,0.5,4);
+  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.position.set(-0.04,0.42,0.22);earL.rotation.set(0.1,Math.PI/4,-0.22);headG.add(C(earL));
+  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.position.set(-0.04,0.42,-0.22);earR.rotation.set(-0.1,Math.PI/4,-0.22);headG.add(C(earR));
+  // --- glowing blue eyes ---
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xeaf6ff,emissive:BLUE,emissiveIntensity:2.4,transparent:true,opacity:1});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.058,12,12),eyeMat);eyeL.position.set(0.3,0.06,0.17);headG.add(C(eyeL));
+  const eyeR=eyeL.clone();eyeR.position.z=-0.17;headG.add(C(eyeR));
+  // --- legs: front straighter, rear tucked; rounded paws ---
+  const legGeo=new THREE.CapsuleGeometry(0.13,0.52,6,12);
+  const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,clay());l.position.set(x,0.44,z);group.add(l);C(l);
+    const paw=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),clay());paw.position.set(0.04,-0.3,0);paw.scale.set(1.1,0.68,1.1);l.add(paw);C(paw);return l;};
+  const legs=[mkLeg(0.66,0.28),mkLeg(0.66,-0.28),mkLeg(-0.56,0.28),mkLeg(-0.56,-0.28)];
+  // --- translucent blue vapor tail (additive wisp, not solid) ---
+  const tailG=new THREE.Group();tailG.position.set(-1.02,1.1,0);group.add(tailG);
+  const vapor=(r,y,x,s)=>{const m=new THREE.Mesh(new THREE.ConeGeometry(r,0.4,10),
+    new THREE.MeshBasicMaterial({color:BLUE,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending}));
+    m.position.set(x,y,0);m.material.opacity=s;tailG.add(m);return m;};
+  const tailWisps=[vapor(0.2,0.1,-0.1,0.5),vapor(0.17,0.42,-0.26,0.42),vapor(0.13,0.72,-0.46,0.32),vapor(0.09,0.98,-0.7,0.22)];
+  tailWisps.forEach(w=>w.rotation.z=-0.7);
+  group.scale.setScalar(0.82);
+  function setOpacity(o){solids.forEach(m=>{if(m.material){m.material.opacity=o;}});
+    tailWisps.forEach((w,i)=>{w.material.opacity=[0.5,0.42,0.32,0.22][i]*o;});}
+  return {group,headG,tailG,tailWisps,legs,earL,earR,chest,belly,setOpacity};
+}
+function _clayDogWalk(dog,tm,moving){
+  const s=moving?tm*7.2:0;
+  // calm trotting gait: diagonal pairs, modest reach
+  dog.legs[0].rotation.x=Math.sin(s)*0.5; dog.legs[3].rotation.x=Math.sin(s)*0.5;
+  dog.legs[1].rotation.x=-Math.sin(s)*0.5; dog.legs[2].rotation.x=-Math.sin(s)*0.5;
+  // very subtle body rise (no frantic bounce)
+  dog.group.position.y=(moving?Math.abs(Math.sin(s*0.5))*0.05:0);
+  // gentle, slow head + ears + tail sway (this was the "shaking" — now calm)
+  dog.headG.rotation.z=Math.sin(tm*1.6)*0.04;
+  dog.headG.rotation.y=Math.sin(tm*0.9)*0.05;
+  dog.earL.rotation.z=-0.22+Math.sin(tm*2.0)*0.05; dog.earR.rotation.z=-0.22-Math.sin(tm*2.0)*0.05;
+  dog.tailG.rotation.z=0.1+Math.sin(tm*2.6)*0.22;      // slow wag
+  dog.tailG.rotation.x=Math.sin(tm*1.7)*0.08;
+}
+function _clayDogSettle(dog,tm){
+  // arrived: settle, breathe, slow wag, lift head toward the star
+  dog.group.position.y=Math.sin(tm*1.4)*0.02;
+  dog.legs.forEach(l=>l.rotation.x*=0.9);
+  dog.headG.rotation.z=-0.22+Math.sin(tm*1.1)*0.03;    // look up at the star
+  dog.headG.rotation.y=Math.sin(tm*0.7)*0.04;
+  dog.tailG.rotation.z=0.1+Math.sin(tm*3.2)*0.3;        // gentle happy wag
+  dog.tailG.rotation.x=Math.sin(tm*1.9)*0.1;
+}
+async function _playArchPassage(done){
+  let THREE=null;try{THREE=await import('three');}catch(e){THREE=null;}
+  if(!THREE){done&&done();return;}
+  // overlay host (above everything; its own transient GL context, disposed after)
+  const host=document.createElement('div');host.className='arch-pass';
+  host.innerHTML=`<canvas class="arch-pass-cv"></canvas>`+
+    `<div class="arch-pass-cta"><button class="arch-pass-btn" type="button">Continue</button></div>`;
+  document.body.appendChild(host);requestAnimationFrame(()=>host.classList.add('on'));
+  const cv=host.querySelector('.arch-pass-cv');
+  const cta=host.querySelector('.arch-pass-cta');
+  const btn=host.querySelector('.arch-pass-btn');
+  const W=()=>innerWidth,H=()=>innerHeight;
+  const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.46;
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
+  scene.fog=new THREE.FogExp2(0x060607,0.045);
+  // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch).
+  const cam=new THREE.PerspectiveCamera(44,W()/H(),0.1,260);
+  cam.position.set(10.6,8.2,17.4);cam.lookAt(0,2.2,-5.6);
+  // WORLD group: everything (arch, portal, dog, ground glow, star, motes) lives
+  // in here so we can shrink + push the whole scene deeper. Scaling the group
+  // keeps every proportion intact while making the arch read small & distant,
+  // with lots of empty space around it in frame.
+  const world=new THREE.Group();
+  world.scale.setScalar(0.5);          // half size
+  world.position.set(0,0,-7.0);        // pushed back into the distance
+  scene.add(world);
+  // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
+  //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
+  scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.52));
+  // portal source: warm-white light behind the arch, low to the ground
+  const portal=new THREE.PointLight(0xfff6ea,9.6,30,1.3);portal.position.set(0,1.6,-4.6);world.add(portal);
+  // gentle fill so the near face of the clay reads (not pure silhouette)
+  const fill=new THREE.DirectionalLight(0xdfe6f5,0.8);fill.position.set(5,6,7);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(-4,5,-3);scene.add(rim);
+  // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
+  //     brightest near the ground, fading up — this IS the light the arch blocks. ---
+  const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+    const grd=g.createRadialGradient(128,168,8,128,150,150);
+    grd.addColorStop(0,'rgba(255,252,246,1.0)');grd.addColorStop(0.35,'rgba(245,243,236,0.78)');
+    grd.addColorStop(0.7,'rgba(196,202,216,0.26)');grd.addColorStop(1,'rgba(10,10,14,0)');
+    g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(8.2,9),
+    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  portalPlane.position.set(0,3.4,-4.2);world.add(portalPlane);
+  // floor pool of light where the portal meets the ground
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);world.add(pool);
+  // --- the clay arch ---
+  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);world.add(arch);
+  // --- a single bright star above the apex ---
+  const star=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
+  star.position.set(0.1,6.35,-2.9);world.add(star);
+  const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}));
+  starGlow.position.copy(star.position);world.add(starGlow);
+  // --- the spirit dog (clay look), trotting in to stand beneath the arch ---
+  const accRGB=_hexToRGB('#eaf0ff');
+  // Enter from down-and-left of frame: start offset toward screen-left (+x in this
+  // iso view) and a touch lower, then ease back onto the centerline as it approaches.
+  const DOG_X0=2.6, DOG_Y0=-0.35;
+  const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,3.6);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
+  // --- glowing footprints left behind on the ground as it walks ---
+  const printGeo=new THREE.CircleGeometry(0.12,16);
+  const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending});
+  const prints=[];
+  const dropPrint=(z,side)=>{const m=new THREE.Mesh(printGeo,printMat());
+    m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(side*0.22,0.03,z);world.add(m);
+    m._born=0;prints.push(m);};
+  let lastPrintZ=99, printSide=1;
+  // --- play ---
+  let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
+  // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
+  // into the portal light and dissolve as it crosses.
+  const DUR=5.0, walkFrom=3.6, walkTo=-7.0, GATE=-2.6;
+  try{Sound.chime&&Sound.chime();}catch(e){}
+  const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
+    try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
+    host.classList.remove('on');setTimeout(()=>{host.remove();done&&done();},380);};
+  btn.addEventListener('click',(ev)=>{ev.stopPropagation();finish();});
+  window.addEventListener('resize',()=>{renderer.setSize(W(),H(),false);cam.aspect=W()/H();cam.updateProjectionMatrix();});
+  function frame(){
+    if(disposed)return;raf=requestAnimationFrame(frame);
+    const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
+    const p=Math.min(1,tm/DUR);const e=_easeInOut(p);
+    const z=walkFrom+(walkTo-walkFrom)*e;
+    dog.group.position.z=z;
+    const walking=p<1;
+    _clayDogWalk(dog,tm,walking);
+    // ease the down-left entry offset back to center over the first ~60% of the
+    // walk. Applied AFTER _clayDogWalk (which writes x stays / y bounce) so the
+    // entry offset isn't clobbered; the walk bounce is layered back on top of y.
+    const ein=_easeInOut(Math.min(1,p/0.6));
+    dog.group.position.x=DOG_X0*(1-ein);
+    dog.group.position.y=dog.group.position.y+DOG_Y0*(1-ein);
+    // leave a footprint roughly every 0.5 units of travel, alternating sides
+    // (only up to the gate — none beyond, where it's dissolving into light)
+    if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
+    // fade footprints up when fresh, then let them linger softly
+    prints.forEach(m=>{m._born+=dt;const a=Math.min(1,m._born*2.2);m.material.opacity=0.55*a;});
+    // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
+    if(z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
+    // once it's crossing the threshold, reveal Continue and start fading the prints
+    if(z<=GATE+0.1){
+      if(!ctaShown){ctaShown=true;cta.classList.add('on');}
+      prints.forEach(m=>{m.material.opacity*=0.99;});
+    }
+    // portal + star breathe
+    starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
+    portal.intensity=9.0+Math.sin(tm*1.8)*0.7;
+    portalPlane.material.opacity=1.0+Math.sin(tm*1.6)*0.0;
+    pool.material.opacity=0.92+Math.sin(tm*2.0)*0.06;
+    motes.drift(dt,tm);
+    renderer.render(scene,cam);
+  }
+  frame();
+}
+// A tall, slightly irregular, bone-white arch that glows from within — built
+// from a stack of lathed segments with jittered radius so it reads organic,
+// not a clean torus. Emissive so it luminesces against the black.
+function _makeOrganicArch(THREE){
+  const g=new THREE.Group();
+  // Soft clay / plaster with a gentle self-glow so the arch reads bright even where
+  // the modelling lights fall off. Warm emissive keeps the claymation feel but lifts
+  // it out of the dark portal backdrop. Flat roughness = claymation.
+  const mat=new THREE.MeshStandardMaterial({color:0xf4f0e8,emissive:0xcdbfa6,emissiveIntensity:0.42,roughness:0.94,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
+  // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
+  // splay into wide melted feet at the ground.
+  const pts=[
+    new THREE.Vector3(-1.75,0.0,0), new THREE.Vector3(-1.62,0.9,0), new THREE.Vector3(-1.72,2.1,0),
+    new THREE.Vector3(-1.66,3.4,0), new THREE.Vector3(-1.30,4.6,0), new THREE.Vector3(-0.66,5.5,0),
+    new THREE.Vector3(0.0,5.78,0),
+    new THREE.Vector3(0.70,5.46,0), new THREE.Vector3(1.34,4.55,0), new THREE.Vector3(1.70,3.4,0),
+    new THREE.Vector3(1.78,2.1,0), new THREE.Vector3(1.70,0.9,0), new THREE.Vector3(1.86,0.0,0)
+  ];
+  const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.5);
+  // Thick, slightly varying tube. Radius tapers toward the crown (thinner at top).
+  const SEG=160,RAD=14;
+  const tube=new THREE.TubeGeometry(curve,SEG,0.46,RAD,false);
+  const pos=tube.attributes.position;const v=new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);
+    const u=i/pos.count;
+    // taper: pinch the tube radius toward the top (u~0.5 is apex)
+    const taper=1-0.28*Math.sin(Math.min(1,v.y/5.78)*Math.PI);
+    // lumpy clay surface: low-freq bulges + fine bumps
+    const bump=Math.sin(v.y*2.1+v.x*1.7)*0.06+Math.sin(v.y*5.3+v.z*3.1)*0.03+Math.sin(v.y*11.0)*0.012;
+    const cx=(v.x)*taper; const cz=(v.z)*taper;
+    pos.setXYZ(i,cx+bump*0.5,v.y,cz+bump);}
+  pos.needsUpdate=true;tube.computeVertexNormals();
+  const mesh=new THREE.Mesh(tube,mat);mesh.castShadow=false;g.add(mesh);
+  // melted feet: wide, soft spheres where legs sink into the glowing floor
+  [[-1.75,0.0],[1.86,0.0]].forEach(([x,z])=>{
+    const foot=new THREE.Mesh(new THREE.SphereGeometry(0.62,18,14),mat);
+    foot.position.set(x,0.1,z);foot.scale.set(1.15,0.7,1.15);g.add(foot);});
+  return g;
+}
 function showRewards(res,minutes){
+  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(reduce){_showRewardsCard(res,minutes);return;}
+  _playArchPassage(()=>_showRewardsCard(res,minutes));
+}
+function _showRewardsCard(res,minutes){
   $('#nav').classList.remove('hidden');bindNav();
+  // Tell the spirit guide you finished a sit so it celebrates (and reacts to a
+  // fresh streak milestone or level-up in the same breath).
+  try{if(Guide&&Guide.emit){Guide.emit('sit',{motes:res&&res.motes_earned,streak:res&&res.streak});
+    if(res&&res.leveled_up)Guide.emit('level',{level:res.level});
+    if(res&&res.streak&&(res.streak===7||res.streak===30||res.streak===100))Guide.emit('streak',{n:res.streak});}}catch(e){}
   // Celebrate: a rising achievement arpeggio + success haptic when something was
   // unlocked/leveled, otherwise a soft reward chime for the Light earned.
   try{ if(res&&((res.new_achievements&&res.new_achievements.length)||res.leveled_up)){Sound.unlock();try{Haptics.success();}catch(_){}} else {Sound.chime();} }catch(e){}
@@ -7603,8 +8965,132 @@ let bcStep=0;                // Becoming stage composer: paged prompt step (0..q
 let saStep=0;                // Season perarea stage: current focus-area page (0..areas.length-1)
 let _saStageKey=null;        // guard: reset saStep when the perarea stage key changes
 let _saPer={};               // in-flight per-area answers while paging
+let dpStep=0;                // Deep sitting composer: paged step (0 = guide page, 1..N = one write page per question)
+let _dpKey=null;             // guard: reset dpStep when the pillar+chapter changes
+let _dpAns=[];               // in-flight per-question answers while paging the Deep write flow
+
+// ─── Anchors ──────────────────────────────────────────────────────────────
+// An anchor is a short grounding practice that tethers someone to their
+// practice — a prayer, a breath, a gratitude turn, a steadying word. Each is
+// rooted in an ancient tradition but offered as a form to make their own.
+const ANCHORS=[
+  {key:'breath_prayer', ic:'lotus', name:'The Breath Prayer',
+   tradition:'Christian Hesychasm · the desert fathers',
+   tag:'Breath + a phrase', len:'1–2 min, anywhere',
+   blurb:'A short phrase, breathed in two halves — one line in, one line out. For two thousand years, people have rested a wandering mind on a single sentence.',
+   why:'Slow breathing calms the body while one phrase gives the mind a single place to rest. It needs no setup and works walking, waiting, or lying still.',
+   steps:[
+     'Choose a short phrase in two halves. The classic: “Lord Jesus Christ” … “have mercy on me.” Or make it yours — “I am here” … “all is well.”',
+     'Breathe the first half in, slowly, as you inhale.',
+     'Breathe the second half out, slowly, as you exhale.',
+     'Let the phrase and the breath carry each other. When the mind wanders, simply return to the words.',
+     'Rest here for ten to twenty breaths — or as long as you like.'
+   ],
+   personalize:'Write your own two-line phrase, religious or not. Keep it short enough to breathe.',
+   fields:[
+     {id:'in',  label:'Breathe in …',  ph:'Lord Jesus Christ', max:48},
+     {id:'out', label:'… breathe out', ph:'have mercy on me', max:48}
+   ]},
+  {key:'three_bow', ic:'enso', name:'Three Breaths & a Bow',
+   tradition:'Zen · the Japanese gasshō',
+   tag:'A threshold ritual', len:'under a minute',
+   blurb:'At a doorway moment — waking, sitting down to work, before a meal — you stop, take three breaths, and offer a small bow to mark the beginning.',
+   why:'A tiny gesture turns an ordinary moment into a chosen one. The bow is a bodily reset that signals intention and reverence — no belief required.',
+   steps:[
+     'Pick a threshold moment in your day — waking, your first sit, a meal, the end of work.',
+     'When it comes, stop. Let your hands come together, or simply rest.',
+     'Take three slow breaths. Feel the air arrive and leave.',
+     'Offer a small bow — a nod of the head, a hand to the heart, or a full bow. Whatever fits.',
+     'Straighten. You have crossed the threshold on purpose. Begin.'
+   ],
+   personalize:'Choose your trigger moment and the shape of your bow — a nod, a hand to the heart, or the full fold.',
+   fields:[
+     {id:'when', label:'Your threshold moment', ph:'waking · before the first sit · a meal', max:60}
+   ]},
+  {key:'gratitude', ic:'spark', name:'The Gratitude Inventory',
+   tradition:'Stoic review · Ignatian Examen · Modeh Ani',
+   tag:'A daily reckoning', len:'about a minute',
+   blurb:'Once a day you name three things: one you are grateful for, one you did well, and one you would meet differently tomorrow. Spoken or written.',
+   why:'Structured reflection with a gratitude core is the most evidence-backed well-being practice there is — and the forward turn keeps it honest, not sentimental.',
+   steps:[
+     'Find a quiet minute — evening is traditional, morning works too.',
+     'Name one thing you are grateful for today. Let it be specific.',
+     'Name one thing you did well — however small.',
+     'Name one thing you would meet differently tomorrow, gently and without blame.',
+     'Close the day there. Nothing more is needed.'
+   ],
+   personalize:'Choose morning (wake and name one thing you are grateful to be alive for) or evening review.',
+   fields:[
+     {id:'time', label:'When you’ll do it', ph:'evening · morning · end of work', max:40}
+   ]},
+  {key:'mantra', ic:'waveform', name:'The Steadying Word',
+   tradition:'Vedic japa · the single word of the mystics',
+   tag:'One word, repeated', len:'1–3 min',
+   blurb:'One word that steadies you — peace, enough, here, grace — returned to on each slow breath. The simplest anchor there is: the word is the tether.',
+   why:'When phrases or rituals feel like too much, a single word is enough. Repetition quiets the mind and the word becomes a place to come home to.',
+   steps:[
+     'Choose one word that steadies you. “Peace.” “Enough.” “Here.” “Grace.” Something true.',
+     'Settle. Let your breath slow on its own.',
+     'On each exhale, say the word silently to yourself.',
+     'When the mind wanders — and it will — come back to the word without judgement.',
+     'Continue for one to three minutes. The word is always there to return to.'
+   ],
+   personalize:'This can be a single word or a short affirmation — whatever lands as true for you.',
+   fields:[
+     {id:'word', label:'Your word or affirmation', ph:'Peace · Enough · Here · Grace', max:60}
+   ]}
+];
+const ANCHOR_IMG={breath_prayer:'/art/anchor-breath_prayer.jpg?v=166',three_bow:'/art/anchor-three_bow.jpg?v=166',gratitude:'/art/anchor-gratitude.jpg?v=166',mantra:'/art/anchor-mantra.jpg?v=166'};
+function anchorImg(k){return ANCHOR_IMG[k]||'';}
+function _anchorRaw(){try{return JSON.parse(localStorage.getItem('lumen_anchor')||'null');}catch(e){return null;}}
+// Per-anchor personalization (the user's chosen wording). Stored separately from
+// the active-anchor pointer so a person can tailor several anchors and keep
+// those edits even while switching between them. Keyed by anchor key.
+function _anchorCfgAll(){try{return JSON.parse(localStorage.getItem('lumen_anchor_cfg')||'{}')||{};}catch(e){return {};}}
+function anchorCfg(key){const all=_anchorCfgAll();return (key&&all[key])?all[key]:{};}
+function setAnchorCfg(key,cfg){try{const all=_anchorCfgAll();all[key]=Object.assign({},all[key],cfg||{});localStorage.setItem('lumen_anchor_cfg',JSON.stringify(all));}catch(e){}}
+function anchorFieldsSet(a){if(!a||!a.fields||!a.fields.length)return true;const c=anchorCfg(a.key);return a.fields.every(f=>((c[f.id]||'').trim().length>0));}
+// Resolve a built-in anchor into a DYNAMIC copy: the user's saved wording is woven
+// into the steps, the blurb, and a `phrase` used by the breathing screen, so the
+// anchor actually reflects what the person chose rather than the generic example.
+function resolveAnchor(a){
+  if(!a||a.custom||!a.fields||!a.fields.length)return a;
+  const c=anchorCfg(a.key);const g=id=>((c[id]||'').trim());
+  const r=Object.assign({},a);r.steps=a.steps.slice();r.cfg=c;
+  if(a.key==='breath_prayer'){
+    const i=g('in'),o=g('out');
+    if(i||o){const line=`“${i||'…'}” … “${o||'…'}”`;
+      r.phrase={in:i,out:o};
+      r.steps[0]=`Your phrase: ${line}`;
+      r.steps[1]=`Breathe in slowly on “${i||'the first half'}.”`;
+      r.steps[2]=`Breathe out slowly on “${o||'the second half'}.”`;}
+  }else if(a.key==='mantra'){
+    const w=g('word');if(w){r.phrase={word:w};
+      r.steps[0]=`Your word: “${w}.”`;
+      r.steps[2]=`On each exhale, say “${w}” silently to yourself.`;
+      r.steps[3]=`When the mind wanders, come back to “${w}” without judgement.`;}
+  }else if(a.key==='three_bow'){
+    const wh=g('when');if(wh){r.steps[0]=`Your threshold moment: ${wh}.`;r.steps[1]=`When ${wh} comes, stop. Let your hands come together, or simply rest.`;}
+  }else if(a.key==='gratitude'){
+    const t=g('time');if(t){r.steps[0]=`Find a quiet minute — you chose ${t}.`;}
+  }
+  return r;
+}
+function getAnchor(){
+  const r=_anchorRaw();if(!r)return null;
+  if(r.key==='custom'){return {key:'custom',ic:(r.ic||'lotus'),name:(r.name||'Your anchor'),tradition:'Your own practice',tag:'Yours',len:'',blurb:(r.blurb||''),why:'',steps:(r.steps&&r.steps.length?r.steps:[(r.blurb||'Return here.')]),personalize:'',custom:true};}
+  const base=ANCHORS.find(a=>a.key===r.key);return base?resolveAnchor(base):null;
+}
+function setAnchor(key,custom){
+  try{
+    if(key==='custom'){localStorage.setItem('lumen_anchor',JSON.stringify(Object.assign({key:'custom'},custom||{})));}
+    else{localStorage.setItem('lumen_anchor',JSON.stringify({key:key}));}
+  }catch(e){}
+}
+function clearAnchor(){try{localStorage.removeItem('lumen_anchor');}catch(e){}}
+
 // Open the Daily composer with a given prompt (used from Life OS / meditate home links).
-function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';go('journal');}
+function openJournalDaily(p){if(p!=null)jPrompt=p;journalMode='daily';journalPillar=null;_sealReturnTree=null;jScreen='compose';try{Sound.omBell();}catch(e){}go('journal');}
 
 const J_MODES=[['deep','Deep','jdeep'],['daily','Daily','jdaily'],['season','Season','season']];
 const J_MODE_BLURB={deep:'Guided work on one of your eight life pillars.',daily:'A letter to yourself, about today.',season:'What chapter of life are you living through right now?',becoming:'Meet the person you are becoming — and learn to live from there.'};
@@ -8104,22 +9590,75 @@ async function renderDeepCompose(){
   $('#jcompose').innerHTML=`<div class="card center muted"><span class="spinner"></span> Opening your ${esc(journalPillar)} sitting…</div>`;
   const chq=journalChapter?('&chapter='+journalChapter):'';
   let ex;try{ex=await api('journal/deep?pillar='+encodeURIComponent(journalPillar)+chq);}catch(e){ex=null;}
-  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();};return;}
-  const steps=(ex.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('');
-  const top=`<div class="deep-head" style="--pc:${pcolor(journalPillar)}">`
-    +`<button class="deep-back" id="pback" title="Back to chapters">${ic('compass')}</button>`
-    +`<div><div class="deep-pill">${ic(picon(journalPillar),'g')} ${esc(journalPillar)}</div>`
-    +`<div class="deep-title">${esc(ex.title||'')}</div></div></div>`
-    +planBar(ex,journalPillar)
-    +(ex.opening?`<div class="keeper-note"><div class="keeper-lbl">${ic('lumen','g')} The Keeper</div><p class="keeper-refl">“${esc(ex.opening)}”</p></div>`:'')
-    +(steps?`<ol class="deep-steps">${steps}</ol>`:'');
-  const prompt=ex.invitation||ex.title||journalPillar;
+  if(!ex||!ex.ready){$('#jcompose').innerHTML=`<div class="card center muted">Couldn’t open that pillar right now. <button class="lo-btn" id="pback">${ic('compass')} Back to pillars</button></div>`;const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};return;}
   // Any Deep sitting walks back to this pillar's skill tree once it's sealed.
   _sealReturnTree={pillar:journalPillar};
-  $('#jcompose').innerHTML=composerHTML({prompt,shuffle:false,topHTML:top,placeholder:'Take it one step at a time…'});
-  wireComposerCommon(()=>composeSpeech(ex));
-  const pb=$('#pback');if(pb)pb.onclick=()=>{journalChapter=null;_skStart=journalPillar;_skSkipPicker=true;jScreen='trees';renderJournal();};
-  $('#jsave').onclick=sealHandler(()=>({kind:'deep',pillar:journalPillar,prompt,chapter:ex.chapter||journalChapter||null}));
+  renderDeepStage(ex);
+}
+// Deep sitting, in the same paginated gold aesthetic as Season & Becoming,
+// and walked one step at a time: a guide page (Keeper opening + the questions
+// staggering in), then ONE write page per question with its own answer box.
+// The per-question answers are stitched into a single sealed Deep entry.
+function renderDeepStage(ex){
+  const pillar=journalPillar;
+  const dpKey=pillar+'::'+(ex.chapter||journalChapter||'');
+  if(_dpKey!==dpKey){_dpKey=dpKey;dpStep=0;_dpAns=[];}
+  try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
+  const title=ex.title||pillar;
+  // The questions to walk: prefer the guided steps; otherwise a single invitation page.
+  const qs=(ex.steps&&ex.steps.length)?ex.steps.slice():[ex.invitation||ex.title||pillar];
+  const nQ=qs.length;
+  const total=nQ+1;                 // guide page (0) + one write page per question
+  if(dpStep>nQ)dpStep=nQ;if(dpStep<0)dpStep=0;
+  const eye=esc(pillar);
+  const toTree=()=>{try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_dpKey=null;dpStep=0;_dpAns=[];journalChapter=null;_skPathMode='deep';_skStart=pillar;_skSkipPicker=true;_skDeckOpen=false;jScreen='trees';renderJournal();};
+  const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===dpStep?' on':''}${i<dpStep?' done':''}"></span>`).join('');
+  const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${ic(picon(pillar),'g')} ${eye}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="dpX">${ic('close')}</button></div>`;
+  if(dpStep===0){
+    // ---- Guide page: pillar + chapter progress, the Keeper's opening, the questions (staggered in) ----
+    const stepsHTML=qs.length?`<div class="bc-prompts dp-steps">`+qs.map((s,i)=>`<div class="bc-prompt dp-pop" style="--d:${i*0.09}s"><span class="dp-step-no">${i+1}</span>${esc(s)}</div>`).join('')+`</div>`:'';
+    $('#app').innerHTML=`<div class="si-screen si-screen-gold">${top}`
+      +`<div class="si-step">`
+        +`<div class="si-step-ic">${ic(picon(pillar))}</div>`
+        +`<div class="si-eye">${esc(pillar)} sitting</div>`
+        +`<h2 class="si-step-t">${esc(title)}</h2>`
+        +planBar(ex)
+        +(ex.opening?`<div class="keeper-note dp-keeper"><div class="keeper-lbl">${ic('lumen','g')} The Keeper</div><p class="keeper-refl">“${esc(ex.opening)}”</p></div>`:'')
+        +stepsHTML
+      +`</div>`
+      +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="dpNext">Begin, one step at a time ›</button></div></div></div>`;
+    const x=$('#dpX');if(x)x.onclick=toTree;
+    const nx=$('#dpNext');if(nx)nx.onclick=()=>{dpStep=1;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderDeepStage(ex));};
+    return;
+  }
+  // ---- One write page per question: the question as the prompt, its own answer box ----
+  const qi=dpStep-1;
+  const q=qs[qi];
+  const isLast=qi===nQ-1;
+  const saveInFlight=()=>{const v=(($('#dptx')||{}).value||'').trim();_dpAns[qi]=v;};
+  const stitched=()=>qs.map((qq,i)=>`${qq}\n${(_dpAns[i]||'').trim()}`).filter((_,i)=>(_dpAns[i]||'').trim()).join('\n\n');
+  $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap bc-write">`
+    +`<div class="ss-top"><button class="ss-x" id="dpX">${ic('close')}</button><div><div class="ss-eyebrow">${ic(picon(pillar),'g')} ${eye} · ${qi+1} of ${nQ}</div></div><div class="si-dots sa-dots dp-wdots">${dots}</div></div>`
+    +`<div class="ss-prompt"><div class="dp-qno">Question ${qi+1}</div><div class="ss-prompt-q">${esc(q)}</div></div>`
+    +`<textarea class="ss-ta" id="dptx" placeholder="Answer this one… take your time.">${esc(_dpAns[qi]||'')}</textarea>`
+    +`<div class="si-foot"><div class="si-nav">${qi>0?`<button class="si-prev" id="dpPrev">${ic('chevL')||'‹'} Back</button>`:`<button class="si-prev" id="dpPrev">${ic('chevL')||'‹'} Guide</button>`}<button class="btn gold si-next" id="dpNext2">${isLast?`${ic('seal','seal-ic')} Seal this sitting`:'Next question ›'}</button></div></div></div>`;
+  const x=$('#dpX');if(x)x.onclick=toTree;
+  const pv=$('#dpPrev');if(pv)pv.onclick=()=>{saveInFlight();dpStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderDeepStage(ex));};
+  $('#dpNext2').onclick=async()=>{
+    saveInFlight();
+    if(!isLast){dpStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderDeepStage(ex));return;}
+    const text=stitched();if(!text){toast('Write at least one answer first');return;}
+    const words=(text.match(/\S+/g)||[]).length;
+    const btn=$('#dpNext2');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing & reflecting…`;
+    try{
+      const r=await api('journal','POST',{text,prompt:(ex.invitation||ex.title||pillar),share:false,kind:'deep',pillar,place:'',chapter:ex.chapter||journalChapter||null});
+      try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(_){}
+      if(r&&r.week)jWeek={counts:r.week.counts};
+      try{Haptics.medium();}catch(e){}
+      _dpKey=null;dpStep=0;_dpAns=[];
+      showJournalSealed(r,words,false);
+    }catch(e){toast(e);btn.disabled=false;btn.innerHTML=orig;}
+  };
 }
 
 async function renderJournalBody(){
@@ -8386,9 +9925,9 @@ function renderSeasonIntro(){
     +`</div>`
   +`</section>`;
   const close=$('#siClose');if(close)close.onclick=()=>{jScreen='home';journalMode='daily';renderJournal();};
-  const prev=$('#siPrev');if(prev)prev.onclick=()=>{if(siStep>0){siStep--;renderJournal();}};
+  const prev=$('#siPrev');if(prev)prev.onclick=()=>{if(siStep>0){siStep--;siStepGo('prev',()=>renderJournal());}};
   const next=$('#siNext');if(next)next.onclick=()=>{
-    if(!last){siStep++;renderJournal();return;}
+    if(!last){siStep++;siStepGo('next',()=>renderJournal());return;}
     // Final step: drop straight into the first season sitting (the actual lesson).
     try{Sound.book();}catch(e){}
     journalMode='season';jSeason='';seasonBeginToStage();
@@ -8574,7 +10113,7 @@ function renderSeasonStage(){
   let s=seasonStageKey==='weekly'?{key:'weekly',kind:'weekly',title:'Weekly review & plan'}:seasonStages().find(x=>x.key===seasonStageKey);
   if(!s){jScreen='seasonmap';return renderJournal();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}if(_pathStageFromTree==='season'){_pathStageFromTree=null;seasonReturn='map';_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}if(_pathStageFromTree==='season'){_pathStageFromTree=null;seasonReturn='map';_skPathMode='season';journalMode='season';_skDeckOpen=false;jScreen='trees';renderJournal();return;}jScreen=(seasonReturn==='entry'&&seasonStageKey&&seasonStageKey!=='weekly')?'seasonentry':'seasonmap';seasonReturn='map';renderJournal();};
   const st=(seasonDoc.stages&&seasonDoc.stages[s.key])||{};
   const viz=seasonVizURL();
   const head=`<div class="ss-top"><button class="ss-x" id="ssX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div></div>`;
@@ -8600,8 +10139,8 @@ function renderSeasonStage(){
     $('#app').innerHTML=`<div class="si-screen si-screen-gold"><div class="si-top"><button class="ss-x" id="ssX">${ic('close')}</button><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)} · ${saStep+1} of ${nA}</div><div class="si-dots sa-dots">${dots}</div></div></div>`
       +`<div class="si-step sa-step"><div class="sa-ic">${ic('spark','si-step-ic')}</div><div class="sa-sub">${promptIntro}</div><h2 class="si-step-t sa-area">${saStep+1}. ${esc(area)}</h2><div class="sa-hint">What does progress here look like this season? What would “working toward it” actually involve?</div><textarea class="ss-ta sa-ta" id="ssptx" placeholder="Take your time…">${esc(_saPer[area]||'')}</textarea></div>`
       +`<div class="si-foot"><div class="si-nav">${saStep>0?`<button class="si-prev" id="saPrev">‹ Back</button>`:'<span></span>'}<button class="btn gold si-next" id="saNext">${isLast?`${ic('seal','seal-ic')} Save`:'Next area ›'}</button></div></div></div>`;
-    const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;renderSeasonStage();};
-    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:back});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}renderSeasonStage();}};
+    const prev=$('#saPrev');if(prev)prev.onclick=()=>{saveInFlight();saStep--;siStepGo('prev',()=>renderSeasonStage());};
+    $('#saNext').onclick=async()=>{saveInFlight();if(isLast){const r=await commit();try{Haptics.medium();}catch(e){}_saStageKey=null;saStep=0;_saPer={};showPathSealed({eyebrow:'Your season, named',title:'Sealed',poem:'You’ve set what you’re working toward. Now you walk it.',lines:[{n:r.words,l:'words'},{n:r.n,l:r.n===1?'area':'areas'},{n:nA,l:'in focus'}],cta:'Done',onDone:()=>{_skPathMode='season';journalMode='season';_pathStageFromTree=null;_skDeckOpen=false;jScreen='trees';renderJournal();}});}else{saStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderSeasonStage());}};
     const x=$('#ssX');if(x)x.onclick=()=>{_saStageKey=null;saStep=0;_saPer={};back();};
     return;
   } else if(s.kind==='quote'){
@@ -8726,57 +10265,58 @@ function renderBecomingEntry(){
   const c=$('#beClose');if(c)c.onclick=back;const b2=$('#beBack');if(b2)b2.onclick=back;
 }
 let _bcStageKey=null;        // tracks which stage bcStep belongs to, so re-renders don't reset the page
+let _bcAns=[];               // in-flight per-question answers while paging a Becoming stage
 function renderBecomingStage(){
   const s=BECOMING_STAGES.find(x=>x.key===becomingStageKey);
   if(!s){jScreen='becomingmap';return renderJournal();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
-  // Entering a fresh stage: start at the first prompt page.
-  if(_bcStageKey!==s.key){_bcStageKey=s.key;bcStep=0;}
   const st=_bcStage(s.key);
   const qs=s.qs||[];
   const nQ=qs.length;
-  const total=nQ+1;                 // prompt pages + the write page
+  const total=nQ+1;                 // guide page (0) + one write page per question
+  // Entering a fresh stage: start on the guide page with empty answers.
+  if(_bcStageKey!==s.key){_bcStageKey=s.key;bcStep=0;_bcAns=[];}
   if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;_bcAns=[];if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}${i<bcStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="bsX">${ic('close')}</button></div>`;
 
-  if(bcStep<nQ){
-    // ---- A single full-screen prompt page ----
-    const q=qs[bcStep];
+  if(bcStep===0){
+    // ---- Guide page: stage, its invitation, and the questions to walk (staggering in) ----
+    const stepsHTML=qs.length?`<div class="bc-prompts dp-steps">`+qs.map((q,i)=>`<div class="bc-prompt dp-pop" style="--d:${i*0.09}s"><span class="dp-step-no">${i+1}</span>${esc(q)}</div>`).join('')+`</div>`:'';
     $('#app').innerHTML=`<div class="si-screen si-screen-gold">${top}`
       +`<div class="si-step">`
         +`<div class="si-step-ic">${ic(s.ic)}</div>`
-        +`<div class="si-eye">${esc(s.title)} · Prompt ${bcStep+1} of ${nQ}</div>`
-        +`<h2 class="si-step-t bc-q">${esc(q)}</h2>`
-        +`<p class="si-step-d bc-q-hint">Sit with it. When you're ready, keep going — you'll write at the end.</p>`
+        +`<div class="si-eye">${esc(s.title)}</div>`
+        +`<h2 class="si-step-t">${esc(s.inv)}</h2>`
+        +stepsHTML
       +`</div>`
-      +`<div class="si-foot">`
-        +`<div class="si-nav">`
-          +(bcStep>0?`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Back</button>`:`<span class="si-prev-sp"></span>`)
-          +`<button class="btn gold si-next" id="bcNext">${bcStep===nQ-1?'Begin writing':'Next prompt'} ›</button>`
-        +`</div></div></div>`;
+      +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="bcNext">Begin, one step at a time ›</button></div></div></div>`;
     const x=$('#bsX');if(x)x.onclick=back;
-    const pv=$('#bcPrev');if(pv)pv.onclick=()=>{bcStep--;renderJournal();};
-    const nx=$('#bcNext');if(nx)nx.onclick=()=>{bcStep++;renderJournal();};
+    const nx=$('#bcNext');if(nx)nx.onclick=()=>{bcStep=1;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderJournal());};
     return;
   }
 
-  // ---- The write page: invitation + textarea + collapsible prompt details ----
-  const details=`<details class="bc-det"><summary>${ic('spark')} Prompts to consider <span class="bc-det-cue">›</span></summary>`
-    +`<div class="bc-prompts">`+qs.map(q=>`<div class="bc-prompt">${ic('spark')} ${esc(q)}</div>`).join('')+`</div></details>`;
+  // ---- One write page per question: the question as the prompt, its own answer box ----
+  const qi=bcStep-1;
+  const q=qs[qi];
+  const isLast=qi===nQ-1;
+  const saveInFlight=()=>{const v=(($('#bstx')||{}).value||'').trim();_bcAns[qi]=v;};
+  const stitched=()=>qs.map((qq,i)=>`${qq}\n${(_bcAns[i]||'').trim()}`).filter((_,i)=>(_bcAns[i]||'').trim()).join('\n\n');
   $('#app').innerHTML=`<div class="ss-wrap jw-gold-wrap bc-write">`
-    +`<div class="ss-top"><button class="ss-x" id="bsX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)}</div></div><button class="bc-back-prompts" id="bsBack">${ic('chevL')||'‹'} Prompts</button></div>`
-    +`<div class="ss-prompt"><div class="ss-prompt-q">${esc(s.inv)}</div></div>`
-    +details
-    +`<textarea class="ss-ta" id="bstx" placeholder="Take your time…">${esc(st.text||'')}</textarea>`
-    +`<button class="ss-save" id="bsSave">${ic('seal','seal-ic')} Seal this stage</button></div>`;
+    +`<div class="ss-top"><button class="ss-x" id="bsX">${ic('close')}</button><div><div class="ss-eyebrow">${esc(s.title)} · ${qi+1} of ${nQ}</div></div><div class="si-dots sa-dots dp-wdots">${dots}</div></div>`
+    +`<div class="ss-prompt"><div class="dp-qno">Question ${qi+1}</div><div class="ss-prompt-q">${esc(q)}</div></div>`
+    +`<textarea class="ss-ta" id="bstx" placeholder="Answer this one… take your time.">${esc(_bcAns[qi]||'')}</textarea>`
+    +`<div class="si-foot"><div class="si-nav">${qi>0?`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Back</button>`:`<button class="si-prev" id="bcPrev">${ic('chevL')||'‹'} Guide</button>`}<button class="btn gold si-next" id="bcNext2">${isLast?`${ic('seal','seal-ic')} Seal this stage`:'Next question ›'}</button></div></div></div>`;
   const x=$('#bsX');if(x)x.onclick=back;
-  const bp=$('#bsBack');if(bp)bp.onclick=()=>{bcStep=Math.max(0,nQ-1);renderJournal();};
-  $('#bsSave').onclick=async()=>{
-    const tx=(($('#bstx')||{}).value||'').trim();
-    if(!tx){toast('Write a line first.');return;}
+  const pv=$('#bcPrev');if(pv)pv.onclick=()=>{saveInFlight();bcStep--;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('prev',()=>renderJournal());};
+  $('#bcNext2').onclick=async()=>{
+    saveInFlight();
+    if(!isLast){bcStep++;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderJournal());return;}
+    const tx=stitched();
+    if(!tx){toast('Answer at least one question first.');return;}
     const wasDone=_bcDone(s.key);
+    const btn=$('#bcNext2');const orig=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Sealing…`;
     becomingDoc.stages[s.key]={done:true,text:tx,updated:new Date().toISOString()};
     await becomingSave();
     // Seal a real journal entry for this stage (first time through), so it shows in the archive.
@@ -8784,8 +10324,60 @@ function renderBecomingStage(){
     try{Haptics.medium();}catch(e){}
     const words=tx.split(/\s+/).filter(Boolean).length;
     const idx=BECOMING_STAGES.findIndex(x=>x.key===s.key);
+    _bcStageKey=null;bcStep=0;_bcAns=[];
     showPathSealed({eyebrow:'A stage of becoming',title:wasDone?'Kept':'Sealed',poem:wasDone?'You returned, and said it truer.':'One more stage of who you’re becoming is named.',lines:[{n:words,l:'words'},{n:(idx>=0?idx+1:'★'),l:'of '+BECOMING_STAGES.length},{n:'✦',l:'sealed'}],cta:'Done',onDone:back});
   };
+}
+// ===== Paged-screen slide engine =====================================
+// Wrap a step re-render so the new .si-step card slides in (from the right on
+// "next", from the left on "prev") while the previous card slides out in the same
+// beat. The incoming card is fully built in the DOM before it animates, so it
+// moves into place instead of popping from 0 to 1 opacity.
+let _siSliding=false;
+function siStepGo(dir, render){
+  try{
+    const reduce=matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const old=document.querySelector('.si-screen .si-step');
+    // No current card, already mid-slide, or reduced motion -> just render.
+    if(!old||_siSliding){render();return;}
+    const screen=old.closest('.si-screen');
+    // Snapshot the outgoing card's geometry so the ghost can overlay its exact band.
+    const or_=old.getBoundingClientRect();
+    const sr=screen.getBoundingClientRect();
+    const ghost=old.cloneNode(true);
+    _siSliding=true;
+    render();
+    const fresh=document.querySelector('.si-screen .si-step');
+    const newScreen=fresh?fresh.closest('.si-screen'):null;
+    if(!fresh||!newScreen){_siSliding=false;return;}
+    newScreen.classList.add('si-sliding');
+    // Pin the ghost over the band the old card occupied, then mount it.
+    ghost.classList.add('si-slide','si-ghost');
+    ghost.style.top=(or_.top-sr.top)+'px';
+    ghost.style.height=or_.height+'px';
+    ghost.style.maxWidth=getComputedStyle(old).maxWidth;
+    newScreen.appendChild(ghost);
+    // Incoming card starts off to the side (loaded, not yet visible as in-place).
+    fresh.classList.add('si-slide', dir==='prev'?'si-from-left':'si-from-right');
+    // Force layout so the start state is committed before we transition.
+    void fresh.offsetWidth;
+    requestAnimationFrame(()=>{
+      fresh.classList.remove('si-from-left','si-from-right');
+      fresh.classList.add('si-settled');
+      ghost.classList.add(dir==='prev'?'si-to-right':'si-to-left');
+    });
+    let done=false;
+    const cleanup=()=>{
+      if(done)return;done=true;
+      try{ghost.remove();}catch(e){}
+      try{fresh.classList.remove('si-slide','si-settled');}catch(e){}
+      try{newScreen.classList.remove('si-sliding');}catch(e){}
+      _siSliding=false;
+    };
+    fresh.addEventListener('transitionend',cleanup,{once:true});
+    // Safety net in case transitionend never fires.
+    setTimeout(cleanup, reduce?260:520);
+  }catch(e){_siSliding=false;try{render();}catch(_){}}
 }
 async function renderJournal(){
   if(!_journalPledged()){renderJournalWelcome();return;}
@@ -8871,6 +10463,11 @@ async function renderJournalHome(){
   let pp=null;try{pp=await api('pillars');}catch(e){}
   let plan=null;try{plan=await api('plan');}catch(e){}
   listening=false;rec=null;
+  // Preload the Paths screen data in the background so opening Paths is instant
+  // (no “Growing your paths…” loader flash). Fire-and-forget; errors are ignored.
+  try{if(typeof loadDeepTrees==='function'&&!(_skDeepTrees&&_skDeepTrees.length))loadDeepTrees();}catch(e){}
+  try{if(!seasonDoc)api('season').then(r=>{if(r){seasonDoc=r.season;seasonPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
+  try{if(typeof becomingDoc==='undefined'||!becomingDoc)api('becoming').then(r=>{if(r){becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}}).catch(()=>{});}catch(e){}
   const recMode=jRec&&jRec.mode;
   // Full-screen path carousel: one near-fullscreen card per journal path.
   // Order: Season, Deep, Becoming, Daily.
@@ -9050,10 +10647,10 @@ async function renderJournalHome(){
     // tree; Deep opens the circular pillar picker over the chosen pillar's tree.
     ov.querySelector('.jpm-details').addEventListener('click',()=>{
       close();
-      if(k==='season'){_skPathMode='season';journalMode='season';jScreen='trees';renderJournal();return;}
-      if(k==='becoming'){_skPathMode='becoming';journalMode='becoming';jScreen='trees';renderJournal();return;}
+      if(k==='season'){_skPathMode='season';journalMode='season';_skDeckOpen=false;jScreen='trees';renderJournal();return;}
+      if(k==='becoming'){_skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;jScreen='trees';renderJournal();return;}
       const pil=nextDeepPillar();
-      _skPathMode='deep';journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;_skPillar=pil;jScreen='trees';renderJournal();
+      _skPathMode='deep';journalMode='deep';journalPillar=pil;journalChapter=null;_skStart=pil;_skPillar=pil;_skDeckOpen=false;jScreen='trees';renderJournal();
     });
     const onEsc=(e)=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',onEsc);}};
     document.addEventListener('keydown',onEsc);
@@ -9353,7 +10950,10 @@ let _skStart=null;        // pillar to open the menu on
 let _skScrollH=null;      // (legacy) carousel scroll handler — unused by the menu
 let _skPathMode='deep';   // which path the skill tree is showing: deep|season|becoming
 let _skPillar=null;       // currently-selected pillar in the Deep circular menu
+let _skDeepTrees=null;    // cached Deep pillar trees so carousel neighbours are instant
 let _skSkipPicker=false;  // when true, land directly on the tree (skip the picker modal once)
+let _skDeckOpen=true;     // Paths screen: true = coverflow card deck, false = single tree open
+let _skEnterDir=0;        // Paths tree: swipe direction (-1/+1) for the entrance animation after a committed swipe
 let _sealReturnTree=null; // {pillar} set when compose is opened from a skill-tree node; the
                           // seal finale returns here instead of the journal home
 function _skClearScroll(){if(_skScrollH){const t=document.querySelector('.sktree-track');if(t)t.removeEventListener('scroll',_skScrollH);_skScrollH=null;}}
@@ -9421,8 +11021,8 @@ function _skSlide(d, noProgress){
   const VSP=116, PAD=70, NODE=52;
   const H=PAD*2+(n-1)*VSP;
   const colX={'-1':30,'0':50,'1':70}; // percent
-  // node y grows downward in DOM but the tree reads bottom→top (start at bottom).
-  const y=i=>PAD+(n-1-i)*VSP;  // chapter 1 near the bottom, capstone at top
+  // top-down: chapter 1 at the top, capstone at the bottom (reads & scrolls down).
+  const y=i=>PAD+i*VSP;  // chapter 1 at the top, reads top-down
   // vines first (behind nodes)
   let paths='';
   for(let i=0;i<n;i++){
@@ -9465,6 +11065,17 @@ function _skSlide(d, noProgress){
 // menu (tap/swipe to choose) above one internally-scrolling tree; 'season' and
 // 'becoming' show their own single tree. The whole screen is locked — only the
 // tree canvas scrolls (class sktree-lock on <html>/<body>).
+// Load & cache the Deep pillar trees once; carousel neighbours reuse the cache.
+async function loadDeepTrees(){
+  if(_skDeepTrees&&_skDeepTrees.length)return true;
+  const list=(typeof PILLARS_JS!=='undefined'&&PILLARS_JS.length)?PILLARS_JS:
+    ['Family','Relationships','Career','Finances','Health','Hobbies','Inner Growth','Purpose'];
+  try{let trees=await Promise.all(list.map(nm=>api('pillar?name='+encodeURIComponent(nm)).catch(()=>null)));
+    trees=trees.filter(t=>t&&t.chapters&&t.chapters.length);
+    if(trees.length){_skDeepTrees=trees;return true;}
+  }catch(e){}
+  return false;
+}
 async function renderPillarTrees(){
   const back=()=>{
     try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
@@ -9472,148 +11083,461 @@ async function renderPillarTrees(){
   const head=(title)=>`<div class="brand"><button class="back-btn" id="skback" title="Back to journal">‹</button><span class="mark">${lumenMark('mark')}</span><b>${esc(title)}</b></div>`;
   try{document.documentElement.classList.add('sktree-lock');document.body.classList.add('sktree-lock');}catch(e){}
 
-  // ── Season & Becoming: a single client-side tree, no pillar menu ──────────
-  if(_skPathMode==='season'||_skPathMode==='becoming'){
-    if(_skPathMode==='season'){
-      // make sure the doc is loaded so done-state is accurate
-      if(!seasonDoc){try{const r=await api('season');seasonDoc=r.season;seasonPrior=!!r.has_prior;}catch(e){}}
-    } else {
-      if(typeof becomingDoc==='undefined'||!becomingDoc){try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){}}
-    }
-    const d=(_skPathMode==='season')?_skSeasonTree():_skBecomingTree();
-    $('#app').innerHTML=head(d._label+' · path')
-      +`<div class="sktree sktree-single">`
-        +`<div class="sk-scroll">${_skSlide(d, true)}</div>`
-        +`<div class="sk-footprog">${_skProgressHTML(d)}</div>`
+  // ── Swipe between the three path trees (Season ↔ Deep ↔ Becoming) ──────────
+  // Daily has no tree, so it is excluded from the cycle. Attaches to a scroll
+  // container; only a clearly-horizontal gesture switches paths, so vertical
+  // scrolling of the tree keeps working.
+  const SK_PATHS=['season','deep','becoming'];
+  const gotoPath=(dir)=>{
+    const cur=SK_PATHS.indexOf(_skPathMode);if(cur<0)return;
+    let ni=cur+dir;if(ni<0)ni=SK_PATHS.length-1;if(ni>=SK_PATHS.length)ni=0;
+    const next=SK_PATHS[ni];if(next===_skPathMode)return;
+    _skPathMode=next;journalMode=next;
+    // tear down any open ring picker (it lives on document.body, not inside #app)
+    try{document.querySelectorAll('.sk-picker').forEach(p=>p.remove());}catch(e){}
+    try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}
+    renderPillarTrees();
+  };
+  const SK_LABEL={season:'Season',deep:'Deep',becoming:'Becoming'};
+  const SK_SUB={season:'This season’s path',deep:'Your life pillars',becoming:'The person you’re becoming'};
+  const SK_ACC={season:'#cbb79a',deep:'#9aa7c4',becoming:'#818cf8'};
+  const pathAt=(dir)=>{const cur=SK_PATHS.indexOf(_skPathMode);if(cur<0)return null;let ni=cur+dir;if(ni<0)ni=SK_PATHS.length-1;if(ni>=SK_PATHS.length)ni=0;return SK_PATHS[ni];};
+  // Build the inner HTML for a path panel (Season/Becoming are synchronous;
+  // Deep uses cached pillar trees — _skDeepTrees — so neighbours are instant).
+  const panelBody=(mode)=>{
+    if(mode==='season'){const d=_skSeasonTree();return {html:`<div class="sk-scroll">${_skSlide(d,true)}</div><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d};}
+    if(mode==='becoming'){const d=_skBecomingTree();return {html:`<div class="sk-scroll">${_skSlide(d,true)}</div><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d};}
+    // deep
+    const trees=_skDeepTrees;
+    if(trees&&trees.length){let si=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(si<0)si=0;
+      const d=trees[si];return {html:`<div class="sk-treewrap sk-scroll">${_skSlide(d,true)}</div><button class="sk-pillchip" type="button">${ic(picon(d.pillar))}<span>${esc(d.pillar)}</span><span class="sk-pillchip-x">⌨</span></button><div class="sk-footprog">${_skProgressHTML(d)}</div>`,mode,d,deepSel:si};}
+    return {html:`<div class="sk-scroll" style="display:flex;align-items:center;justify-content:center"><span class="muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</span></div>`,mode,d:null};
+  };
+  // Hover/popover modal shown when a node is tapped. Presents the chapter and a
+  // single "Begin" action; the actual navigation only happens on Begin.
+  const showNodeModal=(ch,mode,d,n)=>{
+    const acc=SK_ACC[mode]||'#9aa7c4';
+    const cap=(ch&&d&&d.chapters&&ch.n===d.chapters.length-1);
+    const icn=ch?(ch.done?'check':ch.next?'leaf':cap?'seal':'leaf'):'leaf';
+    const title=ch?ch.title:(d&&d.pillar?d.pillar:'This chapter');
+    const eye=mode==='deep'?('Path · '+esc((d&&d.pillar)||'Deep')):(mode==='season'?'Path · Season':'Path · Becoming');
+    const body=(ch&&ch.blurb)?esc(ch.blurb):(d&&d.arc?esc(d.arc):'');
+    const ctaLbl=ch?(ch.done?'Revisit':ch.next?'Continue':'Begin'):'Begin';
+    const old=document.querySelector('.sknm-ov');if(old)old.remove();
+    const ov=document.createElement('div');ov.className='sknm-ov';
+    ov.innerHTML=`<div class="sknm" style="--skacc:${acc}" role="dialog" aria-modal="true">`
+      +`<button class="sknm-x" type="button" aria-label="Close">×</button>`
+      +`<div class="sknm-orb">${ic(icn)}</div>`
+      +`<div class="sknm-eye">${eye}</div>`
+      +`<div class="sknm-title">${esc(title)}</div>`
+      +(body?`<div class="sknm-body">${body}</div>`:'')
+      +`<button class="sknm-cta" type="button">${esc(ctaLbl)}</button>`
       +`</div>`;
-    $('#skback').onclick=back;
-    const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
-    document.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
-      const ch=chByN[+b.dataset.n];if(!ch)return;
+    document.body.appendChild(ov);
+    const close=()=>{ov.classList.remove('on');setTimeout(()=>{try{ov.remove();}catch(e){}},240);};
+    ov.addEventListener('click',(e)=>{if(e.target===ov)close();});
+    ov.querySelector('.sknm-x').onclick=close;
+    ov.querySelector('.sknm-cta').onclick=()=>{
+      close();
       try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
-      if(_skPathMode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
-      else{journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
+      if(mode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
+      else if(mode==='becoming'){journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
+      else{journalPillar=d.pillar;journalChapter=(n!=null?n:(ch?ch.n:0));journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();}
+    };
+    try{Haptics.light&&Haptics.light();}catch(e){}
+    requestAnimationFrame(()=>ov.classList.add('on'));
+  };
+  // Wire tap handlers for the nodes inside whichever panel is centred.
+  const bindPanelNodes=(panel,info)=>{
+    if(!panel||!info||!info.d)return;
+    const d=info.d, mode=info.mode;
+    const chByN=d.chapters.reduce((m,c)=>{m[c.n]=c;return m;},{});
+    panel.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
+      const ch=chByN[+b.dataset.n];if(!ch&&mode!=='deep')return;
+      showNodeModal(ch,mode,d,+b.dataset.n);
     });
+    // Deep: the pillar chip opens the ring picker to switch pillars
+    if(mode==='deep'){const chip=panel.querySelector('.sk-pillchip');if(chip)chip.onclick=(e)=>{e.stopPropagation();try{openDeepPicker();}catch(_){}};}
+    // start each tree scrolled to the TOP (chapter 1 at the top, reading top-down)
+    const sc=panel.querySelector('.sk-scroll');if(sc)requestAnimationFrame(()=>{sc.scrollTop=0;});
+  };
+  // Native scroll-snap carousel — same mechanic as the journal tab's .jcar path
+  // carousel. A 3-wide track (prev | current | next) of REAL path panels lives
+  // inside a horizontally scroll-snapping host. You flick between the actual
+  // Season / Deep / Becoming screens; when a neighbour lands centred we commit
+  // the path and rebuild the three panels around the new centre, re-centring so
+  // you can keep flicking in either direction. No drag engine, no page-turn.
+  const bindPathSwipe=(host)=>{
+    if(!host)return;
+    host.classList.add('sk-caroport');
+    const track=document.createElement('div');track.className='sk-carotrack';
+    // Dots: one per path, in the fixed SK_PATHS order, like the journal .jcar dots.
+    const dotsWrap=document.createElement('div');dotsWrap.className='sk-carodots';
+    SK_PATHS.forEach((m,i)=>{const d=document.createElement('span');d.className='sk-carodot';d.dataset.m=m;dotsWrap.appendChild(d);});
+    const dots=Array.from(dotsWrap.children);
+    const syncDots=()=>dots.forEach(d=>d.classList.toggle('on',d.dataset.m===_skPathMode));
+    // Build one path CARD: an accent-tinted header (eye + title) above the tree.
+    const mk=(m,cls)=>{
+      const p=document.createElement('div');p.className='sk-caropanel '+cls;
+      p.style.setProperty('--skacc',SK_ACC[m]||'#9aa7c4');
+      const info=panelBody(m);
+      p.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL[m]||'')}</span><span class="sk-cardeye">${esc(SK_SUB[m]||'')}</span></div>`+info.html;
+      p._info=info;p._mode=m;return p;
+    };
+    let pPrev,pCur,pNext;
+    let snapping=false; // true while we programmatically re-centre (ignore scroll)
+    const centerNow=()=>{host.scrollLeft=pCur.offsetLeft-(host.clientWidth-pCur.clientWidth)/2;};
+    const build=()=>{
+      const prevMode=pathAt(-1), nextMode=pathAt(1);
+      pPrev=mk(prevMode,'is-prev');pCur=mk(_skPathMode,'is-cur');pNext=mk(nextMode,'is-next');
+      track.innerHTML='';track.appendChild(pPrev);track.appendChild(pCur);track.appendChild(pNext);
+      bindPanelNodes(pCur,pCur._info);syncDots();
+      // the deep panel may still be cold-loading its trees
+      if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'){const info=panelBody('deep');pCur.innerHTML=`<div class="sk-cardhdr"><span class="sk-cardt">${esc(SK_LABEL['deep'])}</span><span class="sk-cardeye">${esc(SK_SUB['deep'])}</span></div>`+info.html;pCur._info=info;bindPanelNodes(pCur,info);}});}
+      snapping=true;requestAnimationFrame(()=>{centerNow();requestAnimationFrame(()=>{snapping=false;});});
+    };
+    host.innerHTML='';host.appendChild(track);
+    // the dots live just below the scroll host, inside the same .sktree wrapper
+    if(host.parentNode)host.parentNode.appendChild(dotsWrap);
+    build();
+    window.addEventListener('resize',()=>{if(pCur){snapping=true;centerNow();requestAnimationFrame(()=>{snapping=false;});}});
+    // Live: while scrolling, pop whichever card is nearest centre (scale/accent).
+    const liveActive=()=>{const mid=host.scrollLeft+host.clientWidth/2;
+      [pPrev,pCur,pNext].forEach(p=>{if(!p)return;const c=p.offsetLeft+p.clientWidth/2;p.classList.toggle('is-cur',Math.abs(c-mid)<p.clientWidth*0.5);});};
+    // Detect which panel settled in the centre once scrolling stops, then commit.
+    let settleT=null;
+    const onSettle=()=>{
+      if(snapping||!pCur)return;
+      const mid=host.scrollLeft+host.clientWidth/2;
+      let dir=0;
+      if(mid<pCur.offsetLeft+pCur.clientWidth*0.25)dir=-1;        // landed on prev
+      else if(mid>pCur.offsetLeft+pCur.clientWidth*0.75)dir=1;     // landed on next
+      host.classList.remove('sk-scrolling');
+      if(dir===0){liveActive();return;}
+      _skPathMode=pathAt(dir);journalMode=_skPathMode;
+      try{Sound.pageturn&&Sound.pageturn();}catch(e){}
+      try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(e){}
+      build();
+    };
+    host.addEventListener('scroll',()=>{
+      if(snapping)return;host.classList.add('sk-scrolling');liveActive();
+      if('onscrollend' in host)return; // prefer the precise scrollend event
+      if(settleT)clearTimeout(settleT);
+      settleT=setTimeout(onSettle,120);
+    },{passive:true});
+    if('onscrollend' in host)host.addEventListener('scrollend',onSettle,{passive:true});
+    // Tap a dot to jump to that path.
+    dots.forEach(d=>d.addEventListener('click',()=>{const m=d.dataset.m;if(m===_skPathMode)return;_skPathMode=m;journalMode=m;try{Sound.pageturn&&Sound.pageturn();}catch(e){}try{Haptics.medium&&Haptics.medium();}catch(e){}build();}));
+  };
+
+  // Make sure the per-path docs are loaded so done-state is accurate, and
+  // prefetch the Deep pillar trees so the carousel can slide to Deep instantly.
+  if(!seasonDoc){try{const r=await api('season');seasonDoc=r.season;seasonPrior=!!r.has_prior;}catch(e){}}
+  if(typeof becomingDoc==='undefined'||!becomingDoc){try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){}}
+  if(!(_skDeepTrees&&_skDeepTrees.length))await loadDeepTrees();
+
+  // Entry points that want to drop straight onto a specific path's tree set
+  // _skSkipPicker; honour it once by opening the tree instead of the deck.
+  if(_skSkipPicker){_skSkipPicker=false;_skDeckOpen=false;}
+
+  // Preload + decode the three path-card art images up front so a neighbour
+  // card is already paint-ready before it slides in (no on-demand "loads in").
+  // CSS background-image doesn't guarantee pre-decode, so warm it ourselves and
+  // keep a cached <img> alive so the browser won't evict the decode.
+  try{
+    if(!window._skArtWarm){window._skArtWarm={};}
+    const _skArtList={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
+    Object.keys(_skArtList).forEach((m)=>{
+      if(window._skArtWarm[m])return;
+      const im=new Image();im.decoding='async';im.src=`/art/${_skArtList[m]}.jpg?v=113`;
+      window._skArtWarm[m]=im;
+      if(im.decode){im.decode().catch(()=>{});}
+    });
+  }catch(e){}
+
+  window._skOpenPicker=openDeepPicker;
+
+  // ── TREE VIEW: one path's full-screen skill tree ─────────────────────────
+  if(!_skDeckOpen){
+    const SK_ART0={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
+    // Header image removed — each tree card now just shows a starfield background
+    // (the path name/eyebrow come from the slide's own .sktree-head).
+    const tcHero=(m)=>'';
+    // Split the trailing progress bar (.sk-footprog) out of the card body so it
+    // can sit BELOW the card instead of inside it.
+    const splitFoot=(html)=>{const i=html.indexOf('<div class="sk-footprog">');return i<0?{body:html,foot:''}:{body:html.slice(0,i),foot:html.slice(i)};};
+    // ALL three ring cards are full trees of identical structure (prev/centre/
+    // next path) — exactly like the coverflow deck where every card is the same.
+    // That way a swipe slides one tree out and the next tree in, with no visual
+    // clash between a tall tree and a short image card.
+    const treeCard=(m,id)=>{const inf=panelBody(m);const sp=splitFoot(inf.html);
+      return {info:inf,foot:sp.foot,
+        html:`<div class="sk-treecard sk-ringcard" ${id?`id="${id}" `:''}data-m="${m}" style="--skacc:${SK_ACC[m]||'#9aa7c4'}">`+tcHero(m)+sp.body+`</div>`};};
+    const prevM=pathAt(-1), nextM=pathAt(1);
+    const cPrev=treeCard(prevM), cCur=treeCard(_skPathMode,'skPanel'), cNext=treeCard(nextM);
+    const info=cCur.info;
+    $('#app').innerHTML=head('Paths')
+      +`<div class="sktree sktree-single sktree-card">`
+      +`<div class="sk-treering" id="skRing">`
+        +cPrev.html
+        +cCur.html
+        +cNext.html
+      +`</div>`
+      +`<div class="sk-cardfoot" id="skCardFoot">${cCur.foot}</div>`
+      +`</div>`;
+    // Back goes to the card deck, not out of the Paths screen.
+    $('#skback').onclick=()=>{_skDeckOpen=true;try{Sound.pop&&Sound.pop();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}renderPillarTrees();};
+    const panel=$('#skPanel');
+    bindPanelNodes(panel,info);
+    // ── COVERFLOW ENGINE (copied from mountSkDeck) ────────────────────────────
+    // All three ring cards are full trees (prev/centre/next path), identical in
+    // structure — exactly like the coverflow deck. A swipe slides one tree out
+    // and the next in; on settle we re-centre and rebuild the neighbours. No
+    // full re-render, no tall-tree-vs-image-card clash.
+    {const car=$('#skRing');
+     // Bind node taps on the neighbour trees too, so they're live when centred.
+     try{bindPanelNodes(car.children[0], cPrev.info);}catch(_){}
+     try{bindPanelNodes(car.children[2], cNext.info);}catch(_){}
+     const N=3, CENTER=1;
+     let pos=CENTER, base=CENTER, prog=0, dragging=false, startX=0, startY=0, moved=false, raf=0, committed=false, axis=0;
+     const STEP=Math.max(150,(car.clientWidth||340)*0.6);
+     const offOf=(j,p)=>j-p;
+     const place=(p)=>{
+       const W=car.clientWidth||340; const fanX=Math.min(W*0.72,300);
+       for(let j=0;j<N;j++){const c=car.children[j];if(!c)continue;const o=offOf(j,p);const a=Math.abs(o);
+         const x=o*fanX; const scale=Math.max(0.78,1-a*0.14); const ry=-o*20; const depth=-a*90;
+         const op=a>=1.6?Math.max(0,1-(a-1)*1.2):1;
+         c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
+         c.style.opacity=String(op);
+         c.style.zIndex=String(120-Math.round(a*10));
+         c.style.pointerEvents=a<0.5?'auto':'none';
+       }
+     };
+     let pendingDir=0;
+     // Rebuild the three trees around the NEW centre path, keeping the ring
+     // mounted. Called after the slide settles on a neighbour.
+     const fillCard=(c,m)=>{const inf=panelBody(m);const sp=splitFoot(inf.html);
+       c.dataset.m=m;c.style.setProperty('--skacc',SK_ACC[m]||'#9aa7c4');
+       c.innerHTML=tcHero(m)+sp.body;bindPanelNodes(c,inf);
+       const scr=c.querySelector('.sk-scroll');if(scr)scr.scrollTop=0;return {inf,foot:sp.foot};};
+     const swapContent=()=>{
+       const dir=pendingDir;pendingDir=0;committed=false;
+       const next=pathAt(dir);if(!next||next===_skPathMode){base=CENTER;pos=CENTER;place(pos);return;}
+       _skPathMode=next;journalMode=next;
+       const centerRes=fillCard(car.children[1],next);
+       const f=$('#skCardFoot');if(f)f.innerHTML=centerRes.foot;
+       fillCard(car.children[0],pathAt(-1));
+       fillCard(car.children[2],pathAt(1));
+       base=CENTER;pos=CENTER;place(pos);
+     };
+     const tick=()=>{if(dragging){raf=0;return;}const diff=base-pos;pos+=diff*0.2;if(Math.abs(diff)<0.0015){pos=base;place(pos);raf=0;if(committed)swapContent();return;}place(pos);raf=requestAnimationFrame(tick);};
+     const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
+     // Freeze/unfreeze the inner tree scroller while a horizontal swipe is in
+     // progress, so a little vertical drift during the swipe can't scroll the
+     // tree and steal the gesture. We pin scrollTop and kill overflow, then
+     // restore it when the gesture ends.
+     let _frozenScr=null,_frozenTop=0;
+     const freezeScroll=()=>{const c=car.children[Math.round(pos)]||car.children[CENTER];const scr=c&&c.querySelector('.sk-scroll');if(!scr)return;_frozenScr=scr;_frozenTop=scr.scrollTop;scr.style.overflowY='hidden';scr.style.touchAction='none';};
+     const thawScroll=()=>{if(_frozenScr){try{_frozenScr.style.overflowY='';_frozenScr.style.touchAction='';_frozenScr.scrollTop=_frozenTop;}catch(_){}_frozenScr=null;}};
+     const onDown=(e)=>{if(committed)return;dragging=true;moved=false;axis=0;startX=e.clientX;startY=e.clientY;prog=0;base=CENTER;pos=CENTER;if(raf){cancelAnimationFrame(raf);raf=0;}};
+     const onMove=(e)=>{if(!dragging)return;const dxTot=e.clientX-startX,dyTot=e.clientY-startY;
+       const ax=Math.abs(dxTot),ay=Math.abs(dyTot);
+       if(axis===0){
+         // Lock axis as soon as the gesture tips either way. Bias HORIZONTAL:
+         // a card swipe wins unless the motion is clearly vertical. Catch the
+         // horizontal intent EARLY (>6px) so the native scroller can't claim it
+         // first, and freeze the inner scroll the instant we go horizontal.
+         if(ax>6 && ax>=ay){axis=1;car.setPointerCapture?.(e.pointerId);freezeScroll();}
+         else if(ay>10 && ay>ax*1.3){axis=-1;}
+         else return; // ambiguous: wait for a clearer intent before committing
+       }
+       if(axis!==1)return; // vertical: let the tree scroll natively
+       moved=true;if(e.cancelable)e.preventDefault();prog=Math.max(-1,Math.min(1,dxTot/STEP));pos=CENTER-prog;place(pos);};
+     const onUp=(e)=>{if(!dragging)return;dragging=false;const wasH=axis===1;thawScroll();if(!wasH){base=CENTER;return;}const thresh=0.22;
+       if(prog<=-thresh){base=CENTER+1;pendingDir=1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
+       else if(prog>=thresh){base=CENTER-1;pendingDir=-1;committed=true;try{Sound.pageturn&&Sound.pageturn();}catch(_){}try{Haptics.medium?Haptics.medium():(Haptics.light&&Haptics.light());}catch(_){}}
+       else{base=CENTER;}
+       kick();};
+     car.addEventListener('pointerdown',onDown);
+     car.addEventListener('pointermove',onMove);
+     car.addEventListener('pointerup',onUp);
+     car.addEventListener('pointercancel',()=>{if(dragging){dragging=false;thawScroll();base=CENTER;kick();}});
+     place(pos);
+    }
+    // Deep may be cold on first open — fill the centre card once trees arrive.
+    if(_skPathMode==='deep'&&!(_skDeepTrees&&_skDeepTrees.length)){
+      loadDeepTrees().then((ok)=>{if(ok&&_skPathMode==='deep'&&!_skDeckOpen){const i2=panelBody('deep');const sp=splitFoot(i2.html);const pp=$('#skPanel');if(pp){pp.innerHTML=tcHero('deep')+sp.body;const f2=$('#skCardFoot');if(f2)f2.innerHTML=sp.foot;bindPanelNodes(pp,i2);}}});
+    }
     return;
   }
 
-  // ── Deep: circular pillar menu + the selected pillar's tree ───────────────
-  const list=(typeof PILLARS_JS!=='undefined'&&PILLARS_JS.length)?PILLARS_JS:
-    ['Family','Relationships','Career','Finances','Health','Hobbies','Inner Growth','Purpose'];
-  $('#app').innerHTML=head('Skill tree')
-    +`<div class="card center muted" style="font-size:13px"><span class="spinner"></span> Growing your paths…</div>`;
+  // ── DECK VIEW: the Journal-home coverflow of the three path cards ─────────
+  // Reuses the exact .jpcar / .jpcard / .jpcar-dots component + coverflow engine
+  // from the journal home (mountModeCarousel). Swipe the cards; tap the centred
+  // card to open that path's tree.
+  const SK_ART={season:'jmode-season',deep:'jmode-deep',becoming:'jmode-becoming'};
+  const skCard=(m)=>`<button class="jpcard" data-m="${m}" style="--jacc:${SK_ACC[m]||'#9aa7c4'}">`
+    +`<span class="jpcard-art" style="background-image:url('/art/${SK_ART[m]}.jpg?v=113')"></span>`
+    +`<span class="jpcard-scrim"></span>`
+    +`<span class="jpcard-body"><span class="jpcard-eye">${esc(SK_SUB[m]||'')}</span>`
+    +`<span class="jpcard-t">${esc(SK_LABEL[m]||'')}</span><span class="jpcard-teaser">${esc(J_MODE_BLURB[m]||'')}</span>`
+    +`<span class="jpcard-go">${ic('seal','seal-ic')} Open ${esc(SK_LABEL[m]||'')}</span></span></button>`;
+  $('#app').innerHTML=head('Paths')
+    +`<div class="jpcar" id="skDeck"><div class="jpcar-track" id="skDeckTrack">`+SK_PATHS.map(skCard).join('')+`</div></div>`
+    +`<div class="jpcar-dots" id="skDeckDots">`+SK_PATHS.map((m,i)=>`<span class="jpcar-dot${m===_skPathMode?' on':''}" data-i="${i}"></span>`).join('')+`</div>`;
   $('#skback').onclick=back;
-  let trees=[];
-  try{
-    trees=await Promise.all(list.map(nm=>api('pillar?name='+encodeURIComponent(nm)).catch(()=>null)));
-    trees=trees.filter(t=>t&&t.chapters&&t.chapters.length);
-  }catch(e){trees=[];}
-  if(!trees.length){$('#app').innerHTML=head('Skill tree')+`<div class="card center muted">Couldn’t grow your tree right now.</div>`;$('#skback').onclick=back;return;}
-  let sel=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(sel<0)sel=0;
-  _skPillar=trees[sel].pillar;
+  // Open a path's tree from the centred card.
+  const openSkTree=(m)=>{_skPathMode=m;journalMode=m;_skDeckOpen=false;
+    try{Sound.pageturn&&Sound.pageturn();}catch(e){}
+    try{Haptics.medium?Haptics.medium():(Haptics.select&&Haptics.select());}catch(e){}
+    renderPillarTrees();};
+  mountSkDeck(openSkTree);
+}
+
+// Coverflow card deck for the three path trees. A faithful copy of the journal
+// home's mountModeCarousel engine, scoped to #skDeck. Tapping the centred card
+// calls onOpen(mode) instead of _openMode so we route into that path's tree.
+function mountSkDeck(onOpen){
+  const car=document.getElementById('skDeck');if(!car)return;
+  const track=document.getElementById('skDeckTrack');
+  const cards=Array.from(track.querySelectorAll('.jpcard'));
+  const dots=Array.from(document.querySelectorAll('#skDeckDots .jpcar-dot'));
+  const N=cards.length;if(!N)return;
+  // start centred on whichever path is currently selected
+  const startIdx=Math.max(0,cards.findIndex(c=>c.dataset.m===_skPathMode));
+  let pos=startIdx, target=startIdx, dragging=false, startX=0, startY=0, moved=false, raf=0;
+  let base=0, prog=0, dxTot=0;
+  const STEP=Math.max(150,(car.clientWidth||340)*0.6);
+  const offOf=(j,p)=>{let d=(j-p)%N;if(d>N/2)d-=N;if(d<-N/2)d+=N;return d;};
+  const place=(p,g)=>{
+    const W=car.clientWidth||340;
+    const fanX=Math.min(W*0.46,230);
+    const gg=g||0;const frontJ=((Math.round(p)%N)+N)%N;
+    for(let j=0;j<N;j++){const c=cards[j];
+      const o=offOf(j,p);const a=Math.abs(o);
+      const x=o*fanX;
+      const scale=Math.max(0.6,1-a*0.2);
+      const ry=-o*34;
+      const depth=-a*120;
+      const op=a>=2?Math.max(0,1-(a-1)*0.9):(a<=1?1-a*0.22:0);
+      if(j===frontJ && gg){
+        const lift=-Math.abs(gg)*54;
+        const tilt=gg*10;
+        const fade=1-Math.abs(gg)*0.35;
+        c.style.transform=`translate(-50%,-50%) translate3d(${x}px,${lift}px,${depth+40}px) rotate(${tilt}deg) rotateY(${ry}deg) scale(${scale})`;
+        c.style.opacity=String(op*fade);
+        c.style.zIndex='120';
+      }else{
+        c.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,${depth}px) rotateY(${ry}deg) scale(${scale})`;
+        c.style.opacity=String(op);
+        c.style.zIndex=String(100-Math.round(a*10));
+      }
+      c.style.pointerEvents=a<0.5?'auto':'none';
+      c.classList.toggle('jpcard-active',a<0.5);
+    }
+    dots.forEach((d,j)=>d.classList.toggle('on',j===frontJ));
+    // keep _skPathMode in sync with the front card so re-entry re-centres right
+    const fm=cards[frontJ]&&cards[frontJ].dataset.m;if(fm)_skPathMode=fm;
+  };
+  const tick=()=>{
+    if(dragging){raf=0;return;}
+    const diff=target-pos;
+    pos+=diff*0.2;
+    if(Math.abs(diff)<0.0015){pos=target;place(pos);raf=0;return;}
+    place(pos);raf=requestAnimationFrame(tick);
+  };
+  const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
+  const go=(delta)=>{target=Math.round(target)+delta;try{Sound.pageturn&&Sound.pageturn();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}kick();};
+  cards.forEach((c,j)=>{c.addEventListener('click',()=>{if(moved)return;
+    if(Math.abs(offOf(j,pos))<0.5){onOpen(c.dataset.m);}
+    else{go(offOf(j,target)>0?-1:1);}});});
+  dots.forEach((d)=>d.addEventListener('click',()=>{const t=+d.dataset.i;const cur=((Math.round(target)%N)+N)%N;
+    let d2=t-cur;if(d2>N/2)d2-=N;if(d2<-N/2)d2+=N;if(d2)go(d2);}));
+  const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;dxTot=0;prog=0;
+    base=Math.round(target);pos=base;
+    if(raf){cancelAnimationFrame(raf);raf=0;}car.setPointerCapture?.(e.pointerId);};
+  const onMove=(e)=>{if(!dragging)return;dxTot=e.clientX-startX;
+    if(Math.abs(dxTot)>6||Math.abs(e.clientY-startY)>6)moved=true;
+    prog=Math.max(-1,Math.min(1,dxTot/STEP));
+    pos=base-prog;
+    place(pos,prog);};
+  const onUp=(e)=>{if(!dragging)return;dragging=false;
+    const thresh=0.28;const prev=Math.round(target);
+    if(prog<=-thresh){target=base+1;}
+    else if(prog>=thresh){target=base-1;}
+    else{target=base;}
+    if(Math.round(target)!==prev){try{Sound.pageturn&&Sound.pageturn();}catch(e){}try{Haptics.light&&Haptics.light();}catch(e){}}
+    kick();setTimeout(()=>{moved=false;},50);};
+  car.addEventListener('pointerdown',onDown);
+  car.addEventListener('pointermove',onMove);
+  car.addEventListener('pointerup',onUp);
+  car.addEventListener('pointercancel',onUp);
+  car.addEventListener('pointerleave',onUp);
+  car.setAttribute('tabindex','0');
+  car.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft'){go(-1);}else if(e.key==='ArrowRight'){go(1);}else if(e.key==='Enter'){const fj=((Math.round(pos)%N)+N)%N;onOpen(cards[fj].dataset.m);}});
+  requestAnimationFrame(()=>{place(pos);});
+}
+
+// Standalone Deep pillar ring picker. Uses the cached _skDeepTrees; on confirm it
+// sets the selected pillar and re-renders just the Deep carousel panel in place.
+function openDeepPicker(){
+  const trees=_skDeepTrees;if(!trees||!trees.length)return;
   const N=trees.length;
-  // circular picker: 8 pillars arranged on a ring, the selected one pulled to top-centre
+  let sel=Math.max(0,trees.findIndex(t=>t.pillar===(_skPillar||_skStart)));if(sel<0)sel=0;
   const ringNodes=trees.map((t,i)=>{
     const ang=(-90+i*(360/N));
     return `<button class="sk-ringnode${i===sel?' on':''}" data-i="${i}" style="--ang:${ang}deg" title="${esc(t.pillar)}">`
       +`<span class="sk-ringorb">${ic(picon(t.pillar))}</span>`
       +`<span class="sk-ringlbl">${esc(t.pillar)}</span></button>`;
   }).join('');
-  const drawTree=(i)=>`<div class="sk-scroll">${_skSlide(trees[i])}</div>`;
-  // The tree sits underneath; the pillar picker is a full-cover modal on top that
-  // stays up until you pick a pillar to walk. Opening the ring again reopens it.
-  const pagerDots=()=>trees.map((t,i)=>`<span class="sk-pdot${i===sel?' on':''}" data-i="${i}" title="${esc(t.pillar)}"></span>`).join('');
-  $('#app').innerHTML=head('Skill tree')
-    +`<div class="sktree">`
-      +`<div class="sk-treewrap" id="skTreeWrap">${drawTree(sel)}</div>`
-      +`<div class="sk-pillarpager" id="skPager"><div class="sk-pdots">${pagerDots()}</div><div class="sk-swipehint">‹ Swipe to switch pillars ›</div></div>`
-    +`</div>`;
-  $('#skback').onclick=back;
-  const wrap=$('#skTreeWrap');
-  const paintPager=()=>{const p=$('#skPager');if(p)p.querySelector('.sk-pdots').innerHTML=pagerDots();
-    const pd=$('#skPager');if(pd)pd.querySelectorAll('.sk-pdot').forEach(d=>d.onclick=()=>gotoPillar(+d.dataset.i));};
-  const bindNodes=()=>{
-    document.querySelectorAll('#skTreeWrap .sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
-      try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
-      journalPillar=trees[sel].pillar;journalChapter=+b.dataset.n;
-      journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();});
-  };
-  // ── Full-cover pillar picker modal ──────────────────────────────────────
-  const openPicker=()=>{
-    const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
-      +`<div class="sk-picktitle">Choose a pillar to walk</div>`
+  const pv=el(`<div class="sk-picker"><button class="sk-pickex" aria-label="Close">×</button>`
+    +`<div class="sk-picktitle">Choose a pillar to walk</div>`
+    +`<div class="sk-ringwrap">`
       +`<div class="sk-ringmenu" id="skRing">`
-        +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(_skPillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(_skPillar)}</span></div>`
+        +`<div class="sk-ringcore"><span class="sk-ringcoreic">${ic(picon(trees[sel].pillar))}</span><span class="sk-ringcorelbl" id="skRingLbl">${esc(trees[sel].pillar)}</span></div>`
         +ringNodes
       +`</div>`
-      +`<div class="sk-swipehint">Tap or swipe a pillar · then begin</div>`
-      +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
-      +`</div>`);
-    const paint=(i)=>{
-      pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
-      const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
-      const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
-    };
-    // pick(i) just highlights; confirm() commits the selection and closes.
-    const pick=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;paint(i);
-      try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}};
-    const confirm=()=>{if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();
-      try{Haptics.light&&Haptics.light();}catch(e){}
-      pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
-    const closeOnly=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
-    pv.querySelectorAll('.sk-ringnode').forEach(n=>n.addEventListener('click',(ev)=>{
-      if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
-    pv.querySelector('#skPickGo').onclick=confirm;
-    pv.querySelector('.sk-pickex').onclick=closeOnly;
-    // Robust pointer-drag swipe: horizontal drag rotates the selection. Works on
-    // mouse + touch; a real drag suppresses the node click that follows.
-    const ring=pv.querySelector('#skRing');
-    if(ring){
-      let down=false,sx=0,acc=0,moved=false;
-      const STEP=46; // px of drag per pillar step
-      ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;acc=0;
-        ring.classList.add('dragging');try{ring.setPointerCapture(e.pointerId);}catch(_){}});
-      ring.addEventListener('pointermove',(e)=>{if(!down)return;const dx=e.clientX-sx;sx=e.clientX;acc+=dx;
-        if(Math.abs(dx)>1)moved=true;
-        while(acc<=-STEP){pick(sel+1);acc+=STEP;}
-        while(acc>=STEP){pick(sel-1);acc-=STEP;}
-        e.preventDefault();});
-      const endDrag=(e)=>{if(!down)return;down=false;ring.classList.remove('dragging');
-        try{ring.releasePointerCapture(e.pointerId);}catch(_){}
-        if(moved){const blocker=(ev)=>{ev._fromDrag=true;};ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}
-      };
-      ring.addEventListener('pointerup',endDrag);
-      ring.addEventListener('pointercancel',endDrag);
-    }
-    pv.addEventListener('click',(e)=>{if(e.target===pv)closeOnly();});
-    document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
+    +`</div>`
+    +`<div class="sk-swipehint">Tap a pillar to walk it</div>`
+    +`<button class="sk-pickgo" id="skPickGo">Walk this path</button>`
+    +`</div>`);
+  const paint=(i)=>{
+    pv.querySelectorAll('.sk-ringnode').forEach((n,j)=>n.classList.toggle('on',j===i));
+    const lbl=pv.querySelector('#skRingLbl');if(lbl)lbl.textContent=trees[i].pillar;
+    const core=pv.querySelector('.sk-ringcoreic');if(core)core.innerHTML=ic(picon(trees[i].pillar));
   };
-  // Horizontal swipe on the tree itself changes pillar (left = next, right = prev),
-  // so you can move between the 8 Deep pillars without reopening the ring. Vertical
-  // drags still scroll the tree; we only switch when the gesture is clearly sideways.
-  const gotoPillar=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;
-    if(wrap){wrap.innerHTML=drawTree(sel);wrap.scrollTop=wrap.scrollHeight;}bindNodes();paintPager();
-    try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.light&&Haptics.light();}catch(e){}};
-  if(wrap){
-    let tdown=false,tx=0,ty=0,tsw=false;
-    wrap.addEventListener('touchstart',(e)=>{if(e.touches.length!==1){tdown=false;return;}tdown=true;tsw=false;tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
-    wrap.addEventListener('touchmove',(e)=>{if(!tdown||tsw)return;const dx=e.touches[0].clientX-tx,dy=e.touches[0].clientY-ty;
-      if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.6){tsw=true;gotoPillar(dx<0?sel+1:sel-1);}},{passive:true});
-    wrap.addEventListener('touchend',()=>{tdown=false;},{passive:true});
-    // Pointer (mouse/trackpad) fallback for the same gesture.
-    let pdn=false,px=0,py=0,psw=false;
-    wrap.addEventListener('pointerdown',(e)=>{if(e.pointerType==='touch')return;pdn=true;psw=false;px=e.clientX;py=e.clientY;});
-    wrap.addEventListener('pointermove',(e)=>{if(!pdn||psw||e.pointerType==='touch')return;const dx=e.clientX-px,dy=e.clientY-py;
-      if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.6){psw=true;gotoPillar(dx<0?sel+1:sel-1);}});
-    const pend=()=>{pdn=false;};
-    wrap.addEventListener('pointerup',pend);wrap.addEventListener('pointercancel',pend);wrap.addEventListener('pointerleave',pend);
+  const pick=(i)=>{if(i<0)i=N-1;if(i>=N)i=0;sel=i;_skPillar=trees[i].pillar;_skStart=_skPillar;paint(i);
+    try{Sound.pop&&Sound.pop();}catch(e){} try{Haptics.select&&Haptics.select();}catch(e){}};
+  const closeIt=()=>{pv.classList.remove('on');setTimeout(()=>{try{pv.remove();}catch(e){}},300);};
+  const confirm=()=>{_skPillar=trees[sel].pillar;_skStart=_skPillar;
+    try{Haptics.light&&Haptics.light();}catch(e){}
+    closeIt();
+    // repaint the live Deep carousel panel in place (no full re-render)
+    const cur=document.querySelector('#skCaro .sk-caropanel.is-cur');
+    if(cur&&_skPathMode==='deep'){cur.innerHTML=`<div class="sk-treewrap sk-scroll">${_skSlide(trees[sel])}</div>`;
+      cur.querySelectorAll('.sk-node:not(.locked)').forEach(b=>b.onclick=()=>{
+        try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
+        journalPillar=trees[sel].pillar;journalChapter=+b.dataset.n;journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();});
+      const sc=cur.querySelector('.sk-scroll');if(sc)requestAnimationFrame(()=>{sc.scrollTop=sc.scrollHeight;});}
+  };
+  pv.querySelectorAll('.sk-ringnode').forEach(n=>n.addEventListener('click',(ev)=>{
+    if(ev._fromDrag)return;const i=+n.dataset.i;if(i===sel){confirm();}else{pick(i);}}));
+  pv.querySelector('#skPickGo').onclick=confirm;
+  pv.querySelector('.sk-pickex').onclick=closeIt;
+
+  const ring=pv.querySelector('#skRing');
+  if(ring){
+    let down=false,moved=false,sx=0,sy=0;
+    const nearestNode=(x,y)=>{const nodes=ring.querySelectorAll('.sk-ringnode');let best=-1,bd=Infinity;
+      nodes.forEach((n,j)=>{const r=n.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;
+        const d=(cx-x)*(cx-x)+(cy-y)*(cy-y);if(d<bd){bd=d;best=j;}});return best;};
+    ring.addEventListener('pointerdown',(e)=>{down=true;moved=false;sx=e.clientX;sy=e.clientY;ring.classList.add('dragging');try{ring.setPointerCapture(e.pointerId);}catch(_){}});
+    ring.addEventListener('pointermove',(e)=>{if(!down)return;if(Math.abs(e.clientX-sx)>3||Math.abs(e.clientY-sy)>3)moved=true;if(!moved)return;const i=nearestNode(e.clientX,e.clientY);if(i>=0&&i!==sel)pick(i);e.preventDefault();});
+    const endDrag=(e)=>{if(!down)return;down=false;ring.classList.remove('dragging');try{ring.releasePointerCapture(e.pointerId);}catch(_){}if(moved){ring.addEventListener('click',(ev)=>{ev.stopPropagation();ev.preventDefault();},{capture:true,once:true});}};
+    ring.addEventListener('pointerup',endDrag);ring.addEventListener('pointercancel',endDrag);
   }
-  // start the tree scrolled to the bottom (chapter 1), where the path begins
-  requestAnimationFrame(()=>{if(wrap)wrap.scrollTop=wrap.scrollHeight;});
-  bindNodes();paintPager();
-  // open the picker modal over the tree on entry (covers until a pillar is chosen),
-  // unless we were sent straight to a specific pillar's tree (e.g. after sealing).
-  if(_skSkipPicker){_skSkipPicker=false;}else{openPicker();}
+  pv.addEventListener('click',(e)=>{if(e.target===pv)closeIt();});
+  document.body.appendChild(pv);requestAnimationFrame(()=>pv.classList.add('on'));
 }
 
 // ── Your 5-Year Plan ─────────────────────────────────────────────────────────
@@ -9651,7 +11575,7 @@ async function renderFivePlan(){
     +`<div class="fp-list">`+(_planData.slices||[]).map(card).join('')+`</div>`
     +`<p class="muted center" style="font-size:12px;margin:14px 0 6px">Seal a pillar’s “five years on” chapter to write its slice. Edit any slice anytime.</p>`;
   $('#fpback2').onclick=back;
-  document.querySelectorAll('.fp-walk').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;_skStart=b.dataset.p;jScreen='trees';renderJournal();});
+  document.querySelectorAll('.fp-walk').forEach(b=>b.onclick=()=>{journalMode='deep';journalPillar=b.dataset.p;journalChapter=null;_skStart=b.dataset.p;_skDeckOpen=false;jScreen='trees';renderJournal();});
   document.querySelectorAll('.fp-edit').forEach(b=>b.onclick=()=>openPlanEdit(b.dataset.p));
 }
 function openPlanEdit(pillar){
@@ -9708,7 +11632,7 @@ async function renderJournalCompose(){
   $('#app').innerHTML=`<button class="jx-close" id="jxclose" aria-label="Close">${ic('close')}</button>`
     +`<div id="jcompose"></div>`;
   jComposePhase='prompt';
-  $('#jxclose').onclick=()=>{ if(jComposePhase==='write'){exitToPrompt();return;} try{Sound.bedStop();}catch(e){} try{stopNarration();}catch(e){} jStopTimer(); if(toTree){ _skPathMode='deep'; _skStart=journalPillar; journalChapter=null; jScreen='trees'; renderJournal(); return; } jScreen='home';journalPillar=null;renderJournal(); };
+  $('#jxclose').onclick=()=>{ if(jComposePhase==='write'){exitToPrompt();return;} try{Sound.bedStop();}catch(e){} try{stopNarration();}catch(e){} jStopTimer(); if(toTree){ _skPathMode='deep'; _skStart=journalPillar; journalChapter=null; _skDeckOpen=false; jScreen='trees'; renderJournal(); return; } jScreen='home';journalPillar=null;renderJournal(); };
   if(journalMode==='deep')renderDeepCompose();
   else if(journalMode==='season')renderSeasonCompose();
   else renderDailyCompose();
@@ -9785,7 +11709,7 @@ function showJournalSealed(res,words,shared){
   const retTree=_sealReturnTree||((journalMode==='deep'&&journalPillar)?{pillar:journalPillar}:null);
   _sealReturnTree=null;
   const close=()=>{ov.remove();
-    if(retTree&&retTree.pillar){_skPathMode='deep';_skPillar=retTree.pillar;_skStart=retTree.pillar;_skSkipPicker=true;journalMode='deep';journalPillar=retTree.pillar;jScreen='trees';renderJournal();return;}
+    if(retTree&&retTree.pillar){_skPathMode='deep';_skPillar=retTree.pillar;_skStart=retTree.pillar;_skSkipPicker=true;_skDeckOpen=false;journalMode='deep';journalPillar=retTree.pillar;jScreen='trees';renderJournal();return;}
     jScreen='home';renderJournal();};
   ov.querySelector('#sdone').onclick=close;
   // Share-to-community toggle — the choice now lives here, after you've read it
@@ -9996,7 +11920,7 @@ function openPillarCard(dir,paintDirs,paintFocus){
       </div>`;
     wire();
     ov.querySelector('#plearn').onclick=()=>{ov.remove();openJournalDaily(plesson(p));};
-    ov.querySelector('#ptree').onclick=()=>{ov.remove();journalMode='deep';journalPillar=p;journalChapter=null;_skStart=p;jScreen='trees';renderJournal();};
+    ov.querySelector('#ptree').onclick=()=>{ov.remove();journalMode='deep';journalPillar=p;journalChapter=null;_skStart=p;_skDeckOpen=false;jScreen='trees';renderJournal();};
     ov.querySelector('#pchange').onclick=()=>chooser();
     ov.querySelector('#premove').onclick=()=>{clear();chooser();};
   }
@@ -10634,6 +12558,12 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p, q = self._path()
         if p in ("/", "/index.html"):
+            self._send(200, PAGE.replace("__SENTRY_REL__", SENTRY_REL), "text/html; charset=utf-8",
+                       extra=[("Cache-Control", "no-cache, no-store, must-revalidate")]); return
+        if p in ("/arch", "/arch/", "/arch.html"):
+            # Standalone preview of the post-sit arch-passage cinematic. Serves the
+            # full app page; boot() detects the /arch path and loops the animation
+            # with no auth/meditation flow. Reload to replay.
             self._send(200, PAGE.replace("__SENTRY_REL__", SENTRY_REL), "text/html; charset=utf-8",
                        extra=[("Cache-Control", "no-cache, no-store, must-revalidate")]); return
         if p == "/manifest.webmanifest":
@@ -12566,7 +14496,7 @@ h1{color:#e9e9e9;font-size:26px;margin:0 0 4px}h2{color:#e9e9e9;font-size:17px;m
 </div></body></html>"""
 
 SERVICE_WORKER = r"""
-const CACHE = 'lumen-v133';
+const CACHE = 'lumen-v184';
 const STATIC = ['icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   self.skipWaiting();
