@@ -1961,6 +1961,60 @@ def _dash_token():
         return os.environ.get("DASH_API_TOKEN", "")
 
 
+# ---- BTC spot price proxy (keyless, short-cached) --------------------------
+_BTC_CACHE = {"t": 0.0, "data": None}
+_BTC_LOCK = threading.Lock()
+
+def btc_price():
+    """Live BTC/USD spot + 24h change, cached ~20s. Keyless public sources.
+    Returns {'usd':float,'change24h':float|None,'source':str,'ts':int}."""
+    now = time.time()
+    with _BTC_LOCK:
+        if _BTC_CACHE["data"] and now - _BTC_CACHE["t"] < 20:
+            return _BTC_CACHE["data"]
+    hdr = {"User-Agent": "DashV2/1.0 (+bedrock.casa)", "Accept": "application/json"}
+    data = None
+    # 1) CoinGecko (gives price + 24h change in one call)
+    try:
+        req = urllib.request.Request(
+            "https://api.coingecko.com/api/v3/simple/price"
+            "?ids=bitcoin&vs_currencies=usd&include_24hr_change=true", headers=hdr)
+        with urllib.request.urlopen(req, timeout=8) as r:
+            j = json.loads(r.read().decode("utf-8"))
+        b = j.get("bitcoin", {})
+        if b.get("usd") is not None:
+            data = {"usd": float(b["usd"]),
+                    "change24h": (round(float(b["usd_24h_change"]), 2)
+                                  if b.get("usd_24h_change") is not None else None),
+                    "source": "coingecko", "ts": int(now)}
+    except Exception:
+        data = None
+    # 2) Coinbase spot fallback (price only)
+    if data is None:
+        try:
+            req = urllib.request.Request(
+                "https://api.coinbase.com/v2/prices/BTC-USD/spot", headers=hdr)
+            with urllib.request.urlopen(req, timeout=8) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            amt = (j.get("data", {}) or {}).get("amount")
+            if amt is not None:
+                data = {"usd": float(amt), "change24h": None,
+                        "source": "coinbase", "ts": int(now)}
+        except Exception:
+            data = None
+    if data is None:
+        # serve last good value if we have one, else signal error
+        with _BTC_LOCK:
+            if _BTC_CACHE["data"]:
+                return _BTC_CACHE["data"]
+        return {"error": "price unavailable", "usd": None, "change24h": None,
+                "source": "none", "ts": int(now)}
+    with _BTC_LOCK:
+        _BTC_CACHE["t"] = now
+        _BTC_CACHE["data"] = data
+    return data
+
+
 def dash_api(path, body=None, timeout=8):
     tok = _dash_token()
     if not tok:
@@ -4918,6 +4972,16 @@ class H(BaseHTTPRequestHandler):
                 self._send(body, 'application/json; charset=utf-8')
             except Exception as e:
                 self._send(json.dumps({'error': str(e)[:200], 'days': []}),
+                           'application/json; charset=utf-8')
+        elif p == '/api/btc':
+            if LOCK_READS and not _authorised(self):
+                return _deny(self)
+            try:
+                self._send(json.dumps(btc_price()),
+                           'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'error': str(e)[:200], 'usd': None,
+                                       'change24h': None}),
                            'application/json; charset=utf-8')
         elif p == '/history':
             try:

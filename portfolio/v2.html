@@ -339,6 +339,26 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 @media (prefers-reduced-motion: reduce){#jarvis{transition:none}}
 .ohx .src{margin-top:10px;font-size:11.5px;color:var(--dim,#8793ad)}
 @media (prefers-reduced-motion: reduce){.ohx .dot.up{animation:none}}
+/* BTC card */
+#btcCard .btc-src{margin-left:auto;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--faint,#4a5570)}
+#btcPrice{font-variant-numeric:tabular-nums;font-weight:800;font-size:34px;line-height:1.05;letter-spacing:-.5px;color:var(--ink,#e9eefc)}
+#btcPrice.flash-up{color:#36e39a;transition:color .12s}
+#btcPrice.flash-dn{color:#ff6b7f;transition:color .12s}
+.btc-change{margin-top:3px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--dim,#78849f)}
+.btc-change.up{color:#36e39a}
+.btc-change.dn{color:#ff6b7f}
+.btc-conv{margin-top:16px;display:flex;align-items:center;gap:9px}
+.btc-conv .btc-row{flex:1;position:relative}
+.btc-in{width:100%;background:#070b12;border:1px solid var(--line);border-radius:9px;
+  padding:9px 44px 9px 10px;color:var(--ink,#e9eefc);font-size:15px;font-weight:600;
+  font-variant-numeric:tabular-nums;outline:none;-moz-appearance:textfield}
+.btc-in:focus{border-color:var(--hot,#2fd4e8)}
+.btc-in::-webkit-outer-spin-button,.btc-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.btc-unit{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:10px;
+  letter-spacing:.5px;color:var(--faint,#4a5570);pointer-events:none}
+.btc-eq{color:var(--dim,#78849f);font-weight:700;font-size:15px}
+.btc-note{margin-top:11px;font-size:11px;color:var(--faint,#4a5570);font-variant-numeric:tabular-nums}
+#btcMbtcVal{color:var(--dim,#78849f)}
 </style>
 </head>
 <body>
@@ -469,6 +489,26 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 </div>
 
 <div id="grid">
+  <section class="card sp4" id="btcCard">
+    <div class="ch"><b>Bitcoin</b><span id="btcSrc" class="btc-src">live</span></div>
+    <div id="btcPrice" class="btc-price">—</div>
+    <div id="btcChange" class="btc-change"></div>
+    <div class="btc-conv">
+      <div class="btc-row">
+        <input id="btcMbtc" class="btc-in" type="number" min="0" step="0.001"
+               inputmode="decimal" placeholder="0.000" value="1">
+        <span class="btc-unit">mBTC</span>
+      </div>
+      <div class="btc-eq">=</div>
+      <div class="btc-row">
+        <input id="btcUsd" class="btc-in" type="number" min="0" step="0.01"
+               inputmode="decimal" placeholder="0.00">
+        <span class="btc-unit">USD</span>
+      </div>
+    </div>
+    <div class="btc-note">1 mBTC = 0.001 BTC &middot; <span id="btcMbtcVal">—</span> each</div>
+  </section>
+
   <section class="card sp4" id="voiceCard">
     <div class="ch"><b>Voice</b><a href="/voice">open →</a></div>
     <div id="vstat">
@@ -3303,6 +3343,61 @@ import * as THREE from "three";
 
   if (document.readyState === "complete") boot();
   else addEventListener("load", boot);
+})();
+</script>
+
+<script>
+/* Standalone BTC price counter + mBTC↔USD converter */
+(function(){
+  var elPrice=document.getElementById('btcPrice'),
+      elChange=document.getElementById('btcChange'),
+      elSrc=document.getElementById('btcSrc'),
+      elMbtc=document.getElementById('btcMbtc'),
+      elUsd=document.getElementById('btcUsd'),
+      elMbtcVal=document.getElementById('btcMbtcVal');
+  if(!elPrice) return;
+  var price=null, last=null, lastEdited='mbtc';
+  var usdFmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+  var usd2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  function fmtPrice(v){return usdFmt.format(v).replace(/\.00$/,'');}
+  function recalc(){
+    if(price==null) return;
+    var perMbtc=price*0.001;
+    elMbtcVal.textContent=usd2.format(perMbtc);
+    if(lastEdited==='mbtc'){
+      var m=parseFloat(elMbtc.value);
+      elUsd.value=(isFinite(m)?(m*perMbtc).toFixed(2):'');
+    }else{
+      var u=parseFloat(elUsd.value);
+      elMbtc.value=(isFinite(u)&&perMbtc>0?(u/perMbtc).toFixed(3):'');
+    }
+  }
+  elMbtc.addEventListener('input',function(){lastEdited='mbtc';recalc();});
+  elUsd.addEventListener('input',function(){lastEdited='usd';recalc();});
+  function flash(up){
+    elPrice.classList.remove('flash-up','flash-dn');
+    void elPrice.offsetWidth;
+    elPrice.classList.add(up?'flash-up':'flash-dn');
+    setTimeout(function(){elPrice.classList.remove('flash-up','flash-dn');},450);
+  }
+  async function tick(){
+    try{
+      var r=await fetch('/api/btc',{cache:'no-store'});
+      var j=await r.json();
+      if(j.usd==null){ if(price==null) elSrc.textContent='offline'; return; }
+      if(last!=null && j.usd!==last) flash(j.usd>last);
+      last=price; price=j.usd;
+      elPrice.textContent=fmtPrice(price);
+      if(j.change24h!=null){
+        var up=j.change24h>=0;
+        elChange.textContent=(up?'▲ ':'▼ ')+Math.abs(j.change24h).toFixed(2)+'% 24h';
+        elChange.className='btc-change '+(up?'up':'dn');
+      }else{ elChange.textContent=''; elChange.className='btc-change'; }
+      elSrc.textContent='live';
+      recalc();
+    }catch(e){ if(price==null) elSrc.textContent='offline'; }
+  }
+  tick(); setInterval(tick, 15000);
 })();
 </script>
 
