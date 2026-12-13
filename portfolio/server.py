@@ -950,7 +950,7 @@ PAGE = r'''<!DOCTYPE html>
     <div class="v2nav">
       <a class="v2cta" href="/v2">Open Dash v2 &rarr;</a>
       <a href="/city">City</a><a href="/atlas">Atlas</a><a href="/library">Library</a>
-      <a href="/voice">Voice</a><a href="/history">History</a><a href="/recent">Recent</a><a href="/backlog">Backlog</a>
+      <a href="/voice">Voice</a><a href="/history">History</a><a href="/recent">Recent</a><a href="/backlog">Backlog</a><a href="/jobs">Jobs</a>
     </div>
   </div>
 </header>
@@ -4354,6 +4354,140 @@ def recent_work(hours=12, limit=80):
             "commits": commits[:limit], "total_commits": len(commits)}
 
 
+# ---- Scheduled jobs board (v2) ----------------------------------------
+# Merges OpenClaw automations (via the `openclaw cron list` CLI, which talks
+# to the running Gateway) with host crontab entries, so one page shows every
+# recurring job that keeps this machine's dashboards fresh.
+_JOBS_CACHE = {"at": 0.0, "data": None}
+_JOBS_TTL = 20.0
+_JOBS_LOCK = threading.Lock()
+
+
+def _parse_crontab():
+    """Return host crontab lines as structured jobs (best-effort)."""
+    import subprocess
+    jobs = []
+    try:
+        out = subprocess.run(['crontab', '-l'], capture_output=True,
+                             text=True, timeout=8)
+        if out.returncode != 0:
+            return jobs
+        last_comment = None
+        for raw in out.stdout.splitlines():
+            line = raw.strip()
+            if not line:
+                last_comment = None
+                continue
+            if line.startswith('#'):
+                last_comment = line.lstrip('#').strip()
+                continue
+            parts = line.split(None, 5)
+            if len(parts) < 6:
+                last_comment = None
+                continue
+            expr = ' '.join(parts[:5])
+            cmd = parts[5]
+            name = last_comment or (cmd.split('/')[-1].split()[0] if cmd else 'cron job')
+            jobs.append({
+                'source': 'crontab',
+                'name': name,
+                'schedule': expr,
+                'command': cmd,
+                'enabled': True,
+            })
+            last_comment = None
+    except Exception as e:  # pragma: no cover - defensive
+        print('[jobs] crontab unavailable:', e, flush=True)
+    return jobs
+
+
+def _fmt_every(ms):
+    try:
+        s = int(ms) // 1000
+    except Exception:
+        return '?'
+    if s % 86400 == 0 and s >= 86400:
+        return 'every %dd' % (s // 86400)
+    if s % 3600 == 0 and s >= 3600:
+        return 'every %dh' % (s // 3600)
+    if s % 60 == 0 and s >= 60:
+        return 'every %dm' % (s // 60)
+    return 'every %ds' % s
+
+
+def _automation_schedule_str(sch):
+    if not isinstance(sch, dict):
+        return '?'
+    k = sch.get('kind')
+    if k == 'every':
+        return _fmt_every(sch.get('everyMs'))
+    if k == 'cron':
+        tz = sch.get('tz')
+        return 'cron %s%s' % (sch.get('expr', '?'), (' ' + tz) if tz else '')
+    if k == 'at':
+        return 'at %s' % sch.get('at', '?')
+    if k == 'stream':
+        return 'stream'
+    if k == 'event':
+        return 'event %s' % sch.get('source', '?')
+    return k or '?'
+
+
+def _parse_automations():
+    """Return OpenClaw automations via the CLI (talks to the Gateway)."""
+    import subprocess
+    jobs = []
+    try:
+        out = subprocess.run(['openclaw', 'cron', 'list', '--all', '--json'],
+                             capture_output=True, text=True, timeout=25)
+        if out.returncode != 0 or not out.stdout.strip():
+            return jobs
+        data = json.loads(out.stdout)
+        for j in data.get('jobs', []):
+            st = j.get('state') or {}
+            payload = j.get('payload') or {}
+            jobs.append({
+                'source': 'openclaw',
+                'id': j.get('id'),
+                'name': j.get('name') or '(unnamed)',
+                'agent': j.get('agentId'),
+                'enabled': bool(j.get('enabled')),
+                'schedule': _automation_schedule_str(j.get('schedule')),
+                'kind': payload.get('kind'),
+                'nextRunAtMs': st.get('nextRunAtMs'),
+                'lastRunAtMs': st.get('lastRunAtMs'),
+                'lastStatus': st.get('lastRunStatus') or st.get('lastStatus'),
+                'lastDurationMs': st.get('lastDurationMs'),
+                'consecutiveErrors': st.get('consecutiveErrors', 0),
+            })
+    except Exception as e:  # pragma: no cover - defensive
+        print('[jobs] automations unavailable:', e, flush=True)
+    return jobs
+
+
+def jobs_payload():
+    now = time.time()
+    with _JOBS_LOCK:
+        if _JOBS_CACHE['data'] is not None and (now - _JOBS_CACHE['at']) < _JOBS_TTL:
+            return _JOBS_CACHE['data']
+    automations = _parse_automations()
+    crontab = _parse_crontab()
+    data = json.dumps({
+        'generated': int(now),
+        'automations': automations,
+        'crontab': crontab,
+        'counts': {
+            'automations': len(automations),
+            'automations_enabled': sum(1 for a in automations if a['enabled']),
+            'crontab': len(crontab),
+        },
+    })
+    with _JOBS_LOCK:
+        _JOBS_CACHE['at'] = now
+        _JOBS_CACHE['data'] = data
+    return data
+
+
 RECENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Recent work</title><style>
@@ -4399,7 +4533,7 @@ h2{font-size:17px;margin:0 0 10px}
 <div class="card">
   <div class="eyebrow">Recently worked on</div>
   <h1>What has been moving</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
   <div class="rowbtns" id="ranges"></div>
   <div id="projects"><p class="muted">Loading&hellip;</p></div>
 </div>
@@ -4475,6 +4609,123 @@ h2{font-size:17px;margin:0 0 10px}
 </body></html>"""
 
 
+JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scheduled jobs · dash</title><style>
+:root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
+ --g1:#0284c7;--g2:#06b6d4;--g3:#10b981;--acc:#0e7490;--chip:#d8f3f8;--soft:#f8fdfe}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;
+ font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ -webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:baseline;justify-content:space-between;padding:22px 0 10px}
+a{color:inherit}
+.sub{color:var(--muted);font-size:13.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px;
+ box-shadow:0 1px 2px rgba(20,23,30,.04),0 14px 36px -18px rgba(2,132,199,.35)}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+ background:linear-gradient(90deg,var(--g1),var(--g3));-webkit-background-clip:text;
+ background-clip:text;-webkit-text-fill-color:transparent}
+h1{font-size:23px;margin:3px 0 12px}
+h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.job{padding:12px 0;border-bottom:1px solid #f0eef6}
+.job:last-child{border-bottom:none}
+.jtop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.jname{font-weight:800;font-size:14.5px}
+.jsched{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--acc);
+ background:var(--chip);border-radius:8px;padding:2px 8px;white-space:nowrap}
+.jmeta{font-size:12px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.cmd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#475569;
+ margin-top:4px;word-break:break-all}
+.pill{font-size:10.5px;font-weight:800;letter-spacing:.04em;border-radius:20px;padding:2px 8px;text-transform:uppercase}
+.pill.ok{color:#047857;background:#d1fae5}
+.pill.err{color:#b91c1c;background:#fee2e2}
+.pill.off{color:#6b7280;background:#eceaf2}
+.pill.on{color:#0369a1;background:#e0f2fe}
+.count{font-size:11px;font-weight:800;color:var(--acc);background:var(--chip);
+ border-radius:20px;padding:3px 9px;white-space:nowrap}
+.muted{color:var(--muted);font-size:13.5px}
+.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style></head><body><div class="wrap">
+<header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
+<span class="sub" id="gen"></span></header>
+
+<div class="card">
+  <div class="eyebrow">v2 · scheduled jobs</div>
+  <h1>Every recurring job on this box</h1>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+</div>
+
+<div class="card">
+  <h2>OpenClaw automations <span class="count" id="ac"></span></h2>
+  <div id="automations"><p class="muted">Loading&hellip;</p></div>
+</div>
+
+<div class="card">
+  <h2>Host crontab <span class="count" id="cc"></span></h2>
+  <div id="crontab"><p class="muted">Loading&hellip;</p></div>
+</div>
+</div>
+<script>
+(function(){
+  function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;')
+    .split('>').join('&gt;').split('"').join('&quot;');}
+  function when(ms){
+    if(!ms) return '-';
+    var d = ms - Date.now();
+    var a = Math.abs(d), s = Math.floor(a/1000);
+    var t = s<60?s+'s':s<3600?Math.floor(s/60)+'m':s<86400?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d';
+    return d>=0 ? 'in '+t : t+' ago';
+  }
+  function statusPill(j){
+    if(!j.enabled) return '<span class="pill off">disabled</span>';
+    if(j.lastStatus==='error'||(j.consecutiveErrors||0)>0)
+      return '<span class="pill err">error'+((j.consecutiveErrors||0)>1?' x'+j.consecutiveErrors:'')+'</span>';
+    if(j.lastStatus==='ok') return '<span class="pill ok">ok</span>';
+    return '<span class="pill on">active</span>';
+  }
+  function load(){
+    fetch('/api/jobs',{cache:'no-store'}).then(function(r){
+      if(r.status===401) throw new Error('locked');
+      return r.json();
+    }).then(function(d){
+      document.getElementById('gen').textContent =
+        (d.counts.automations_enabled)+' active \\u00b7 '+(d.counts.crontab)+' cron';
+      document.getElementById('ac').textContent = d.counts.automations;
+      document.getElementById('cc').textContent = d.counts.crontab;
+      var A = d.automations||[];
+      document.getElementById('automations').innerHTML = A.length ? A.map(function(j){
+        return '<div class="job"><div class="jtop"><span class="jname">'+esc(j.name)+'</span>'
+          +'<span class="jsched">'+esc(j.schedule)+'</span></div>'
+          +'<div class="jmeta">'+statusPill(j)
+          +'<span>agent: '+esc(j.agent||'-')+'</span>'
+          +'<span>'+esc(j.kind||'')+'</span>'
+          +'<span>next '+when(j.nextRunAtMs)+'</span>'
+          +'<span>last '+when(j.lastRunAtMs)
+          +(j.lastDurationMs!=null?' ('+Math.round(j.lastDurationMs/1000)+'s)':'')+'</span>'
+          +'</div></div>';
+      }).join('') : '<p class="muted">No automations.</p>';
+      var C = d.crontab||[];
+      document.getElementById('crontab').innerHTML = C.length ? C.map(function(j){
+        return '<div class="job"><div class="jtop"><span class="jname">'+esc(j.name)+'</span>'
+          +'<span class="jsched">'+esc(j.schedule)+'</span></div>'
+          +'<div class="cmd">'+esc(j.command)+'</div></div>';
+      }).join('') : '<p class="muted">No crontab entries (or crontab unavailable).</p>';
+    }).catch(function(e){
+      var msg = (e&&e.message==='locked')
+        ? 'Locked. <a href="/unlock?next=/jobs">Unlock this device</a> to see scheduled jobs.'
+        : 'Could not load jobs.';
+      document.getElementById('automations').innerHTML = '<p class="muted">'+msg+'</p>';
+      document.getElementById('crontab').innerHTML = '';
+    });
+  }
+  load();
+  setInterval(load, 30000);
+})();
+</script>
+</body></html>"""
+
+
 BACKLOG_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Backlog</title><style>
@@ -4532,7 +4783,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 <div class="card">
   <div class="eyebrow">Backlog</div>
   <h1>Ideas you have not gotten to yet</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
   <p class="lede">Parking something here costs nothing. Tap an idea to add detail,
   or promote it when it becomes real work.</p>
   <div class="row">
@@ -4851,6 +5102,12 @@ class H(BaseHTTPRequestHandler):
                 hrs = 12
             self._send(json.dumps(recent_work(hrs)),
                        'application/json; charset=utf-8')
+        elif p == '/api/jobs':
+            # Job commands/ids are internal infra context -- gated like
+            # /api/recent (2026-12-04 audit).
+            if not _authorised(self):
+                return _deny(self)
+            self._send(jobs_payload(), 'application/json; charset=utf-8')
         elif p == '/api/backlog/imgmap':
             # id -> 'ready'|'pending' so the page can render thumbnails/spinners.
             m = _idea_img_load()
@@ -5146,6 +5403,8 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(b'not found')
         elif p == '/backlog':
             self._send(BACKLOG_PAGE.encode(), 'text/html; charset=utf-8')
+        elif p == '/jobs':
+            self._send(JOBS_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/recent':
             self._send(RECENT_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/api/authcheck':
