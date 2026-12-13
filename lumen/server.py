@@ -7764,7 +7764,7 @@ async function _playArchPassage(done){
   const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.46;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
   // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch).
@@ -7782,7 +7782,7 @@ async function _playArchPassage(done){
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.52));
   // portal source: warm-white light behind the arch, low to the ground
-  const portal=new THREE.PointLight(0xfff6ea,8.4,30,1.3);portal.position.set(0,1.6,-4.6);world.add(portal);
+  const portal=new THREE.PointLight(0xfff6ea,9.6,30,1.3);portal.position.set(0,1.6,-4.6);world.add(portal);
   // gentle fill so the near face of the clay reads (not pure silhouette)
   const fill=new THREE.DirectionalLight(0xdfe6f5,0.8);fill.position.set(5,6,7);scene.add(fill);
   const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(-4,5,-3);scene.add(rim);
@@ -7860,7 +7860,7 @@ async function _playArchPassage(done){
     }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
-    portal.intensity=7.8+Math.sin(tm*1.8)*0.7;
+    portal.intensity=9.0+Math.sin(tm*1.8)*0.7;
     portalPlane.material.opacity=1.0+Math.sin(tm*1.6)*0.0;
     pool.material.opacity=0.92+Math.sin(tm*2.0)*0.06;
     motes.drift(dt,tm);
@@ -7873,9 +7873,10 @@ async function _playArchPassage(done){
 // not a clean torus. Emissive so it luminesces against the black.
 function _makeOrganicArch(THREE){
   const g=new THREE.Group();
-  // Matte clay / plaster: no emissive. It reads because soft lights model its form
-  // and a glowing portal sits behind it (added in the scene). Flat roughness = claymation.
-  const mat=new THREE.MeshStandardMaterial({color:0xe9e5dc,roughness:1.0,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
+  // Soft clay / plaster with a gentle self-glow so the arch reads bright even where
+  // the modelling lights fall off. Warm emissive keeps the claymation feel but lifts
+  // it out of the dark portal backdrop. Flat roughness = claymation.
+  const mat=new THREE.MeshStandardMaterial({color:0xf4f0e8,emissive:0xcdbfa6,emissiveIntensity:0.42,roughness:0.94,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
   // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
   // splay into wide melted feet at the ground.
   const pts=[
