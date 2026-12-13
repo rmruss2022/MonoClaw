@@ -19,6 +19,7 @@
     { "slug": "clawmap", "name": "Claw Map", "color": "#7cc4ff", "repoDir": "/root/MonoClaw/clawmap", "doctorCmd": "python3 -m py_compile server.py", "deployCmd": "systemctl restart clawmap", "url": "https://map.bedrock.casa/" },
     { "slug": "hermetic", "name": "Hermetic", "color": "#c9a227", "repoDir": "/root/MonoClaw/hermetic", "doctorCmd": "python3 -m py_compile server.py", "deployCmd": "systemctl restart hermetic", "url": "https://hermetic.bedrock.casa/" },
     { "slug": "roomie", "name": "Roomie", "color": "#f4a340", "repoDir": "/root/MonoClaw/roomie", "doctorCmd": "python3 -m py_compile server.py", "deployCmd": "systemctl restart roomie", "url": null },
+    { "slug": "roomie-app", "name": "Roomie (app)", "color": "#e8892b", "repoDir": "/root/MonoClaw/roomie-app", "doctorCmd": "npx tsc --noEmit", "deployCmd": null, "url": null },
     { "slug": "MonoClaw", "name": "MonoClaw", "color": "#64748b", "repoDir": "/root/MonoClaw", "doctorCmd": null, "deployCmd": null, "url": null }
   ]
 }

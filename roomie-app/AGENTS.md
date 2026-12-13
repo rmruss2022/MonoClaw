@@ -39,3 +39,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Assets
+
+`assets/icon.png` is the real Roomie cheetah icon and is what `app.json` uses for the app icon, the splash image, and the Android adaptive-icon foreground. `assets/android-icon-foreground.png`, `android-icon-background.png`, `android-icon-monochrome.png`, `splash-icon.png` and `favicon.png` are untouched create-expo-app template placeholders (a blue chevron and a grid). Do NOT reference them from `app.json`. Replace them with cheetah art first.
