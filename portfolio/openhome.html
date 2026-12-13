@@ -68,6 +68,20 @@
   .dot.down{background:var(--hr)}
   @keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(69,224,160,.5)}50%{box-shadow:0 0 0 8px rgba(69,224,160,0)}}
 
+  /* ---- isometric house ---- */
+  #housecard{padding:0;overflow:hidden}
+  #houseIso{position:relative;width:100%;height:420px}
+  #houseIso canvas{display:block;width:100%!important;height:100%!important}
+  #houseHud{position:absolute;left:16px;top:14px;pointer-events:none}
+  #houseHud b{display:block;font-size:13px;letter-spacing:-.01em}
+  #houseHud span{font-size:11px;color:var(--faint)}
+  #houseLegend{position:absolute;right:14px;bottom:12px;display:flex;gap:12px;
+    flex-wrap:wrap;justify-content:flex-end;pointer-events:none}
+  .hleg{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--dim)}
+  .hleg i{width:8px;height:8px;border-radius:50%;display:block}
+  #houseNote{padding:0 18px 14px;font-size:11px;color:var(--faint);line-height:1.5}
+  @media(max-width:700px){#houseIso{height:320px}}
+
   /* rooms */
   .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
   .room{border:1px solid var(--line);border-radius:14px;padding:13px 14px;
@@ -174,6 +188,18 @@
     </div>
     <canvas id="ecg"></canvas>
     <div class="note" id="hrsub" style="padding-bottom:12px">waiting…</div>
+  </section>
+
+  <section class="glass" id="housecard" style="margin-bottom:16px">
+    <div id="houseIso">
+      <div id="houseHud"><b>The house</b><span id="houseSub">schematic</span></div>
+      <div id="houseLegend">
+        <span class="hleg"><i style="background:#5ddfa0"></i>node up</span>
+        <span class="hleg"><i style="background:#ff4d6d"></i>node down</span>
+        <span class="hleg"><i style="background:#4f8cff"></i>you are here</span>
+      </div>
+    </div>
+    <div id="houseNote"></div>
   </section>
 
   <section class="glass pad" style="margin-bottom:16px">
@@ -910,6 +936,293 @@ if (oxHost) {
       r2.render(sc, cm);
     }
     loop();
+  }
+}
+</script>
+
+
+<script type="module">
+/* ============================================================================
+   THE HOUSE, ISOMETRIC.
+
+   WHAT IS REAL HERE AND WHAT IS NOT - because this component is mostly
+   drawing, and drawing is the easiest place in the system to tell a lie.
+
+   REAL, straight off the hub:
+     * which rooms exist          - hub /rooms
+     * which nodes are in them    - the beacon registry
+     * whether each node is up    - the pusher pings its LAN address
+     * which room you are in      - presence, when the phone reports
+
+   NOT REAL, and marked so on screen:
+     * THE FLOORPLAN. Nobody has ever told this system the shape of the house.
+       The boxes below are a guess at a layout, scaled to look plausible. It is
+       a schematic, the caption says schematic, and HOUSE is a plain object at
+       the top so correcting it is editing six numbers rather than rewriting
+       geometry.
+     * THE GARAGE. The hub knows two rooms, Bedroom and Living Room. There is
+       no garage in the registry, so it is drawn in outline and labelled as
+       not instrumented - it is a room we know exists because Matthew said so,
+       not one the system can see into.
+     * THE CAR. There is no car telemetry anywhere in this project; "Car AI -
+       OBD dashboard" is still a backlog idea. So the car is drawn as a
+       wireframe ghost, not a solid object, and says "no telemetry". The whole
+       week's lesson was that a cached value rendered as a live one is the
+       worst bug on the board; a car that looks parked because it is always
+       drawn parked would be exactly that, in 3D.
+   ========================================================================= */
+import * as THREE from "three";
+
+/* ---- EDIT ME: the floorplan. Units are metres, origin at the house corner.
+   x runs east, z runs south, y is up. Everything else derives from this. ---- */
+const HOUSE = {
+  rooms: [
+    // name must match the hub's room string EXACTLY or the link breaks.
+    { name: "Living Room", x: 0,   z: 0,   w: 6.0, d: 5.0, h: 2.7 },
+    { name: "Bedroom",     x: 6.2, z: 0,   w: 4.4, d: 5.0, h: 2.7 },
+    { name: "Garage",      x: 0,   z: 5.2, w: 6.0, d: 5.6, h: 2.6,
+      instrumented: false },
+  ],
+  car: { room: "Garage", w: 1.9, l: 4.4, h: 1.4 },
+};
+
+const host = document.getElementById("houseIso");
+if (host) {
+  let r3 = null;
+  try { r3 = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+  catch (e) { r3 = null; }
+
+  if (r3) {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scene = new THREE.Scene();
+
+    /* ORTHOGRAPHIC, not perspective. That is what makes it isometric rather
+       than "a 3D house photographed from a corner": parallel lines stay
+       parallel, so two rooms of equal size read as equal wherever they sit. */
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    const ISO = Math.atan(Math.SQRT1_2);          // the true isometric angle
+    r3.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    r3.setClearColor(0x000000, 0);
+    host.appendChild(r3.domElement);
+
+    const W = HOUSE.rooms.reduce((m, r) => Math.max(m, r.x + r.w), 0);
+    const D = HOUSE.rooms.reduce((m, r) => Math.max(m, r.z + r.d), 0);
+    const cx = W / 2, cz = D / 2;
+
+    scene.add(new THREE.AmbientLight(0x8fa8d0, 1.5));
+    const key = new THREE.DirectionalLight(0xffffff, 2.0);
+    key.position.set(8, 14, 6);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x4f8cff, 0.8);
+    fill.position.set(-8, 5, -6);
+    scene.add(fill);
+
+    // ground slab
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(W + 1.6, 0.25, D + 1.6),
+      new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.95 }),
+    );
+    slab.position.set(cx, -0.13, cz);
+    scene.add(slab);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    const rooms = [];
+    for (const r of HOUSE.rooms) {
+      const solid = r.instrumented !== false;
+      const g = new THREE.BoxGeometry(r.w, r.h, r.d);
+      const mat = new THREE.MeshStandardMaterial({
+        color: solid ? 0x16202f : 0x0d1420,
+        roughness: 0.85, metalness: 0.05,
+        transparent: true, opacity: solid ? 0.92 : 0.45,
+      });
+      const m = new THREE.Mesh(g, mat);
+      m.position.set(r.x + r.w / 2, r.h / 2, r.z + r.d / 2);
+      group.add(m);
+
+      /* An uninstrumented room gets an outline instead of a filled body: it
+         exists, but nothing in it can be measured, and those should not look
+         the same. */
+      const edge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(g),
+        new THREE.LineBasicMaterial({
+          color: solid ? 0x3c5a7a : 0x6a7c99,
+          transparent: true, opacity: solid ? 0.8 : 0.95,
+        }),
+      );
+      edge.position.copy(m.position);
+      group.add(edge);
+
+      // floor glow, used for "you are here"
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(r.w * 0.92, r.d * 0.92),
+        new THREE.MeshBasicMaterial({
+          color: 0x4f8cff, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }),
+      );
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(m.position.x, 0.06, m.position.z);
+      group.add(glow);
+
+      rooms.push({ def: r, mesh: m, edge, glow, dots: [] });
+    }
+
+    /* The car. A wireframe, deliberately: there is no car telemetry in this
+       project at all, so a solid car would assert it is parked there. */
+    let car = null;
+    const garage = rooms.find((x) => x.def.name === HOUSE.car.room);
+    if (garage) {
+      const c = HOUSE.car;
+      const body = new THREE.Group();
+      const lower = new THREE.Mesh(
+        new THREE.BoxGeometry(c.l, c.h * 0.55, c.w),
+        new THREE.MeshBasicMaterial({ color: 0x7fe9ff, wireframe: true,
+          transparent: true, opacity: 0.55 }),
+      );
+      lower.position.y = c.h * 0.275;
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(c.l * 0.5, c.h * 0.45, c.w * 0.88),
+        new THREE.MeshBasicMaterial({ color: 0x7fe9ff, wireframe: true,
+          transparent: true, opacity: 0.55 }),
+      );
+      cabin.position.set(-c.l * 0.05, c.h * 0.72, 0);
+      body.add(lower, cabin);
+      body.position.set(
+        garage.def.x + garage.def.w / 2,
+        0.06,
+        garage.def.z + garage.def.d / 2,
+      );
+      body.rotation.y = Math.PI / 2;
+      group.add(body);
+      car = body;
+    }
+
+    function fit() {
+      const b = host.getBoundingClientRect();
+      const w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
+      r3.setSize(w, h, false);
+      // Frame the whole footprint whatever the aspect ratio, with headroom
+      // for the roofline.
+      // Tuned against a render, not guessed: at 0.78 + 2.2 the house occupied
+      // about a third of the canvas and the rest was empty slab.
+      const span = Math.max(W, D) * 0.62 + 0.8;
+      const aspect = w / h;
+      cam.left = -span * aspect; cam.right = span * aspect;
+      cam.top = span; cam.bottom = -span;
+      cam.updateProjectionMatrix();
+    }
+    fit();
+    addEventListener("resize", fit);
+
+    const dist = 60;
+    function place(yaw) {
+      cam.position.set(
+        cx + Math.cos(yaw) * dist * Math.cos(ISO),
+        Math.sin(ISO) * dist,
+        cz + Math.sin(yaw) * dist * Math.cos(ISO),
+      );
+      cam.lookAt(cx, 1.1, cz);
+    }
+    let yaw = Math.PI * 0.25;
+    place(yaw);
+
+    // Drag to spin, because an isometric view of a house is useless if the
+    // room you care about is behind another one.
+    let dragging = false, lastX = 0;
+    host.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
+    addEventListener("pointerup", () => { dragging = false; });
+    addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.006;
+      lastX = e.clientX;
+    });
+
+    // ---- live data ------------------------------------------------------
+    function paint(d) {
+      const nodes = d.nodes || [];
+      const pres = (d.presence || [])[0] || null;
+      const here = pres && pres.room;
+
+      for (const r of rooms) {
+        for (const dot of r.dots) group.remove(dot);
+        r.dots = [];
+        const mine = nodes.filter((n) => n.room === r.def.name);
+        mine.forEach((n, i) => {
+          // up===null means a third-party beacon we cannot ping. Amber, not
+          // red: "cannot ask" is not "answered no".
+          const col = n.up === true ? 0x5ddfa0 : n.up === false ? 0xff4d6d : 0xffc247;
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.17, 14, 12),
+            new THREE.MeshBasicMaterial({ color: col }),
+          );
+          dot.position.set(
+            r.def.x + 0.7 + i * 0.6,
+            r.def.h + 0.45,
+            r.def.z + r.def.d - 0.7,
+          );
+          group.add(dot);
+          r.dots.push(dot);
+        });
+        r.targetGlow = here && here === r.def.name ? 0.62 : 0.0;
+      }
+
+      const sub = document.getElementById("houseSub");
+      if (sub) sub.textContent = here ? ("you are in the " + here) : "schematic · no position reported";
+
+      const note = document.getElementById("houseNote");
+      if (note) {
+        const uninst = HOUSE.rooms.filter((x) => x.instrumented === false).map((x) => x.name);
+        note.innerHTML =
+          "Rooms, nodes and position are live from the hub. "
+          + "<b>The floorplan is a schematic</b> — nothing has ever told this "
+          + "system the shape of the house, so the layout is a guess and the "
+          + "proportions are not a survey."
+          + (uninst.length
+            ? " <b>" + uninst.join(", ") + "</b> is drawn in outline because the hub "
+              + "has no node there, and the car is a wireframe because there is no "
+              + "car telemetry yet — neither is a reading."
+            : "");
+      }
+    }
+
+    async function pull() {
+      try {
+        const r = await fetch("/api/openhome", { credentials: "same-origin", cache: "no-store" });
+        if (r.ok) paint(await r.json());
+      } catch {}
+    }
+    pull();
+    setInterval(pull, 15000);
+
+    let visible = true;
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((es) => { visible = es[0].isIntersecting; },
+        { threshold: 0.01 }).observe(host);
+    }
+
+    (function frame(now) {
+      requestAnimationFrame(frame);
+      if (!visible || document.hidden) return;
+      if (!dragging && !reduce) yaw += 0.0012;      // slow idle turn
+      place(yaw);
+      for (const r of rooms) {
+        const t = r.targetGlow || 0;
+        r.glow.material.opacity += (t - r.glow.material.opacity) * 0.06;
+        // the room you are in also lifts its edges
+        r.edge.material.opacity += ((t > 0.1 ? 1.0 : (r.def.instrumented === false ? 0.95 : 0.8))
+          - r.edge.material.opacity) * 0.06;
+        // The occupied room also warms its walls. A floor glow alone is easy to
+        // miss on a dark render from across the desk, which is the only
+        // distance this is ever looked at from.
+        if (r.def.instrumented !== false) {
+          r.mesh.material.color.lerp(new THREE.Color(t > 0.1 ? 0x1d3a5c : 0x16202f), 0.06);
+        }
+      }
+      if (car) car.position.y = 0.06 + Math.sin(now / 1400) * 0.015;
+      r3.render(scene, cam);
+    })(performance.now());
   }
 }
 </script>
