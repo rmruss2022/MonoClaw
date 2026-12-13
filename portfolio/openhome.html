@@ -973,17 +973,37 @@ if (oxHost) {
    ========================================================================= */
 import * as THREE from "three";
 
-/* ---- EDIT ME: the floorplan. Units are metres, origin at the house corner.
-   x runs east, z runs south, y is up. Everything else derives from this. ---- */
+/* ---- FROM THE ACTUAL FLOORPLAN, not a guess any more.
+   Matthew sent the plan on 2026-12-13. Dimensions are the printed ones,
+   converted from feet-inches; positions are read off the drawing. Metres,
+   origin at the north-west corner, x east, z south.
+
+     LIVING AREA  11'-10" x 10'-6"   KITCHEN  11'-4" x 12'-5"
+     BEDROOM      11'-4"  x  9'-3"   BEDROOM  12'-0" x  9'-7"
+
+   AND IT KILLED THE GARAGE. The earlier version drew one because it was
+   asked for; the plan shows a ~635 sq ft two-bedroom apartment with no
+   garage in it at all. A car parked in a room that does not exist is a
+   prettier lie than a car with no telemetry, so both are gone. If the
+   building has a garage it is not part of this unit and belongs on a
+   different drawing.
+
+   Hall and bathroom sizes are the one remaining estimate - the plan labels
+   only the four main rooms - so they are marked estimated below. ---- */
 const HOUSE = {
   rooms: [
-    // name must match the hub's room string EXACTLY or the link breaks.
-    { name: "Living Room", x: 0,   z: 0,   w: 6.0, d: 5.0, h: 2.7 },
-    { name: "Bedroom",     x: 6.2, z: 0,   w: 4.4, d: 5.0, h: 2.7 },
-    { name: "Garage",      x: 0,   z: 5.2, w: 6.0, d: 5.6, h: 2.6,
-      instrumented: false },
+    // `hub` is the room string the hub uses. Null means the hub has no
+    // concept of this room, so it can never light up, and it is drawn in
+    // outline to say so.
+    { name: "Living Area", hub: "Living Room", x: 0,    z: 0,    w: 3.61, d: 3.20, h: 2.6 },
+    { name: "Kitchen",     hub: null,          x: 3.75, z: 0,    w: 3.45, d: 3.79, h: 2.6 },
+    { name: "Bath",        hub: null,          x: 0,    z: 3.35, w: 2.13, d: 2.44, h: 2.6,
+      estimated: true },
+    { name: "Hall",        hub: null,          x: 2.25, z: 3.95, w: 1.45, d: 2.10, h: 2.6,
+      estimated: true },
+    { name: "Bedroom",     hub: "Bedroom",     x: 0,    z: 5.95, w: 3.45, d: 2.82, h: 2.6 },
+    { name: "Bedroom 2",   hub: null,          x: 3.60, z: 5.95, w: 3.66, d: 2.92, h: 2.6 },
   ],
-  car: { room: "Garage", w: 1.9, l: 4.4, h: 1.4 },
 };
 
 const host = document.getElementById("houseIso");
@@ -1030,7 +1050,7 @@ if (host) {
 
     const rooms = [];
     for (const r of HOUSE.rooms) {
-      const solid = r.instrumented !== false;
+      const solid = !!r.hub;        // only a hub-known room can ever be live
       const g = new THREE.BoxGeometry(r.w, r.h, r.d);
       const mat = new THREE.MeshStandardMaterial({
         color: solid ? 0x16202f : 0x0d1420,
@@ -1066,15 +1086,36 @@ if (host) {
       glow.position.set(m.position.x, 0.06, m.position.z);
       group.add(glow);
 
+      /* A name floating over each room. Canvas sprites rather than HTML
+         overlays because they have to sit in the scene and rotate with it -
+         an HTML label would stay pinned while the house turned underneath
+         it. */
+      const cv = document.createElement("canvas");
+      cv.width = 256; cv.height = 64;
+      const g2 = cv.getContext("2d");
+      g2.font = "600 26px -apple-system,system-ui,sans-serif";
+      g2.textAlign = "center"; g2.textBaseline = "middle";
+      g2.fillStyle = r.hub ? "rgba(224,238,255,.95)" : "rgba(150,168,196,.75)";
+      g2.fillText(r.name, 128, 32);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = 4;
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, depthTest: false,
+      }));
+      label.scale.set(2.3, 0.58, 1);
+      label.position.set(r.x + r.w / 2, r.h + 0.75, r.z + r.d / 2);
+      group.add(label);
+
       rooms.push({ def: r, mesh: m, edge, glow, dots: [] });
     }
 
-    /* The car. A wireframe, deliberately: there is no car telemetry in this
-       project at all, so a solid car would assert it is parked there. */
+    /* The car is gone with the garage. Kept as a stub so the frame loop
+       below still reads cleanly if one is ever added back against a real
+       drawing. */
     let car = null;
-    const garage = rooms.find((x) => x.def.name === HOUSE.car.room);
+    const garage = null;
     if (garage) {
-      const c = HOUSE.car;
+      const c = { w: 1.9, l: 4.4, h: 1.4 };
       const body = new THREE.Group();
       const lower = new THREE.Mesh(
         new THREE.BoxGeometry(c.l, c.h * 0.55, c.w),
@@ -1148,7 +1189,7 @@ if (host) {
       for (const r of rooms) {
         for (const dot of r.dots) group.remove(dot);
         r.dots = [];
-        const mine = nodes.filter((n) => n.room === r.def.name);
+        const mine = r.def.hub ? nodes.filter((n) => n.room === r.def.hub) : [];
         mine.forEach((n, i) => {
           // up===null means a third-party beacon we cannot ping. Amber, not
           // red: "cannot ask" is not "answered no".
@@ -1165,7 +1206,7 @@ if (host) {
           group.add(dot);
           r.dots.push(dot);
         });
-        r.targetGlow = here && here === r.def.name ? 0.62 : 0.0;
+        r.targetGlow = here && r.def.hub && here === r.def.hub ? 0.62 : 0.0;
       }
 
       const sub = document.getElementById("houseSub");
@@ -1174,16 +1215,18 @@ if (host) {
       const note = document.getElementById("houseNote");
       if (note) {
         const uninst = HOUSE.rooms.filter((x) => x.instrumented === false).map((x) => x.name);
+        const est = HOUSE.rooms.filter((x) => x.estimated).map((x) => x.name);
+        const dark = HOUSE.rooms.filter((x) => !x.hub).map((x) => x.name);
         note.innerHTML =
-          "Rooms, nodes and position are live from the hub. "
-          + "<b>The floorplan is a schematic</b> — nothing has ever told this "
-          + "system the shape of the house, so the layout is a guess and the "
-          + "proportions are not a survey."
-          + (uninst.length
-            ? " <b>" + uninst.join(", ") + "</b> is drawn in outline because the hub "
-              + "has no node there, and the car is a wireframe because there is no "
-              + "car telemetry yet — neither is a reading."
-            : "");
+          "Drawn from the real floorplan \u2014 "
+          + "<b>Living 11\u203210\u2033\u00d710\u20326\u2033, Kitchen 11\u20324\u2033\u00d712\u20325\u2033, "
+          + "Bedrooms 11\u20324\u2033\u00d79\u20323\u2033 and 12\u2032\u00d79\u20327\u2033</b>. "
+          + (est.length ? est.join(" and ") + " are estimated; the plan only labels the four main rooms. " : "")
+          + "Rooms, nodes and position are live from the hub. "
+          + (dark.length
+              ? "<b>" + dark.join(", ") + "</b> are drawn in outline because the hub has no "
+                + "node in them \u2014 they can never light up, which is different from being empty."
+              : "");
       }
     }
 
@@ -1211,12 +1254,12 @@ if (host) {
         const t = r.targetGlow || 0;
         r.glow.material.opacity += (t - r.glow.material.opacity) * 0.06;
         // the room you are in also lifts its edges
-        r.edge.material.opacity += ((t > 0.1 ? 1.0 : (r.def.instrumented === false ? 0.95 : 0.8))
+        r.edge.material.opacity += ((t > 0.1 ? 1.0 : (!r.def.hub ? 0.95 : 0.8))
           - r.edge.material.opacity) * 0.06;
         // The occupied room also warms its walls. A floor glow alone is easy to
         // miss on a dark render from across the desk, which is the only
         // distance this is ever looked at from.
-        if (r.def.instrumented !== false) {
+        if (r.def.hub) {
           r.mesh.material.color.lerp(new THREE.Color(t > 0.1 ? 0x1d3a5c : 0x16202f), 0.06);
         }
       }
