@@ -7767,9 +7767,10 @@ async function _playArchPassage(done){
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
-  // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch)
-  const cam=new THREE.PerspectiveCamera(44,W()/H(),0.1,220);
-  cam.position.set(10.6,8.2,17.4);cam.lookAt(0,2.6,-3.4);
+  // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch).
+  // Pulled back + narrower FOV so the arch sits smaller, further in the distance.
+  const cam=new THREE.PerspectiveCamera(34,W()/H(),0.1,260);
+  cam.position.set(15.2,11.4,25.0);cam.lookAt(0,2.4,-3.4);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.35));
