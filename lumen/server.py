@@ -7764,7 +7764,7 @@ async function _playArchPassage(done){
   const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
   // iso-ish camera looking slightly down, framed on the arch mouth (per the sketch).
@@ -7780,18 +7780,18 @@ async function _playArchPassage(done){
   scene.add(world);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
-  scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.35));
+  scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.52));
   // portal source: warm-white light behind the arch, low to the ground
-  const portal=new THREE.PointLight(0xfff6ea,6.0,26,1.4);portal.position.set(0,1.6,-4.6);world.add(portal);
+  const portal=new THREE.PointLight(0xfff6ea,8.4,30,1.3);portal.position.set(0,1.6,-4.6);world.add(portal);
   // gentle fill so the near face of the clay reads (not pure silhouette)
-  const fill=new THREE.DirectionalLight(0xdfe6f5,0.55);fill.position.set(5,6,7);scene.add(fill);
-  const rim=new THREE.DirectionalLight(0xffffff,0.5);rim.position.set(-4,5,-3);scene.add(rim);
+  const fill=new THREE.DirectionalLight(0xdfe6f5,0.8);fill.position.set(5,6,7);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(-4,5,-3);scene.add(rim);
   // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
   //     brightest near the ground, fading up — this IS the light the arch blocks. ---
   const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
     const grd=g.createRadialGradient(128,168,8,128,150,150);
-    grd.addColorStop(0,'rgba(255,251,243,0.95)');grd.addColorStop(0.35,'rgba(240,238,230,0.6)');
-    grd.addColorStop(0.7,'rgba(180,186,200,0.16)');grd.addColorStop(1,'rgba(10,10,14,0)');
+    grd.addColorStop(0,'rgba(255,252,246,1.0)');grd.addColorStop(0.35,'rgba(245,243,236,0.78)');
+    grd.addColorStop(0.7,'rgba(196,202,216,0.26)');grd.addColorStop(1,'rgba(10,10,14,0)');
     g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
   const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(8.2,9),
     new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -7808,7 +7808,10 @@ async function _playArchPassage(done){
   starGlow.position.copy(star.position);world.add(starGlow);
   // --- the spirit dog (clay look), trotting in to stand beneath the arch ---
   const accRGB=_hexToRGB('#eaf0ff');
-  const dog=_makeClayDog(THREE);dog.group.position.set(0,0,3.6);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // Enter from down-and-left of frame: start offset toward screen-left (+x in this
+  // iso view) and a touch lower, then ease back onto the centerline as it approaches.
+  const DOG_X0=2.6, DOG_Y0=-0.35;
+  const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,3.6);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
   // --- glowing footprints left behind on the ground as it walks ---
   const printGeo=new THREE.CircleGeometry(0.12,16);
@@ -7837,6 +7840,12 @@ async function _playArchPassage(done){
     dog.group.position.z=z;
     const walking=p<1;
     _clayDogWalk(dog,tm,walking);
+    // ease the down-left entry offset back to center over the first ~60% of the
+    // walk. Applied AFTER _clayDogWalk (which writes x stays / y bounce) so the
+    // entry offset isn't clobbered; the walk bounce is layered back on top of y.
+    const ein=_easeInOut(Math.min(1,p/0.6));
+    dog.group.position.x=DOG_X0*(1-ein);
+    dog.group.position.y=dog.group.position.y+DOG_Y0*(1-ein);
     // leave a footprint roughly every 0.5 units of travel, alternating sides
     // (only up to the gate — none beyond, where it's dissolving into light)
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
@@ -7851,9 +7860,9 @@ async function _playArchPassage(done){
     }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
-    portal.intensity=5.6+Math.sin(tm*1.8)*0.6;
-    portalPlane.material.opacity=0.9+Math.sin(tm*1.6)*0.08;
-    pool.material.opacity=0.72+Math.sin(tm*2.0)*0.08;
+    portal.intensity=7.8+Math.sin(tm*1.8)*0.7;
+    portalPlane.material.opacity=1.0+Math.sin(tm*1.6)*0.0;
+    pool.material.opacity=0.92+Math.sin(tm*2.0)*0.06;
     motes.drift(dt,tm);
     renderer.render(scene,cam);
   }
