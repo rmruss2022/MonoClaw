@@ -647,30 +647,35 @@ var st=[].concat.apply([],Array.from({length:70},function(){return[{x:Math.rando
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
 const HOUSE = {
+  /* OPEN PLAN. The first version drew Living Area and Kitchen as two rooms
+     with a wall between them. They are one continuous space: the plan shows
+     no partition, the kitchen is simply the right-hand end of it, with the
+     counter run and appliances along the east wall. Matthew said so and the
+     drawing agrees, so the wall is gone rather than softened.
+
+     Printed dimensions, feet-inches converted. The two labels on the plan
+     describe parts of the same room, which is why their sum is the whole
+     width rather than two separate boxes:
+       LIVING AREA 11'-10" x 10'-6"     KITCHEN 11'-4" x 12'-5"
+       BEDROOM     11'-4"  x  9'-3"     BEDROOM 12'-0" x  9'-7"
+     Bath, hall and the laundry closet are estimated - the plan labels none
+     of them. */
   rooms: [
-    { name: "Living Area", hub: "Living Room", x: 0,    z: 0,    w: 3.61, d: 3.20, h: 2.6 },
-    { name: "Kitchen",     hub: null,          x: 3.75, z: 0,    w: 3.45, d: 3.79, h: 2.6 },
-    { name: "Bath",        hub: null,          x: 0,    z: 3.35, w: 2.13, d: 2.44, h: 2.6, estimated: true },
-    { name: "Hall",        hub: null,          x: 2.25, z: 3.95, w: 1.45, d: 2.10, h: 2.6, estimated: true },
-    { name: "Bedroom",     hub: "Bedroom",     x: 0,    z: 5.95, w: 3.45, d: 2.82, h: 2.6 },
-    { name: "Bedroom 2",   hub: null,          x: 3.60, z: 5.95, w: 3.66, d: 2.92, h: 2.6 },
+    { name: "Living + Kitchen", hub: "Living Room", x: 0, z: 0, w: 7.11, d: 3.80, h: 2.6 },
+    { name: "Bath",      hub: null,      x: 0,    z: 3.90, w: 2.13, d: 2.05, h: 2.6, estimated: true },
+    { name: "Laundry",   hub: null,      x: 3.30, z: 3.90, w: 0.95, d: 0.95, h: 2.6, estimated: true },
+    { name: "Hall",      hub: null,      x: 2.23, z: 3.90, w: 1.00, d: 2.05, h: 2.6, estimated: true },
+    { name: "Bedroom",   hub: "Bedroom", x: 0,    z: 6.05, w: 3.45, d: 2.82, h: 2.6 },
+    { name: "Bedroom 2", hub: null,      x: 3.45, z: 6.05, w: 3.66, d: 2.92, h: 2.6 },
   ],
-  /* Door openings, as gaps in a named wall. `at` is the gap centre along
-     that wall measured from the room's own origin; `w` is its width.
-     Without these every room is a sealed cell, which is why the first
-     pass read as six separate boxes rather than one apartment - the
-     reference render's passages are most of what makes it legible. */
   doors: [
-    { room: "Living Area", side: "E", at: 1.9,  w: 2.2 },   // open to kitchen
-    { room: "Living Area", side: "S", at: 2.6,  w: 1.1 },   // down to hall
-    { room: "Kitchen",     side: "W", at: 1.9,  w: 2.2 },
-    { room: "Hall",        side: "N", at: 0.7,  w: 1.0 },
-    { room: "Hall",        side: "W", at: 1.0,  w: 0.85 },  // to bath
-    { room: "Hall",        side: "S", at: 0.7,  w: 0.9 },
-    { room: "Bath",        side: "E", at: 1.5,  w: 0.85 },
-    { room: "Bedroom",     side: "N", at: 2.6,  w: 0.9 },
-    { name: "_",           side: "N", at: 0,    w: 0 },
-    { room: "Bedroom 2",   side: "N", at: 0.7,  w: 0.9 },
+    { room: "Living + Kitchen", side: "S", at: 2.73, w: 1.0 },
+    { room: "Hall",      side: "N", at: 0.5, w: 1.0 },
+    { room: "Hall",      side: "W", at: 1.0, w: 0.85 },
+    { room: "Hall",      side: "S", at: 0.5, w: 1.0 },
+    { room: "Bath",      side: "E", at: 1.4, w: 0.85 },
+    { room: "Bedroom",   side: "N", at: 2.9, w: 0.9 },
+    { room: "Bedroom 2", side: "N", at: 0.6, w: 0.9 },
   ],
 };
 
@@ -697,32 +702,31 @@ const PAL = {
    this pass is placement and proportion, so that swapping any one of these
    for a Blender mesh later is a drop-in rather than a re-layout. */
 const FURNITURE = {
-  "Kitchen": [
+  "Living + Kitchen": [
+    // west end stays sparse: the photos show an open room, and inventing
+    // a sofa that is not there would be the phantom garage all over again
+    { t:"cyl", x:0.55, z:3.05, r:0.26, h:0.3, y:0,   c:"white" },
+    { t:"cyl", x:0.55, z:3.05, r:0.1,  h:1.0, y:0.3, c:"plant" },
     // dark run along the right wall, with uppers above it
-    { t:"box", x:3.05, z:0.1,  w:0.62, d:3.5,  h:0.9,  y:0,    c:"espresso" },
-    { t:"box", x:3.15, z:0.1,  w:0.38, d:2.2,  h:0.7,  y:1.45, c:"espresso" },
+    { t:"box", x:6.44, z:0.12, w:0.62, d:3.4,  h:0.9,  y:0,    c:"espresso" },
+    { t:"box", x:6.68, z:0.12, w:0.38, d:2.1,  h:0.7,  y:1.45, c:"espresso" },
     // counter top
-    { t:"box", x:3.03, z:0.08, w:0.66, d:3.54, h:0.05, y:0.9,  c:"grey" },
+    { t:"box", x:6.42, z:0.10, w:0.66, d:3.44, h:0.05, y:0.9,  c:"grey" },
     // stainless fridge, tall, nearest the living area
-    { t:"box", x:3.0,  z:3.62, w:0.7,  d:0.72, h:1.85, y:0,    c:"steel" },
+    { t:"box", x:6.38, z:0.14, w:0.70, d:0.72, h:1.85, y:0,    c:"steel" },
     // black range + stainless hood
-    { t:"box", x:3.07, z:1.5,  w:0.6,  d:0.62, h:0.92, y:0,    c:"black" },
-    { t:"box", x:3.12, z:1.52, w:0.5,  d:0.58, h:0.12, y:1.6,  c:"steel" },
+    { t:"box", x:6.46, z:1.85, w:0.60, d:0.62, h:0.92, y:0,    c:"black" },
+    { t:"box", x:6.51, z:1.87, w:0.50, d:0.58, h:0.12, y:1.6,  c:"steel" },
     // sink
-    { t:"box", x:3.12, z:2.45, w:0.44, d:0.5,  h:0.06, y:0.92, c:"steel" },
+    { t:"box", x:6.51, z:2.80, w:0.44, d:0.50, h:0.06, y:0.92, c:"steel" },
     // bar-height table with two woven stools
-    { t:"box", x:1.5,  z:1.75, w:1.25, d:0.75, h:0.07, y:0.98, c:"espresso" },
-    { t:"cyl", x:1.62, z:1.9,  r:0.045, h:0.98, y:0,   c:"black" },
-    { t:"cyl", x:2.6,  z:1.9,  r:0.045, h:0.98, y:0,   c:"black" },
-    { t:"cyl", x:1.25, z:2.1,  r:0.21, h:0.1,  y:0.62, c:"rattan" },
-    { t:"cyl", x:1.25, z:1.35, r:0.21, h:0.1,  y:0.62, c:"rattan" },
+    { t:"box", x:4.85, z:1.95, w:1.25, d:0.75, h:0.07, y:0.98, c:"espresso" },
+    { t:"cyl", x:4.97, z:2.10, r:0.045, h:0.98, y:0,   c:"black" },
+    { t:"cyl", x:5.95, z:2.10, r:0.045, h:0.98, y:0,   c:"black" },
+    { t:"cyl", x:4.60, z:2.35, r:0.21, h:0.1,  y:0.62, c:"rattan" },
+    { t:"cyl", x:4.60, z:1.60, r:0.21, h:0.1,  y:0.62, c:"rattan" },
   ],
-  "Living Area": [
-    // kept deliberately sparse - the photos show an open room, and inventing
-    // a sofa that is not there would be the same sin as the phantom garage
-    { t:"cyl", x:0.42, z:2.72, r:0.26, h:0.3, y:0,   c:"white" },
-    { t:"cyl", x:0.42, z:2.72, r:0.1,  h:1.0, y:0.3, c:"plant" },
-  ],
+
   "Bedroom": [
     { t:"box", x:0.55, z:0.45, w:1.55, d:2.0,  h:0.4,  y:0,    c:"white" },
     { t:"box", x:0.55, z:0.45, w:1.55, d:0.55, h:0.12, y:0.4,  c:"grey" },
@@ -743,10 +747,10 @@ const FURNITURE = {
     { t:"box", x:0.12, z:0.85, w:0.42, d:0.5,  h:0.72, y:0,    c:"teal"  },  // vanity
     { t:"box", x:0.1,  z:0.82, w:0.46, d:0.56, h:0.08, y:0.72, c:"white" },  // basin
   ],
-  "Hall": [
-    // the stacked washer/dryer closet from the photo
-    { t:"box", x:0.95, z:0.15, w:0.62, d:0.62, h:0.85, y:0,    c:"white" },
-    { t:"box", x:0.95, z:0.15, w:0.62, d:0.62, h:0.85, y:0.87, c:"white" },
+  "Laundry": [
+    // stacked washer/dryer, from the photo
+    { t:"box", x:0.16, z:0.16, w:0.62, d:0.62, h:0.85, y:0,    c:"white" },
+    { t:"box", x:0.16, z:0.16, w:0.62, d:0.62, h:0.85, y:0.87, c:"white" },
   ],
 };
 
