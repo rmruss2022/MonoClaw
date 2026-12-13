@@ -5753,6 +5753,24 @@ function onbLabel(s){if(typeof Q_INTENT==='undefined')return 'Slide '+(s+1);
   const title=(typeof ONB_SLIDES!=='undefined'&&ONB_SLIDES[s])?ONB_SLIDES[s].h:'';
   return (s>=Q_INTENT)?(m[s]||('Step '+s)):('Slide '+(s+1)+(title?' · '+title:''));}
 async function boot(){
+  // --- ARCH PASSAGE PREVIEW -------------------------------------------------
+  // Dev-only standalone view so the post-sit cinematic can be iterated on by just
+  // reloading /arch (or ?preview=arch) — no auth, no meditation flow. The built-in
+  // "Continue" button replays it instead of advancing. Reduced-motion is ignored
+  // here on purpose so the animation always shows.
+  try{
+    var _qp=new URLSearchParams(location.search);
+    if(/\/arch\/?$/.test(location.pathname)||_qp.get('preview')==='arch'){
+      document.documentElement.style.background='#060607';
+      document.body.style.background='#060607';
+      try{var _n=document.getElementById('nav');if(_n)_n.classList.add('hidden');}catch(e){}
+      var _replay=function(){ _playArchPassage(function(){ setTimeout(_replay, 250); }); };
+      // wait a tick so lazy importmap/three is reachable, then loop
+      setTimeout(_replay, 60);
+      return;
+    }
+  }catch(e){}
+  // --------------------------------------------------------------------------
   try{lumenReview('firstopen');}catch(e){}
   try{const r=await api('me');if(r.authed){ME=r.profile;}}catch(e){}
   try{if(window.Sentry&&Sentry.setUser)Sentry.setUser(ME?{id:String(ME.id||''),email:ME.email}:null);}catch(e){}
@@ -12522,6 +12540,12 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p, q = self._path()
         if p in ("/", "/index.html"):
+            self._send(200, PAGE.replace("__SENTRY_REL__", SENTRY_REL), "text/html; charset=utf-8",
+                       extra=[("Cache-Control", "no-cache, no-store, must-revalidate")]); return
+        if p in ("/arch", "/arch/", "/arch.html"):
+            # Standalone preview of the post-sit arch-passage cinematic. Serves the
+            # full app page; boot() detects the /arch path and loops the animation
+            # with no auth/meditation flow. Reload to replay.
             self._send(200, PAGE.replace("__SENTRY_REL__", SENTRY_REL), "text/html; charset=utf-8",
                        extra=[("Cache-Control", "no-cache, no-store, must-revalidate")]); return
         if p == "/manifest.webmanifest":
