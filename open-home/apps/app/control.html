@@ -1093,8 +1093,8 @@ const FURNITURE = {
        the short leg comes up the east wall to z 2.69, stopping at the front
        door's frame. At 0.83 deep there were only 220 mm of wall left to turn
        into and no L was possible at all. */
-    { t:"box", x:4.97, z:2.70, w:2.09, d:0.98, h:0.90, y:0,    c:"espresso", grp:"counter" },
-    { t:"box", x:4.95, z:2.686, w:2.13, d:1.014, h:0.05, y:0.90, c:"grey", grp:"counter" },
+    { t:"box", x:5.07, z:2.71, w:1.99, d:0.97, h:0.90, y:0,    c:"espresso", grp:"counter" },
+    { t:"box", x:5.048, z:2.698, w:2.032, d:1.002, h:0.05, y:0.90, c:"grey", grp:"counter" },
     // black range nearest the living end, then sink, then dishwasher
     /* These three sit INSIDE the run's footprint deliberately. They are only
        the fallback drawing - the downloaded run replaces the whole group -
@@ -1102,7 +1102,7 @@ const FURNITURE = {
        out past the cabinets silently enlarges the slot and the model is
        scaled to the overstated size. The old range at x 4.42 was doing
        exactly that, which is half of why the run reached into the doorway. */
-    { t:"box", x:5.05, z:3.12, w:0.55, d:0.52, h:0.90, y:0,    c:"black", grp:"counter" },
+    { t:"box", x:5.15, z:3.12, w:0.55, d:0.52, h:0.90, y:0,    c:"black", grp:"counter" },
     { t:"box", x:5.90, z:3.18, w:0.40, d:0.38, h:0.06, y:0.90, c:"steel", grp:"counter" },
     { t:"box", x:6.40, z:3.12, w:0.55, d:0.52, h:0.86, y:0,    c:"steel", grp:"counter" },
     /* The peninsula that runs off the pillar, at worktop height. */
@@ -1931,7 +1931,13 @@ if (host) {
        ("wood", "table"), so the fronts can be addressed on their own.
        Substring match, case-insensitive. */
     const SLOT_MAT = {
-      counter: { wood: 0x202228 },
+      /* The cut ends and the missing carcass back are closed with plain
+         panels added in Blender. They carry their own material name so they
+         can be taken darker than the drawer fronts: the fronts have a dark
+         wood texture multiplying the colour down, a bare panel has nothing,
+         and sharing one rule left the sides reading mid-grey beside black
+         drawers. */
+      counter: { wood: 0x202228, "=carcass": 0x0b0c0f },
       /* The TV unit's filler material - the one its author just called
          "material", on 186 of its parts - is #d2dade, a cold blue-grey.
          Under this room's warm light it is the blue panel Matthew spotted.
