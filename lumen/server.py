@@ -7931,10 +7931,54 @@ async function _makeWolfPupGLB(THREE){
       geo.computeBoundingBox(); const _bb=geo.boundingBox.clone(); _bb.applyMatrix4(mesh.matrix);
       const _xMax=_bb.max.x, _xMin=_bb.min.x, _yMin=_bb.min.y, _yMax=_bb.max.y, _zMax=_bb.max.z, _zMin=_bb.min.z;
       const _H=_yMax-_yMin, _DX=_xMax-_xMin, _cz=(_zMax+_zMin)/2;
-      // blue material for the socket faces (the existing component, just recolored).
-      const eyeMat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x1e7bff),
-        emissive:new THREE.Color(0x2e9bff), emissiveIntensity:2.4,
-        roughness:0.3, metalness:0.0, toneMapped:false, fog:false });
+      // 2026-12-14 v11 -- REAL EYES (Matthew: "give it real eyes like that... recolor the
+      // selected component so it has real eyes" -- ref: Meshtint wolf pup amber husky eyes).
+      // Instead of a flat fill, paint the isolated eye island with a PROCEDURAL IRIS
+      // texture: dark eye-mask surround -> warm amber iris ring -> black pupil -> a small
+      // white catch-light. The island's UVs occupy a compact rect (measured live:
+      // u 0.725..0.815, v 0.734..0.79) and BOTH eyes overlap in UV space, so one iris
+      // image serves both. We remap that UV rect onto the full iris image via the
+      // texture offset/repeat transform. Mild emissive so the eye reads as a lit golden
+      // eye like the reference without blowing out.
+      let _eyeTex=null;
+      try{
+        const _c=document.createElement('canvas'); _c.width=256; _c.height=256;
+        const _g=_c.getContext('2d');
+        // dark husky eye-mask background fills the whole patch
+        _g.fillStyle='#161009'; _g.fillRect(0,0,256,256);
+        const cx=128, cy=128;
+        // amber iris radial
+        const rg=_g.createRadialGradient(cx,cy,2, cx,cy,112);
+        rg.addColorStop(0.00,'#0a0804');   // pupil core
+        rg.addColorStop(0.24,'#0a0804');   // pupil edge
+        rg.addColorStop(0.30,'#c79a32');
+        rg.addColorStop(0.52,'#f4c84a');   // bright amber
+        rg.addColorStop(0.74,'#dd9f2c');
+        rg.addColorStop(0.90,'#8a6220');
+        rg.addColorStop(1.00,'#161009');   // fade into mask
+        _g.fillStyle=rg; _g.beginPath(); _g.arc(cx,cy,112,0,7); _g.fill();
+        // crisp black pupil
+        _g.fillStyle='#070502'; _g.beginPath(); _g.arc(cx,cy,30,0,7); _g.fill();
+        // catch-light
+        _g.fillStyle='rgba(255,252,240,0.9)'; _g.beginPath(); _g.arc(cx-30,cy-32,15,0,7); _g.fill();
+        _eyeTex=new THREE.CanvasTexture(_c);
+        _eyeTex.colorSpace=THREE.SRGBColorSpace;
+        _eyeTex.wrapS=THREE.ClampToEdgeWrapping; _eyeTex.wrapT=THREE.ClampToEdgeWrapping;
+        _eyeTex.flipY=false; // GLB UVs are not flipped
+        // remap island UV rect -> full iris image
+        const _uMin=0.725,_uMax=0.815,_vMin=0.734,_vMax=0.79;
+        const _du=_uMax-_uMin,_dv=_vMax-_vMin;
+        _eyeTex.repeat.set(1/_du, 1/_dv);
+        _eyeTex.offset.set(-_uMin/_du, -_vMin/_dv);
+        _eyeTex.needsUpdate=true;
+      }catch(_e){ _eyeTex=null; }
+      const eyeMat=new THREE.MeshStandardMaterial({
+        color:new THREE.Color(0xffffff),
+        map:_eyeTex,
+        emissive:new THREE.Color(0xc87a1e),
+        emissiveMap:_eyeTex,
+        emissiveIntensity:0.55,
+        roughness:0.35, metalness:0.0, toneMapped:true, fog:false });
       inner._eyeMat=eyeMat;
       // classify triangles: a face is a socket face if its centroid sits in the
       // forward-upper brow band and its averaged normal tilts INWARD toward the head
@@ -8364,7 +8408,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14x-eyes-island';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-14y-eyes-amber';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
