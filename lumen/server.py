@@ -8011,6 +8011,11 @@ async function _playArchPassage(done){
   // fixed value so the pup holds under the arch (fully opaque, no dissolve, no finish)
   // for verification screenshots. Inert for normal users (null => no clamp).
   const PUPFREEZE=(()=>{try{const v=new URLSearchParams(location.search).get('pupfreeze');if(v===null)return null;const n=parseFloat(v);return isFinite(n)?Math.max(0,Math.min(0.98,n)):null;}catch(e){return null;}})();
+  // [INSPECT] ?inspect=1 opens a dedicated close-up pup inspector: no walk, no arch,
+  // no portal/flame. The pup stands centered + large, drag to rotate it (yaw+pitch),
+  // with the scene's key/fill lights so we can tune its material (window.__pupMat) to
+  // match the arch instead of reading too white. Reload to reset.
+  const INSPECT=(()=>{try{return new URLSearchParams(location.search).get('inspect')==='1';}catch(e){return false;}})();
   const cv=host.querySelector('.arch-pass-cv');
   const cta=host.querySelector('.arch-pass-cta');
   const btn=host.querySelector('.arch-pass-btn');
@@ -8034,6 +8039,8 @@ async function _playArchPassage(done){
   world.scale.setScalar(0.5);          // half size (arch stays small in frame)
   world.position.set(0,0,-7.0);        // original distance (do not move; brightness comes from whiter material/light)
   scene.add(world);
+  // playback state (declared early so the INSPECT branch below can start its own loop)
+  let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   // [REFSHAPE13] low ambient so shadow pockets read; the plaster is MODELED by a hard
@@ -8157,6 +8164,68 @@ async function _playArchPassage(done){
   const pupRim=new THREE.DirectionalLight(0x9ec6ff,0.0);
   pupRim.position.set(-2.0,3.0,-8.0);world.add(pupRim);pupRim.target.position.set(0,0.8,-3.0);world.add(pupRim.target);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
+
+  // ===================== [INSPECT] close-up rotatable pup =====================
+  if(INSPECT){
+    // Strip the scene down to just the pup: drop arch, portal, flame, star, motes,
+    // ground glow. Keep only the lights + the dog group so we judge the pup alone.
+    const keep=new Set([dog.group,dogFill,pupKey,pupKey.target,pupRim,pupRim.target]);
+    const toRemove=world.children.filter(c=>!keep.has(c));
+    toRemove.forEach(c=>world.remove(c));
+    scene.background=new THREE.Color(0x0b0d12);
+    scene.fog=null;
+    // neutral framing: pup upright at origin, facing camera, filling frame.
+    world.scale.setScalar(1.0); world.position.set(0,0,0);
+    dog.group.position.set(0,0,0); dog.group.rotation.set(0,Math.PI/2,0);
+    // close camera, slightly above, looking at the pup's mid-body.
+    cam.position.set(0,1.1,4.6); cam.lookAt(0,0.9,0);
+    // lights: a clear key from camera-upper-left + soft cool fill + rim, so the
+    // surface is MODELLED (lit vs shaded side) and we can see the real tone, not a
+    // flat flood. Intensities chosen to reproduce the scene look for honest tuning.
+    dogFill.intensity=1.3; dogFill.position.set(2.4,2.4,4.0);
+    pupKey.intensity=2.2; pupKey.position.set(4.0,5.0,4.0); pupKey.target.position.set(0,0.8,0);
+    pupRim.intensity=1.1; pupRim.position.set(-3.0,2.5,-4.0); pupRim.target.position.set(0,0.8,0);
+    scene.add(new THREE.AmbientLight(0x20242e,0.5));
+    // expose the pup + its material for live tuning from the console.
+    const pupMat=(dog.group._inner&&dog.group._inner._pupMat)||null;
+    const pupMesh=(dog.group._inner&&dog.group._inner._pupMesh)||null;
+    try{ window.__pup=dog; window.__pupMat=pupMat; window.__pupMesh=pupMesh;
+      window.__setPup=(opts)=>{ try{ if(!pupMat)return 'no pupMat';
+        if(opts.color!=null)pupMat.color.set(opts.color);
+        if(opts.emissive!=null)pupMat.emissive.set(opts.emissive);
+        if(opts.emissiveIntensity!=null)pupMat.emissiveIntensity=opts.emissiveIntensity;
+        if(opts.roughness!=null)pupMat.roughness=opts.roughness;
+        if(opts.metalness!=null)pupMat.metalness=opts.metalness;
+        pupMat.needsUpdate=true;
+        return {color:'#'+pupMat.color.getHexString(),emissive:'#'+pupMat.emissive.getHexString(),emissiveIntensity:pupMat.emissiveIntensity,roughness:pupMat.roughness,metalness:pupMat.metalness};
+      }catch(e){return 'ERR:'+e.message;} }; }catch(_){}
+    // drag to rotate the pup (yaw + pitch); auto slow-spin until first touch.
+    let userYaw=Math.PI/2, userPitch=0.0, dragging=false, lastX=0, lastY=0, touched=false;
+    const _dn=(x,y)=>{dragging=true;touched=true;lastX=x;lastY=y;};
+    const _mv=(x,y)=>{ if(!dragging)return; const dx=x-lastX, dy=y-lastY; lastX=x;lastY=y;
+      userYaw+=dx*0.01; userPitch=Math.max(-1.2,Math.min(1.2,userPitch+dy*0.01)); };
+    const _up=()=>{dragging=false;};
+    cv.addEventListener('mousedown',e=>_dn(e.clientX,e.clientY));
+    window.addEventListener('mousemove',e=>_mv(e.clientX,e.clientY));
+    window.addEventListener('mouseup',_up);
+    cv.addEventListener('touchstart',e=>{if(e.touches[0])_dn(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+    cv.addEventListener('touchmove',e=>{if(e.touches[0])_mv(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+    cv.addEventListener('touchend',_up);
+    function iframe(){ if(disposed)return; raf=requestAnimationFrame(iframe);
+      const tm=clock.getElapsedTime();
+      if(!touched){ userYaw+=0.006; } // gentle auto-spin until the user grabs it
+      dog.group.rotation.set(userPitch,userYaw,0);
+      // idle breathing bob so it reads alive
+      if(dog.group._inner){ dog.group._inner.position.y=Math.sin(tm*1.6)*0.015; }
+      if(dog._rebake){ try{dog._rebake(tm,false);}catch(_){} } // settle to rest pose
+      renderer.render(scene,cam);
+    }
+    clock.start(); raf=requestAnimationFrame(iframe);
+    try{window.__INSPECTBUILD='inspect-2026-12-14f';}catch(_){}
+    return; // skip the whole walk cinematic
+  }
+  // ===========================================================================
+
   // --- glowing PAW prints left behind on the ground as it walks ---
   // PAWPRINT (2026-12-14): Matthew wanted better footprints -> build an actual paw
   // shape (a heel pad + four toe beans) instead of a single blurry oval. One merged
@@ -8203,7 +8272,6 @@ async function _playArchPassage(done){
     m._born=0;m._phase=Math.random()*Math.PI*2;prints.push(m);};
   let lastPrintZ=99, printSide=1;
   // --- play ---
-  let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
   // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
   // into the portal light and dissolve as it crosses.
   // walkFrom bumped 2.5->4.0 (2026-12-14): Matthew wanted the pup to start further
