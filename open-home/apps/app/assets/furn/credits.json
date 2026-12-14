@@ -86,16 +86,16 @@
   "slot": "plant"
  },
  "rug": {
-  "author": "diwhy.life",
-  "authorUrl": "https://sketchfab.com/diwhy.life",
-  "bytes": 2084620,
-  "faces": 93746,
+  "author": "Stgo Design",
+  "authorUrl": "https://sketchfab.com/stgodesign",
+  "bytes": 4576584,
+  "faces": 419798,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/descanso-5x7-off-white-shag-rug-266799cf672444ea8d2c480b5c981b02",
-  "name": "Descanso 5X7 Off White Shag Rug",
-  "note": "decimated and textures recompressed for web",
+  "modelUrl": "https://sketchfab.com/3d-models/fur-rug-0e56e199cc5c475f814c84e3b1ac7c8e",
+  "name": "Fur rug",
+  "note": "closest downloadable match to the paid Viking fur rug",
   "slot": "rug"
  },
  "sofa": {
@@ -112,15 +112,16 @@
   "slot": "sofa"
  },
  "tv": {
-  "author": "NickTrep",
-  "authorUrl": "https://sketchfab.com/ntrepk01",
-  "bytes": 210396,
-  "faces": 2874,
+  "author": "projectkaizen",
+  "authorUrl": "https://sketchfab.com/project_kaizen",
+  "bytes": 3913752,
+  "faces": 255635,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/modern-tv-entertainment-center-6207edfe73e74c438fba96fc787af126",
-  "name": "Modern TV Entertainment Center",
+  "modelUrl": "https://sketchfab.com/3d-models/tv-unit-0074168f4dd64836823667ea871d13ba",
+  "name": "Tv Unit",
+  "note": "chosen by Matthew; decimated and recompressed",
   "slot": "tv"
  }
 }

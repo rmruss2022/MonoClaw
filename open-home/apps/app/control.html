@@ -931,26 +931,30 @@ const FURNITURE = {
     { t:"box", x:2.20, z:1.15, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" , grp:"sofa" },
     { t:"box", x:2.20, z:3.00, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" , grp:"sofa" },
     // TV on its console against the west wall
-    { t:"box", x:0.12, z:1.30, w:0.42, d:1.45, h:0.42, y:0,    c:"espresso" , grp:"tv" },
-    { t:"box", x:0.26, z:1.96, w:0.12, d:0.10, h:0.04, y:0.42, c:"black" , grp:"tv" },
-    { t:"box", x:0.20, z:1.45, w:0.05, d:1.15, h:0.46, y:0.46, c:"tileblk" , grp:"tv" },
+    /* TV SLOT IS A WALL UNIT, not a console. Matthew sent a full-height
+       composition - cabinet, shelves, screen - and I had crushed it into a
+       box describing a low console, which is why it came out as a heap of
+       planks, and then I made it worse by swapping his model for a different
+       one. His model is back; the slot now describes the volume it actually
+       occupies. */
+    { t:"box", x:0.12, z:0.85, w:0.45, d:2.20, h:1.90, y:0, c:"espresso", grp:"tv" },
+    
+    
 
     /* COFFEE TABLE, to brief: "dark wood circular ... with black metal
        intricate legs". The intricacy is the point and a cylinder cannot carry
        it, so this is the one piece that needed a new primitive - two torus
        rings bracing eight thin uprights, which is what reads as wrought metal
        at this scale rather than four dowels. */
-    { t:"cyl", x:1.45, z:2.15, r:0.46,  h:0.055, y:0.370, c:"walnut" , grp:"coffeetable" },
-    { t:"tor", x:1.45, z:2.15, r:0.385, tube:0.012, y:0.340, c:"black" , grp:"coffeetable" },
-    { t:"tor", x:1.45, z:2.15, r:0.300, tube:0.010, y:0.090, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.810, z:2.150, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.705, z:2.405, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.450, z:2.510, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.195, z:2.405, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.090, z:2.150, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.195, z:1.895, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.450, z:1.790, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
-    { t:"cyl", x:1.705, z:1.895, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    /* ONE box instead of eleven primitives. The old group was 0.92 x 0.92 -
+       square - and the fitter aligns a model's longest side with the slot's
+       longest side, which for a square slot is a coin toss; that is why the
+       table kept landing across the sofa instead of along it. A clearly
+       rectangular slot makes the alignment deterministic and the yaw override
+       unnecessary.
+       Raised 100 mm off the floor because the rug is now deep-pile fur and a
+       low table simply sank into it and disappeared. */
+    { t:"box", x:0.95, z:1.52, w:0.70, d:1.30, h:0.40, y:0.10, c:"walnut", grp:"coffeetable" },
 
     // wall decor: the leaning piece moved to the south wall, the small frame
     // to the west wall - the north wall is glass now
@@ -1041,10 +1045,10 @@ const FURNITURE = {
        the north wall, clear of the doorway's swing and of the bedside table.
        The slot box is the desk SURFACE only - the model is a worktop with
        monitors and no legs, so the primitive legs below hold it up. */
-    { t:"box", x:0.60, z:0.25, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak", grp:"desk" },
-    { t:"box", x:0.63, z:0.28, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:1.95, z:0.28, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:1.67, z:0.33, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
+    { t:"box", x:0.55, z:1.95, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak", grp:"desk" },
+    { t:"box", x:0.58, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:1.90, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:1.62, z:2.03, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
     
     
     { t:"box", x:2.35, z:0.5,  w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
@@ -1761,11 +1765,14 @@ if (host) {
        way it FACES - a desk's bounding box is identical whichever end the
        monitors are on - so the facing is a looked-at-it constant. */
     const SLOT_YAW = {
-      desk: Math.PI,
+      desk: 0,
       // The couch sat facing the hallway instead of the television. A
       // bounding box cannot tell a sofa's front from its back, so like the
       // desk this is a looked-at-it constant rather than anything derived.
       sofa: Math.PI,
+      // The wall unit was presenting its back to the room: shelves seen
+      // edge-on, which is what read as "a heap of planks".
+      tv: Math.PI,
     };
     const slotTaken = new Set();
 
