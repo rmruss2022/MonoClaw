@@ -7699,19 +7699,29 @@ function _makeClayDog(THREE){
   const tag=new THREE.Mesh(new THREE.CircleGeometry(0.09,16),clay(new THREE.Color(0xd9dde6),0.1));tag.position.set(1.06,1.08,0.02);group.add(tag);
   // --- head: rounded skull + defined muzzle + black nose ---
   const headG=new THREE.Group();headG.position.set(1.14,1.52,0);group.add(headG);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(0.4,24,20),clay());head.scale.set(1.0,1.0,0.94);headG.add(C(head));
-  const cheekL=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,12),clay());cheekL.position.set(0.14,-0.12,0.2);headG.add(C(cheekL));
+  // [HAPPYDOG-1] lift the head a touch so it reads eager/up, not neutral-droop
+  headG.rotation.z=0.12;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.42,24,20),clay());head.scale.set(1.0,1.02,0.96);headG.add(C(head));
+  const cheekL=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,12),clay());cheekL.position.set(0.14,-0.1,0.2);headG.add(C(cheekL));
   const cheekR=cheekL.clone();cheekR.position.z=-0.2;headG.add(C(cheekR));
-  const muzzle=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.3,8,14),clay());muzzle.rotation.z=Math.PI/2;muzzle.position.set(0.42,-0.12,0);muzzle.scale.set(1,0.82,0.92);headG.add(C(muzzle));
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.095,14,12),new THREE.MeshStandardMaterial({color:0x2c2c34,roughness:0.5,transparent:true,opacity:1}));nose.position.set(0.63,-0.08,0);headG.add(C(nose));
-  // --- perky triangular ears (pointed up + slightly out) ---
-  const earGeo=new THREE.ConeGeometry(0.17,0.5,4);
-  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.position.set(-0.04,0.42,0.22);earL.rotation.set(0.1,Math.PI/4,-0.22);headG.add(C(earL));
-  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.position.set(-0.04,0.42,-0.22);earR.rotation.set(-0.1,Math.PI/4,-0.22);headG.add(C(earR));
+  const muzzle=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.28,8,14),clay());muzzle.rotation.z=Math.PI/2;muzzle.position.set(0.42,-0.1,0);muzzle.scale.set(1,0.82,0.92);headG.add(C(muzzle));
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.1,14,12),new THREE.MeshStandardMaterial({color:0x2c2c34,roughness:0.5,transparent:true,opacity:1}));nose.position.set(0.64,-0.04,0);headG.add(C(nose));
+  // [HAPPYDOG-1] a little open smile + tongue so it looks cheerful, not mean
+  const tongue=new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.14,6,10),new THREE.MeshStandardMaterial({color:0xf3b7c4,emissive:new THREE.Color(0xf3b7c4),emissiveIntensity:0.12,roughness:0.9,transparent:true,opacity:1}));
+  tongue.rotation.z=Math.PI/2;tongue.rotation.x=0.2;tongue.position.set(0.52,-0.22,0);tongue.scale.set(1,0.7,0.8);headG.add(C(tongue));
+  // --- perky triangular ears: upright + forward (happy carriage, not swept back) ---
+  const earGeo=new THREE.ConeGeometry(0.18,0.52,4);
+  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.position.set(0.0,0.46,0.21);earL.rotation.set(0.14,Math.PI/4,0.02);headG.add(C(earL));
+  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.position.set(0.0,0.46,-0.21);earR.rotation.set(-0.14,Math.PI/4,0.02);headG.add(C(earR));
   // --- glowing blue eyes ---
-  const eyeMat=new THREE.MeshStandardMaterial({color:0xeaf6ff,emissive:BLUE,emissiveIntensity:2.4,transparent:true,opacity:1});
-  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.058,12,12),eyeMat);eyeL.position.set(0.3,0.06,0.17);headG.add(C(eyeL));
-  const eyeR=eyeL.clone();eyeR.position.z=-0.17;headG.add(C(eyeR));
+  // [HAPPYDOG-1] bigger, brighter, softer eyes set a touch higher/forward = wide-eyed & friendly
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xf2faff,emissive:new THREE.Color(0x9fd6ff),emissiveIntensity:2.9,transparent:true,opacity:1});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.075,14,14),eyeMat);eyeL.position.set(0.32,0.1,0.18);headG.add(C(eyeL));
+  const eyeR=eyeL.clone();eyeR.position.z=-0.18;headG.add(C(eyeR));
+  // tiny white catchlights for life
+  const catchMat=new THREE.MeshBasicMaterial({color:0xffffff});
+  const catchL=new THREE.Mesh(new THREE.SphereGeometry(0.022,8,8),catchMat);catchL.position.set(0.39,0.14,0.21);headG.add(C(catchL));
+  const catchR=catchL.clone();catchR.position.z=-0.15;headG.add(C(catchR));
   // --- legs: front straighter, rear tucked; rounded paws ---
   const legGeo=new THREE.CapsuleGeometry(0.13,0.52,6,12);
   const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,clay());l.position.set(x,0.44,z);group.add(l);C(l);
@@ -7759,22 +7769,23 @@ function _clayDogWalk(dog,tm,moving){
   // calm trotting gait: diagonal pairs, modest reach
   dog.legs[0].rotation.x=Math.sin(s)*0.5; dog.legs[3].rotation.x=Math.sin(s)*0.5;
   dog.legs[1].rotation.x=-Math.sin(s)*0.5; dog.legs[2].rotation.x=-Math.sin(s)*0.5;
-  // very subtle body rise (no frantic bounce)
-  dog.group.position.y=(moving?Math.abs(Math.sin(s*0.5))*0.05:0);
-  // gentle, slow head + ears + tail sway (this was the "shaking" — now calm)
-  dog.headG.rotation.z=Math.sin(tm*1.6)*0.04;
-  dog.headG.rotation.y=Math.sin(tm*0.9)*0.05;
-  dog.earL.rotation.z=-0.22+Math.sin(tm*2.0)*0.05; dog.earR.rotation.z=-0.22-Math.sin(tm*2.0)*0.05;
-  dog.tailG.rotation.z=0.1+Math.sin(tm*2.6)*0.22;      // slow wag
-  dog.tailG.rotation.x=Math.sin(tm*1.7)*0.08;
+  // [HAPPYDOG-1] a light, happy trot bounce (a bit more lift than before)
+  dog.group.position.y=(moving?Math.abs(Math.sin(s*0.5))*0.08:0);
+  // eager head bob + cheerful sway; ears perk upright with a little bounce
+  dog.headG.rotation.z=0.12+Math.sin(tm*1.6)*0.05+(moving?Math.abs(Math.sin(s*0.5))*0.04:0);
+  dog.headG.rotation.y=Math.sin(tm*0.9)*0.06;
+  dog.earL.rotation.z=0.02+Math.sin(tm*2.2)*0.07; dog.earR.rotation.z=0.02-Math.sin(tm*2.2)*0.07;
+  dog.tailG.rotation.z=0.2+Math.sin(tm*3.4)*0.38;      // bigger, happier wag
+  dog.tailG.rotation.x=Math.sin(tm*2.1)*0.12;
 }
 function _clayDogSettle(dog,tm){
   // arrived: settle, breathe, slow wag, lift head toward the star
   dog.group.position.y=Math.sin(tm*1.4)*0.02;
   dog.legs.forEach(l=>l.rotation.x*=0.9);
-  dog.headG.rotation.z=-0.22+Math.sin(tm*1.1)*0.03;    // look up at the star
-  dog.headG.rotation.y=Math.sin(tm*0.7)*0.04;
-  dog.tailG.rotation.z=0.1+Math.sin(tm*3.2)*0.3;        // gentle happy wag
+  dog.headG.rotation.z=0.18+Math.sin(tm*1.1)*0.04;     // chin up toward the star, happy
+  dog.headG.rotation.y=Math.sin(tm*0.7)*0.05;
+  dog.earL.rotation.z=0.04+Math.sin(tm*1.8)*0.05; dog.earR.rotation.z=0.04-Math.sin(tm*1.8)*0.05;
+  dog.tailG.rotation.z=0.22+Math.sin(tm*4.0)*0.42;      // excited happy wag
   dog.tailG.rotation.x=Math.sin(tm*1.9)*0.1;
 }
 async function _playArchPassage(done){
@@ -7843,6 +7854,30 @@ async function _playArchPassage(done){
   star.position.set(0.02,7.2,-2.9);world.add(star);
   const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}));
   starGlow.position.copy(star.position);world.add(starGlow);
+  // --- [WHITEFLAME-1] a white flame resting UNLIT on the apex of the arch; it
+  // ignites when the dog crosses under the gate. Pure additive white->pale-blue
+  // layered cones, flicker-animated. No external asset (procedural, ~nil cost). ---
+  const fire=new THREE.Group();
+  // sit it right on the crown of the arch (arch apex ~y 6.1, arch pos z=-2.6)
+  fire.position.set(0.02,6.18,-2.6);world.add(fire);
+  const FIRE_WHITE=new THREE.Color(0xffffff), FIRE_TIP=new THREE.Color(0xcfe4ff);
+  const flameMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending});
+  // three nested teardrop cones: wide soft base, mid, sharp bright core
+  const fOuter=new THREE.Mesh(new THREE.ConeGeometry(0.34,1.05,16,1,true),flameMat(FIRE_TIP,0.45));
+  const fMid  =new THREE.Mesh(new THREE.ConeGeometry(0.22,0.80,16,1,true),flameMat(new THREE.Color(0xeaf3ff),0.6));
+  const fCore =new THREE.Mesh(new THREE.ConeGeometry(0.12,0.56,14,1,true),flameMat(FIRE_WHITE,0.95));
+  fOuter.position.y=0.52;fMid.position.y=0.42;fCore.position.y=0.32;
+  fire.add(fOuter);fire.add(fMid);fire.add(fCore);
+  // a few rising ember sparks
+  const emberGeo=new THREE.BufferGeometry();const EN=22;const epos=new Float32Array(EN*3);const eph=new Float32Array(EN);
+  for(let i=0;i<EN;i++){epos[i*3]=(Math.random()-0.5)*0.3;epos[i*3+1]=Math.random()*0.9;epos[i*3+2]=(Math.random()-0.5)*0.3;eph[i]=Math.random();}
+  emberGeo.setAttribute('position',new THREE.BufferAttribute(epos,3));
+  const embers=new THREE.Points(emberGeo,new THREE.PointsMaterial({color:0xeaf3ff,size:0.055,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));
+  fire.add(embers);
+  // warm-white point light that blooms up from the flame as it lights
+  const fireLight=new THREE.PointLight(0xf2f6ff,0.0,9,2.0);fireLight.position.set(0.02,6.7,-2.4);world.add(fireLight);
+  let ignite=0; // 0 unlit -> 1 fully lit
+  fire.scale.setScalar(0.0001);
   // [REFSHAPE14]
   // --- the spirit dog (clay look), trotting in to stand beneath the arch ---
   const accRGB=_hexToRGB('#eaf0ff');
@@ -7902,6 +7937,24 @@ async function _playArchPassage(done){
       if(!ctaShown){ctaShown=true;cta.classList.add('on');}
       prints.forEach(m=>{m.material.opacity*=0.99;});
     }
+    // --- [WHITEFLAME-1] ignite the flame as the dog passes UNDER the gate ---
+    // light begins the moment it reaches the gate, fully lit ~1.4 units later.
+    const wantLit=z<=GATE?Math.min(1,(GATE-z)/1.4+0.08):0;
+    ignite+=(wantLit-ignite)*Math.min(1,dt*3.2); // smooth ramp
+    if(ignite>0.002){
+      fire.visible=true;
+      const fl=0.82+0.18*Math.sin(tm*17.0)+0.07*Math.sin(tm*31.0); // flicker
+      const s=ignite*fl;
+      fire.scale.set(s*0.9,s,s*0.9);
+      // sway the tongues slightly out of phase
+      fOuter.rotation.z=Math.sin(tm*6.0)*0.05; fMid.rotation.z=Math.sin(tm*7.3+1)*0.07; fCore.rotation.z=Math.sin(tm*9.1+2)*0.06;
+      fOuter.material.opacity=0.45*ignite; fMid.material.opacity=0.6*ignite; fCore.material.opacity=0.95*ignite;
+      fireLight.intensity=ignite*(5.4+Math.sin(tm*17.0)*0.8);
+      // embers rise and recycle
+      const ep=embers.geometry.attributes.position;
+      for(let i=0;i<EN;i++){let y=ep.getY(i)+dt*(0.5+eph[i]*0.5);if(y>1.1)y=0;ep.setY(i,y);}
+      ep.needsUpdate=true; embers.material.opacity=ignite*0.7;
+    } else { fire.visible=false; fireLight.intensity=0; }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
     portal.intensity=13.2+Math.sin(tm*1.8)*0.9;
