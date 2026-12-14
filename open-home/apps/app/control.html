@@ -1982,7 +1982,13 @@ if (host) {
          and its front is a row of vertical fins, which seen along the cut
          read as a staircase rather than a cabinet. Closed with the same
          panels; this is the colour that matches its own dark body. */
-      island: { "=carcass": 0x25272b },
+      /* Recolouring the island's own carcass material to match the added
+         panels made it worse, not better: the model's faces are textured and
+         went near-black, the bare panels have no texture and stayed grey, so
+         the island ended up with one black side and one grey one. Leave the
+         model alone and tune the PANELS to its rendered tone instead - the
+         added geometry is the thing that has to blend in. */
+      island: { "=carcass": 0x1b1d20 },
       /* The TV unit's filler material - the one its author just called
          "material", on 186 of its parts - is #d2dade, a cold blue-grey.
          Under this room's warm light it is the blue panel Matthew spotted.
