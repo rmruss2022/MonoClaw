@@ -7883,6 +7883,10 @@ async function _playArchPassage(done){
   host.innerHTML=`<canvas class="arch-pass-cv"></canvas>`+
     `<div class="arch-pass-cta"><button class="arch-pass-btn" type="button">Continue</button></div>`;
   document.body.appendChild(host);requestAnimationFrame(()=>host.classList.add('on'));
+  // [FXOFF] capture-only flag: ?fxoff=1 skips the portal glow planes + portal light and
+  // drops exposure, so a GPU-less headless browser can render the pup+arch without the
+  // additive glow saturating to a white wall. Does not affect normal users.
+  const FXOFF=(()=>{try{return new URLSearchParams(location.search).get('fxoff')==='1';}catch(e){return false;}})();
   const cv=host.querySelector('.arch-pass-cv');
   const cta=host.querySelector('.arch-pass-cta');
   const btn=host.querySelector('.arch-pass-btn');
@@ -7890,7 +7894,7 @@ async function _playArchPassage(done){
   const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=2.05;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=FXOFF?1.0:2.05;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
   // ISO camera: offset to the right and raised, looking down toward the arch mouth.
@@ -7911,8 +7915,11 @@ async function _playArchPassage(done){
   // [REFSHAPE13] low ambient so shadow pockets read; the plaster is MODELED by a hard
   // raking key, not flooded flat by emissive. This is the fix for the gray-noise look.
   scene.add(new THREE.HemisphereLight(0x8793ad,0x050506,0.16));
-  // portal source: warm-white light behind the arch, low to the ground
-  const portal=new THREE.PointLight(0xfffdf7,16.0,60,1.1);portal.position.set(0,1.6,-4.6);world.add(portal);
+  // portal source: warm-white light behind the arch, low to the ground.
+  // [GLOW-SHRINK 2026-12-14] Matthew (real iPhone): "the thing is huge" = this portal
+  // glow was a giant white wall filling the top half of the frame. Dropped intensity
+  // 16->5.0 and tightened range so it lights the arch mouth, not the whole sky.
+  const portal=new THREE.PointLight(0xfffdf7,FXOFF?0.0:5.0,34,1.6);portal.position.set(0,1.4,-4.6);world.add(portal);
   // KEY: hard warm raking light from the upper-RIGHT-SIDE-front. Pulled further to the
   // side (lower y / bigger x) so it SKIMS the surface and casts the plaster pitting into
   // relief — right face bright bone-white, left face drops to soft shadow (reference look).
@@ -7923,17 +7930,21 @@ async function _playArchPassage(done){
   const rim=new THREE.DirectionalLight(0xffffff,2.6);rim.position.set(4,6,-4);scene.add(rim);
   // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
   //     brightest near the ground, fading up — this IS the light the arch blocks. ---
+  // [GLOW-SHRINK 2026-12-14] gradient falls off FAST now: tight hot core, quick fade to
+  // transparent, so additive blending on a real GPU doesn't bloom into a white wall.
   const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
-    const grd=g.createRadialGradient(128,168,8,128,150,150);
-    grd.addColorStop(0,'rgba(255,252,246,1.0)');grd.addColorStop(0.35,'rgba(245,243,236,0.78)');
-    grd.addColorStop(0.7,'rgba(196,202,216,0.26)');grd.addColorStop(1,'rgba(10,10,14,0)');
+    const grd=g.createRadialGradient(128,158,6,128,150,118);
+    grd.addColorStop(0,'rgba(255,252,246,0.92)');grd.addColorStop(0.28,'rgba(245,243,236,0.46)');
+    grd.addColorStop(0.55,'rgba(196,202,216,0.12)');grd.addColorStop(1,'rgba(10,10,14,0)');
     g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
-  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.4,9.5),
-    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  portalPlane.position.set(0,3.4,-4.2);world.add(portalPlane);
+  // [GLOW-SHRINK] plane 6.4x9.5@y3.4 -> 3.8x5.2@y2.2: a contained aperture inside the
+  // arch mouth (top ~y4.8), not a wall rising to y8 above the gate.
+  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(3.8,5.2),
+    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending}));
+  portalPlane.position.set(0,2.2,-4.2);portalPlane.visible=!FXOFF;world.add(portalPlane);
   // floor pool of light where the portal meets the ground
-  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);world.add(pool);
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(2.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);pool.visible=!FXOFF;world.add(pool);
   // --- the clay arch ---
   const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);world.add(arch);
   // --- a single bright star above the apex ---
@@ -7994,6 +8005,20 @@ async function _playArchPassage(done){
   // Start it back near z=2.5 (roughly 2/3 of the way to the arch) so it reads as a
   // small pup approaching, not a close-up. walkFrom below matches this.
   dog.group.position.set(DOG_X0,DOG_Y0,2.5);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // [PUPDIAG] ?pupdiag=1 exposes a projected-screen-bbox probe for the pup so headless
+  // verification can measure its real on-screen size/position without relying on the
+  // blown-out glow. No effect on normal users.
+  try{if(new URLSearchParams(location.search).get('pupdiag')==='1'){
+    window.__dog=dog; window.__dogbbox=()=>{const b=new THREE.Box3().setFromObject(dog.group);
+      if(!isFinite(b.min.x))return{empty:true};const W2=W(),H2=H(),pts=[];
+      for(let xi=0;xi<2;xi++)for(let yi=0;yi<2;yi++)for(let zi=0;zi<2;zi++){
+        const v=new THREE.Vector3(xi?b.max.x:b.min.x,yi?b.max.y:b.min.y,zi?b.max.z:b.min.z);
+        v.project(cam);pts.push([(v.x*0.5+0.5)*W2,(1-(v.y*0.5+0.5))*H2]);}
+      const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+      return{W:W2,H:H2,x0:Math.round(Math.min(...xs)),x1:Math.round(Math.max(...xs)),
+        y0:Math.round(Math.min(...ys)),y1:Math.round(Math.max(...ys)),
+        worldPos:[+dog.group.position.x.toFixed(2),+dog.group.position.y.toFixed(2),+dog.group.position.z.toFixed(2)],
+        visible:dog.group.visible};};}}catch(e){}
   // [DOGFILL-1] a soft cool fill that FOLLOWS the dog from the camera side so the
   // spirit pup stays luminous white even once it's deep under the gate (backlit by
   // the portal). Without this it silhouettes to black at the emotional climax.
@@ -8084,9 +8109,12 @@ async function _playArchPassage(done){
     } else { fire.visible=false; fireLight.intensity=0; }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
-    portal.intensity=13.2+Math.sin(tm*1.8)*0.9;
-    portalPlane.material.opacity=1.0+Math.sin(tm*1.6)*0.0;
-    pool.material.opacity=0.92+Math.sin(tm*2.0)*0.06;
+    // [GLOW-SHRINK] keep the animated breathing BUT around the reduced base values, not
+    // the old 13.2/1.0/0.92 which were silently overriding the constructor shrink every
+    // frame (this was the real reason "the thing is huge" persisted). FXOFF zeroes it.
+    portal.intensity=FXOFF?0.0:(5.0+Math.sin(tm*1.8)*0.4);
+    portalPlane.material.opacity=FXOFF?0.0:(0.85+Math.sin(tm*1.6)*0.06);
+    pool.material.opacity=FXOFF?0.0:(0.55+Math.sin(tm*2.0)*0.05);
     motes.drift(dt,tm);
     renderer.render(scene,cam);
   }
