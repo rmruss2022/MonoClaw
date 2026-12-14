@@ -937,7 +937,12 @@ const FURNITURE = {
        planks, and then I made it worse by swapping his model for a different
        one. His model is back; the slot now describes the volume it actually
        occupies. */
-    { t:"box", x:0.12, z:0.85, w:0.45, d:2.20, h:1.90, y:0, c:"espresso", grp:"tv" },
+    /* Height pulled 1.90 -> 1.20. The unit is a full-height wall composition,
+       and in a cutaway whose walls stop at 0.95 m anything approaching two
+       metres stops reading as furniture and becomes a dark tower that
+       dominates the room. At media-unit height the cabinet, screen and
+       shelves all sit in the visible band. */
+    { t:"box", x:0.12, z:0.95, w:0.45, d:2.00, h:1.20, y:0, c:"espresso", grp:"tv" },
     
     
 
@@ -973,8 +978,8 @@ const FURNITURE = {
        middle, and the working run (sink, dishwasher, range) turns the corner
        onto the south wall where there is uninterrupted space for it. */
     // short east return, south of the front door
-    { t:"box", x:6.44, z:2.36, w:0.62, d:1.16, h:0.9,  y:0,    c:"espresso" },
-    { t:"box", x:6.42, z:2.34, w:0.66, d:1.20, h:0.05, y:0.9,  c:"grey" },
+    { t:"box", x:6.44, z:2.36, w:0.62, d:1.16, h:0.9,  y:0,    c:"espresso", grp:"counter2" },
+    { t:"box", x:6.42, z:2.34, w:0.66, d:1.20, h:0.05, y:0.9,  c:"grey", grp:"counter2" },
     // stainless fridge, tall, nearest the living area
     /* The fridge is housed in a full-height cabinet surround, not free
        standing - photographed. The surround reads as part of the dark run and
@@ -992,22 +997,37 @@ const FURNITURE = {
        Overhang faces WEST, toward the open living end, because that is the
        only side with floor to put a stool on - the east wall is the counter
        run, the south is where it turns, the north is the desk. */
-    { t:"box", x:4.90, z:1.60, w:1.30, d:0.78, h:0.90, y:0,    c:"espresso" },
-    { t:"box", x:4.62, z:1.52, w:1.62, d:0.94, h:0.05, y:0.90, c:"grey" },
+    /* DEPTH 0.94 -> 1.15. The slot is a brief for a downloaded model now,
+       and the fitter scales by footprint: Matthew's island is a real
+       double-sided island, 1.22 m deep, so a 0.94 m slot forced it down to
+       0.75 m tall - a counter-height run standing beside 0.95 m counters at
+       three-quarter height. Matching the slot's depth to a real island's
+       lets it stand at its own height. */
+    { t:"box", x:4.90, z:1.55, w:1.30, d:0.95, h:0.90, y:0,    c:"espresso", grp:"island" },
+    { t:"box", x:4.68, z:1.475, w:1.74, d:1.15, h:0.05, y:0.90, c:"grey", grp:"island" },
     // toe kick, so it reads as built-in rather than dropped on the floor
-    { t:"box", x:4.96, z:1.66, w:1.18, d:0.66, h:0.09, y:0,    c:"black" },
+    { t:"box", x:4.96, z:1.60, w:1.18, d:0.78, h:0.09, y:0,    c:"black", grp:"island" },
     // two woven stools tucked under the west overhang
+    /* stool2 pulled from z 2.30 to z 1.25. With the island's north end now
+       at z 0.90 it was standing past the end of the worktop, in the aisle,
+       rather than under the overhang it is meant to be tucked into. */
     { t:"cyl", x:4.40, z:1.78, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
     { t:"cyl", x:4.40, z:1.78, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
-    { t:"cyl", x:4.40, z:2.30, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
-    { t:"cyl", x:4.40, z:2.30, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
+    { t:"cyl", x:4.40, z:1.25, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
+    { t:"cyl", x:4.40, z:1.25, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
     /* The long working run, now on the south wall. */
-    { t:"box", x:4.30, z:3.06, w:2.26, d:0.62, h:0.9,  y:0,    c:"espresso" },
-    { t:"box", x:4.28, z:3.04, w:2.30, d:0.66, h:0.05, y:0.9,  c:"grey" },
+    /* THE WHOLE RUN IS ONE SLOT, appliances included. The range, sink inset
+       and dishwasher were separate primitives standing in front of the
+       cabinets; a downloaded counter run has its own drawer fronts, so
+       leaving them would push three boxes through it. They are inside the
+       group so the model replaces them outright. The hob and sink the
+       kitchen needs are on the island, which carries both. */
+    { t:"box", x:4.30, z:3.06, w:2.26, d:0.62, h:0.9,  y:0,    c:"espresso", grp:"counter" },
+    { t:"box", x:4.28, z:3.04, w:2.30, d:0.66, h:0.05, y:0.9,  c:"grey", grp:"counter" },
     // black range nearest the living end, then sink, then dishwasher
-    { t:"box", x:4.42, z:3.08, w:0.60, d:0.58, h:0.92, y:0,    c:"black" },
-    { t:"box", x:5.30, z:3.16, w:0.44, d:0.42, h:0.06, y:0.92, c:"steel" },
-    { t:"box", x:5.88, z:3.08, w:0.58, d:0.58, h:0.86, y:0,    c:"steel" },
+    { t:"box", x:4.42, z:3.08, w:0.60, d:0.58, h:0.92, y:0,    c:"black", grp:"counter" },
+    { t:"box", x:5.30, z:3.16, w:0.44, d:0.42, h:0.06, y:0.92, c:"steel", grp:"counter" },
+    { t:"box", x:5.88, z:3.08, w:0.58, d:0.58, h:0.86, y:0,    c:"steel", grp:"counter" },
     /* The peninsula that runs off the pillar, at worktop height. */
     /* THE PENINSULA IS GONE. Matthew circled it: "remove the orange circled
        piece of the counter that isn't there either".
@@ -1267,6 +1287,12 @@ if (host) {
     }
 
     const group = new THREE.Group();
+    /* Debug handle. A render tells you a colour came out wrong; it cannot
+       tell you which material carries it or whether a recolour rule matched
+       a name. Exposing the group lets the verification pass ask the page
+       instead of guessing from pixels. Read-only in practice, no behaviour
+       depends on it. */
+    window.__house = { group, cam, THREE, r3 };
     scene.add(group);
     const rooms = [];
     /* Walls on the camera side of a room hide whatever stands against them.
@@ -1755,7 +1781,7 @@ if (host) {
     /* bed and bed2 are the same kind of object in two rooms, deliberately
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair"];
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair", "island", "counter", "counter2"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
@@ -1765,7 +1791,7 @@ if (host) {
     /* Matthew asked for the black Fly chair; the closest downloadable stool
        has a pale olive seat. The tint is multiplicative, so the already-black
        frame stays black and only the seat darkens. */
-    const SLOT_TINT = { tv: 0x7d5433, stool: 0x3a3a3d, stool2: 0x3a3a3d,
+    const SLOT_TINT = { stool: 0x3a3a3d, stool2: 0x3a3a3d,
                         /* Matthew's couch is the "Luxury Modern Couch -
                            Black"; as authored it renders mid-brown with pale
                            cushions. 0x5a5a5e took the frame down but left the
@@ -1778,7 +1804,39 @@ if (host) {
        object and both sit in the same room - left as one group the fitter
        would stretch a single chair across both seats. They share one file
        rather than a duplicated copy of it. */
-    const SLOT_FILE = { stool2: "stool" };
+    /* counter2 is the short east return of the kitchen L. Same run, same
+       file, second placement - like the stools. */
+    const SLOT_FILE = { stool2: "stool", counter2: "counter" };
+
+    /* RECOLOUR BY MATERIAL NAME. Tint and shade both act on every material
+       in a model, which is right for a single-finish object and wrong for a
+       two-tone one: the kitchen counter is a white marble top on wood
+       drawer fronts, and Matthew asked for the white-and-black scheme the
+       island has. Darkening the whole model would take the marble with it.
+       Sketchfab names its materials after the surface they came from
+       ("wood", "table"), so the fronts can be addressed on their own.
+       Substring match, case-insensitive. */
+    const SLOT_MAT = {
+      counter:  { wood: 0x202228 },
+      counter2: { wood: 0x202228 },
+    };
+
+    /* SHADE: recolour a model into one dark family while KEEPING its internal
+       contrast. A flat multiply makes everything the same colour and the unit
+       reads as a slab; painting every material one black is worse. This maps
+       each material's own luminance into a narrow dark band, so the carcass,
+       the shelves, the screen and the trim stay distinguishable from each
+       other - just all of them black. */
+    const SLOT_SHADE = {
+      tv: { base: 0x202227, lo: 0.55, hi: 2.10 },
+      /* Matthew's chosen coffee table is a dark-walnut wedge sitting on a
+         WHITE block and a white plinth, and he asked for a darker scheme.
+         A flat multiply would leave the white block merely grey and kill the
+         walnut; this maps it into a warm near-black band so the block drops
+         to charcoal while the wood grain stays legible. Band is narrower than
+         the TV's because there are only two materials to separate. */
+      coffeetable: { base: 0x2a2521, lo: 0.60, hi: 1.75 },
+    };
 
     /* Extra half-turn for slots whose model faces the wrong way once fitted.
        The long-axis alignment can tell which way a model LIES but not which
@@ -1790,9 +1848,10 @@ if (host) {
       // bounding box cannot tell a sofa's front from its back, so like the
       // desk this is a looked-at-it constant rather than anything derived.
       sofa: Math.PI,
-      // The wall unit was presenting its back to the room: shelves seen
-      // edge-on, which is what read as "a heap of planks".
-      tv: Math.PI,
+      /* No half-turn. The earlier PI was added when the slot was still
+         console-shaped and the unit was being crushed, so "a heap of planks"
+         said nothing about which way it faced. With the slot corrected, PI
+         put its cabinet backs to the room; without it the unit faces in. */
     };
     const slotTaken = new Set();
 
@@ -1805,6 +1864,7 @@ if (host) {
 
     function placeModel(src, box, grp) {
       const o = src.clone(true);
+      o.userData.slot = grp;        // so verification can ask which slot a mesh came from
       o.updateMatrixWorld(true);
       let b = new THREE.Box3().setFromObject(o);
       let sz = b.getSize(new THREE.Vector3());
@@ -1900,6 +1960,56 @@ if (host) {
          sits right next to dark paint in colour space and gets repainted too.
          Materials are cloned first: three.js shares them across a clone(),
          so retinting in place would also repaint the source. */
+      if (SLOT_SHADE[grp]) {
+        const cfg = SLOT_SHADE[grp];
+        const base = new THREE.Color(cfg.base);
+        o.traverse((n) => {
+          if (!n.isMesh || !n.material) return;
+          const list = Array.isArray(n.material) ? n.material : [n.material];
+          const out = list.map((m) => {
+            if (!m || !m.color) return m;
+            const L = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
+            const f = cfg.lo + (cfg.hi - cfg.lo) * Math.min(1, Math.max(0, L));
+            const cm = m.clone();
+            cm.color.setRGB(base.r * f, base.g * f, base.b * f);
+            /* EMISSIVE IS WHY THE FIRST ATTEMPT DID NOTHING. Sketchfab bakes
+               its lighting into an emissive map and leaves emissive white,
+               so the surface emits its own texture regardless of base
+               colour - the TV unit was recoloured to near-black and still
+               rendered mid-brown. Tint the emissive by the same factor and
+               the baked shading survives, darkened, instead of overriding
+               the recolour. */
+            if (cm.emissive) cm.emissive.setRGB(base.r * f, base.g * f, base.b * f);
+            if ("roughness" in cm) cm.roughness = Math.min(0.85, (cm.roughness ?? 0.6) * 0.9 + 0.08);
+            cm.needsUpdate = true;
+            return cm;
+          });
+          n.material = Array.isArray(n.material) ? out : out[0];
+        });
+      }
+
+      if (SLOT_MAT[grp]) {
+        const rules = Object.entries(SLOT_MAT[grp]);
+        o.traverse((n) => {
+          if (!n.isMesh || !n.material) return;
+          const list = Array.isArray(n.material) ? n.material : [n.material];
+          const out = list.map((m) => {
+            if (!m || !m.color) return m;
+            const nm = (m.name || "").toLowerCase();
+            const hit = rules.find(([k]) => nm.includes(k));
+            if (!hit) return m;
+            const cm = m.clone();        // shared across clone(); see below
+            cm.color.setHex(hit[1]);
+            // see SLOT_SHADE: the baked emissive map is what you actually
+            // see on these models, so it has to be recoloured too.
+            if (cm.emissive) cm.emissive.setHex(hit[1]);
+            cm.needsUpdate = true;
+            return cm;
+          });
+          n.material = Array.isArray(n.material) ? out : out[0];
+        });
+      }
+
       if (SLOT_TINT[grp] !== undefined) {
         const tint = new THREE.Color(SLOT_TINT[grp]);
         o.traverse((n) => {

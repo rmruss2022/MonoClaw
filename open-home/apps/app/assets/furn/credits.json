@@ -38,16 +38,30 @@
   "slot": "car"
  },
  "coffeetable": {
-  "author": "mhanna",
-  "authorUrl": "https://sketchfab.com/mhanna",
-  "bytes": 1662400,
-  "faces": 5128,
+  "author": "ZeeRkad",
+  "authorUrl": "https://sketchfab.com/zeerkad",
+  "bytes": 1501300,
+  "faces": 864,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/modern-coffee-table-6bcc2cf5ffeb4c98b71db93773fa2efd",
-  "name": "modern coffee table",
+  "modelUrl": "https://sketchfab.com/3d-models/coffee-table-1ea37cb14bf2443c806d33861f0e83cd",
+  "name": "Coffee table",
+  "note": "chosen by Matthew by link; shaded darker via SLOT_SHADE",
   "slot": "coffeetable"
+ },
+ "counter": {
+  "author": "QuarizonStudio",
+  "authorUrl": "https://sketchfab.com/QuarizonStudio",
+  "bytes": 8486536,
+  "faces": 65974,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
+  "name": "modern scandinavian kitchen island",
+  "note": "counter run extracted from the same scene; wood fronts recoloured black to match the island",
+  "slot": "counter"
  },
  "desk": {
   "author": "Leif Blake",
@@ -84,6 +98,19 @@
   "modelUrl": "https://sketchfab.com/3d-models/assignment-8-plant-4e4e9400cb95484e874daf37fa1a3f18",
   "name": "Assignment 8: Plant",
   "slot": "deskplant"
+ },
+ "island": {
+  "author": "QuarizonStudio",
+  "authorUrl": "https://sketchfab.com/QuarizonStudio",
+  "bytes": 8486536,
+  "faces": 65974,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
+  "name": "modern scandinavian kitchen island",
+  "note": "island section extracted from the scene by spatial region - the source model is a whole room",
+  "slot": "island"
  },
  "plant": {
   "author": "ouadierifi",
