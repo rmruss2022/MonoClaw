@@ -60,8 +60,21 @@
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
   "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
   "name": "modern scandinavian kitchen island",
-  "note": "counter run extracted from the same scene; wood fronts recoloured black to match the island",
+  "note": "counter run bisected out of the same scene, pre-scaled to 0.92 m; wood fronts recoloured black",
   "slot": "counter"
+ },
+ "counter2": {
+  "author": "QuarizonStudio",
+  "authorUrl": "https://sketchfab.com/QuarizonStudio",
+  "bytes": 8486536,
+  "faces": 65974,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
+  "name": "modern scandinavian kitchen island",
+  "note": "short east return cut from the same run",
+  "slot": "counter2"
  },
  "desk": {
   "author": "Leif Blake",
@@ -109,7 +122,7 @@
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
   "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
   "name": "modern scandinavian kitchen island",
-  "note": "island section extracted from the scene by spatial region - the source model is a whole room",
+  "note": "island section bisected out of the scene and pre-scaled so its worktop sits at 0.92 m",
   "slot": "island"
  },
  "plant": {
@@ -173,7 +186,7 @@
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
   "modelUrl": "https://sketchfab.com/3d-models/tv-unit-0074168f4dd64836823667ea871d13ba",
   "name": "Tv Unit",
-  "note": "chosen by Matthew; decimated and recompressed",
+  "note": "Matthew's TV unit; round mirror and side table bisected off, slot matched to the trimmed footprint",
   "slot": "tv"
  }
 }
