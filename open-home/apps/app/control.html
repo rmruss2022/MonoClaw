@@ -1988,7 +1988,18 @@ if (host) {
          the island ended up with one black side and one grey one. Leave the
          model alone and tune the PANELS to its rendered tone instead - the
          added geometry is the thing that has to blend in. */
-      island: { "=carcass": 0x1b1d20 },
+      /* bar1 is the island model's own carcass texture, and where the cut
+         went through it a tan strip of it shows under the stone edge -
+         Matthew's "brown line on the island". Taken to the same dark
+         neutral as the added panels; the colour is lighter than theirs
+         because it multiplies a texture rather than standing on its own. */
+      island: { "=carcass": 0x0b0c0f, "=bar1": 0x2a2d33 },
+      /* Those two numbers are different ON PURPOSE and have to be tuned
+         together: "carcass" is bare panels with no texture, "bar1" is the
+         model's own faces multiplying a texture, so the same hex renders two
+         different tones and the island ends up with one black side and one
+         grey one. Matched by eye against the counter, which uses the same
+         near-black for its panels. */
       /* The TV unit's filler material - the one its author just called
          "material", on 186 of its parts - is #d2dade, a cold blue-grey.
          Under this room's warm light it is the blue panel Matthew spotted.
