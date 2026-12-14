@@ -7821,7 +7821,7 @@ async function _playArchPassage(done){
   // entry offset so prints trail from where the dog really is, not screen-center)
   const dropPrint=(z,side,baseX)=>{const m=new THREE.Mesh(printGeo,printMat());
     m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(baseX+side*0.22,0.03,z);world.add(m);
-    m._born=0;prints.push(m);};
+    m._born=0;m._phase=Math.random()*Math.PI*2;prints.push(m);};
   let lastPrintZ=99, printSide=1;
   // --- play ---
   let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
@@ -7851,8 +7851,12 @@ async function _playArchPassage(done){
     // leave a footprint roughly every 0.5 units of travel, alternating sides
     // (only up to the gate — none beyond, where it's dissolving into light)
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide,dog.group.position.x);printSide*=-1;lastPrintZ=z;}
-    // fade footprints up when fresh, then let them linger softly
-    prints.forEach(m=>{m._born+=dt;const a=Math.min(1,m._born*2.2);m.material.opacity=0.55*a;});
+    // fade footprints up when fresh, then let them slowly breathe (fade in/out) on a
+    // gentle ~5s cycle, each with its own phase so they don't pulse in unison.
+    prints.forEach(m=>{m._born+=dt;
+      const fadeIn=Math.min(1,m._born*2.2);
+      const breathe=0.5+0.5*Math.sin(m._born*1.25+m._phase); // 0..1, ~5s period
+      m.material.opacity=fadeIn*(0.18+0.42*breathe);});
     // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
     if(z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
     // once it's crossing the threshold, reveal Continue and start fading the prints
@@ -7881,12 +7885,14 @@ function _makeOrganicArch(THREE){
   const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xf2f1ee,emissiveIntensity:0.55,roughness:0.9,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
   // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
   // splay into wide melted feet at the ground.
+  // widened ~1.3x horizontally (apex stays centered, height unchanged) so the arch
+  // reads broader/more open while keeping the same tall melted-clay silhouette.
   const pts=[
-    new THREE.Vector3(-1.75,0.0,0), new THREE.Vector3(-1.62,0.9,0), new THREE.Vector3(-1.72,2.1,0),
-    new THREE.Vector3(-1.66,3.4,0), new THREE.Vector3(-1.30,4.6,0), new THREE.Vector3(-0.66,5.5,0),
+    new THREE.Vector3(-2.28,0.0,0), new THREE.Vector3(-2.11,0.9,0), new THREE.Vector3(-2.24,2.1,0),
+    new THREE.Vector3(-2.16,3.4,0), new THREE.Vector3(-1.69,4.6,0), new THREE.Vector3(-0.86,5.5,0),
     new THREE.Vector3(0.0,5.78,0),
-    new THREE.Vector3(0.70,5.46,0), new THREE.Vector3(1.34,4.55,0), new THREE.Vector3(1.70,3.4,0),
-    new THREE.Vector3(1.78,2.1,0), new THREE.Vector3(1.70,0.9,0), new THREE.Vector3(1.86,0.0,0)
+    new THREE.Vector3(0.91,5.46,0), new THREE.Vector3(1.74,4.55,0), new THREE.Vector3(2.21,3.4,0),
+    new THREE.Vector3(2.31,2.1,0), new THREE.Vector3(2.21,0.9,0), new THREE.Vector3(2.42,0.0,0)
   ];
   const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.5);
   // Thick, slightly varying tube. Radius tapers toward the crown (thinner at top).
