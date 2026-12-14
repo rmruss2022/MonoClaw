@@ -662,7 +662,7 @@ const HOUSE = {
      of them. */
   rooms: [
     { name: "Living + Kitchen", hub: "Living Room", x: 0, z: 0, w: 7.11, d: 3.80, h: 2.6 },
-    { name: "Bath",      hub: null,      x: 0,    z: 3.90, w: 2.13, d: 2.05, h: 2.6, estimated: true },
+    { name: "Bath",      hub: null,      x: 0,    z: 3.90, w: 2.13, d: 2.05, h: 2.6, estimated: true, floor: "tile" },
     { name: "Laundry",   hub: null,      x: 3.30, z: 3.90, w: 0.95, d: 0.95, h: 2.6, estimated: true },
     /* ANNOTATED BY MATTHEW on the render, 2026-12-13. The closet by the
        entry is where the router lives, which makes it the most load-bearing
@@ -709,7 +709,12 @@ const PAL = {
   black:    0x1b1b1d,
   white:    0xf2f2ef,
   grey:     0x9aa0ab,
-  teal:     0x2f4a53,
+  /* VERIFIED AGAINST PHOTOGRAPHS, 2026-12-13. The vanity is dark navy-charcoal,
+     not teal - that was read off a listing photo under warm light and the real
+     one is near-black with a blue cast. */
+  vanity:   0x272c36,
+  tile:     0xeceae5,   // large-format white bathroom floor tile
+  glass:    0x7fb4d4,
   rattan:   0xbe9a6a,
   plant:    0x3f7d4f,
   tileblk:  0x17181a,
@@ -719,22 +724,40 @@ const PAL = {
    (0,0 = that room's north-west corner). Primitives on purpose: the point of
    this pass is placement and proportion, so that swapping any one of these
    for a Blender mesh later is a drop-in rather than a re-layout. */
+/* RESPECT THE CUT. Anything taller than the 0.95 m wall line either floats
+   above a cutaway that has no ceiling, or is simply invisible because the
+   camera looks down past it. Glazing and the tile accent now sit IN the wall
+   plane; wall cabinets, the extractor and the open shelving are gone, since
+   they live entirely above the cut and were only ever adding clutter at the
+   silhouette. */
 const FURNITURE = {
   "Living + Kitchen": [
+    /* Floor-to-ceiling sliding glazing on the west wall. It is the single
+       biggest thing in that room and the model had it as blank plaster. */
+    { t:"box", x:0.02, z:0.75, w:0.06, d:2.30, h:0.88, y:0.06, c:"glass" },
     // west end stays sparse: the photos show an open room, and inventing
     // a sofa that is not there would be the phantom garage all over again
     { t:"cyl", x:0.55, z:3.05, r:0.26, h:0.3, y:0,   c:"white" },
     { t:"cyl", x:0.55, z:3.05, r:0.1,  h:1.0, y:0.3, c:"plant" },
     // dark run along the right wall, with uppers above it
     { t:"box", x:6.44, z:0.12, w:0.62, d:3.4,  h:0.9,  y:0,    c:"espresso" },
-    { t:"box", x:6.68, z:0.12, w:0.38, d:2.1,  h:0.7,  y:1.45, c:"espresso" },
+    
     // counter top
     { t:"box", x:6.42, z:0.10, w:0.66, d:3.44, h:0.05, y:0.9,  c:"grey" },
     // stainless fridge, tall, nearest the living area
-    { t:"box", x:6.38, z:0.14, w:0.70, d:0.72, h:1.85, y:0,    c:"steel" },
+    /* The fridge is housed in a full-height cabinet surround, not free
+       standing - photographed. The surround reads as part of the dark run and
+       is most of why that end of the kitchen looks like a solid block. */
+    { t:"box", x:6.33, z:0.10, w:0.78, d:0.86, h:1.35, y:0,    c:"espresso" },
+    { t:"box", x:6.36, z:0.16, w:0.70, d:0.74, h:1.25, y:0,    c:"steel" },
+    // open shelving niche immediately beside it
+    
+    
+    // dishwasher, stainless, between the sink and the range
+    { t:"box", x:6.47, z:2.32, w:0.58, d:0.60, h:0.86, y:0,    c:"steel" },
     // black range + stainless hood
     { t:"box", x:6.46, z:1.85, w:0.60, d:0.62, h:0.92, y:0,    c:"black" },
-    { t:"box", x:6.51, z:1.87, w:0.50, d:0.58, h:0.12, y:1.6,  c:"steel" },
+    
     // sink
     { t:"box", x:6.51, z:2.80, w:0.44, d:0.50, h:0.06, y:0.92, c:"steel" },
     // bar-height table with two woven stools
@@ -773,9 +796,13 @@ const FURNITURE = {
     { t:"box", x:2.55, z:0.55, w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
   ],
   "Bath": [
+    /* The black mosaic is a single ACCENT WALL behind the toilet and vanity,
+       not the whole room - the other walls are white. Drawn as a thin panel
+       against that wall rather than tinting the room. */
+    { t:"box", x:0.02, z:0.10, w:0.05, d:1.85, h:0.92, y:0.06, c:"tileblk" },
     { t:"box", x:0.9,  z:0.18, w:1.15, d:0.72, h:0.5,  y:0,    c:"white" },  // tub
     { t:"box", x:0.12, z:1.5,  w:0.38, d:0.6,  h:0.4,  y:0,    c:"white" },  // toilet
-    { t:"box", x:0.12, z:0.85, w:0.42, d:0.5,  h:0.72, y:0,    c:"teal"  },  // vanity
+    { t:"box", x:0.12, z:0.85, w:0.42, d:0.5,  h:0.72, y:0,    c:"vanity" },  // vanity
     { t:"box", x:0.1,  z:0.82, w:0.46, d:0.56, h:0.08, y:0.72, c:"white" },  // basin
   ],
   "Closet": [
@@ -850,9 +877,14 @@ if (host) {
        read as a floorplan you can look into rather than a bar chart. */
     const WALL_H = 0.95, WALL_T = 0.1;
     const mat = (c, o) => new THREE.MeshStandardMaterial({
-      color: PAL[c] ?? c, roughness: c === "steel" ? 0.35 : 0.8,
+      color: PAL[c] ?? c, roughness: c === "steel" ? 0.35 : c === "glass" ? 0.1 : 0.8,
       metalness: c === "steel" ? 0.8 : 0.05,
-      transparent: o !== undefined, opacity: o === undefined ? 1 : o,
+      // Glazing is the one thing that should look lit from outside rather than
+      // shaded like a wall.
+      emissive: c === "glass" ? 0x3f6f92 : 0x000000,
+      emissiveIntensity: c === "glass" ? 0.5 : 0,
+      transparent: c === "glass" || o !== undefined,
+      opacity: c === "glass" ? 0.55 : (o === undefined ? 1 : o),
     });
 
     for (const r of HOUSE.rooms) {
@@ -861,7 +893,10 @@ if (host) {
       const floor = new THREE.Mesh(
         new THREE.BoxGeometry(r.w, 0.06, r.d),
         new THREE.MeshStandardMaterial({
-          color: PAL.oak, roughness: 0.72,
+          /* The bathroom floor is large white tile, not oak. Photographed.
+             Oak everywhere was an assumption carried from the living area. */
+          color: PAL[r.floor] ?? PAL.oak,
+          roughness: r.floor === "tile" ? 0.45 : 0.72,
         }));
       floor.position.set(r.x + r.w / 2, 0.03, r.z + r.d / 2);
       floor.receiveShadow = true;
