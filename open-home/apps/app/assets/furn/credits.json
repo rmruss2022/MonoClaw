@@ -87,6 +87,19 @@
   "name": "Assignment 8: Plant",
   "slot": "deskplant"
  },
+ "esp": {
+  "author": "wojteX",
+  "authorUrl": "https://sketchfab.com/wojteX",
+  "bytes": 1010488,
+  "faces": 718,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/esp32-wroom-32-low-poly-photorealistic-af0851c326ef4cbaa42439f801acbe98",
+  "name": "ESP32 WROOM 32 - Low Poly Photorealistic",
+  "note": "ESP32 node; one on the kitchen counter, one on the office desk",
+  "slot": "esp"
+ },
  "island": {
   "author": "QuarizonStudio",
   "authorUrl": "https://sketchfab.com/QuarizonStudio",
@@ -99,6 +112,19 @@
   "name": "modern scandinavian kitchen island",
   "note": "small sinkless island section, pre-scaled to a 0.92 m worktop",
   "slot": "island"
+ },
+ "pi": {
+  "author": "johanschneiderriverahenao",
+  "authorUrl": "https://sketchfab.com/johanschneiderriverahenao",
+  "bytes": 1812936,
+  "faces": 21686,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/raspby-4-ea24f393eb90494f97a6405f9e6846ae",
+  "name": "Raspby 4",
+  "note": "the hub itself - a Raspberry Pi 4, on the island worktop",
+  "slot": "pi"
  },
  "plant": {
   "author": "ouadierifi",

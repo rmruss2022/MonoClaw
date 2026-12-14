@@ -1121,6 +1121,14 @@ const FURNITURE = {
     /* stool2 pulled from z 2.30 to z 1.25. With the island's north end now
        at z 0.90 it was standing past the end of the worktop, in the aisle,
        rather than under the overhang it is meant to be tucked into. */
+    /* THE ACTUAL HARDWARE, at actual size. The Pi is the hub - the thing
+       serving this page - so it belongs on the island worktop rather than
+       as an abstract dot: 85 x 56 mm, which is small but correct, and the
+       room selector is there for getting close enough to see it. */
+    { t:"box", x:5.26, z:1.28, w:0.09, d:0.06, h:0.02, y:0.92, c:"black", grp:"pi" },
+    /* ESP32 node on the kitchen counter, by the east end of the run. */
+    { t:"box", x:6.58, z:3.28, w:0.06, d:0.03, h:0.015, y:0.92, c:"black", grp:"esp" },
+
     /* Stools on the island's WEST side - behind the sofa, facing the island,
        as asked. They were briefly on the north side, against the window
        wall, which is not where you sit at a bar. */
@@ -1211,6 +1219,10 @@ const FURNITURE = {
     { t:"box", x:0.58, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
     { t:"box", x:1.90, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
     { t:"box", x:1.62, z:2.03, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
+    /* The second ESP32 node, on the desk. y 0.83 is the DOWNLOADED desk's
+       top, not the primitive's 0.77 - the model is taller than the box it
+       replaced, and a board floating 60 mm above a desk looks like a bug. */
+    { t:"box", x:1.58, z:2.26, w:0.06, d:0.03, h:0.015, y:0.83, c:"black", grp:"esp2" },
     /* Office chair, on the room side of the desk where someone would sit.
        The slot is taller than it is wide, which is also what tells the fitter
        this model is meant to stand up rather than be laid flat. */
@@ -1959,7 +1971,7 @@ if (host) {
        to corner. A genuine L cannot be built here: the front door occupies z
        1.70..2.65 of the east wall, leaving only 1.05 m south of it, and the
        south run already covers 0.83 m of that. */
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair", "island", "counter"];
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair", "island", "counter", "pi", "esp", "esp2"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
@@ -1982,7 +1994,8 @@ if (host) {
        object and both sit in the same room - left as one group the fitter
        would stretch a single chair across both seats. They share one file
        rather than a duplicated copy of it. */
-    const SLOT_FILE = { stool2: "stool" };
+    /* Two ESP nodes, one model. Same hardware in two places. */
+    const SLOT_FILE = { stool2: "stool", esp2: "esp" };
 
     /* PRE-SCALED ASSETS. These three were cut out of the kitchen scene and
        scaled in Blender so their worktop sits at exactly 0.92 m, which means
@@ -1997,7 +2010,10 @@ if (host) {
        two and a half times taller than it is wide, so both the height clamp
        and the Z-up correction are wrong about it. Its slot footprint already
        sizes it correctly - 0.40 m across gives a 1.01 m stool. */
-    const SLOT_EXACT = new Set(["island", "counter", "tv", "stool", "stool2"]);
+    /* pi/esp/esp2 join for the clamp, not the scale: they are 90 mm and 55 mm
+       objects, and the clamp - which allows 30% over the slot height - would
+       squash a board that is legitimately a fifth as tall as it is long. */
+    const SLOT_EXACT = new Set(["island", "counter", "tv", "stool", "stool2", "pi", "esp", "esp2"]);
 
     /* RECOLOUR BY MATERIAL NAME. Tint and shade both act on every material
        in a model, which is right for a single-finish object and wrong for a
@@ -2359,6 +2375,7 @@ if (host) {
     // exposed so the pan can be tested from outside the page rather than by
     // reading the source and believing it
     window.__house.panBy = panBy;
+    window.__house.setZoom = (z) => setZoom(z);
     window.__house.resetView = resetView;
     window.__house.panOff = panOff;
 
@@ -2548,6 +2565,8 @@ if (host) {
       shade:      { c: 0xcfe0ff, y: 1.70, where: "window" },
       plug:       { c: 0xf2b5d4, y: 0.22, where: "wall" },
       vacuum:     { c: 0x9aa0ab, y: 0.10, where: "floor" },
+      node:       { c: 0x8ef0c8, y: 1.00, where: "wall" },
+      hub:        { c: 0xffd27a, y: 1.00, where: "wall" },
     };
 
     const roomDef = (n) => HOUSE.rooms.find((r) => r.name === n);
@@ -2625,8 +2644,8 @@ if (host) {
           return r.ok ? await r.json() : null;
         } catch { return null; }
       };
-      const [dv, li, cl] = await Promise.all([
-        get("/devices"), get("/lights/state"), get("/climate/state")]);
+      const [dv, li, cl, rm] = await Promise.all([
+        get("/devices"), get("/lights/state"), get("/climate/state"), get("/rooms")]);
       const out = [];
       for (const d of (dv && dv.devices) || []) {
         out.push({ id: d.id, name: d.name, type: d.type, on: !!d.on,
@@ -2647,6 +2666,17 @@ if (host) {
                         room: t.room, houseRoom: houseRoomFor(t.room) };
         if (i >= 0) out[i] = entry; else out.push(entry);
       }
+      /* The beacons ARE the ESP nodes, and they only appear on /rooms. The
+         Pi is not in any feed - it is the thing serving the feeds - so it is
+         listed from what the page knows about itself. */
+      for (const b of (rm && rm.beacons) || []) {
+        out.push({ id: b.id, name: b.name, type: "node", on: true,
+                   state: b.pinned ? "pinned" : "seen", room: b.room,
+                   houseRoom: houseRoomFor(b.room) });
+      }
+      out.push({ id: "hub_pi", name: "openhome hub (Pi 4)", type: "hub", on: true,
+                 state: "serving", room: "Kitchen",
+                 houseRoom: "Living + Kitchen" });
       DEVICES = out;
       drawDevices();
       renderPanel();
