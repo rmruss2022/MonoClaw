@@ -1765,7 +1765,14 @@ if (host) {
     /* Matthew asked for the black Fly chair; the closest downloadable stool
        has a pale olive seat. The tint is multiplicative, so the already-black
        frame stays black and only the seat darkens. */
-    const SLOT_TINT = { tv: 0x7d5433, stool: 0x3a3a3d, stool2: 0x3a3a3d };
+    const SLOT_TINT = { tv: 0x7d5433, stool: 0x3a3a3d, stool2: 0x3a3a3d,
+                        /* Matthew's couch is the "Luxury Modern Couch -
+                           Black"; as authored it renders mid-brown with pale
+                           cushions. 0x5a5a5e took the frame down but left the
+                           seat light, so this goes further - multiplicative,
+                           so the darkest parts stay put and only the pale
+                           ones move. */
+                        sofa: 0x33333a };
 
     /* Two stools at the island are two SLOTS, because a slot is one placed
        object and both sit in the same room - left as one group the fitter
@@ -1860,6 +1867,21 @@ if (host) {
          footprint IS the specification. */
       if (tgt.y > 0.15 && sz.y * k > tgt.y * 1.3) k = (tgt.y * 1.3) / sz.y;
       o.scale.multiplyScalar(k);
+
+      /* FLAT SLOTS NEED A SEPARATE HEIGHT. Exempting them from the clamp was
+         right - clamping scales uniformly, so forcing the height of a rug
+         also shrinks it to a doormat - but exempting them from height
+         ENTIRELY was wrong: the fur rug is deep pile, and scaling its 2.3 m
+         footprint up took the pile with it until it stood taller than the
+         sofa. Squash Y on its own instead. A rug is the one thing where
+         non-uniform scale is unarguable: real rugs come in any size and the
+         pile stays the same depth. */
+      if (tgt.y <= 0.15) {
+        o.updateMatrixWorld(true);
+        const hNow = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).y;
+        const hWant = Math.max(0.03, tgt.y * 2.2);
+        if (hNow > hWant * 1.05) o.scale.y *= hWant / hNow;
+      }
       o.updateMatrixWorld(true);
       b = new THREE.Box3().setFromObject(o);
 
