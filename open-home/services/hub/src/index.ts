@@ -187,7 +187,13 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     if (auth.ipBlocked(req)) {
       res.statusCode = 403;
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
-      res.end("Forbidden — this home only accepts connections from approved networks.");
+      // Tell the caller WHICH address was refused. It is their own IP, so
+      // there is nothing to leak, and without it a locked-out owner has no
+      // way to say what needs allowing - the page just says no forever.
+      res.end(
+        "Forbidden — this home only accepts connections from approved networks.\n" +
+        `Your address: ${auth.clientIp(req)}\n`,
+      );
       return;
     }
     if (url === "/login") {

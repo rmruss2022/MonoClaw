@@ -11,7 +11,14 @@
  *                           across restarts so sign-ins survive a reboot)
  *   OPEN_HOME_ALLOW_IPS     optional comma-separated allowlist of client IPs
  *                           (matched against Cloudflare's CF-Connecting-IP);
- *                           empty = allow any IP that knows the password
+ *                           empty = allow any IP that knows the password.
+ *                           An entry may end in "*" to match a prefix, e.g.
+ *                           "68.237.*" for an ISP range or "2600:1700:abcd:*"
+ *                           for an IPv6 /64. Without that, a single ISP lease
+ *                           renewal locks the owner out of his own house with
+ *                           a 403 and no way back in - which is exactly what
+ *                           happened, and the 403 said nothing about which
+ *                           address was refused.
  */
 import { createHmac, timingSafeEqual, randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -117,10 +124,31 @@ export function clientIp(req: IncomingMessage): string {
   return req.socket.remoteAddress ?? "";
 }
 
+/** Exact match, or prefix match for an entry ending in "*". */
+function ipAllowed(ip: string): boolean {
+  for (const entry of ALLOW_IPS) {
+    if (entry.endsWith("*")) {
+      if (ip.startsWith(entry.slice(0, -1))) return true;
+    } else if (entry === ip) return true;
+  }
+  return false;
+}
+
+// Log each refused address once. A silent 403 is indistinguishable from a
+// broken tunnel from the outside, and the owner cannot tell you what to add
+// to the allowlist if nothing ever says what was refused.
+const refused = new Set<string>();
+
 /** True when an optional IP allowlist is set and this request isn't on it. */
 export function ipBlocked(req: IncomingMessage): boolean {
   if (ALLOW_IPS.length === 0) return false;
-  return !ALLOW_IPS.includes(clientIp(req));
+  const ip = clientIp(req);
+  if (ipAllowed(ip)) return false;
+  if (!refused.has(ip)) {
+    refused.add(ip);
+    console.log(`[auth] refused ${ip} — not in OPEN_HOME_ALLOW_IPS`);
+  }
+  return true;
 }
 
 export function cookieAuthed(req: IncomingMessage): boolean {
