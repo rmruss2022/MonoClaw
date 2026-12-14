@@ -7690,7 +7690,16 @@ function _makeClayDog(THREE){
   // [SPIRITGLOW-1] give the clay a gentle self-luminance (it's a SPIRIT dog) so it
   // never silhouettes to flat black when it walks into the arch's shadow under the
   // gate. A soft white emissive keeps the pup reading as a pale glowing clay form.
-  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:new THREE.Color(0xeef4ff),emissiveIntensity:0.26+em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true});
+  // [SPIRITGLOW-2] crank the self-luminance HARD. In the live scene the pup walks
+  // into the arch's cast shadow at a small/distant framing; a low emissive gets
+  // crushed to dark gray. A spirit dog SHOULD glow, so push emissive high enough
+  // that the pale clay reads luminous bone-white even in full shadow.
+  // [SPIRITGLOW-3 / FOGFIX-1] The real culprit for the dark-gray pup was scene fog:
+  // FogExp2(0.045) attenuates the distant dog (world pushed to z=-7.0, scaled 0.5)
+  // ~69% toward the black bg, crushing any emissive to gray. A spirit dog should
+  // not be fogged: set fog:false on the clay so the pup punches through bone-white,
+  // with a moderate emissive (1.35) for the self-luminous spirit glow.
+  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:new THREE.Color(0xf4f8ff),emissiveIntensity:1.30+em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true,fog:false});
   const solids=[]; const C=(m)=>{solids.push(m);return m;};
   // --- torso: chest tapering to a tucked waist + rounded haunch ---
   const chest=new THREE.Mesh(new THREE.SphereGeometry(0.5,22,18),clay());chest.position.set(0.5,1.02,0);chest.scale.set(1.05,1.08,0.98);group.add(C(chest));
@@ -7712,10 +7721,13 @@ function _makeClayDog(THREE){
   // [HAPPYDOG-1] a little open smile + tongue so it looks cheerful, not mean
   const tongue=new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.14,6,10),new THREE.MeshStandardMaterial({color:0xf3b7c4,emissive:new THREE.Color(0xf3b7c4),emissiveIntensity:0.12,roughness:0.9,transparent:true,opacity:1}));
   tongue.rotation.z=Math.PI/2;tongue.rotation.x=0.2;tongue.position.set(0.52,-0.22,0);tongue.scale.set(1,0.7,0.8);headG.add(C(tongue));
-  // --- perky triangular ears: upright + forward (happy carriage, not swept back) ---
-  const earGeo=new THREE.ConeGeometry(0.18,0.52,4);
-  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.position.set(0.0,0.46,0.21);earL.rotation.set(0.14,Math.PI/4,0.02);headG.add(C(earL));
-  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.position.set(0.0,0.46,-0.21);earR.rotation.set(-0.14,Math.PI/4,0.02);headG.add(C(earR));
+  // --- floppy droopy pup ears: rounded ellipsoids draped down the sides of the
+  //     head (NOT upright cones). [HAPPYDOG-3] Verified in bakes: upright triangular
+  //     cone ears were the dominant "cat" tell at game framing; flattened ovoid
+  //     ears hanging down kill the feline read and sell a happy floppy-eared pup.
+  const earGeo=new THREE.SphereGeometry(0.17,14,12);
+  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.scale.set(0.55,1.25,0.95);earL.position.set(-0.04,0.18,0.3);earL.rotation.set(0.3,0,0.25);headG.add(C(earL));
+  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.scale.set(0.55,1.25,0.95);earR.position.set(-0.04,0.18,-0.3);earR.rotation.set(-0.3,0,0.25);headG.add(C(earR));
   // --- glowing blue eyes ---
   // [HAPPYDOG-1] bigger, brighter, softer eyes set a touch higher/forward = wide-eyed & friendly
   const eyeMat=new THREE.MeshStandardMaterial({color:0xf2faff,emissive:new THREE.Color(0x9fd6ff),emissiveIntensity:2.9,transparent:true,opacity:1});
@@ -7738,22 +7750,29 @@ function _makeClayDog(THREE){
   // FORWARD over the back (husky/shiba carriage) instead of hanging back. Built
   // from a smooth Catmull-Rom tube, thick at the root, feathering to a glowing tip.
   const tailG=new THREE.Group();tailG.position.set(-1.05,1.02,0);group.add(tailG);
+  // [DOGTAIL-ISO-3] a flowing dog plume that sweeps UP off the haunch then arcs
+  // BACK and gently up (a relaxed sabre/plume carriage) instead of the tight
+  // forward C-curl that read as a cat's upright tail.
+  // [DOGTAIL-ISO-4] A back-swept sabre plume: sweeps UP off the haunch then arcs
+  // BACK and gently up at a shallow diagonal (tip at y~0.82, not vertical y~1.58).
+  // Verified in bakes: the near-vertical tail read as a cat's upright tail; this
+  // low back-swept carriage reads unmistakably as a happy walking dog.
   const tailPts=[
     new THREE.Vector3( 0.00, 0.00, 0.0),
-    new THREE.Vector3(-0.26, 0.26, 0.0),
-    new THREE.Vector3(-0.46, 0.62, 0.0),
-    new THREE.Vector3(-0.50, 1.02, 0.0),
-    new THREE.Vector3(-0.32, 1.34, 0.0),
-    new THREE.Vector3( 0.06, 1.46, 0.0),
-    new THREE.Vector3( 0.40, 1.36, 0.0)
+    new THREE.Vector3(-0.30, 0.18, 0.0),
+    new THREE.Vector3(-0.60, 0.36, 0.0),
+    new THREE.Vector3(-0.90, 0.52, 0.0),
+    new THREE.Vector3(-1.20, 0.64, 0.0),
+    new THREE.Vector3(-1.50, 0.72, 0.0),
+    new THREE.Vector3(-1.78, 0.82, 0.0)
   ];
   const tailCurve=new THREE.CatmullRomCurve3(tailPts,false,'catmullrom',0.5);
   const TAIL_TSEG=36, TAIL_RSEG=14;
-  const tailGeo=new THREE.TubeGeometry(tailCurve,TAIL_TSEG,0.23,TAIL_RSEG,false);
+  const tailGeo=new THREE.TubeGeometry(tailCurve,TAIL_TSEG,0.22,TAIL_RSEG,false);
   // taper the radius: fat plume at the root, feathering smoothly to a point.
   {const tp=tailGeo.attributes.position;const ring=TAIL_RSEG+1;
    for(let i=0;i<tp.count;i++){const r=Math.floor(i/ring);const t=r/TAIL_TSEG;
-     const k=Math.pow(1-t,0.7);                  // 1 at root -> 0 at tip (fuller mid)
+     const k=Math.pow(1-t,0.65);                  // 1 at root -> 0 at tip (fuller mid)
      const cp=tailCurve.getPointAt(Math.min(1,t));
      const vx=tp.getX(i),vy=tp.getY(i),vz=tp.getZ(i);
      tp.setXYZ(i, cp.x+(vx-cp.x)*k, cp.y+(vy-cp.y)*k, cp.z+(vz-cp.z)*k);}
@@ -7762,7 +7781,7 @@ function _makeClayDog(THREE){
   // a soft blue glow bulb at the very tip so it keeps a hint of the spirit look
   const tailTip=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,12),
     new THREE.MeshStandardMaterial({color:0xdcefff,emissive:BLUE,emissiveIntensity:1.1,roughness:0.9,transparent:true,opacity:1}));
-  tailTip.position.set(0.40,1.36,0);tailG.add(C(tailTip));
+  tailTip.position.set(-1.78,0.82,0);tailG.add(C(tailTip));
   group.scale.setScalar(0.82);
   function setOpacity(o){solids.forEach(m=>{if(m.material){m.material.opacity=o;}});}
   return {group,headG,tailG,tail,tailTip,legs,earL,earR,chest,belly,setOpacity};
@@ -7774,11 +7793,11 @@ function _clayDogWalk(dog,tm,moving){
   dog.legs[1].rotation.x=-Math.sin(s)*0.5; dog.legs[2].rotation.x=-Math.sin(s)*0.5;
   // [HAPPYDOG-1] a light, happy trot bounce (a bit more lift than before)
   dog.group.position.y=(moving?Math.abs(Math.sin(s*0.5))*0.08:0);
-  // eager head bob + cheerful sway; ears perk upright with a little bounce
+  // eager head bob + cheerful sway; floppy ears bounce around their drooped rest
   dog.headG.rotation.z=0.12+Math.sin(tm*1.6)*0.05+(moving?Math.abs(Math.sin(s*0.5))*0.04:0);
   dog.headG.rotation.y=Math.sin(tm*0.9)*0.06;
-  dog.earL.rotation.z=0.02+Math.sin(tm*2.2)*0.07; dog.earR.rotation.z=0.02-Math.sin(tm*2.2)*0.07;
-  dog.tailG.rotation.z=0.2+Math.sin(tm*3.4)*0.38;      // bigger, happier wag
+  dog.earL.rotation.set(0.3,0,0.25+Math.sin(tm*2.2)*0.08); dog.earR.rotation.set(-0.3,0,0.25-Math.sin(tm*2.2)*0.08);
+  dog.tailG.rotation.z=0.06+Math.sin(tm*3.4)*0.30;      // low back-swept happy wag
   dog.tailG.rotation.x=Math.sin(tm*2.1)*0.12;
 }
 function _clayDogSettle(dog,tm){
@@ -7787,8 +7806,8 @@ function _clayDogSettle(dog,tm){
   dog.legs.forEach(l=>l.rotation.x*=0.9);
   dog.headG.rotation.z=0.18+Math.sin(tm*1.1)*0.04;     // chin up toward the star, happy
   dog.headG.rotation.y=Math.sin(tm*0.7)*0.05;
-  dog.earL.rotation.z=0.04+Math.sin(tm*1.8)*0.05; dog.earR.rotation.z=0.04-Math.sin(tm*1.8)*0.05;
-  dog.tailG.rotation.z=0.22+Math.sin(tm*4.0)*0.42;      // excited happy wag
+  dog.earL.rotation.set(0.3,0,0.25+Math.sin(tm*1.8)*0.06); dog.earR.rotation.set(-0.3,0,0.25-Math.sin(tm*1.8)*0.06);
+  dog.tailG.rotation.z=0.08+Math.sin(tm*4.0)*0.34;      // excited low happy wag
   dog.tailG.rotation.x=Math.sin(tm*1.9)*0.1;
 }
 async function _playArchPassage(done){
