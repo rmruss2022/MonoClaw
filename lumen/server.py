@@ -7836,23 +7836,59 @@ async function _makeWolfPupGLB(THREE){
   const SPIRIT=new THREE.Color(0xf6f8ff);
   let srcSkinned=null; model.traverse((o)=>{ if(o.isSkinnedMesh&&!srcSkinned) srcSkinned=o; });
   const inner=new THREE.Group();
+  let rebake=null;   // per-frame skeleton->static re-bake (set in the skinned branch)
   if(srcSkinned){
     const sk=srcSkinned; sk.updateMatrixWorld(true);
-    if(sk.skeleton&&sk.skeleton.update) sk.skeleton.update();
+    const skel=sk.skeleton; if(skel&&skel.update) skel.update();
+    // -- procedural trot: grab the top leg bones + spine/pelvis/tail and remember
+    //    their REST-POSE local quaternions so each frame we add a swing on top. --
+    const byName={}; skel.bones.forEach(b=>{byName[b.name]=b;});
+    const pick=(frag)=>skel.bones.find(b=>b.name.indexOf(frag)>=0)||null;
+    const gait={
+      LF:pick('RigLFLeg1'), RF:pick('RigRFLeg1'), LB:pick('RigLBLeg1'), RB:pick('RigRBLeg1'),
+      LFk:pick('RigLFLeg2'), RFk:pick('RigRFLeg2'), LBk:pick('RigLBLeg2'), RBk:pick('RigRBLeg2'),
+      pelvis:pick('RigPelvis'), spine:pick('RigSpine1'), neck:pick('RigNeck'),
+      tail:[pick('RigTail1'),pick('RigTail2'),pick('RigTail3'),pick('RigTail4')],
+    };
+    const rest=new Map(); skel.bones.forEach(b=>rest.set(b,b.quaternion.clone()));
+    const _q=new THREE.Quaternion(), _e=new THREE.Euler();
+    const addPitch=(b,ang)=>{ if(!b)return; const r=rest.get(b); _e.set(ang,0,0,'XYZ'); _q.setFromEuler(_e); b.quaternion.copy(r).multiply(_q); };
+    const addRoll=(b,ang)=>{ if(!b)return; const r=rest.get(b); _e.set(0,0,ang,'XYZ'); _q.setFromEuler(_e); b.quaternion.copy(r).multiply(_q); };
     const pos=sk.geometry.attributes.position; const n=pos.count;
     const baked=new Float32Array(n*3); const tmp=new THREE.Vector3();
-    for(let i=0;i<n;i++){ tmp.fromBufferAttribute(pos,i); sk.applyBoneTransform(i,tmp);
-      baked[i*3]=tmp.x; baked[i*3+1]=tmp.y; baked[i*3+2]=tmp.z; }
+    // WALK FIX (2026-12-14): the static baked mesh replaces the SkinnedMesh in the
+    // scene, so neither sk nor the bone tree is ever in the live scene graph. Changing
+    // bone.quaternion did nothing because no one recomputed the bone matrixWorlds, so
+    // applyBoneTransform always returned the rest pose (legs never moved). Capture the
+    // top-most bone ancestor once and force a full matrixWorld update on it every bake
+    // BEFORE skeleton.update(), so the posed legs actually deform the baked buffer.
+    let boneRoot=skel.bones[0]; while(boneRoot.parent && (boneRoot.parent.isBone||boneRoot.parent.isObject3D)) boneRoot=boneRoot.parent;
+    const bakeInto=()=>{ boneRoot.updateMatrixWorld(true); sk.updateMatrixWorld(true); if(skel&&skel.update)skel.update();
+      for(let i=0;i<n;i++){ tmp.fromBufferAttribute(pos,i); sk.applyBoneTransform(i,tmp);
+        baked[i*3]=tmp.x; baked[i*3+1]=tmp.y; baked[i*3+2]=tmp.z; } };
+    bakeInto();
     const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.BufferAttribute(baked,3));
+    geo.setAttribute('position',new THREE.BufferAttribute(baked,3).setUsage(THREE.DynamicDrawUsage));
     if(sk.geometry.attributes.uv) geo.setAttribute('uv',sk.geometry.attributes.uv.clone());
     if(sk.geometry.index) geo.setIndex(sk.geometry.index.clone());
     geo.computeVertexNormals();
     // real baked bbox -> scale longest axis to the pup's final body size.
     geo.computeBoundingBox(); const bb0=geo.boundingBox; const sz0=new THREE.Vector3(); bb0.getSize(sz0);
     const target=3.0; const longest=Math.max(sz0.x,sz0.y,sz0.z); const s=target/(longest||1);
-    const mat=new THREE.MeshStandardMaterial({ color:SPIRIT, emissive:new THREE.Color(0xeaf2ff),
-      emissiveIntensity:1.15, roughness:0.9, metalness:0.0, transparent:true, opacity:1,
+    // SHADING (2026-12-14): the pup used to be ~pure emissive bone-white -> flat,
+    // formless blob. Drop emissive to a faint spirit rim and let the scene's dogFill
+    // + portal light actually MODEL the surface (roughness gives soft gradients, a
+    // hint of metalness picks up the cool portal). fog:false keeps it punching
+    // through the gate shadow at the climax.
+    // SHADING FIX (2026-12-14): base was ~white (0xe8ecf6) + emissive 0.35 so the
+    // scene's intensity-21 sun blew the whole surface to flat white -> "just a white
+    // shape, no shading". Drop the albedo to a mid cool gray so the lit side and the
+    // shaded side have real tonal range, and cut emissive to a faint spirit fill so
+    // shadows stay readable instead of self-illuminating flat. roughness high = soft
+    // matte plaster-like falloff; no metalness (software WebGL clips metal specular).
+    const mat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x6a7388),
+      emissive:new THREE.Color(0x20283c), emissiveIntensity:0.07,
+      roughness:0.9, metalness:0.0, transparent:true, opacity:1,
       depthWrite:true, fog:false });
     const mesh=new THREE.Mesh(geo,mat); mesh.frustumCulled=false;
     mesh.scale.setScalar(s);
@@ -7867,6 +7903,28 @@ async function _makeWolfPupGLB(THREE){
     mesh.position.x=-c.x; mesh.position.z=-c.z; mesh.position.y=-bb.min.y;
     inner.add(mesh);
     inner._pupMesh=mesh; inner._pupMat=mat;
+    const posAttr=geo.getAttribute('position');
+    // WALK: pose the leg bones in a diagonal trot (LF+RB together, RF+LB opposite),
+    // add a gentle spine/pelvis bob + tail sway, re-bake the skin into the static
+    // buffer, and recompute normals so the shading tracks the moving legs. 913 verts
+    // -> trivial per frame. amp 0 => stand still (rest pose) under the arch.
+    rebake=(t,walking)=>{
+      const amp=walking?1:0; const w=6.0; const ph=t*w;
+      const A=0.55*amp; // hip swing radians
+      addPitch(gait.LF, Math.sin(ph)*A);      addPitch(gait.RB, Math.sin(ph)*A);
+      addPitch(gait.RF, Math.sin(ph+Math.PI)*A); addPitch(gait.LB, Math.sin(ph+Math.PI)*A);
+      // knees flex on the recovery half of each stride
+      const kA=0.45*amp;
+      addPitch(gait.LFk, Math.max(0,Math.sin(ph))*-kA);    addPitch(gait.RBk, Math.max(0,Math.sin(ph))*-kA);
+      addPitch(gait.RFk, Math.max(0,Math.sin(ph+Math.PI))*-kA); addPitch(gait.LBk, Math.max(0,Math.sin(ph+Math.PI))*-kA);
+      // body bob + slight roll, tail sway (also when idle, gentler)
+      addPitch(gait.spine, Math.sin(ph*2)*0.05*amp);
+      addRoll(gait.pelvis, Math.sin(ph)*0.06*amp);
+      addRoll(gait.neck, Math.sin(ph+0.6)*0.04*amp);
+      const tw=(walking?2.4:1.3), ta=(walking?0.16:0.08);
+      gait.tail.forEach((b,i)=>{ addRoll(b, Math.sin(t*tw - i*0.5)*ta*(1-i*0.12)); });
+      bakeInto(); posAttr.needsUpdate=true; geo.computeVertexNormals();
+    };
   } else {
     // non-skinned fallback: old parent-scaling path (kept for robustness).
     model.traverse((o)=>{ if(o.isMesh){ o.material=new THREE.MeshStandardMaterial({ color:SPIRIT,
@@ -7893,7 +7951,7 @@ async function _makeWolfPupGLB(THREE){
   // give the whole pup a little life by letting the inner model pick up the tailG
   // sway + headG bob the walk/settle functions write (tie inner tilt to those).
   group._inner=inner;
-  return {group,headG,tailG,earL,earR,legs,setOpacity,_glb:true};
+  return {group,headG,tailG,earL,earR,legs,setOpacity,_glb:true,_rebake:rebake};
 }
 async function _playArchPassage(done){
   let THREE=null;try{THREE=await import('three');}catch(e){THREE=null;}
@@ -8047,6 +8105,15 @@ async function _playArchPassage(done){
   // spirit pup stays luminous white even once it's deep under the gate (backlit by
   // the portal). Without this it silhouettes to black at the emotional climax.
   const dogFill=new THREE.PointLight(0xeaf2ff,0.0,20,1.4);world.add(dogFill);
+  // [PUPKEY] a directional KEY from upper-camera-left so the spirit pup gets real
+  // light-and-shadow modeling across its form (lit side + shaded side) instead of a
+  // flat flood. Matthew: "no real shading or shadows to it." The softer dogFill
+  // (reduced below) is now just a cool luminous bounce; this key gives the gradient.
+  const pupKey=new THREE.DirectionalLight(0xf2f6ff,0.0);
+  pupKey.position.set(5.5,6.0,6.0);world.add(pupKey);pupKey.target.position.set(0,0.8,-2.6);world.add(pupKey.target);
+  // a cool back-rim from the portal side to separate the pup from the gate shadow
+  const pupRim=new THREE.DirectionalLight(0x9ec6ff,0.0);
+  pupRim.position.set(-2.0,3.0,-8.0);world.add(pupRim);pupRim.target.position.set(0,0.8,-3.0);world.add(pupRim.target);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
   // --- glowing footprints left behind on the ground as it walks ---
   const printGeo=new THREE.CircleGeometry(0.12,16);
@@ -8080,8 +8147,11 @@ async function _playArchPassage(done){
     // [WOLFPUP-GLB-1] the GLB pup is one rigged mesh, so add a little life on its
     // inner model: gentle trot bob + tail-like body sway so it reads alive.
     if(dog._glb&&dog.group._inner){
-      dog.group._inner.rotation.z=Math.sin(tm*2.1)*0.03;
-      dog.group._inner.position.y=(dog.group._inner.position.y||0); // keep ground offset
+      // re-bake the skinned trot into the static pup mesh each frame (legs actually
+      // move); walking stops -> settles to rest pose under the arch. Plus a tiny
+      // whole-body bob so the whole silhouette has life.
+      if(dog._rebake){ try{dog._rebake(tm,walking);}catch(_){} }
+      dog.group._inner.position.y=Math.abs(Math.sin(tm*6.0))*0.04*(walking?1:0);
     }
     // ease the down-left entry offset back to center over the first ~60% of the
     // walk. Applied AFTER _clayDogWalk (which writes x stays / y bounce) so the
@@ -8095,7 +8165,19 @@ async function _playArchPassage(done){
     // keep the fill on the CAMERA side of the dog (cam is at +x,+y,+z) and ramp it
     // up hard as the pup enters the gate shadow so it stays luminous white.
     dogFill.position.set(dog.group.position.x+3.4,dog.group.position.y+3.0,z+4.2);
-    dogFill.intensity=14.0+18.0*nearGate;
+    // [PUPKEY] softened flood + directional key/rim so the pup reads as a MODELED
+    // form. The key tracks the pup's x so the lit side stays consistent; the rim
+    // ramps up as the pup nears the gate (backlit climax). Flood kept low so it
+    // never blows the surface to flat white.
+    // LIGHT FIX (2026-12-14): dogFill was 3-7 and pupRim ramped to 4.4, which on top
+    // of the scene's intensity-21 sun washed the pup flat. Keep dogFill a soft cool
+    // fill (not a flood) and let pupKey be the modeling key; pupRim just a thin portal
+    // edge. The darker albedo now carries the shadow side.
+    dogFill.intensity=0.6+1.2*nearGate;
+    pupKey.target.position.set(dog.group.position.x,0.8,z);
+    pupKey.intensity=1.8;
+    pupRim.target.position.set(dog.group.position.x,0.9,z);
+    pupRim.intensity=0.6+1.4*nearGate;
     // leave a footprint roughly every 0.5 units of travel, alternating sides
     // (only up to the gate — none beyond, where it's dissolving into light)
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide,dog.group.position.x);printSide*=-1;lastPrintZ=z;}
