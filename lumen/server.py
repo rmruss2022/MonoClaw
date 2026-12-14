@@ -7784,8 +7784,8 @@ async function _playArchPassage(done){
   // portal source: warm-white light behind the arch, low to the ground
   const portal=new THREE.PointLight(0xfffdf7,15.0,60,1.1);portal.position.set(0,1.6,-4.6);world.add(portal);
   // gentle fill so the near face of the clay reads (not pure silhouette)
-  const fill=new THREE.DirectionalLight(0xfbfcff,0.95);fill.position.set(5,6,7);scene.add(fill);
-  const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(-4,5,-3);scene.add(rim);
+  const fill=new THREE.DirectionalLight(0xffffff,1.6);fill.position.set(5,6,7);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,1.3);rim.position.set(-4,5,-3);scene.add(rim);
   // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
   //     brightest near the ground, fading up — this IS the light the arch blocks. ---
   const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
@@ -7890,7 +7890,10 @@ function _makeOrganicArch(THREE){
   // we pushed it. Fix = toneMapped:false so the arch bypasses tone mapping and renders
   // at its literal (white) value. White color + white emissive => genuine white; the
   // lumpy normals + fill/rim diffuse still give it just enough form.
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.85,roughness:0.8,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false});
+  // toneMapped:false => output is literally (color*light + emissive). A white emissive
+  // floor of ~0.72 keeps the whole arch bright-white, and the white fill/rim lights add
+  // on top (can exceed 1.0 => blown-white highlights) so form still reads via shading.
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.72,roughness:0.8,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false});
   // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
   // splay into wide melted feet at the ground.
   // widened ~1.3x horizontally (apex stays centered, height unchanged) so the arch
