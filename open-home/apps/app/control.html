@@ -830,7 +830,14 @@ const HOUSE = {
        kitchen and it is what the counter run appears to collide with; the
        threshold and jambs still say "door" without a 0.95 m panel standing
        in the room. */
-    { room: "Living + Kitchen", side: "E", at: 1.70, w: 0.95, exterior: true, leaf: false },
+    /* FRONT DOOR MOVED NORTH, 1.70 -> 1.10. It is the only thing that limits
+       how far the L's short leg can run up this wall, and Matthew wants that
+       leg longer than the 1.05 m the old position allowed. Its exact station
+       along the east wall was my estimate in the first place - the
+       photographs fix which WALL it is on, not where. At 1.10 it clears the
+       counter by 150 mm and still lands you in open floor rather than behind
+       the island. */
+    { room: "Living + Kitchen", side: "E", at: 1.10, w: 0.95, exterior: true, leaf: false },
     /* Hall openings, re-aimed at the widened corridor. Each one is checked by
        the connectivity assertion below: an interior door whose outward point
        does not land inside another room is a bug, not a style choice. */
@@ -1103,13 +1110,14 @@ const FURNITURE = {
        depth test flips between them and the corner flickers. Matthew saw it
        as "stutter". They butt exactly now; adjacent faces share an edge, not
        an area, and nothing competes.
-       Short leg also run out to its limit, 1.05 m - that is the front door's
-       frame at z 2.65, not an arbitrary stop. */
+       Short leg 1.51 m, out to z 2.198 - 150 mm off the front door in its
+       new station. Still the door that sets the limit, just a door that has
+       moved. */
     /* Long leg run further west: 1.52 -> 1.67 m, out to x 4.798, which puts
        its end 100 mm off the hall doorway's jamb. That is the west limit the
        same way z 2.65 is the north one. L is now 2.28 x 1.05. */
-    { t:"box", x:4.82, z:2.67, w:2.24, d:1.01, h:0.90, y:0,    c:"espresso", grp:"counter" },
-    { t:"box", x:4.798, z:2.655, w:2.282, d:1.050, h:0.05, y:0.90, c:"grey", grp:"counter" },
+    { t:"box", x:4.82, z:2.22, w:2.24, d:1.47, h:0.90, y:0,    c:"espresso", grp:"counter" },
+    { t:"box", x:4.798, z:2.198, w:2.282, d:1.507, h:0.05, y:0.90, c:"grey", grp:"counter" },
     // black range nearest the living end, then sink, then dishwasher
     /* These three sit INSIDE the run's footprint deliberately. They are only
        the fallback drawing - the downloaded run replaces the whole group -
