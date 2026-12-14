@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Assert that every door in the openhome isometric house opens into something.
+
+Why this exists: on 2026-12-13 Bedroom 2's door opened into empty void for an
+entire release because the hall was a 1 m stub, and nobody could see it from a
+screenshot. The first version of this check used a loose regex that matched
+only 3 of 8 doors and reported "all good" for the 5 it never looked at - a
+false pass is worse than no check, so this one counts what it parsed and exits
+non-zero if the count disagrees with the source.
+
+Usage: house_connectivity.py <control.html>
+Exit 0 = every door verified. Non-zero = a real defect or an unparsed door.
+"""
+import json
+import re
+import sys
+
+
+def extract(path):
+    src = open(path, encoding="utf-8").read()
+    i = src.find("const HOUSE = {")
+    if i < 0:
+        sys.exit("FAIL: no HOUSE literal in " + path)
+    # Walk braces to find the true end of the object instead of guessing.
+    depth, j = 0, i + len("const HOUSE = ")
+    for k in range(j, len(src)):
+        if src[k] == "{":
+            depth += 1
+        elif src[k] == "}":
+            depth -= 1
+            if depth == 0:
+                j = k + 1
+                break
+    blk = src[i + len("const HOUSE = "):j]
+    blk = re.sub(r"/\*.*?\*/", "", blk, flags=re.S)       # block comments
+    blk = re.sub(r"//[^\n]*", "", blk)                     # line comments
+    blk = re.sub(r",(\s*[}\]])", r"\1", blk)               # trailing commas
+    blk = re.sub(r"([{,]\s*)([A-Za-z_]\w*)\s*:", r'\1"\2":', blk)  # bare keys
+    return json.loads(blk)
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else "control.html"
+    H = extract(path)
+    rooms = {r["name"]: r for r in H["rooms"]}
+    doors = H["doors"]
+
+    # Cross-check the parse against raw occurrences so a silent miss can't pass.
+    raw = open(path, encoding="utf-8").read()
+    raw_doors = raw.count('{ room: "', raw.find("doors: ["), raw.find("};", raw.find("doors: [")))
+    if raw_doors != len(doors):
+        sys.exit("FAIL: parsed %d doors but source shows %d" % (len(doors), raw_doors))
+
+    print("ROOMS")
+    for n, r in rooms.items():
+        print("  %-18s x %5.2f-%5.2f  z %5.2f-%5.2f%s"
+              % (n, r["x"], r["x"] + r["w"], r["z"], r["z"] + r["d"],
+                 "   [inset in %s]" % r["inset"] if r.get("inset") else ""))
+
+    def inside(name, px, pz, pad=0.02):
+        r = rooms[name]
+        return (r["x"] - pad <= px <= r["x"] + r["w"] + pad
+                and r["z"] - pad <= pz <= r["z"] + r["d"] + pad)
+
+    print("\nDOORS (%d)" % len(doors))
+    bad = []
+    for d in doors:
+        rm, side, at, w = d["room"], d["side"], d["at"], d["w"]
+        r = rooms[rm]
+        # a point just outside the leaf, and the leaf's two edges
+        if side == "N":
+            pt, lo, hi = (r["x"] + at, r["z"] - 0.14), at - w / 2, at + w / 2
+            span = r["w"]
+        elif side == "S":
+            pt, lo, hi = (r["x"] + at, r["z"] + r["d"] + 0.14), at - w / 2, at + w / 2
+            span = r["w"]
+        elif side == "W":
+            pt, lo, hi = (r["x"] - 0.14, r["z"] + at), at - w / 2, at + w / 2
+            span = r["d"]
+        else:
+            pt, lo, hi = (r["x"] + r["w"] + 0.14, r["z"] + at), at - w / 2, at + w / 2
+            span = r["d"]
+
+        hits = [n for n in rooms if n != rm and not rooms[n].get("inset") == rm
+                and inside(n, *pt)]
+        hits = [n for n in hits if n != rooms[rm].get("inset")] or hits
+
+        if lo < -0.01 or hi > span + 0.01:
+            bad.append("%s %s@%.2f leaf (%.2f..%.2f) runs off a %.2f m wall"
+                       % (rm, side, at, lo, hi, span))
+            verdict = "*** OFF THE END OF THE WALL ***"
+        elif d.get("exterior"):
+            verdict = "exterior (to outside) - OK"
+        elif hits:
+            verdict = "-> " + ", ".join(hits)
+        else:
+            bad.append("%s %s@%.2f opens into void" % (rm, side, at))
+            verdict = "*** OPENS INTO NOTHING ***"
+        print("  %-18s %s@%-5.2f w%.2f  %s" % (rm, side, at, w, verdict))
+
+    # Every non-inset room must be reachable from the entry by interior doors.
+    adj = {n: set() for n in rooms}
+    for d in doors:
+        if d.get("exterior"):
+            continue
+        rm, side, at = d["room"], d["side"], d["at"]
+        r = rooms[rm]
+        pt = {"N": (r["x"] + at, r["z"] - 0.14),
+              "S": (r["x"] + at, r["z"] + r["d"] + 0.14),
+              "W": (r["x"] - 0.14, r["z"] + at),
+              "E": (r["x"] + r["w"] + 0.14, r["z"] + at)}[side]
+        for n in rooms:
+            if n != rm and inside(n, *pt):
+                adj[rm].add(n)
+                adj[n].add(rm)
+
+    entry = next(d["room"] for d in doors if d.get("exterior"))
+    seen, stack = {entry}, [entry]
+    while stack:
+        for n in adj[stack.pop()]:
+            if n not in seen:
+                seen.add(n)
+                stack.append(n)
+    unreachable = sorted(set(rooms) - seen)
+    print("\nREACHABILITY from %s: %d/%d rooms" % (entry, len(seen), len(rooms)))
+    if unreachable:
+        bad.append("unreachable from the front door: " + ", ".join(unreachable))
+
+    if bad:
+        print("\nFAIL (%d):" % len(bad))
+        for b in bad:
+            print("  - " + b)
+        return 1
+    print("\nPASS: all %d doors verified, every room reachable." % len(doors))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

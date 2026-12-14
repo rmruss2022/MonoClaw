@@ -663,13 +663,24 @@ const HOUSE = {
   rooms: [
     { name: "Living + Kitchen", hub: "Living Room", x: 0, z: 0, w: 7.11, d: 3.80, h: 2.6 },
     { name: "Bath",      hub: null,      x: 0,    z: 3.90, w: 2.13, d: 2.05, h: 2.6, estimated: true, floor: "tile" },
-    { name: "Laundry",   hub: null,      x: 3.30, z: 3.90, w: 0.95, d: 0.95, h: 2.6, estimated: true },
-    /* ANNOTATED BY MATTHEW on the render, 2026-12-13. The closet by the
-       entry is where the router lives, which makes it the most load-bearing
-       cupboard in the flat - every node on this dashboard is reachable or
-       not because of what is in there. */
-    { name: "Closet",    hub: null,      x: 6.21, z: 0.10, w: 0.90, d: 0.85, h: 2.6, estimated: true },
-    { name: "Hall",      hub: null,      x: 2.23, z: 3.90, w: 1.00, d: 2.05, h: 2.6, estimated: true },
+    /* The laundry/linen closet is NOT a room off the hall - it is a cupboard
+       standing INSIDE the hall's north-east corner, which is exactly what
+       photo 3 shows: a corridor with white closet doors in it. Modelling it as
+       a sibling rectangle is what pushed the hall into a 1 m stub and left
+       the second bedroom with no way in. */
+    { name: "Closet",    hub: null,      x: 3.30, z: 3.90, w: 0.95, d: 0.95, h: 2.6, estimated: true, inset: "Hall" },
+    /* There is no second closet. The model had one in the kitchen's north-east
+       corner, which the connectivity check flagged as having no door at all -
+       and the kitchen photograph shows why it could not have one: that corner
+       is the full-height fridge surround. Laundry and router are the same
+       cupboard, the white-doored one in the hall, so they are one room now. */
+    /* FIXED 2026-12-13. Was x 2.23 w 1.00, a one-metre vertical stub that
+       stopped at x 3.23. Bedroom 2's door sits at x 4.05, so it opened into
+       void - Matthew: "How do you get in there from the hallway?". A
+       connectivity check over every door proved it rather than guessing.
+       The hall is a corridor spanning BOTH bedroom doors, bath to the west,
+       closet cut into its north-east corner. */
+    { name: "Hall",      hub: null,      x: 2.13, z: 3.90, w: 2.72, d: 2.05, h: 2.6, estimated: true },
     { name: "Bedroom",   hub: "Bedroom", x: 0,    z: 6.05, w: 3.45, d: 2.82, h: 2.6 },
     { name: "Bedroom 2", hub: null,      x: 3.45, z: 6.05, w: 3.66, d: 2.92, h: 2.6 },
   ],
@@ -684,16 +695,29 @@ const HOUSE = {
   ],
   doors: [
     { room: "Living + Kitchen", side: "S", at: 2.73, w: 1.0 },
-    /* Front door. Was on the north wall; the markup puts it on the EAST wall
-       just past the closet, which is also how you would expect it to sit -
-       you come in and the coat closet is immediately beside you. */
-    { room: "Living + Kitchen", side: "E", at: 1.70, w: 0.95 },
-    { room: "Hall",      side: "N", at: 0.5, w: 1.0 },
-    { room: "Hall",      side: "W", at: 1.0, w: 0.85 },
-    { room: "Hall",      side: "S", at: 0.5, w: 1.0 },
-    { room: "Bath",      side: "E", at: 1.4, w: 0.85 },
-    { room: "Bedroom",   side: "N", at: 2.9, w: 0.9 },
-    { room: "Bedroom 2", side: "N", at: 0.6, w: 0.9 },
+    /* FRONT DOOR, third position and this time from evidence rather than
+       inference. It was on the east wall - but the east wall IS the long leg
+       of the kitchen L, so the opening was being drawn straight through the
+       counter run and the fridge, which is exactly why Matthew read it as
+       missing: "you didn't add the exit door".
+       The kitchen photograph shows the fridge surround butting into a white
+       return wall carrying the thermostat, the light switches and a coat rack
+       - a coat rack is where a front door is. That wall is the north one, and
+       the living-room photograph independently shows a white door on the same
+       side with shoes lined up beside it. So: north wall, immediately west of
+       the fridge, clear of both the counter and the desk. */
+    { room: "Living + Kitchen", side: "N", at: 5.70, w: 0.95, exterior: true },
+    /* Hall openings, re-aimed at the widened corridor. Each one is checked by
+       the connectivity assertion below: an interior door whose outward point
+       does not land inside another room is a bug, not a style choice. */
+    { room: "Hall",      side: "N", at: 0.60, w: 1.00 },   // -> Living + Kitchen (pairs with its S@2.73)
+    { room: "Hall",      side: "W", at: 1.40, w: 0.85 },   // -> Bath
+    { room: "Hall",      side: "S", at: 0.60, w: 0.90 },   // -> Bedroom
+    { room: "Hall",      side: "S", at: 1.92, w: 0.90 },   // -> Bedroom 2  (the fix)
+    { room: "Bath",      side: "E", at: 1.40, w: 0.85 },
+    { room: "Closet",    side: "S", at: 0.48, w: 0.80 },
+    { room: "Bedroom",   side: "N", at: 2.73, w: 0.90 },
+    { room: "Bedroom 2", side: "N", at: 0.60, w: 0.90 },
   ],
 };
 
@@ -760,12 +784,22 @@ const FURNITURE = {
     
     // sink
     { t:"box", x:6.51, z:2.80, w:0.44, d:0.50, h:0.06, y:0.92, c:"steel" },
-    // bar-height table with two woven stools
-    { t:"box", x:4.85, z:1.95, w:1.25, d:0.75, h:0.07, y:0.98, c:"espresso" },
-    { t:"cyl", x:4.97, z:2.10, r:0.045, h:0.98, y:0,   c:"black" },
-    { t:"cyl", x:5.95, z:2.10, r:0.045, h:0.98, y:0,   c:"black" },
-    { t:"cyl", x:4.60, z:2.35, r:0.21, h:0.1,  y:0.62, c:"rattan" },
-    { t:"cyl", x:4.60, z:1.60, r:0.21, h:0.1,  y:0.62, c:"rattan" },
+    /* THE ISLAND. Was a bar-height table on four pin legs - a floating plank,
+       which is why Matthew read it as absent ("you didn't add ... the island
+       in the kitchen"). An island is a cabinet mass with an overhanging
+       worktop, and the overhang is the whole point: it is what you sit at.
+       Overhang faces WEST, toward the open living end, because that is the
+       only side with floor to put a stool on - the east wall is the counter
+       run, the south is where it turns, the north is the desk. */
+    { t:"box", x:4.90, z:1.60, w:1.30, d:0.78, h:0.90, y:0,    c:"espresso" },
+    { t:"box", x:4.62, z:1.52, w:1.62, d:0.94, h:0.05, y:0.90, c:"grey" },
+    // toe kick, so it reads as built-in rather than dropped on the floor
+    { t:"box", x:4.96, z:1.66, w:1.18, d:0.66, h:0.09, y:0,    c:"black" },
+    // two woven stools tucked under the west overhang
+    { t:"cyl", x:4.40, z:1.78, r:0.20, h:0.10, y:0.62, c:"rattan" },
+    { t:"cyl", x:4.40, z:1.78, r:0.04, h:0.62, y:0,    c:"black" },
+    { t:"cyl", x:4.40, z:2.30, r:0.20, h:0.10, y:0.62, c:"rattan" },
+    { t:"cyl", x:4.40, z:2.30, r:0.04, h:0.62, y:0,    c:"black" },
     /* The counter does not stop at the corner - it turns and runs back west
        along the south wall of the kitchen end. Drawn as a straight run before,
        which is why it looked like a galley rather than an L. */
@@ -806,13 +840,11 @@ const FURNITURE = {
     { t:"box", x:0.1,  z:0.82, w:0.46, d:0.56, h:0.08, y:0.72, c:"white" },  // basin
   ],
   "Closet": [
-    // the router - small, unglamorous, and the reason anything else here works
-    { t:"box", x:0.22, z:0.26, w:0.34, d:0.26, h:0.07, y:0.95, c:"black" },
-  ],
-  "Laundry": [
     // stacked washer/dryer, from the photo
     { t:"box", x:0.16, z:0.16, w:0.62, d:0.62, h:0.85, y:0,    c:"white" },
     { t:"box", x:0.16, z:0.16, w:0.62, d:0.62, h:0.85, y:0.87, c:"white" },
+    // the router - small, unglamorous, and the reason anything else here works
+    { t:"box", x:0.22, z:0.26, w:0.34, d:0.26, h:0.07, y:0.90, c:"black" },
   ],
 };
 
@@ -898,7 +930,8 @@ if (host) {
           color: PAL[r.floor] ?? PAL.oak,
           roughness: r.floor === "tile" ? 0.45 : 0.72,
         }));
-      floor.position.set(r.x + r.w / 2, 0.03, r.z + r.d / 2);
+      // Inset cupboards sit on the host room's floor; lift a hair to stop z-fighting.
+      floor.position.set(r.x + r.w / 2, r.inset ? 0.038 : 0.03, r.z + r.d / 2);
       floor.receiveShadow = true;
       group.add(floor);
 
@@ -931,6 +964,43 @@ if (host) {
       run("S", r.w, (a, l) => seg(r.x + a + l / 2, r.z + r.d - WALL_T / 2, l, WALL_T));
       run("W", r.d, (a, l) => seg(r.x + WALL_T / 2, r.z + a + l / 2, WALL_T, l));
       run("E", r.d, (a, l) => seg(r.x + r.w - WALL_T / 2, r.z + a + l / 2, WALL_T, l));
+
+      /* EXTERIOR DOORS GET A SLAB. Matthew: "You didn't add the exit door".
+         It was in the data all along - but an exterior door's only output was
+         a gap in a wall, and a gap in a wall that opens onto nothing does not
+         read as a door, it reads as a missing wall. So draw the thing: a
+         threshold plate plus the leaf standing open into the room, which is
+         the convention every floorplan uses to say "this is the way in". */
+      for (const d of doors.filter((q) => q.exterior)) {
+        const leafM = new THREE.MeshStandardMaterial({ color: PAL.espresso, roughness: 0.6 });
+        const sillM = new THREE.MeshStandardMaterial({ color: PAL.steel, roughness: 0.5 });
+        const horiz = d.side === "N" || d.side === "S";
+        // threshold, flush in the wall line
+        const sx = horiz ? r.x + d.at : (d.side === "W" ? r.x + WALL_T / 2 : r.x + r.w - WALL_T / 2);
+        const sz = horiz ? (d.side === "N" ? r.z + WALL_T / 2 : r.z + r.d - WALL_T / 2) : r.z + d.at;
+        const sill = new THREE.Mesh(
+          new THREE.BoxGeometry(horiz ? d.w : WALL_T * 1.4, 0.05, horiz ? WALL_T * 1.4 : d.w), sillM);
+        sill.position.set(sx, 0.055, sz);
+        sill.receiveShadow = true;
+        group.add(sill);
+        // leaf, hinged at one jamb and swung ~75 degrees inward
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(d.w * 0.96, WALL_H * 0.98, 0.05), leafM);
+        leaf.castShadow = true;
+        const pivot = new THREE.Group();
+        const inward = d.side === "E" ? -1 : d.side === "W" ? 1 : 0;
+        const hz = horiz ? 1 : 0;
+        pivot.position.set(sx + (hz ? -d.w / 2 : 0), 0.06, sz + (hz ? 0 : -d.w / 2));
+        leaf.position.set(hz ? d.w / 2 : 0, WALL_H * 0.49, hz ? 0 : d.w / 2);
+        /* Swing INWARD. The first cut had the north door hinging out into the
+           void, which looked like a flap stuck on the outside of the building
+           rather than a way in. Rotation about Y sends the leaf's free end to
+           (cos, -sin), so a north door - whose interior is +z - needs a
+           NEGATIVE angle, and a south door a positive one. */
+        if (!hz) { leaf.rotation.y = Math.PI / 2; pivot.rotation.y = inward * 1.31; }
+        else { pivot.rotation.y = (d.side === "N" ? -1 : 1) * 1.31; }
+        pivot.add(leaf);
+        group.add(pivot);
+      }
 
       /* Free-standing partitions: pieces of wall that are not a room edge.
          The hallway's west wall carries on PAST the hall and into the open
@@ -980,7 +1050,12 @@ if (host) {
         map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
       label.scale.set(2.2, 0.55, 1);
       label.position.set(m.position.x, 1.5, m.position.z);
-      group.add(label);
+      /* An inset cupboard sits almost on top of its host room's centre, so
+         both sprites landed in the same few screen pixels and rendered as
+         "Ha..oset". The cupboard is a metre square with a washer/dryer stack
+         in it - it does not need naming, and the collision made the room that
+         DOES need naming unreadable. */
+      if (!r.inset) group.add(label);
 
       rooms.push({ def: r, mesh: m, edge, glow, dots: [], targetGlow: 0 });
     }
