@@ -7811,21 +7811,23 @@ async function _playArchPassage(done){
   // Enter from down-and-left of frame: start offset toward screen-left (+x in this
   // iso view) and a touch lower, then ease back onto the centerline as it approaches.
   const DOG_X0=2.6, DOG_Y0=-0.35;
-  const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,5.6);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,7.8);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
   // --- glowing footprints left behind on the ground as it walks ---
   const printGeo=new THREE.CircleGeometry(0.12,16);
   const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending});
   const prints=[];
-  const dropPrint=(z,side)=>{const m=new THREE.Mesh(printGeo,printMat());
-    m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(side*0.22,0.03,z);world.add(m);
+  // drop a print under the dog's ACTUAL ground position (x follows the down-left
+  // entry offset so prints trail from where the dog really is, not screen-center)
+  const dropPrint=(z,side,baseX)=>{const m=new THREE.Mesh(printGeo,printMat());
+    m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(baseX+side*0.22,0.03,z);world.add(m);
     m._born=0;prints.push(m);};
   let lastPrintZ=99, printSide=1;
   // --- play ---
   let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
   // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
   // into the portal light and dissolve as it crosses.
-  const DUR=5.0, walkFrom=5.6, walkTo=-7.0, GATE=-2.6;
+  const DUR=5.0, walkFrom=7.8, walkTo=-7.0, GATE=-2.6;
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
@@ -7848,7 +7850,7 @@ async function _playArchPassage(done){
     dog.group.position.y=dog.group.position.y+DOG_Y0*(1-ein);
     // leave a footprint roughly every 0.5 units of travel, alternating sides
     // (only up to the gate — none beyond, where it's dissolving into light)
-    if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide);printSide*=-1;lastPrintZ=z;}
+    if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide,dog.group.position.x);printSide*=-1;lastPrintZ=z;}
     // fade footprints up when fresh, then let them linger softly
     prints.forEach(m=>{m._born+=dt;const a=Math.min(1,m._born*2.2);m.material.opacity=0.55*a;});
     // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
