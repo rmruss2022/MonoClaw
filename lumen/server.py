@@ -7887,6 +7887,10 @@ async function _playArchPassage(done){
   // drops exposure, so a GPU-less headless browser can render the pup+arch without the
   // additive glow saturating to a white wall. Does not affect normal users.
   const FXOFF=(()=>{try{return new URLSearchParams(location.search).get('fxoff')==='1';}catch(e){return false;}})();
+  // [PUPFREEZE] capture-only flag: ?pupfreeze=<0..1> clamps the walk progress to a
+  // fixed value so the pup holds under the arch (fully opaque, no dissolve, no finish)
+  // for verification screenshots. Inert for normal users (null => no clamp).
+  const PUPFREEZE=(()=>{try{const v=new URLSearchParams(location.search).get('pupfreeze');if(v===null)return null;const n=parseFloat(v);return isFinite(n)?Math.max(0,Math.min(0.98,n)):null;}catch(e){return null;}})();
   const cv=host.querySelector('.arch-pass-cv');
   const cta=host.querySelector('.arch-pass-cta');
   const btn=host.querySelector('.arch-pass-btn');
@@ -8048,10 +8052,10 @@ async function _playArchPassage(done){
   function frame(){
     if(disposed)return;raf=requestAnimationFrame(frame);
     const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
-    const p=Math.min(1,tm/DUR);const e=_easeInOut(p);
+    let p=Math.min(1,tm/DUR);if(PUPFREEZE!==null)p=PUPFREEZE;const e=_easeInOut(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
     dog.group.position.z=z;
-    const walking=p<1;
+    const walking=PUPFREEZE!==null?true:(p<1);
     _clayDogWalk(dog,tm,walking);
     // [WOLFPUP-GLB-1] the GLB pup is one rigged mesh, so add a little life on its
     // inner model: gentle trot bob + tail-like body sway so it reads alive.
