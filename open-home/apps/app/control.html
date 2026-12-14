@@ -1018,29 +1018,37 @@ const FURNITURE = {
        box that started at the floor put the desktop at knee height. Tagging
        the top slab alone makes the slot mean "the desk surface" - the model
        lands on that plane and the primitive legs below stay to hold it up. */
-    { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak", grp:"desk" },
-    { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:4.70, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:3.92, z:0.95, w:0.44, d:0.44, h:0.46, y:0,    c:"grey" },
+    
+    
+    
+    
     /* Desk plant, standing ON the desk rather than on the floor - so its slot
        box starts at desk height instead of zero. The fitter stands a model on
        the BOTTOM of its box, which is the whole trick for putting one thing
        on top of another: raise the box and the model follows. */
-    { t:"box", x:4.42, z:0.46, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
+    
   ],
 
   "Bedroom": [
-    { t:"box", x:0.55, z:0.45, w:1.55, d:2.0,  h:0.4,  y:0,    c:"white" , grp:"bed" },
-    { t:"box", x:0.55, z:0.45, w:1.55, d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed" },
-    { t:"box", x:0.5,  z:0.3,  w:1.65, d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed" },
+    /* BEDROOM 1 IS NOW THE STUDY. The bed moved to Bedroom 2 and the desk
+       came in from the living room, on Matthew's instruction. Desk sits along
+       the north wall, clear of the doorway's swing and of the bedside table.
+       The slot box is the desk SURFACE only - the model is a worktop with
+       monitors and no legs, so the primitive legs below hold it up. */
+    { t:"box", x:0.60, z:0.25, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak", grp:"desk" },
+    { t:"box", x:0.63, z:0.28, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:1.95, z:0.28, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:1.67, z:0.33, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
+    
+    
     { t:"box", x:2.35, z:0.5,  w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
     { t:"cyl", x:2.9,  z:2.3,  r:0.2,  h:0.26, y:0,    c:"white" , grp:"plant" },
     { t:"cyl", x:2.9,  z:2.3,  r:0.09, h:0.85, y:0.26, c:"plant" , grp:"plant" },
   ],
   "Bedroom 2": [
-    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" , grp:"bed2" },
-    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed2" },
-    { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed2" },
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" , grp:"bed" },
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed" },
+    { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed" },
     { t:"box", x:2.55, z:0.55, w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
   ],
   "Bath": [
@@ -1719,7 +1727,7 @@ if (host) {
     /* bed and bed2 are the same kind of object in two rooms, deliberately
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
-    const SLOTS = ["car", "sofa", "bed", "bed2", "coffeetable", "tv", "plant", "desk", "rug", "deskplant"];
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
