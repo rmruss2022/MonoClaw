@@ -7780,11 +7780,11 @@ async function _playArchPassage(done){
   scene.add(world);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
-  scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.52));
+  scene.add(new THREE.HemisphereLight(0xf2f4f8,0x202228,0.62));
   // portal source: warm-white light behind the arch, low to the ground
   const portal=new THREE.PointLight(0xfffdf7,15.0,60,1.1);portal.position.set(0,1.6,-4.6);world.add(portal);
   // gentle fill so the near face of the clay reads (not pure silhouette)
-  const fill=new THREE.DirectionalLight(0xdfe6f5,0.8);fill.position.set(5,6,7);scene.add(fill);
+  const fill=new THREE.DirectionalLight(0xfbfcff,0.95);fill.position.set(5,6,7);scene.add(fill);
   const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(-4,5,-3);scene.add(rim);
   // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
   //     brightest near the ground, fading up — this IS the light the arch blocks. ---
@@ -7882,7 +7882,11 @@ function _makeOrganicArch(THREE){
   // Soft clay / plaster with a gentle self-glow so the arch reads bright even where
   // the modelling lights fall off. Warm emissive keeps the claymation feel but lifts
   // it out of the dark portal backdrop. Flat roughness = claymation.
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xf2f1ee,emissiveIntensity:0.55,roughness:0.9,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
+  // MeshStandardMaterial in dim light renders a white surface as mid-gray, so the
+  // arch is driven mostly by a strong WHITE emissive (self-lit, not attenuated by the
+  // scene lights) — reads as genuine white regardless of portal falloff. Light still
+  // models the form via the lower-weight diffuse term.
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.95,roughness:0.85,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
   // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
   // splay into wide melted feet at the ground.
   // widened ~1.3x horizontally (apex stays centered, height unchanged) so the arch
