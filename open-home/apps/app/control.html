@@ -675,12 +675,19 @@ const HOUSE = {
   ],
   /* Walls that are not room boundaries. */
   partitions: [
-    { room: "Living + Kitchen", x: 3.20, z: 2.35, w: 0.10, d: 1.45 },
+    /* Only the pillar is full height. The rest of this divider is counter
+       height, which is why calling it a wall produced something that looked
+       like a room divider rather than the end of a kitchen. Matthew's own
+       words were "counter pillar / wall thing" and the thing is literally
+       both: a worktop-height peninsula with a column where it stops. */
+    { room: "Living + Kitchen", x: 3.18, z: 2.05, w: 0.26, d: 0.26 },
   ],
   doors: [
     { room: "Living + Kitchen", side: "S", at: 2.73, w: 1.0 },
-    // the exit door, north-east corner, matching the swing on the plan
-    { room: "Living + Kitchen", side: "N", at: 5.55, w: 0.95 },
+    /* Front door. Was on the north wall; the markup puts it on the EAST wall
+       just past the closet, which is also how you would expect it to sit -
+       you come in and the coat closet is immediately beside you. */
+    { room: "Living + Kitchen", side: "E", at: 1.70, w: 0.95 },
     { room: "Hall",      side: "N", at: 0.5, w: 1.0 },
     { room: "Hall",      side: "W", at: 1.0, w: 0.85 },
     { room: "Hall",      side: "S", at: 0.5, w: 1.0 },
@@ -741,11 +748,14 @@ const FURNITURE = {
        which is why it looked like a galley rather than an L. */
     { t:"box", x:4.85, z:3.06, w:1.70, d:0.62, h:0.9,  y:0,    c:"espresso" },
     { t:"box", x:4.83, z:3.04, w:1.74, d:0.66, h:0.05, y:0.9,  c:"grey" },
-    /* The desk, where the work actually happens. */
-    { t:"box", x:2.35, z:2.85, w:1.40, d:0.65, h:0.05, y:0.72, c:"oak" },
-    { t:"box", x:2.38, z:2.88, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:3.65, z:2.88, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:2.90, z:3.05, w:0.42, d:0.42, h:0.45, y:0,    c:"grey" },
+    /* The peninsula that runs off the pillar, at worktop height. */
+    { t:"box", x:3.18, z:2.31, w:0.26, d:1.30, h:0.90, y:0,    c:"espresso" },
+    { t:"box", x:3.15, z:2.28, w:0.32, d:1.36, h:0.05, y:0.90, c:"grey" },
+    /* The desk, moved to the south-west end of the open room per the markup. */
+    { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak" },
+    { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:4.70, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:3.92, z:0.95, w:0.44, d:0.44, h:0.46, y:0,    c:"grey" },
   ],
 
   "Bedroom": [
@@ -976,6 +986,27 @@ if (host) {
       if (!dragging) return;
       yaw += (e.clientX - lastX) * 0.006; lastX = e.clientX; e.stopPropagation();
     });
+
+    /* COMPASS. Three rounds of corrections were spent on which side of the
+       flat something was, because the model rotates and "left" means nothing
+       once it has. A fixed N marker costs almost nothing and makes the next
+       correction unambiguous: north is the top of the printed plan. */
+    {
+      const cvN = document.createElement("canvas");
+      cvN.width = 128; cvN.height = 128;
+      const g3 = cvN.getContext("2d");
+      g3.strokeStyle = "rgba(255,255,255,.55)"; g3.lineWidth = 5;
+      g3.beginPath(); g3.moveTo(64, 108); g3.lineTo(64, 26); g3.stroke();
+      g3.beginPath(); g3.moveTo(64, 16); g3.lineTo(50, 42); g3.lineTo(78, 42);
+      g3.closePath(); g3.fillStyle = "rgba(255,255,255,.75)"; g3.fill();
+      g3.font = "700 34px -apple-system,system-ui,sans-serif";
+      g3.textAlign = "center"; g3.fillText("N", 64, 95);
+      const nm = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(cvN), transparent: true, depthTest: false }));
+      nm.scale.set(0.95, 0.95, 1);
+      nm.position.set(cx, 0.25, -1.25);
+      scene.add(nm);
+    }
 
     function paint(d) {
       const beacons = d.beacons || [];
