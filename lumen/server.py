@@ -5285,7 +5285,7 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
 <!-- Three.js (spirit-guide walk). Loaded as an ES module shim so the inline
      script can lazily import it only when the guide screen is first opened. -->
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <script src="/assets/orb.js?v=4" defer></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s);
@@ -7810,6 +7810,65 @@ function _clayDogSettle(dog,tm){
   dog.tailG.rotation.z=0.08+Math.sin(tm*4.0)*0.34;      // excited low happy wag
   dog.tailG.rotation.x=Math.sin(tm*1.9)*0.1;
 }
+// [WOLFPUP-GLB-1] Load the REAL Sketchfab wolf-pup model (Meshtint Cute series
+// Wolf Pup by Corsyop, CC-BY 4.0) and dress it as the white spirit pup used in the
+// arch cinematic. Returns a _makeClayDog-compatible object: {group, legs, headG,
+// earL, earR, tailG, setOpacity} so _clayDogWalk / _clayDogSettle keep working
+// (the model is a single rigged mesh, so the per-part nudges drive harmless dummy
+// groups while the whole pup gets a gentle walk bob; its own sculpted detail reads
+// as the pup at cinematic framing). Falls back to the clay pup if the GLB fails.
+async function _makeWolfPupGLB(THREE){
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const gltf=await new Promise((res,rej)=>{
+    new GLTFLoader().load('/assets/wolfpup.glb',res,undefined,rej);
+  });
+  const model=gltf.scene;
+  // white spirit-glow override: keep the model's own texture as a subtle base but
+  // push it bone-white + self-luminous and fog:false so the pup punches through the
+  // scene fog/gate shadow just like the clay spirit dog did.
+  const SPIRIT=new THREE.Color(0xf6f8ff);
+  model.traverse((o)=>{ if(o.isMesh){
+    o.material=new THREE.MeshStandardMaterial({
+      color:SPIRIT, emissive:new THREE.Color(0xeaf2ff), emissiveIntensity:1.15,
+      roughness:0.9, metalness:0.0, transparent:true, opacity:1, depthWrite:true, fog:false });
+    o.castShadow=false; o.receiveShadow=false;
+  }});
+  // normalize: the FBX-derived model is Z-forward and ~110 units tall in its own
+  // space. Center it on origin and scale so its height matches the clay pup (~1.6u
+  // body), then orient it to walk toward -z (travel direction). Wrap in an outer
+  // group so transforms compose cleanly with the cinematic's dog.group.
+  const box=new THREE.Box3().setFromObject(model);
+  const size=new THREE.Vector3(); box.getSize(size);
+  const center=new THREE.Vector3(); box.getCenter(center);
+  const inner=new THREE.Group();
+  model.position.sub(center);            // center the mesh on the inner group origin
+  // model's longest axis (nose->tail) is Z (~110). Target pup body length ~2.0 units.
+  const target=2.0; const longest=Math.max(size.x,size.y,size.z);
+  const s=target/(longest||1); inner.scale.setScalar(s);
+  // lift so feet sit on y=0 after scaling (box min y -> ground)
+  inner.position.y=-(box.min.y-center.y)*s;
+  // face the pup along -z travel: FBX forward +z, rotate 180° so it faces -z, and
+  // stand it upright (FBX is often Y-up already here; add a small tilt-correct if
+  // needed). We rotate the INNER group so the outer dog.group.rotation.y stays the
+  // clay convention consumers expect.
+  inner.rotation.y=Math.PI;             // face -z (into the gate)
+  inner.add(model);
+  const group=new THREE.Group(); group.add(inner);
+  // dummy parts so _clayDogWalk/_clayDogSettle run without errors (they animate
+  // these empties; the real pup rides the group bob + a subtle head/tail sway we
+  // forward onto the inner model below).
+  const headG=new THREE.Group(), tailG=new THREE.Group();
+  const earL=new THREE.Group(), earR=new THREE.Group();
+  group.add(headG); group.add(tailG);
+  const legs=[new THREE.Group(),new THREE.Group(),new THREE.Group(),new THREE.Group()];
+  legs.forEach(l=>group.add(l));
+  const meshes=[]; model.traverse(o=>{ if(o.isMesh) meshes.push(o); });
+  function setOpacity(o){ meshes.forEach(m=>{ if(m.material){ m.material.opacity=o; m.material.transparent=true; } }); }
+  // give the whole pup a little life by letting the inner model pick up the tailG
+  // sway + headG bob the walk/settle functions write (tie inner tilt to those).
+  group._inner=inner;
+  return {group,headG,tailG,earL,earR,legs,setOpacity,_glb:true};
+}
 async function _playArchPassage(done){
   let THREE=null;try{THREE=await import('three');}catch(e){THREE=null;}
   if(!THREE){done&&done();return;}
@@ -7918,7 +7977,12 @@ async function _playArchPassage(done){
   // Enter from down-and-left of frame: start offset toward screen-left (+x in this
   // iso view) and a touch lower, then ease back onto the centerline as it approaches.
   const DOG_X0=2.6, DOG_Y0=-0.35;
-  const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,7.8);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // [WOLFPUP-GLB-1] use the REAL Sketchfab wolf pup; fall back to the clay pup only
+  // if the GLB fails to load so the cinematic never breaks.
+  let dog;
+  try{ dog=await _makeWolfPupGLB(THREE); }
+  catch(e){ try{console.warn('wolfpup glb load failed, using clay fallback',e);}catch(_){} dog=_makeClayDog(THREE); }
+  dog.group.position.set(DOG_X0,DOG_Y0,7.8);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
   // [DOGFILL-1] a soft cool fill that FOLLOWS the dog from the camera side so the
   // spirit pup stays luminous white even once it's deep under the gate (backlit by
   // the portal). Without this it silhouettes to black at the emotional climax.
@@ -7953,6 +8017,12 @@ async function _playArchPassage(done){
     dog.group.position.z=z;
     const walking=p<1;
     _clayDogWalk(dog,tm,walking);
+    // [WOLFPUP-GLB-1] the GLB pup is one rigged mesh, so add a little life on its
+    // inner model: gentle trot bob + tail-like body sway so it reads alive.
+    if(dog._glb&&dog.group._inner){
+      dog.group._inner.rotation.z=Math.sin(tm*2.1)*0.03;
+      dog.group._inner.position.y=(dog.group._inner.position.y||0); // keep ground offset
+    }
     // ease the down-left entry offset back to center over the first ~60% of the
     // walk. Applied AFTER _clayDogWalk (which writes x stays / y bounce) so the
     // entry offset isn't clobbered; the walk bounce is layered back on top of y.
@@ -12841,6 +12911,16 @@ class H(BaseHTTPRequestHandler):
                 cc = "no-cache, must-revalidate" if rel.endswith(".html") else "public, max-age=604800"
                 with open(fp, "rb") as f:
                     self._send(200, f.read(), ct, extra=[("Cache-Control", cc)])
+                return
+            self._send(404, {"error": "not found"}); return
+        # [WOLFPUP-GLB-1] serve the real Sketchfab wolf-pup model used in the arch
+        # cinematic. Model: "Meshtint Cute series Wolf Pup" by Corsyop, CC-BY 4.0.
+        if rel == "assets/wolfpup.glb":
+            fp = os.path.join(HERE, "assets", "wolfpup.glb")
+            if os.path.isfile(fp):
+                with open(fp, "rb") as f:
+                    self._send(200, f.read(), "model/gltf-binary",
+                               extra=[("Cache-Control", "public, max-age=604800")])
                 return
             self._send(404, {"error": "not found"}); return
         m_sfx = re.fullmatch(r"assets/sfx/([a-z0-9_]+\.mp3)", rel)
