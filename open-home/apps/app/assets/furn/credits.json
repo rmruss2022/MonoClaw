@@ -177,16 +177,16 @@
   "slot": "stool"
  },
  "tv": {
-  "author": "projectkaizen",
-  "authorUrl": "https://sketchfab.com/project_kaizen",
-  "bytes": 3913752,
-  "faces": 255635,
+  "author": "armandecor",
+  "authorUrl": "https://sketchfab.com/armandecor",
+  "bytes": 5977132,
+  "faces": 85296,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/tv-unit-0074168f4dd64836823667ea871d13ba",
-  "name": "Tv Unit",
-  "note": "Matthew's TV unit; round mirror and side table bisected off, slot matched to the trimmed footprint",
+  "modelUrl": "https://sketchfab.com/3d-models/tv-stand-3-c28c1ef8e2e046d09243258f3fadb39b",
+  "name": "TV_Stand_3",
+  "note": "TV wall unit chosen by Matthew; used as authored, slot drawn to its own footprint ratio",
   "slot": "tv"
  }
 }

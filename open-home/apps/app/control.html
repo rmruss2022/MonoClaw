@@ -953,13 +953,15 @@ const FURNITURE = {
        across two metres of wall. The round mirror and the side table that
        came with the model are bisected off: at this scale they read as a
        brown oval and a pile of clutter, not as decor. */
-    /* h 1.60, taller than the slot's own footprint, ON PURPOSE. The Z-up
-       correction tips any model that stands taller than it is wide UNLESS
-       the slot is itself taller than wide - and a 1.54 m wall unit in a
-       1.20 m slot is exactly that case: it was laid on its back and then
-       scaled to fit, which turned it into a 0.4 m box on the floor. The slot
-       has to declare that tall is correct here. */
-    { t:"box", x:0.12, z:1.56, w:0.37, d:1.20, h:1.60, y:0, c:"espresso", grp:"tv" },
+    /* Slot drawn to the new unit's FOOTPRINT RATIO rather than to a
+       pre-scaled asset. This model is 838 separate objects with textured
+       materials, and running it through the Blender join that normalises the
+       kitchen pieces collapsed every material - it came out a plain grey
+       slab. So it ships exactly as downloaded, and the slot carries the
+       size: 0.367 x 1.360 in its own units, which at this slot scales the
+       whole composition to 1.90 m tall. Centred on z 2.16 with the sofa and
+       the coffee table. */
+    { t:"box", x:0.12, z:1.48, w:0.37, d:1.36, h:1.95, y:0, c:"espresso", grp:"tv" },
     
     
 
@@ -1003,8 +1005,15 @@ const FURNITURE = {
        It was coming out 450 mm tall: the slot was 0.66 deep against a
        0.83 m deep run, and the fitter scales uniformly, so the depth
        shortfall took the height with it. */
-    { t:"box", x:6.27, z:2.36, w:0.79, d:1.08, h:0.90, y:0,    c:"espresso", grp:"counter2" },
-    { t:"box", x:6.25, z:2.34, w:0.83, d:1.12, h:0.05, y:0.90, c:"grey", grp:"counter2" },
+    /* THE EAST RETURN NOW ENDS WHERE THE WALL DOES. It ran z 2.34..3.46 -
+       stopping 240 mm short of the south wall at one end and crossing the
+       FRONT DOOR's opening (east wall, z 1.70..2.65) at the other. That is
+       what "the counters don't align" was: not a finish mismatch, a plan
+       collision. It now runs z 2.80..3.70, clear of the door by 150 mm and
+       flush into the corner, and the asset is re-cut to that 0.90 m so the
+       fitter still scales it by 1. */
+    { t:"box", x:6.27, z:2.82, w:0.79, d:0.86, h:0.90, y:0,    c:"espresso", grp:"counter2" },
+    { t:"box", x:6.25, z:2.80, w:0.83, d:0.90, h:0.05, y:0.90, c:"grey", grp:"counter2" },
     // stainless fridge, tall, nearest the living area
     /* The fridge is housed in a full-height cabinet surround, not free
        standing - photographed. The surround reads as part of the dark run and
@@ -1048,10 +1057,14 @@ const FURNITURE = {
        Turned to run NORTH-SOUTH so its long side faces the living end. The
        stools go on that side - behind the sofa - which is where Matthew
        wants them; across the short end there was nothing to sit at. */
-    { t:"box", x:4.93, z:1.08, w:1.00, d:1.04, h:0.90, y:0,    c:"espresso", grp:"island" },
-    { t:"box", x:4.85, z:1.00, w:1.16, d:1.20, h:0.05, y:0.90, c:"grey", grp:"island" },
+    /* Smaller again: 1.054 x 1.092, down from 1.16 x 1.20 and from 1.56 x
+       1.17 before that. Cut from the asset, never shrunk by the slot - the
+       slot scales uniformly and would drop the worktop below the counters.
+       1.05 m is close to the floor on length: the sink alone is 0.75 m. */
+    { t:"box", x:5.18, z:1.13, w:0.90, d:0.94, h:0.90, y:0,    c:"espresso", grp:"island" },
+    { t:"box", x:5.10, z:1.05, w:1.054, d:1.092, h:0.05, y:0.90, c:"grey", grp:"island" },
     // toe kick, so it reads as built-in rather than dropped on the floor
-    { t:"box", x:5.01, z:1.16, w:0.84, d:0.88, h:0.09, y:0,    c:"black", grp:"island" },
+    { t:"box", x:5.26, z:1.21, w:0.74, d:0.78, h:0.09, y:0,    c:"black", grp:"island" },
     // two woven stools tucked under the west overhang
     /* stool2 pulled from z 2.30 to z 1.25. With the island's north end now
        at z 0.90 it was standing past the end of the worktop, in the aisle,
@@ -1059,10 +1072,10 @@ const FURNITURE = {
     /* Stools on the island's WEST side - behind the sofa, facing the island,
        as asked. They were briefly on the north side, against the window
        wall, which is not where you sit at a bar. */
-    { t:"cyl", x:4.60, z:1.32, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
-    { t:"cyl", x:4.60, z:1.32, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
-    { t:"cyl", x:4.60, z:1.88, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
-    { t:"cyl", x:4.60, z:1.88, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
+    { t:"cyl", x:4.85, z:1.32, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
+    { t:"cyl", x:4.85, z:1.32, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
+    { t:"cyl", x:4.85, z:1.82, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
+    { t:"cyl", x:4.85, z:1.82, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
     /* The long working run, now on the south wall. */
     /* THE WHOLE RUN IS ONE SLOT, appliances included. The range, sink inset
        and dishwasher were separate primitives standing in front of the
@@ -1070,12 +1083,23 @@ const FURNITURE = {
        leaving them would push three boxes through it. They are inside the
        group so the model replaces them outright. The hob and sink the
        kitchen needs are on the island, which carries both. */
-    { t:"box", x:4.30, z:2.89, w:1.88, d:0.79, h:0.90, y:0,    c:"espresso", grp:"counter" },
-    { t:"box", x:4.28, z:2.87, w:1.92, d:0.83, h:0.05, y:0.90, c:"grey", grp:"counter" },
+    /* AND THE SOUTH RUN STARTS CLEAR OF THE HALL DOOR. It began at x 4.28,
+       and the door into the hall occupies x 3.70..4.70 of this same wall -
+       the run was standing across 420 mm of its opening. Now x 4.90..6.25,
+       butting into the east return at 6.25 so the two make one L instead of
+       two pieces that nearly meet. Re-cut to 1.35 m to suit. */
+    { t:"box", x:4.92, z:2.89, w:1.31, d:0.79, h:0.90, y:0,    c:"espresso", grp:"counter" },
+    { t:"box", x:4.90, z:2.87, w:1.35, d:0.83, h:0.05, y:0.90, c:"grey", grp:"counter" },
     // black range nearest the living end, then sink, then dishwasher
-    { t:"box", x:4.42, z:2.95, w:0.60, d:0.58, h:0.90, y:0,    c:"black", grp:"counter" },
-    { t:"box", x:5.30, z:3.02, w:0.44, d:0.42, h:0.06, y:0.90, c:"steel", grp:"counter" },
-    { t:"box", x:5.55, z:2.95, w:0.58, d:0.58, h:0.86, y:0,    c:"steel", grp:"counter" },
+    /* These three sit INSIDE the run's footprint deliberately. They are only
+       the fallback drawing - the downloaded run replaces the whole group -
+       but grpBox is the UNION of the group, so an appliance left sticking
+       out past the cabinets silently enlarges the slot and the model is
+       scaled to the overstated size. The old range at x 4.42 was doing
+       exactly that, which is half of why the run reached into the doorway. */
+    { t:"box", x:4.95, z:2.95, w:0.55, d:0.58, h:0.90, y:0,    c:"black", grp:"counter" },
+    { t:"box", x:5.58, z:3.02, w:0.40, d:0.42, h:0.06, y:0.90, c:"steel", grp:"counter" },
+    { t:"box", x:5.62, z:2.95, w:0.55, d:0.58, h:0.86, y:0,    c:"steel", grp:"counter" },
     /* The peninsula that runs off the pillar, at worktop height. */
     /* THE PENINSULA IS GONE. Matthew circled it: "remove the orange circled
        piece of the counter that isn't there either".
@@ -1906,11 +1930,10 @@ if (host) {
        the shelves, the screen and the trim stay distinguishable from each
        other - just all of them black. */
     const SLOT_SHADE = {
-      /* hi 2.10 -> 1.45. The band's top mapped a white material to #434752,
-         a slate grey, and under the room's lighting that reads as grey
-         furniture rather than black. The unit's own materials are nearly all
-         white, so the top of the band is the colour you actually see. */
-      tv: { base: 0x0e0f13, lo: 0.55, hi: 1.55 },
+      /* NO ENTRY FOR tv ANY MORE. The unit Matthew has now chosen is walnut
+         and white as authored, and that is why he chose it; the shade band
+         existed to force the previous model - which was untextured white -
+         into something that read as furniture. */
       /* Matthew's chosen coffee table is a dark-walnut wedge sitting on a
          WHITE block and a white plinth, and he asked for a darker scheme.
          A flat multiply would leave the white block merely grey and kill the
@@ -1925,6 +1948,10 @@ if (host) {
        way it FACES - a desk's bounding box is identical whichever end the
        monitors are on - so the facing is a looked-at-it constant. */
     const SLOT_YAW = {
+      /* The island is a SECTION of a longer one, so both its ends are cut
+         faces and one of them points at the room. A half-turn chooses which:
+         without it the open carcass faced the camera across the aisle. */
+      island: Math.PI,
       desk: 0,
       // The couch sat facing the hallway instead of the television. A
       // bounding box cannot tell a sofa's front from its back, so like the
