@@ -7842,10 +7842,14 @@ async function _makeWolfPupGLB(THREE){
   const center=new THREE.Vector3(); box.getCenter(center);
   const inner=new THREE.Group();
   model.position.sub(center);            // center the mesh on the inner group origin
-  // model's longest axis (nose->tail) is Z (~110). Target pup body length ~2.0 units.
-  // 2.0 was too big (Matthew: "the dog is huge"); 1.0 went invisible in the
-  // shadowed approach lane. 1.5 = clearly a pup but no longer fills the gate.
-  const target=1.5; const longest=Math.max(size.x,size.y,size.z);
+  // SIZING (2026-12-14, measured): the GLB's real bbox longest axis is ~0.013u, so
+  // target/longest is the pup's final body length in world-group space. Measured on
+  // the live scene: at this camera (dist ~25u, fov 40) the pup renders ~ (target*11.7)
+  // px tall, and the arch is ~68px. target=3.0 => ~35px pup = roughly HALF the arch
+  // height: clearly a small pup walking toward the gate, comfortably fits UNDER it.
+  // (Earlier target=1.5/0.8 made it a tiny speck; the giant white blob in headless
+  // captures was the blown-out additive portal GLOW under software WebGL, not the pup.)
+  const target=3.0; const longest=Math.max(size.x,size.y,size.z);
   const s=target/(longest||1); inner.scale.setScalar(s);
   // lift so feet sit on y=0 after scaling (box min y -> ground)
   inner.position.y=-(box.min.y-center.y)*s;
@@ -7984,7 +7988,12 @@ async function _playArchPassage(done){
   let dog;
   try{ dog=await _makeWolfPupGLB(THREE); }
   catch(e){ try{console.warn('wolfpup glb load failed, using clay fallback',e);}catch(_){} dog=_makeClayDog(THREE); }
-  dog.group.position.set(DOG_X0,DOG_Y0,7.8);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // [PUP-START-FIX] Matthew: "the dog is still huge" — at z=7.8 the pup sat ~8.6
+  // units from the camera (z=16.4) while the arch is ~19 units away, so perspective
+  // magnified the pup to ~2.2x the arch = a giant glowing spike filling the frame.
+  // Start it back near z=2.5 (roughly 2/3 of the way to the arch) so it reads as a
+  // small pup approaching, not a close-up. walkFrom below matches this.
+  dog.group.position.set(DOG_X0,DOG_Y0,2.5);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
   // [DOGFILL-1] a soft cool fill that FOLLOWS the dog from the camera side so the
   // spirit pup stays luminous white even once it's deep under the gate (backlit by
   // the portal). Without this it silhouettes to black at the emotional climax.
@@ -8004,7 +8013,7 @@ async function _playArchPassage(done){
   let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
   // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
   // into the portal light and dissolve as it crosses.
-  const DUR=5.0, walkFrom=7.8, walkTo=-7.0, GATE=-2.6;
+  const DUR=5.0, walkFrom=2.5, walkTo=-7.0, GATE=-2.6;
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
