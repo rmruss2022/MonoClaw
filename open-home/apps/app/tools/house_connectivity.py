@@ -16,13 +16,13 @@ import re
 import sys
 
 
-def extract(path):
+def extract(path, name="HOUSE"):
     src = open(path, encoding="utf-8").read()
-    i = src.find("const HOUSE = {")
+    i = src.find("const %s = {" % name)
     if i < 0:
-        sys.exit("FAIL: no HOUSE literal in " + path)
+        sys.exit("FAIL: no %s literal in %s" % (name, path))
     # Walk braces to find the true end of the object instead of guessing.
-    depth, j = 0, i + len("const HOUSE = ")
+    depth, j = 0, i + len("const %s = " % name)
     for k in range(j, len(src)):
         if src[k] == "{":
             depth += 1
@@ -31,7 +31,8 @@ def extract(path):
             if depth == 0:
                 j = k + 1
                 break
-    blk = src[i + len("const HOUSE = "):j]
+    blk = src[i + len("const %s = " % name):j]
+    blk = re.sub(r"0x([0-9a-fA-F]+)", lambda m: str(int(m.group(1), 16)), blk)
     blk = re.sub(r"/\*.*?\*/", "", blk, flags=re.S)       # block comments
     blk = re.sub(r"//[^\n]*", "", blk)                     # line comments
     blk = re.sub(r",(\s*[}\]])", r"\1", blk)               # trailing commas
@@ -97,6 +98,35 @@ def main():
             bad.append("%s %s@%.2f opens into void" % (rm, side, at))
             verdict = "*** OPENS INTO NOTHING ***"
         print("  %-18s %s@%-5.2f w%.2f  %s" % (rm, side, at, w, verdict))
+
+    # ---- Does anything stand in the doorway? -------------------------------
+    # This is the check that was missing. The front door was "added" three
+    # times and read as absent every time, because it was being cut through a
+    # run of kitchen cabinets: the data said door, the picture said wall. A
+    # doorway you cannot walk through is not a doorway.
+    FURN = extract(path, "FURNITURE")
+    WALL_T = 0.10
+    for d in doors:
+        rm, side, at, w = d["room"], d["side"], d["at"], d["w"]
+        r = rooms[rm]
+        if side in ("N", "S"):
+            ax0, ax1 = at - w / 2, at + w / 2
+            az0, az1 = (0, WALL_T) if side == "N" else (r["d"] - WALL_T, r["d"])
+        else:
+            az0, az1 = at - w / 2, at + w / 2
+            ax0, ax1 = (0, WALL_T) if side == "W" else (r["w"] - WALL_T, r["w"])
+        for f in FURN.get(rm, []):
+            if f["t"] != "box":
+                continue          # round items are small; only slabs block
+            fx0, fx1 = f["x"], f["x"] + f["w"]
+            fz0, fz1 = f["z"], f["z"] + f["d"]
+            if f.get("h", 0) < 0.25:
+                continue          # rugs and worktop inlays are not obstacles
+            ox = min(ax1, fx1) - max(ax0, fx0)
+            oz = min(az1, fz1) - max(az0, fz0)
+            if ox > 0.03 and oz > 0.03:
+                bad.append("%s %s@%.2f is blocked by furniture at (%.2f,%.2f) %.2fx%.2f"
+                           % (rm, side, at, f["x"], f["z"], f["w"], f["d"]))
 
     # Every non-inset room must be reachable from the entry by interior doors.
     adj = {n: set() for n in rooms}

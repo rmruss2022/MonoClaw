@@ -695,18 +695,17 @@ const HOUSE = {
   ],
   doors: [
     { room: "Living + Kitchen", side: "S", at: 2.73, w: 1.0 },
-    /* FRONT DOOR, third position and this time from evidence rather than
-       inference. It was on the east wall - but the east wall IS the long leg
-       of the kitchen L, so the opening was being drawn straight through the
-       counter run and the fridge, which is exactly why Matthew read it as
-       missing: "you didn't add the exit door".
-       The kitchen photograph shows the fridge surround butting into a white
-       return wall carrying the thermostat, the light switches and a coat rack
-       - a coat rack is where a front door is. That wall is the north one, and
-       the living-room photograph independently shows a white door on the same
-       side with shoes lined up beside it. So: north wall, immediately west of
-       the fridge, clear of both the counter and the desk. */
-    { room: "Living + Kitchen", side: "N", at: 5.70, w: 0.95, exterior: true },
+    /* FRONT DOOR. Matthew, pointing at the render: "the door is on the
+       adjacent wall where the brown fridge thing is" - the EAST wall.
+       The reason it kept moving is that the east wall was also carrying the
+       entire long leg of the kitchen L, so an opening there was being cut
+       straight through the counter run and read as a hole rather than a door.
+       The door is not what was wrong; the kitchen was. The L has been turned
+       (see FURNITURE): the east wall now carries only the full-height fridge
+       surround at its north end, and the working run has moved to the south
+       wall - which is also how the photograph reads, with the fridge boxed in
+       separately from the lower cabinets. */
+    { room: "Living + Kitchen", side: "E", at: 1.70, w: 0.95, exterior: true },
     /* Hall openings, re-aimed at the widened corridor. Each one is checked by
        the connectivity assertion below: an interior door whose outward point
        does not land inside another room is a bug, not a style choice. */
@@ -740,6 +739,10 @@ const PAL = {
   tile:     0xeceae5,   // large-format white bathroom floor tile
   glass:    0x7fb4d4,
   rattan:   0xbe9a6a,
+  walnut:   0x4a3426,   // dark wood - the coffee table top
+  charcoal: 0x3c4149,   // couch frame
+  linen:    0xb9b2a6,   // couch cushions
+  rug:      0x8e897f,
   plant:    0x3f7d4f,
   tileblk:  0x17181a,
 };
@@ -759,15 +762,64 @@ const FURNITURE = {
     /* Floor-to-ceiling sliding glazing on the west wall. It is the single
        biggest thing in that room and the model had it as blank plaster. */
     { t:"box", x:0.02, z:0.75, w:0.06, d:2.30, h:0.88, y:0.06, c:"glass" },
-    // west end stays sparse: the photos show an open room, and inventing
-    // a sofa that is not there would be the phantom garage all over again
-    { t:"cyl", x:0.55, z:3.05, r:0.26, h:0.3, y:0,   c:"white" },
-    { t:"cyl", x:0.55, z:3.05, r:0.1,  h:1.0, y:0.3, c:"plant" },
-    // dark run along the right wall, with uppers above it
-    { t:"box", x:6.44, z:0.12, w:0.62, d:3.4,  h:0.9,  y:0,    c:"espresso" },
-    
-    // counter top
-    { t:"box", x:6.42, z:0.10, w:0.66, d:3.44, h:0.05, y:0.9,  c:"grey" },
+
+    /* THE LIVING END. This was deliberately left empty - the photographs were
+       taken of an unfurnished flat and inventing a sofa would have been the
+       phantom garage all over again. Matthew has now asked for it directly,
+       so it is furnished to his brief rather than to a guess at the photos.
+
+       Everything is clamped under the 0.95 m cutaway. That is the real
+       constraint in this room: art hung at a realistic 1.3 m would float in
+       mid-air above a wall that is not drawn, so the large piece LEANS on the
+       floor the way it actually would while a flat is being arranged. */
+    // rug, laid between the couch and the TV wall
+    { t:"box", x:0.40, z:1.05, w:2.55, d:1.90, h:0.012, y:0.062, c:"rug" },
+    // couch along the south wall, facing the TV
+    { t:"box", x:0.55, z:2.85, w:2.10, d:0.85, h:0.36, y:0,    c:"charcoal" },
+    { t:"box", x:0.70, z:2.92, w:1.80, d:0.56, h:0.14, y:0.36, c:"linen" },
+    { t:"box", x:0.55, z:3.48, w:2.10, d:0.22, h:0.42, y:0.36, c:"charcoal" },
+    { t:"box", x:0.55, z:2.85, w:0.15, d:0.85, h:0.20, y:0.36, c:"charcoal" },
+    { t:"box", x:2.50, z:2.85, w:0.15, d:0.85, h:0.20, y:0.36, c:"charcoal" },
+    // TV on its console against the north wall
+    { t:"box", x:0.85, z:0.12, w:1.50, d:0.40, h:0.42, y:0,    c:"espresso" },
+    { t:"box", x:1.52, z:0.26, w:0.12, d:0.10, h:0.04, y:0.42, c:"black" },
+    { t:"box", x:0.95, z:0.23, w:1.30, d:0.05, h:0.46, y:0.46, c:"tileblk" },
+
+    /* COFFEE TABLE, to brief: "dark wood circular ... with black metal
+       intricate legs". The intricacy is the point and a cylinder cannot carry
+       it, so this is the one piece that needed a new primitive - two torus
+       rings bracing eight thin uprights, which is what reads as wrought metal
+       at this scale rather than four dowels. */
+    { t:"cyl", x:1.60, z:2.00, r:0.46,  h:0.055, y:0.370, c:"walnut" },
+    { t:"tor", x:1.60, z:2.00, r:0.385, tube:0.012, y:0.340, c:"black" },
+    { t:"tor", x:1.60, z:2.00, r:0.300, tube:0.010, y:0.090, c:"black" },
+    { t:"cyl", x:1.960, z:2.000, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.855, z:2.255, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.600, z:2.360, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.345, z:2.255, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.240, z:2.000, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.345, z:1.745, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.600, z:1.640, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.855, z:1.745, r:0.016, h:0.37, y:0, c:"black" },
+
+    // wall decor: one large leaning piece, one small frame by the couch
+    { t:"box", x:0.22, z:0.14, w:0.60, d:0.05, h:0.80, y:0.02, c:"walnut" },
+    { t:"box", x:0.26, z:0.17, w:0.52, d:0.02, h:0.70, y:0.07, c:"linen" },
+    { t:"box", x:2.78, z:3.64, w:0.32, d:0.05, h:0.40, y:0.38, c:"walnut" },
+    { t:"box", x:2.81, z:3.62, w:0.26, d:0.02, h:0.33, y:0.415, c:"white" },
+    /* Moved out of the couch, which now occupies the south-west corner. */
+    { t:"cyl", x:2.92, z:0.52, r:0.26, h:0.3, y:0,   c:"white" },
+    { t:"cyl", x:2.92, z:0.52, r:0.1,  h:1.0, y:0.3, c:"plant" },
+    /* THE KITCHEN L, TURNED. It used to run the full height of the east wall,
+       z 0.12 to 3.52, which left nowhere for a front door on the only wall
+       Matthew says the door is on. The photograph shows the fridge in its own
+       full-height surround, visually detached from the lower cabinets - so
+       the surround keeps the north end of the east wall, the door takes the
+       middle, and the working run (sink, dishwasher, range) turns the corner
+       onto the south wall where there is uninterrupted space for it. */
+    // short east return, south of the front door
+    { t:"box", x:6.44, z:2.36, w:0.62, d:1.16, h:0.9,  y:0,    c:"espresso" },
+    { t:"box", x:6.42, z:2.34, w:0.66, d:1.20, h:0.05, y:0.9,  c:"grey" },
     // stainless fridge, tall, nearest the living area
     /* The fridge is housed in a full-height cabinet surround, not free
        standing - photographed. The surround reads as part of the dark run and
@@ -777,13 +829,7 @@ const FURNITURE = {
     // open shelving niche immediately beside it
     
     
-    // dishwasher, stainless, between the sink and the range
-    { t:"box", x:6.47, z:2.32, w:0.58, d:0.60, h:0.86, y:0,    c:"steel" },
-    // black range + stainless hood
-    { t:"box", x:6.46, z:1.85, w:0.60, d:0.62, h:0.92, y:0,    c:"black" },
-    
-    // sink
-    { t:"box", x:6.51, z:2.80, w:0.44, d:0.50, h:0.06, y:0.92, c:"steel" },
+
     /* THE ISLAND. Was a bar-height table on four pin legs - a floating plank,
        which is why Matthew read it as absent ("you didn't add ... the island
        in the kitchen"). An island is a cabinet mass with an overhanging
@@ -800,11 +846,13 @@ const FURNITURE = {
     { t:"cyl", x:4.40, z:1.78, r:0.04, h:0.62, y:0,    c:"black" },
     { t:"cyl", x:4.40, z:2.30, r:0.20, h:0.10, y:0.62, c:"rattan" },
     { t:"cyl", x:4.40, z:2.30, r:0.04, h:0.62, y:0,    c:"black" },
-    /* The counter does not stop at the corner - it turns and runs back west
-       along the south wall of the kitchen end. Drawn as a straight run before,
-       which is why it looked like a galley rather than an L. */
-    { t:"box", x:4.85, z:3.06, w:1.70, d:0.62, h:0.9,  y:0,    c:"espresso" },
-    { t:"box", x:4.83, z:3.04, w:1.74, d:0.66, h:0.05, y:0.9,  c:"grey" },
+    /* The long working run, now on the south wall. */
+    { t:"box", x:4.30, z:3.06, w:2.26, d:0.62, h:0.9,  y:0,    c:"espresso" },
+    { t:"box", x:4.28, z:3.04, w:2.30, d:0.66, h:0.05, y:0.9,  c:"grey" },
+    // black range nearest the living end, then sink, then dishwasher
+    { t:"box", x:4.42, z:3.08, w:0.60, d:0.58, h:0.92, y:0,    c:"black" },
+    { t:"box", x:5.30, z:3.16, w:0.44, d:0.42, h:0.06, y:0.92, c:"steel" },
+    { t:"box", x:5.88, z:3.08, w:0.58, d:0.58, h:0.86, y:0,    c:"steel" },
     /* The peninsula that runs off the pillar, at worktop height. */
     { t:"box", x:3.18, z:2.31, w:0.26, d:1.30, h:0.90, y:0,    c:"espresso" },
     { t:"box", x:3.15, z:2.28, w:0.32, d:1.36, h:0.05, y:0.90, c:"grey" },
@@ -900,6 +948,13 @@ if (host) {
     const group = new THREE.Group();
     scene.add(group);
     const rooms = [];
+    /* Walls on the camera side of a room hide whatever stands against them.
+       The couch went in against the south wall and was simply invisible at
+       the default angle - present in the scene, absent from the picture,
+       which is the same failure mode as the front door. Every wall segment is
+       tagged with its side here so place() can drop the near ones to a stub
+       as the model turns. */
+    const wallSegs = [];
 
     /* WAIST-HEIGHT CUTAWAY, not solid blocks.
        The previous version drew each room as a full-height box, which looks
@@ -940,12 +995,13 @@ if (host) {
          saying it twice: the caption and the absence of dots already carry
          that fact without turning most of the flat into fog. */
       const wm = new THREE.MeshStandardMaterial({ color: PAL.wall, roughness: 0.92 });
-      const seg = (wx, wz, ww, wd) => {
+      const seg = (wx, wz, ww, wd, side) => {
         if (ww <= 0.001 || wd <= 0.001) return;
         const b = new THREE.Mesh(new THREE.BoxGeometry(ww, WALL_H, wd), wm);
         b.position.set(wx, WALL_H / 2 + 0.06, wz);
         b.castShadow = true; b.receiveShadow = true;
         group.add(b);
+        if (side) wallSegs.push({ mesh: b, side, x: wx, z: wz, w: ww, d: wd });
       };
       const doors = (HOUSE.doors || []).filter((d) => d.room === r.name);
       // Split a run at each opening rather than drawing through it.
@@ -960,10 +1016,10 @@ if (host) {
         }
         if (at < len) place(at, len - at);
       };
-      run("N", r.w, (a, l) => seg(r.x + a + l / 2, r.z + WALL_T / 2, l, WALL_T));
-      run("S", r.w, (a, l) => seg(r.x + a + l / 2, r.z + r.d - WALL_T / 2, l, WALL_T));
-      run("W", r.d, (a, l) => seg(r.x + WALL_T / 2, r.z + a + l / 2, WALL_T, l));
-      run("E", r.d, (a, l) => seg(r.x + r.w - WALL_T / 2, r.z + a + l / 2, WALL_T, l));
+      run("N", r.w, (a, l) => seg(r.x + a + l / 2, r.z + WALL_T / 2, l, WALL_T, "N"));
+      run("S", r.w, (a, l) => seg(r.x + a + l / 2, r.z + r.d - WALL_T / 2, l, WALL_T, "S"));
+      run("W", r.d, (a, l) => seg(r.x + WALL_T / 2, r.z + a + l / 2, WALL_T, l, "W"));
+      run("E", r.d, (a, l) => seg(r.x + r.w - WALL_T / 2, r.z + a + l / 2, WALL_T, l, "E"));
 
       /* EXTERIOR DOORS GET A SLAB. Matthew: "You didn't add the exit door".
          It was in the data all along - but an exterior door's only output was
@@ -1012,14 +1068,27 @@ if (host) {
       }
 
       for (const f of (FURNITURE[r.name] || [])) {
+        /* "tor" exists for one object - the coffee table's leg bracing. A
+           ring is the difference between wrought metal and a bundle of
+           dowels, and there is no way to fake it with boxes at this size.
+           Torus geometry is authored in the XY plane, so it is laid flat.
+           Box positions are corner-anchored (x,z is the north-west corner);
+           cylinders and tori are centre-anchored, which is why the offset
+           below is conditional - getting that wrong shifts a round object by
+           half its own size. */
+        const isBox = f.t !== "cyl" && f.t !== "tor";
+        const hh = f.t === "tor" ? f.tube * 2 : f.h;
         const geo = f.t === "cyl"
           ? new THREE.CylinderGeometry(f.r, f.r, f.h, 16)
-          : new THREE.BoxGeometry(f.w, f.h, f.d);
+          : f.t === "tor"
+            ? new THREE.TorusGeometry(f.r, f.tube, 8, 40)
+            : new THREE.BoxGeometry(f.w, f.h, f.d);
         const o = new THREE.Mesh(geo, mat(f.c));
+        if (f.t === "tor") o.rotation.x = -Math.PI / 2;
         o.castShadow = true; o.receiveShadow = true;
-        o.position.set(r.x + f.x + (f.t === "cyl" ? 0 : f.w / 2),
-                       0.06 + (f.y || 0) + f.h / 2,
-                       r.z + f.z + (f.t === "cyl" ? 0 : f.d / 2));
+        o.position.set(r.x + f.x + (isBox ? f.w / 2 : 0),
+                       0.06 + (f.y || 0) + hh / 2,
+                       r.z + f.z + (isBox ? f.d / 2 : 0));
         group.add(o);
       }
 
@@ -1077,6 +1146,26 @@ if (host) {
     // zero. Re-measure whenever it becomes visible or nothing is ever drawn.
     if ("ResizeObserver" in window) new ResizeObserver(fit).observe(host);
 
+    /* Pair up doubled partitions. Every boundary between two rooms is drawn
+       twice - once as room A's south wall, once as room B's north wall, 100 mm
+       apart - so stubbing by room-local side cut exactly half of each shared
+       wall and left the other half standing at full height. That is why the
+       couch stayed invisible after the first fix: its own room's south wall
+       came down, and the hall's north wall, 200 mm further toward the camera,
+       went on hiding it.
+       An interior partition always comes down. You want to see into both of
+       the rooms it separates, and that is what makes this read like the
+       reference floorplans rather than a maze seen from above. */
+    for (const a of wallSegs) {
+      const opp = { N: "S", S: "N", E: "W", W: "E" }[a.side];
+      a.interior = wallSegs.some((b) => {
+        if (b === a || b.side !== opp) return false;
+        return (a.side === "N" || a.side === "S")
+          ? Math.abs(a.z - b.z) < 0.32 && Math.abs(a.x - b.x) < (a.w + b.w) / 2
+          : Math.abs(a.x - b.x) < 0.32 && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
+      });
+    }
+
     let yaw = Math.PI * 0.25, dragging = false, lastX = 0;
     function place() {
       const d2 = 60;
@@ -1084,6 +1173,22 @@ if (host) {
                        Math.sin(ISO) * d2,
                        cz + Math.sin(yaw) * d2 * Math.cos(ISO));
       cam.lookAt(cx, 1.1, cz);
+
+      /* Drop the two wall sides facing the camera to a stub so they read as a
+         cut edge instead of a screen. The camera orbits at angle `yaw` about
+         the model, so +x (east) is nearest when cos(yaw) > 0 and +z (south)
+         when sin(yaw) > 0. Stub rather than hide: losing the wall entirely
+         makes the room stop looking like a room. */
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      for (const w of wallSegs) {
+        const near = (w.side === "E" && cy > 0.02) || (w.side === "W" && cy < -0.02)
+                  || (w.side === "S" && sy > 0.02) || (w.side === "N" && sy < -0.02);
+        const s = (near || w.interior) ? 0.26 : 1;
+        if (w.mesh.scale.y !== s) {
+          w.mesh.scale.y = s;
+          w.mesh.position.y = (WALL_H * s) / 2 + 0.06;
+        }
+      }
     }
     /* stopPropagation, not just a local handler: this page binds a radial
        gesture on the stage underneath, and without it a drag to spin the house
