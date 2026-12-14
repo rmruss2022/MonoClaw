@@ -31,6 +31,12 @@ FLOOR_T = 0.06
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT = argv[0], argv[1]
+# "all" builds the whole flat; "furniture" builds only the contents.
+# The viewer keeps floors, walls and windows procedural because the cutaway
+# (near walls drop to a stub as the model turns) and the per-room glow both
+# mutate those meshes every frame. Baking them into a GLB would freeze both.
+# Furniture does not move, so furniture is what is worth baking.
+MODE = argv[2] if len(argv) > 2 else "all"
 D = json.load(open(SRC))
 HOUSE, PAL, FURN = D["house"], D["pal"], D["furniture"]
 
@@ -119,7 +125,8 @@ def tor(name, cx, cz_plan, cy, r, tube, key):
 built = []
 
 # ---------------------------------------------------------------- floors
-for r in HOUSE["rooms"]:
+SHELL = MODE != "furniture"
+for r in (HOUSE["rooms"] if SHELL else []):
     key = r.get("floor") or "oak"
     y = 0.038 if r.get("inset") else 0.03
     built.append(box("floor_" + r["name"], r["x"] + r["w"] / 2, r["z"] + r["d"] / 2,
@@ -145,7 +152,7 @@ def wall_runs(side, length, openings):
         yield at, length - at
 
 
-for r in HOUSE["rooms"]:
+for r in (HOUSE["rooms"] if SHELL else []):
     doors = [d for d in HOUSE["doors"] if d["room"] == r["name"]]
     wins = [q for q in HOUSE.get("windows", []) if q["room"] == r["name"]]
     # A window is an opening in the wall, same as a door - see the viewer.
@@ -170,7 +177,7 @@ for r in HOUSE["rooms"]:
                              cy, p["w"], p["d"], WALL_H, "wall"))
 
 # ---------------------------------------------------------------- windows
-for q in HOUSE.get("windows", []):
+for q in (HOUSE.get("windows", []) if SHELL else []):
     r = next(x for x in HOUSE["rooms"] if x["name"] == q["room"])
     horiz = q["side"] in ("N", "S")
     cx = r["x"] + q["at"] if horiz else (
@@ -201,7 +208,7 @@ for q in HOUSE.get("windows", []):
                          y0 + gh / 2, T if horiz else DP, DP if horiz else T, gh, "frame"))
 
 # ---------------------------------------------------------------- exterior doors
-for d in HOUSE["doors"]:
+for d in (HOUSE["doors"] if SHELL else []):
     if not d.get("exterior"):
         continue
     r = next(x for x in HOUSE["rooms"] if x["name"] == d["room"])

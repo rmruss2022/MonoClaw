@@ -11,6 +11,7 @@
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { readFile, appendFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EventBus } from "./bus.ts";
@@ -633,13 +634,29 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
       ".webp": "image/webp", ".svg": "image/svg+xml",
       ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+      ".glb": "model/gltf-binary",
     };
     const ext = name.slice(name.lastIndexOf("."));
     try {
       const buf = await readFile(new URL(`../../../apps/app/assets/${name}`, import.meta.url));
+      /* Revalidate instead of re-downloading. Everything here was no-store,
+         which is right for a 2 KB logo and wrong for the house model: that is
+         over a megabyte of mesh fetched again on every single page load, over
+         a LAN, from a Pi. A content hash lets the browser ask "still this
+         one?" and get a 304 with no body. Still no-cache, so a rebuilt model
+         is picked up immediately - the hash changes, the answer is 200. */
+      const etag = `"${createHash("sha1").update(buf).digest("base64url").slice(0, 22)}"`;
+      if (req.headers["if-none-match"] === etag) {
+        res.statusCode = 304;
+        res.setHeader("ETag", etag);
+        res.setHeader("Cache-Control", "no-cache");
+        res.end();
+        return;
+      }
       res.statusCode = 200;
       res.setHeader("Content-Type", types[ext] ?? "application/octet-stream");
-      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("ETag", etag);
       res.end(buf);
     } catch {
       json(res, { error: "asset_not_found", name }, 404);

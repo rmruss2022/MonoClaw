@@ -2,6 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<!-- three.js addons (GLTFLoader and friends) import the BARE specifier
+     "three", not a URL. Without this map the browser throws
+     "Failed to resolve module specifier" while loading the addon, and because
+     that happens at module-resolution time it takes the WHOLE House module
+     down with it - the loader, the geometry, everything. The tab renders
+     nothing at all, not a degraded version.
+     Must come before any <script type="module">. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
 <title>Control · openhome</title>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg"/>
@@ -644,7 +659,8 @@ var st=[].concat.apply([],Array.from({length:70},function(){return[{x:Math.rando
      Bedroom     11'-4"  x  9'-3"   Bedroom 12'-0" x  9'-7"
    Bath and hall are estimated - the plan does not label them.
    ========================================================================= */
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const HOUSE = {
   /* OPEN PLAN. The first version drew Living Area and Kitchen as two rooms
@@ -1096,6 +1112,8 @@ if (host) {
        tagged with its side here so place() can drop the near ones to a stub
        as the model turns. */
     const wallSegs = [];
+    // Primitive furniture, kept in a list so the baked GLB can replace it.
+    const primFurn = [];
 
     /* WAIST-HEIGHT CUTAWAY, not solid blocks.
        The previous version drew each room as a full-height box, which looks
@@ -1258,6 +1276,7 @@ if (host) {
       }
 
       for (const f of (FURNITURE[r.name] || [])) {
+        // tracked so the baked GLB can replace them once it arrives
         /* "tor" exists for one object - the coffee table's leg bracing. A
            ring is the difference between wrought metal and a bundle of
            dowels, and there is no way to fake it with boxes at this size.
@@ -1288,6 +1307,7 @@ if (host) {
                        f.yc != null ? 0.06 + f.yc : 0.06 + (f.y || 0) + hh / 2,
                        r.z + f.z + (isBox ? f.d / 2 : 0));
         group.add(o);
+        primFurn.push(o);
       }
 
       // invisible proxy: the glow/colour logic below still wants one mesh per
@@ -1367,6 +1387,37 @@ if (host) {
           : Math.abs(a.x - b.x) < 0.32 && Math.abs(a.z - b.z) < (a.d + b.d) / 2;
       });
     }
+
+    /* BAKED FURNITURE. Everything above is built from boxes and cylinders at
+       runtime; this swaps the contents of the rooms for meshes baked in
+       Blender from the SAME literals, with a 2 mm bevel and weighted normals
+       on every edge. That bevel is the whole reason for the detour - a
+       perfect 90 degree arris catches no highlight, which is most of why a
+       primitive scene reads as a diagram rather than a room.
+
+       Only the furniture is baked. Floors, walls and windows stay procedural
+       because the cutaway mutates wall heights as the model turns and the
+       room glow tints floors live; baking those would freeze both.
+
+       Progressive enhancement on purpose. The primitives are built first and
+       are what you see if the model 404s, fails to parse, or the CDN loader
+       is blocked - the House tab has never yet failed closed and should not
+       start now. */
+    const MESH_URL = "/assets/house-furniture.glb";
+    new GLTFLoader().load(MESH_URL, (gltf) => {
+      let n = 0;
+      gltf.scene.traverse((o) => {
+        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; n++; }
+      });
+      if (!n) return;                       // empty or broken: keep primitives
+      for (const m of primFurn) {
+        m.parent && m.parent.remove(m);
+        m.geometry && m.geometry.dispose();
+      }
+      primFurn.length = 0;
+      group.add(gltf.scene);
+      if (typeof render === "function") render();
+    }, undefined, () => { /* keep the primitives */ });
 
     let yaw = Math.PI * 0.25, dragging = false, lastX = 0;
     function place() {
