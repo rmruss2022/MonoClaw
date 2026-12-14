@@ -7776,13 +7776,13 @@ async function _playArchPassage(done){
   // with lots of empty space around it in frame.
   const world=new THREE.Group();
   world.scale.setScalar(0.5);          // half size (arch stays small in frame)
-  world.position.set(0,0,-3.0);        // closer in so the portal light actually reaches it (far=dark)
+  world.position.set(0,0,-7.0);        // original distance (do not move; brightness comes from whiter material/light)
   scene.add(world);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.52));
   // portal source: warm-white light behind the arch, low to the ground
-  const portal=new THREE.PointLight(0xfff6ea,14.0,60,1.15);portal.position.set(0,1.6,-4.6);world.add(portal);
+  const portal=new THREE.PointLight(0xfffdf7,15.0,60,1.1);portal.position.set(0,1.6,-4.6);world.add(portal);
   // gentle fill so the near face of the clay reads (not pure silhouette)
   const fill=new THREE.DirectionalLight(0xdfe6f5,0.8);fill.position.set(5,6,7);scene.add(fill);
   const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(-4,5,-3);scene.add(rim);
@@ -7876,7 +7876,7 @@ function _makeOrganicArch(THREE){
   // Soft clay / plaster with a gentle self-glow so the arch reads bright even where
   // the modelling lights fall off. Warm emissive keeps the claymation feel but lifts
   // it out of the dark portal backdrop. Flat roughness = claymation.
-  const mat=new THREE.MeshStandardMaterial({color:0xf4f0e8,emissive:0xcdbfa6,emissiveIntensity:0.42,roughness:0.94,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xf2f1ee,emissiveIntensity:0.55,roughness:0.9,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
   // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
   // splay into wide melted feet at the ground.
   const pts=[
