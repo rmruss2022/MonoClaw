@@ -926,12 +926,19 @@ const FURNITURE = {
     { t:"box", x:5.30, z:3.16, w:0.44, d:0.42, h:0.06, y:0.92, c:"steel" },
     { t:"box", x:5.88, z:3.08, w:0.58, d:0.58, h:0.86, y:0,    c:"steel" },
     /* The peninsula that runs off the pillar, at worktop height. */
-    /* Shortened from 1.30 to 1.10 deep. The clearance check caught its far
-       corner running 50 mm into the hall doorway - a counter top finishing
-       inside a door opening, which is the sort of thing that is invisible in
-       a render and extremely visible with a hip. */
-    { t:"box", x:3.18, z:2.31, w:0.26, d:1.10, h:0.90, y:0,    c:"espresso" },
-    { t:"box", x:3.15, z:2.28, w:0.32, d:1.16, h:0.05, y:0.90, c:"grey" },
+    /* THE PENINSULA IS GONE. Matthew circled it: "remove the orange circled
+       piece of the counter that isn't there either".
+
+       It was always the weakest thing in this room. It came from reading his
+       phrase "counter pillar / wall thing" as TWO objects - a worktop-height
+       spur AND a column - when the kitchen photograph shows no such spur
+       anywhere, and the only free-standing vertical at that end is the
+       column itself. The clearance check had already made it suspicious by
+       catching it running into the hall doorway; a counter that cannot exist
+       without fouling a door usually cannot exist.
+
+       The pillar stays - it is in HOUSE.partitions, it is full height, and it
+       is what divides the kitchen end from the living end. */
     /* The desk, moved to the south-west end of the open room per the markup. */
     { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak" },
     { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
