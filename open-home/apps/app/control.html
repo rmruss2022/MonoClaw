@@ -1603,6 +1603,13 @@ if (host) {
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
     const SLOTS = ["car", "sofa", "bed", "bed2", "coffeetable", "tv", "plant", "desk"];
+
+    /* Per-slot tint. three.js multiplies a material's map by its colour, so a
+       warm brown here turns a white-laminate unit into a wood one without
+       touching the model. Matthew asked for the TV unit "adjusted to match -
+       ie brown". Multiplicative, so the texture's grain and shading survive;
+       setting a flat colour instead would have thrown both away. */
+    const SLOT_TINT = { tv: 0x7d5433 };
     const slotTaken = new Set();
 
     const stripSlot = (root, grp) => {
@@ -1671,6 +1678,21 @@ if (host) {
          sits right next to dark paint in colour space and gets repainted too.
          Materials are cloned first: three.js shares them across a clone(),
          so retinting in place would also repaint the source. */
+      if (SLOT_TINT[grp] !== undefined) {
+        const tint = new THREE.Color(SLOT_TINT[grp]);
+        o.traverse((n) => {
+          if (!n.isMesh || !n.material) return;
+          const list = Array.isArray(n.material) ? n.material : [n.material];
+          const out = list.map((m) => {
+            if (!m || !m.color) return m;
+            const cm = m.clone();          // shared across clone(); see below
+            cm.color.multiply(tint);
+            return cm;
+          });
+          n.material = Array.isArray(n.material) ? out : out[0];
+        });
+      }
+
       if (grp === "car") {
         const WHITE = new THREE.Color(0xeef0f2);
         let byName = 0, byColour = 0;
