@@ -698,14 +698,24 @@ const HOUSE = {
       detached: true, estimated: true, floor: "concrete", labelOffset: [0, -2.5] },
   ],
   /* Walls that are not room boundaries. */
-  partitions: [
-    /* Only the pillar is full height. The rest of this divider is counter
-       height, which is why calling it a wall produced something that looked
-       like a room divider rather than the end of a kitchen. Matthew's own
-       words were "counter pillar / wall thing" and the thing is literally
-       both: a worktop-height peninsula with a column where it stops. */
-    { room: "Living + Kitchen", x: 3.18, z: 2.05, w: 0.26, d: 0.26 },
-  ],
+  /* EMPTY, and that is the finding.
+
+     This held one object: a full-height column at x 3.18, the surviving half
+     of what I read in Matthew's phrase "counter pillar / wall thing". Last
+     commit removed the counter half and kept the column, arguing the column
+     was what divided the kitchen end from the living end. He has now removed
+     the column too - "remove the pillar behind the couch".
+
+     So the thing never existed in the first place, and I built it out of a
+     four-word phrase, then defended it twice. The photographs never showed a
+     column; his very first correction on this room was "There's no wall to
+     the kitchen room"; and the open plan is now exactly that - one
+     uninterrupted space from the glazing to the kitchen, with nothing
+     standing in it.
+
+     Kept as an empty array rather than deleted: the renderer supports
+     free-standing wall pieces and a real one may turn up. Nothing is in it. */
+  partitions: [],
   /* WINDOWS, read off the photographs.
 
      Worth stating why there are only three. The walls are cut at 0.95 m, and
@@ -820,14 +830,15 @@ const PAL = {
    silhouette. */
 const FURNITURE = {
   "Living + Kitchen": [
-    /* The boxed soffit, now at the EAST end of the north glazing where the
-       photo puts it - between the glass and the front door, which is why
-       there are shoes at its foot. Drawn because it takes real floor space.
-       First attempt stepped the slope with three descending boxes. From an
-       isometric camera three descending boxes are a staircase, and a
-       staircase in a seventh-floor flat is a worse lie than a blunt edge, so
-       it is one mass. The sloping tail lives mostly above the 0.95 m cut. */
-    { t:"box", x:4.90, z:0.10, w:0.80, d:0.78, h:0.95, y:0, c:"wall" },
+    /* The boxed soffit is gone too - "remove the white box next to the desk".
+       It came from the white wedge in the living-room photograph, which I
+       took for a boxed-in structural soffit. Whatever it is, it is not a
+       free-standing mass beside the desk, and once the glazing moved to the
+       north wall this ended up sitting in open floor in the middle of the
+       room rather than tucked at an entry - which is what made it obvious.
+       Two objects in this room have now been deleted for the same reason:
+       both were inferred from a photograph rather than measured, and both
+       were things I argued for after being told they looked wrong. */
 
     /* THE LIVING END. This was deliberately left empty - the photographs were
        taken of an unfurnished flat and inventing a sofa would have been the
