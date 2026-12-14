@@ -7852,8 +7852,25 @@ async function _makeWolfPupGLB(THREE){
     };
     const rest=new Map(); skel.bones.forEach(b=>rest.set(b,b.quaternion.clone()));
     const _q=new THREE.Quaternion(), _e=new THREE.Euler();
-    const addPitch=(b,ang)=>{ if(!b)return; const r=rest.get(b); _e.set(ang,0,0,'XYZ'); _q.setFromEuler(_e); b.quaternion.copy(r).multiply(_q); };
-    const addRoll=(b,ang)=>{ if(!b)return; const r=rest.get(b); _e.set(0,0,ang,'XYZ'); _q.setFromEuler(_e); b.quaternion.copy(r).multiply(_q); };
+    // swingaxis diag (2026-12-14): the trot was splaying feet OUT to the side instead
+    // of fore/aft, which means the leg bone's local X (the old addPitch axis) is not
+    // the sagittal swing axis for this rig. Make the leg swing axis URL-selectable so
+    // the correct forward-swing axis can be measured live in one deploy, then baked.
+    const _SWAX=(()=>{try{return (new URLSearchParams(location.search).get('swingaxis')||'z').toLowerCase();}catch(e){return 'z';}})();
+    const _SWSG=(()=>{try{return parseFloat(new URLSearchParams(location.search).get('swingsign')||'1')||1;}catch(e){return 1;}})();
+    const _axV=new THREE.Vector3(_SWAX==='x'?1:0,_SWAX==='y'?1:0,_SWAX==='z'?1:0);
+    // swing a leg bone in its sagittal plane (fore/aft). axis chosen by _SWAX.
+    // NOTE (2026-12-14): MUST call b.updateMatrix() after writing b.quaternion.
+    // In this detached (not-in-scene) skeleton, bakeInto's boneRoot.updateMatrixWorld
+    // did not refresh the leg bones' local matrices, so the legs never actually
+    // deformed (only spine/tail roll showed). Forcing updateMatrix() here makes the
+    // posed swing propagate through skeleton.update()->applyBoneTransform.
+    // Axis measured live via __probeAxis: z = pure fore/aft (world dZ 0.147 vs dX
+    // 0.008 at 0.55rad); x = diagonal splay; y = pure lateral splay. So z is the
+    // sagittal swing axis and is baked as the default below.
+    const addSwing=(b,ang)=>{ if(!b)return; const r=rest.get(b); _q.setFromAxisAngle(_axV, ang*_SWSG); b.quaternion.copy(r).multiply(_q); b.updateMatrix(); };
+    const addPitch=(b,ang)=>{ if(!b)return; const r=rest.get(b); _e.set(ang,0,0,'XYZ'); _q.setFromEuler(_e); b.quaternion.copy(r).multiply(_q); b.updateMatrix(); };
+    const addRoll=(b,ang)=>{ if(!b)return; const r=rest.get(b); _e.set(0,0,ang,'XYZ'); _q.setFromEuler(_e); b.quaternion.copy(r).multiply(_q); b.updateMatrix(); };
     const pos=sk.geometry.attributes.position; const n=pos.count;
     const baked=new Float32Array(n*3); const tmp=new THREE.Vector3();
     // WALK FIX (2026-12-14): the static baked mesh replaces the SkinnedMesh in the
@@ -7910,13 +7927,13 @@ async function _makeWolfPupGLB(THREE){
     // -> trivial per frame. amp 0 => stand still (rest pose) under the arch.
     rebake=(t,walking)=>{
       const amp=walking?1:0; const w=6.0; const ph=t*w;
-      const A=0.55*amp; // hip swing radians
-      addPitch(gait.LF, Math.sin(ph)*A);      addPitch(gait.RB, Math.sin(ph)*A);
-      addPitch(gait.RF, Math.sin(ph+Math.PI)*A); addPitch(gait.LB, Math.sin(ph+Math.PI)*A);
+      const A=0.70*amp; // hip swing radians (fore/aft, z-axis) -- bumped for a visible stride
+      addSwing(gait.LF, Math.sin(ph)*A);      addSwing(gait.RB, Math.sin(ph)*A);
+      addSwing(gait.RF, Math.sin(ph+Math.PI)*A); addSwing(gait.LB, Math.sin(ph+Math.PI)*A);
       // knees flex on the recovery half of each stride
       const kA=0.45*amp;
-      addPitch(gait.LFk, Math.max(0,Math.sin(ph))*-kA);    addPitch(gait.RBk, Math.max(0,Math.sin(ph))*-kA);
-      addPitch(gait.RFk, Math.max(0,Math.sin(ph+Math.PI))*-kA); addPitch(gait.LBk, Math.max(0,Math.sin(ph+Math.PI))*-kA);
+      addSwing(gait.LFk, Math.max(0,Math.sin(ph))*-kA);    addSwing(gait.RBk, Math.max(0,Math.sin(ph))*-kA);
+      addSwing(gait.RFk, Math.max(0,Math.sin(ph+Math.PI))*-kA); addSwing(gait.LBk, Math.max(0,Math.sin(ph+Math.PI))*-kA);
       // body bob + slight roll, tail sway (also when idle, gentler)
       addPitch(gait.spine, Math.sin(ph*2)*0.05*amp);
       addRoll(gait.pelvis, Math.sin(ph)*0.06*amp);
@@ -7925,6 +7942,31 @@ async function _makeWolfPupGLB(THREE){
       gait.tail.forEach((b,i)=>{ addRoll(b, Math.sin(t*tw - i*0.5)*ta*(1-i*0.12)); });
       bakeInto(); posAttr.needsUpdate=true; geo.computeVertexNormals();
     };
+    // SWING-AXIS PROBE (2026-12-14): expose an in-scope probe so the correct
+    // fore/aft leg-swing axis can be measured live. Given an axis+angle, pose ONE
+    // front-left leg, bake, and report how far the foot verts move in the pup's
+    // WORLD x (lateral) vs z (fore/aft). The axis with the largest |dZ| and
+    // smallest |dX| is the sagittal swing axis we want.
+    try{ if(new URLSearchParams(location.search).get('pupdiag')==='1'){
+      window.__PROBEBUILD='walkfix-2026-12-14c';
+      window.__gait=gait; window.__skel=skel;
+      window.__probeAxis=(axName,ang)=>{
+        const V=new THREE.Vector3(axName==='x'?1:0,axName==='y'?1:0,axName==='z'?1:0);
+        const qq=new THREE.Quaternion();
+        const setLeg=(a)=>{ const b=gait.LF; const r=rest.get(b); qq.setFromAxisAngle(V,a); b.quaternion.copy(r).multiply(qq); bakeInto(); posAttr.needsUpdate=true; };
+        // rest
+        skel.bones.forEach(b=>b.quaternion.copy(rest.get(b)||b.quaternion)); bakeInto();
+        geo.computeBoundingBox(); const bb=geo.boundingBox; const minY=bb.min.y, maxY=bb.max.y;
+        const thr=minY+(maxY-minY)*0.22;
+        // capture foot verts (local) at rest, in mesh-local then world via mesh.matrixWorld
+        mesh.updateMatrixWorld(true); const M=mesh.matrixWorld;
+        const feet=[]; for(let i=0;i<n;i++){ const y=baked[i*3+1]; if(y<thr){ const v=new THREE.Vector3(baked[i*3],baked[i*3+1],baked[i*3+2]).applyMatrix4(M); feet.push([i,v.x,v.z]); } }
+        setLeg(ang);
+        let mdx=0,mdz=0,sdx=0,sdz=0; for(const [i,x0,z0] of feet){ const v=new THREE.Vector3(baked[i*3],baked[i*3+1],baked[i*3+2]).applyMatrix4(M); const dx=Math.abs(v.x-x0),dz=Math.abs(v.z-z0); if(dx>mdx)mdx=dx; if(dz>mdz)mdz=dz; sdx+=dx; sdz+=dz; }
+        skel.bones.forEach(b=>b.quaternion.copy(rest.get(b)||b.quaternion)); bakeInto(); posAttr.needsUpdate=true;
+        return {axis:axName,ang,feet:feet.length,maxDX:+mdx.toFixed(4),maxDZ:+mdz.toFixed(4),meanDX:+(sdx/feet.length).toFixed(4),meanDZ:+(sdz/feet.length).toFixed(4)};
+      };
+    } }catch(_){}
   } else {
     // non-skinned fallback: old parent-scaling path (kept for robustness).
     model.traverse((o)=>{ if(o.isMesh){ o.material=new THREE.MeshStandardMaterial({ color:SPIRIT,
@@ -8156,8 +8198,12 @@ async function _playArchPassage(done){
     // ease the down-left entry offset back to center over the first ~60% of the
     // walk. Applied AFTER _clayDogWalk (which writes x stays / y bounce) so the
     // entry offset isn't clobbered; the walk bounce is layered back on top of y.
+    // DOG_LEFT: final resting x under the arch, shifted left per Matthew's note
+    // (he wanted the pup to start/end more to the left, not dead center). URL
+    // override ?pupx=<n> for live tuning; baked default below.
+    const DOG_LEFT=(()=>{try{const v=new URLSearchParams(location.search).get('pupx');const n=parseFloat(v);return isFinite(n)?n:-1.4;}catch(e){return -1.4;}})();
     const ein=_easeInOut(Math.min(1,p/0.6));
-    dog.group.position.x=DOG_X0*(1-ein);
+    dog.group.position.x=DOG_LEFT + (DOG_X0-DOG_LEFT)*(1-ein);
     dog.group.position.y=dog.group.position.y+DOG_Y0*(1-ein);
     // [DOGFILL-1] park the fill just in front of + above the dog (camera side),
     // ramping brighter as it nears/enters the gate so the climax reads luminous.
