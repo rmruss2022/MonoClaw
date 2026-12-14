@@ -7934,15 +7934,16 @@ async function _makeWolfPupGLB(THREE){
       geo.computeBoundingBox(); const _bb=geo.boundingBox.clone(); _bb.applyMatrix4(mesh.matrix);
       const _xMax=_bb.max.x, _yMin=_bb.min.y, _yMax=_bb.max.y, _zMax=_bb.max.z, _zMin=_bb.min.z;
       const _h=_yMax-_yMin, _depthX=_xMax-_bb.min.x, _wZ=_zMax-_zMin;
-      // eye center (TUNED LIVE head-on, 2026-12-14 v5): on the forehead, just above the
-      // mouth, well forward on the face so the spheres sit ON the surface (not buried),
-      // symmetric and fairly close together. Expressed as fractions of the posed head
-      // bbox so it survives any re-scale. Live-verified values: x~1.46 y~1.76 z~0.22 r~0.1
-      // against bbox x[-1.42..1.50] y[0..2.44] z[-0.65..0.65].
-      const _ex=_xMax - _depthX*0.014;   // ~1.46: right at the face surface
-      const _ey=_yMin + _h*0.721;        // ~1.76: forehead, above the mouth
-      const _ez=_zMax*0.338;             // ~0.22: symmetric, close-set
-      const _er=Math.max(0.06, _h*0.041);// ~0.10: eye radius scales with head
+      // eye center (v6, TUNED LIVE 2026-12-14 using __findSocket + Matthew's annotation):
+      // the pup DOES have recessed eye sockets -- angular concave hollows on the brow,
+      // behind the snout, above the muzzle. v5 floated the spheres too high/forward on
+      // the cheek ("you drew a new component"). The socket finder located the real pocket
+      // and the eyes now seat INSIDE it. Live-verified seated values: x~1.08 y~1.40
+      // z~0.255 r~0.115 against bbox x[-1.5..1.5] y[0..2.44] z[-0.65..0.65].
+      const _ex=_xMax - _depthX*0.104;   // ~1.08: seated in the socket, both eyes catch light evenly
+      const _ey=_yMin + _h*0.574;        // ~1.40: brow/eye line, inside the hollow
+      const _ez=_zMax*0.392;             // ~0.255: symmetric, in each socket
+      const _er=Math.max(0.07, _h*0.047);// ~0.115: fills the socket
       const eyeMat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x1e7bff),
         emissive:new THREE.Color(0x2e9bff), emissiveIntensity:3.6,
         roughness:0.25, metalness:0.0, toneMapped:false, fog:false });
@@ -7962,6 +7963,41 @@ async function _makeWolfPupGLB(THREE){
         if(o.r!=null){ _eyeL.geometry.dispose(); _eyeR.geometry.dispose(); const ng=new THREE.SphereGeometry(o.r,18,18); _eyeL.geometry=ng; _eyeR.geometry=ng.clone(); }
         eyeMat.needsUpdate=true;
         return {color:'#'+eyeMat.color.getHexString(),emissive:'#'+eyeMat.emissive.getHexString(),ei:eyeMat.emissiveIntensity,pos:[_eyeL.position.x.toFixed(3),_eyeL.position.y.toFixed(3),_eyeL.position.z.toFixed(3)],r:_eyeL.geometry.parameters.radius};
+      }catch(err){return 'ERR:'+err.message;} };
+      // SOCKET FINDER (2026-12-14 v6): Matthew's annotation shows the pup DOES have a
+      // recessed eye socket (an angular concave hollow) up on the brow, behind the
+      // snout. Scan the baked face geometry in the posed `inner` frame for the
+      // concave pocket on the +z side (right eye): a vertex whose normal points
+      // INWARD toward the head centerline AND which sits in the upper-forward face.
+      // Reports the pocket centroid so eyes can be dropped INTO the socket.
+      window.__findSocket=()=>{ try{
+        const pA=geo.getAttribute('position'), nA=geo.getAttribute('normal');
+        const M=mesh.matrix; const nm=new THREE.Matrix3().getNormalMatrix(M);
+        const vb=geo.boundingBox; const bbw=vb.max.clone().applyMatrix4(M); const bbn=vb.min.clone().applyMatrix4(M);
+        const xMax=bbw.x>bbn.x?bbw.x:bbn.x, xMin=bbw.x<bbn.x?bbw.x:bbn.x;
+        const yMax=Math.max(bbw.y,bbn.y), yMin=Math.min(bbw.y,bbn.y);
+        const zMax=Math.max(bbw.z,bbn.z), zMin=Math.min(bbw.z,bbn.z);
+        const H=yMax-yMin, DX=xMax-xMin, cz=(zMax+zMin)/2;
+        const cand=[]; const p=new THREE.Vector3(), nrm=new THREE.Vector3();
+        for(let i=0;i<pA.count;i++){
+          p.set(pA.getX(i),pA.getY(i),pA.getZ(i)).applyMatrix4(M);
+          nrm.set(nA.getX(i),nA.getY(i),nA.getZ(i)).applyMatrix3(nm).normalize();
+          // face region: forward (high x), upper-mid y (brow band), +z side
+          const fx=(p.x-xMin)/DX, fy=(p.y-yMin)/H;
+          if(fx<0.62) continue;             // front of head only
+          if(fy<0.45||fy>0.92) continue;    // brow/eye band (above mouth, below crown)
+          if(p.z<=cz) continue;             // right side (+z)
+          // socket = normal tilts INWARD on z (toward centerline) and/or forward-down
+          const inwardZ=-(nrm.z);            // >0 => faces back toward center = pocket wall
+          const score=inwardZ + Math.max(0,-nrm.y)*0.25;
+          cand.push([score,p.x,p.y,p.z,nrm.x,nrm.y,nrm.z]);
+        }
+        cand.sort((a,b)=>b[0]-a[0]);
+        const top=cand.slice(0,8);
+        const avg=k=>top.reduce((s,c)=>s+c[k],0)/(top.length||1);
+        return { n:cand.length, socket:{x:+avg(1).toFixed(3),y:+avg(2).toFixed(3),z:+avg(3).toFixed(3)},
+          bbox:{xMin:+xMin.toFixed(2),xMax:+xMax.toFixed(2),yMin:+yMin.toFixed(2),yMax:+yMax.toFixed(2),zMin:+zMin.toFixed(2),zMax:+zMax.toFixed(2)},
+          top: top.map(c=>({s:+c[0].toFixed(2),p:[+c[1].toFixed(2),+c[2].toFixed(2),+c[3].toFixed(2)],n:[+c[4].toFixed(2),+c[5].toFixed(2),+c[6].toFixed(2)]})) };
       }catch(err){return 'ERR:'+err.message;} };
     }catch(_){} })();
     const posAttr=geo.getAttribute('position');
@@ -8265,7 +8301,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14p-eyegeo2';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-14s-socketeyes2';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
