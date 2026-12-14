@@ -1,15 +1,27 @@
 {
  "bed": {
-  "author": "Allan-Jay Branscombe",
-  "authorUrl": "https://sketchfab.com/AllanJayBranscombe",
-  "bytes": 2226704,
-  "faces": 12932,
+  "author": "Ren Viro Store",
+  "authorUrl": "https://sketchfab.com/renviros",
+  "bytes": 3788684,
+  "faces": 21526,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/game-ready-double-bed-eeafb24592f249f08f9576c2511272d8",
-  "name": "Game Ready - Double Bed",
+  "modelUrl": "https://sketchfab.com/3d-models/dark-modern-bed-d3aeb724e09c44af96ef09cd20885220",
+  "name": "Dark Modern Bed",
   "slot": "bed"
+ },
+ "bed2": {
+  "author": "Mifu Saja",
+  "authorUrl": "https://sketchfab.com/mifusaja",
+  "bytes": 449164,
+  "faces": 6304,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/bed-sample-b547d81073b64d3e97200fd3ae9a74af",
+  "name": "Bed - Sample",
+  "slot": "bed2"
  },
  "car": {
   "author": "Cosmo",

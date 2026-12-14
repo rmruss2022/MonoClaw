@@ -53,6 +53,15 @@ STYLISED = ("psx", "ps1", "n64", "retro style", "stylized", "stylised",
 PERIOD = ("old", "antique", "vintage", "rustic", "medieval", "victorian",
           "classic", "ancient", "baroque", "ornate")
 
+# Whole environments, and bare carcasses. Both were returned for "bed" and
+# both are useless in a slot that expects one piece of furniture:
+#   "Modern Bedroom" / "Cozy Modern Bedroom" -> four walls with a bed inside,
+#   "Black wooden bed frames" -> slats, no mattress, nobody sleeps on it.
+# Word boundaries again: "bedroom" must not be caught by "room".
+SCENE = ("room", "bedroom", "scene", "interior", "apartment", "diorama",
+         "environment", "baking", "studio", "house")
+BARE = ("frame", "frames", "headboard", "slats", "base")
+
 
 def token():
     with open(TOKEN_PATH) as fh:
@@ -138,6 +147,10 @@ def score(m, want, max_faces, allow_nc):
     words = set(re.findall(r"[a-z0-9]+", name))
     if words & set(PERIOD):
         s -= 55
+    if words & set(SCENE):
+        s -= 90
+    if words & set(BARE):
+        s -= 75
     # ...and reward the opposite, so modern phrasing wins ties
     if words & {"modern", "contemporary", "minimalist", "scandinavian"}:
         s += 14

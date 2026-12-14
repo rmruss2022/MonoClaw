@@ -992,9 +992,9 @@ const FURNITURE = {
     { t:"cyl", x:2.9,  z:2.3,  r:0.09, h:0.85, y:0.26, c:"plant" , grp:"plant" },
   ],
   "Bedroom 2": [
-    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" , grp:"bed" },
-    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed" },
-    { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed" },
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" , grp:"bed2" },
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed2" },
+    { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed2" },
     { t:"box", x:2.55, z:0.55, w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
   ],
   "Bath": [
@@ -1599,7 +1599,10 @@ if (host) {
       grpBox[tag] = grpBox[tag] ? grpBox[tag].union(b) : b;
     }
 
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk"];
+    /* bed and bed2 are the same kind of object in two rooms, deliberately
+       given separate slots so the bedrooms are not furnished identically.
+       A slot is "one model file", not "one type of thing". */
+    const SLOTS = ["car", "sofa", "bed", "bed2", "coffeetable", "tv", "plant", "desk"];
     const slotTaken = new Set();
 
     const stripSlot = (root, grp) => {
