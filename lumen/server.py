@@ -7893,7 +7893,11 @@ function _makeOrganicArch(THREE){
   // toneMapped:false => output is literally (color*light + emissive). A white emissive
   // floor of ~0.72 keeps the whole arch bright-white, and the white fill/rim lights add
   // on top (can exceed 1.0 => blown-white highlights) so form still reads via shading.
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.72,roughness:0.8,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false});
+  // toneMapped:false => final pixel is literally emissive + color*light. A high white
+  // emissive floor (1.15) pushes the WHOLE arch to white; even fully-shaded faces land
+  // near 1.0, while lit faces blow past 1.0 => pure-white highlights. Soft lighting adds
+  // just enough shading variation to keep the clay form legible without graying it out.
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1.15,roughness:0.85,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false});
   // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
   // splay into wide melted feet at the ground.
   // widened ~1.3x horizontally (apex stays centered, height unchanged) so the arch
