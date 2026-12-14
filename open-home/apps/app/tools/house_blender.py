@@ -59,6 +59,8 @@ def mat(key):
     # near-black in the renderer, so mirror that here rather than inventing a
     # palette entry the viewer would not use.
     hexv = 0x24262B if key == "frame" else PAL[key]
+    if key == "carglass":
+        hexv = PAL["carglass"]
     r, g, b = (hexv >> 16) & 255, (hexv >> 8) & 255, hexv & 255
     m = bpy.data.materials.new("m_" + key)
     m.use_nodes = True
@@ -66,9 +68,10 @@ def mat(key):
     bsdf.inputs["Base Color"].default_value = (
         srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), 1.0)
     rough = {"glass": 0.06, "steel": 0.32, "tile": 0.45, "grey": 0.5,
-             "frame": 0.45}.get(key, 0.72)
+             "frame": 0.45, "carglass": 0.10, "chrome": 0.18,
+             "concrete": 0.85}.get(key, 0.72)
     bsdf.inputs["Roughness"].default_value = rough
-    if key in ("steel", "black", "frame"):
+    if key in ("steel", "black", "frame", "chrome"):
         bsdf.inputs["Metallic"].default_value = 0.65
     if key == "glass":
         # Match the viewer: glazing is translucent, not a solid blue slab.
@@ -89,11 +92,15 @@ def box(name, cx, cz_plan, cy, sx, sz_plan, sy, key):
     return o
 
 
-def cyl(name, cx, cz_plan, cy, r, h, key):
+def cyl(name, cx, cz_plan, cy, r, h, key, rx=0.0, rz=0.0):
     bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, vertices=24,
                                         location=(cx, -cz_plan, cy))
     o = bpy.context.active_object
     o.name = name
+    # rx/rz exist for wheels: a wheel is a cylinder lying on its side. The
+    # plan's z axis is Blender's -y, so a roll about the plan's z becomes a
+    # roll about Blender's y.
+    o.rotation_euler = (rx, rz, 0.0)
     o.data.materials.append(mat(key))
     return o
 
@@ -222,13 +229,17 @@ for rname, items in FURN.items():
     r = next(x for x in HOUSE["rooms"] if x["name"] == rname)
     for i, f in enumerate(items):
         hh = f["tube"] * 2 if f["t"] == "tor" else f["h"]
-        y = FLOOR_T + f.get("y", 0) + hh / 2
+        # `yc` is an explicit centre height, used where an object has been
+        # rotated and f.h no longer describes its vertical extent.
+        y = FLOOR_T + f["yc"] if f.get("yc") is not None \
+            else FLOOR_T + f.get("y", 0) + hh / 2
         if f["t"] == "tor":
             built.append(tor("%s_%d" % (rname, i), r["x"] + f["x"], r["z"] + f["z"], y,
                              f["r"], f["tube"], f["c"]))
         elif f["t"] == "cyl":
             built.append(cyl("%s_%d" % (rname, i), r["x"] + f["x"], r["z"] + f["z"], y,
-                             f["r"], f["h"], f["c"]))
+                             f["r"], f["h"], f["c"],
+                             rx=f.get("rx", 0.0), rz=f.get("rz", 0.0)))
         else:
             built.append(box("%s_%d" % (rname, i), r["x"] + f["x"] + f["w"] / 2,
                              r["z"] + f["z"] + f["d"] / 2, y, f["w"], f["d"], f["h"], f["c"]))

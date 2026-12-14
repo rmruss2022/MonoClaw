@@ -167,27 +167,46 @@ def main():
     # doorway you cannot walk through is not a doorway.
     FURN = extract(path, "FURNITURE")
     WALL_T = 0.10
-    for d in doors:
+    # Floor-to-ceiling glazing is checked the same way. A sill-less window is
+    # an opening you can walk through, and parking the TV console in front of
+    # it is the same mistake as cutting a door through the kitchen cabinets.
+    # Windows WITH a sill are skipped - a desk under a window is furniture
+    # doing its job, not an obstruction.
+    blockable = list(doors) + [q for q in windows if q.get("sill", 0) < 0.05]
+    # Depth of the zone an opening needs kept clear. The wall is only 100 mm
+    # thick, and testing just that band let a TV console sitting 20 mm inside
+    # the glazing pass clean - it was "not in the wall", it was merely right
+    # in front of it, which is the same thing to anyone looking. 250 mm of
+    # clearance into the room catches that while still letting the desk stand
+    # under the window where it belongs.
+    CLEAR = WALL_T + 0.25
+    for d in blockable:
         rm, side, at, w = d["room"], d["side"], d["at"], d["w"]
         r = rooms[rm]
+        # A cupboard is supposed to be full. The laundry closet is 0.95 m
+        # square with a washer/dryer stack in it, and demanding walking room
+        # in front of its own door flagged the appliance it exists to hold.
+        if r.get("inset"):
+            continue
         if side in ("N", "S"):
             ax0, ax1 = at - w / 2, at + w / 2
-            az0, az1 = (0, WALL_T) if side == "N" else (r["d"] - WALL_T, r["d"])
+            az0, az1 = (0, CLEAR) if side == "N" else (r["d"] - CLEAR, r["d"])
         else:
             az0, az1 = at - w / 2, at + w / 2
-            ax0, ax1 = (0, WALL_T) if side == "W" else (r["w"] - WALL_T, r["w"])
+            ax0, ax1 = (0, CLEAR) if side == "W" else (r["w"] - CLEAR, r["w"])
         for f in FURN.get(rm, []):
             if f["t"] != "box":
                 continue          # round items are small; only slabs block
             fx0, fx1 = f["x"], f["x"] + f["w"]
             fz0, fz1 = f["z"], f["z"] + f["d"]
-            if f.get("h", 0) < 0.25:
-                continue          # rugs and worktop inlays are not obstacles
+            if f.get("h", 0) < 0.35:
+                continue          # rugs, worktop inlays, low trays: not obstacles
             ox = min(ax1, fx1) - max(ax0, fx0)
             oz = min(az1, fz1) - max(az0, fz0)
             if ox > 0.03 and oz > 0.03:
-                bad.append("%s %s@%.2f is blocked by furniture at (%.2f,%.2f) %.2fx%.2f"
-                           % (rm, side, at, f["x"], f["z"], f["w"], f["d"]))
+                kind = "glazing" if d in windows else "door"
+                bad.append("%s %s %s@%.2f is blocked by furniture at (%.2f,%.2f) %.2fx%.2f"
+                           % (rm, kind, side, at, f["x"], f["z"], f["w"], f["d"]))
 
     # Every non-inset room must be reachable from the entry by interior doors.
     adj = {n: set() for n in rooms}
@@ -205,15 +224,28 @@ def main():
                 adj[rm].add(n)
                 adj[n].add(rm)
 
-    entry = next(d["room"] for d in doors if d.get("exterior"))
+    # A detached structure is not supposed to be reachable from the hallway -
+    # that is what detached means. It must, however, have its own way in, or
+    # it is a sealed concrete box with a car inside it.
+    detached = {n for n, r in rooms.items() if r.get("detached")}
+    for n in sorted(detached):
+        if not any(d["room"] == n and d.get("exterior") for d in doors):
+            bad.append("detached structure %s has no exterior door" % n)
+
+    entry = next(d["room"] for d in doors
+                 if d.get("exterior") and d["room"] not in detached)
     seen, stack = {entry}, [entry]
     while stack:
         for n in adj[stack.pop()]:
             if n not in seen:
                 seen.add(n)
                 stack.append(n)
-    unreachable = sorted(set(rooms) - seen)
-    print("\nREACHABILITY from %s: %d/%d rooms" % (entry, len(seen), len(rooms)))
+    want = set(rooms) - detached
+    unreachable = sorted(want - seen)
+    print("\nREACHABILITY from %s: %d/%d rooms%s"
+          % (entry, len(seen & want), len(want),
+             "  (detached, checked separately: %s)" % ", ".join(sorted(detached))
+             if detached else ""))
     if unreachable:
         bad.append("unreachable from the front door: " + ", ".join(unreachable))
 
@@ -222,7 +254,8 @@ def main():
         for b in bad:
             print("  - " + b)
         return 1
-    print("\nPASS: all %d doors verified, every room reachable." % len(doors))
+    print("\nPASS: all %d doors and %d windows verified, every room reachable."
+          % (len(doors), len(windows)))
     return 0
 
 

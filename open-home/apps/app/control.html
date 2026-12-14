@@ -683,6 +683,19 @@ const HOUSE = {
     { name: "Hall",      hub: null,      x: 2.13, z: 3.90, w: 2.72, d: 2.05, h: 2.6, estimated: true },
     { name: "Bedroom",   hub: "Bedroom", x: 0,    z: 6.05, w: 3.45, d: 2.82, h: 2.6 },
     { name: "Bedroom 2", hub: null,      x: 3.45, z: 6.05, w: 3.66, d: 2.92, h: 2.6 },
+    /* DETACHED. A garage was drawn here once before, invented, and deleted
+       when the floorplan turned out to be a 635 sq ft apartment with nothing
+       of the kind - the "phantom garage" this file keeps citing as the
+       cautionary tale. Matthew has now asked for one explicitly and, to his
+       own instruction, as a separate structure rather than part of the flat:
+       "I don't want it in the same thing. We can put it right next to the
+       room or the apartment."
+       So it stands off to the east with a gap of open ground, and it is
+       flagged `detached` so the reachability check does not demand a door
+       from the hallway into it. That distinction is the whole point: it is
+       next to the apartment, not in it. */
+    { name: "Garage", hub: null, x: 9.20, z: 2.40, w: 3.60, d: 6.20, h: 2.6,
+      detached: true, estimated: true, floor: "concrete", labelOffset: [0, -2.5] },
   ],
   /* Walls that are not room boundaries. */
   partitions: [
@@ -703,11 +716,24 @@ const HOUSE = {
 
      The glazing: black frames, four divisions - a narrow fixed light, a pair
      of door leaves with handles on the meeting stile, then a wide fixed pane.
-     Floor to ceiling, with a roller blind cassette above. It is also wider
-     than the old model had it; the glass carries on behind the boxed soffit
-     at the north end rather than stopping at it. */
+     Floor to ceiling, with a roller blind cassette above.
+
+     ON THE NORTH WALL, corrected 2026-12-13 - Matthew: "the windows are along
+     the other wall if you can tell". It can be told, and the clue is his own
+     earlier correction about the front door:
+       - the living-room photo shows a white door at the far right edge with
+         shoes lined up at its foot;
+       - he has confirmed the front door is on the EAST wall, by the fridge;
+       - so east is to the camera's right, the camera is facing NORTH, and the
+         wall it is pointed at is the north one.
+     Two things fall out and both check: the boxed soffit sits between the
+     glazing and that door, which is exactly where a pile of shoes belongs,
+     and the plain return wall on the camera's left becomes the WEST wall.
+     The proportions agree too - the photo shows glazing plus a solid return
+     plus the soffit plus a door, which is more than the 3.80 m the west wall
+     has to offer. It had to be a long wall. */
   windows: [
-    { room: "Living + Kitchen", side: "W", at: 1.92, w: 2.75, panes: 4, sill: 0 },
+    { room: "Living + Kitchen", side: "N", at: 2.70, w: 3.40, panes: 4, sill: 0 },
     /* ESTIMATED. No photograph shows either bedroom window. Both rooms are on
        the building's south face and a legal bedroom has to have one, so a
        single centred window is the conservative guess - flagged here rather
@@ -739,6 +765,10 @@ const HOUSE = {
     { room: "Closet",    side: "S", at: 0.48, w: 0.80 },
     { room: "Bedroom",   side: "N", at: 2.73, w: 0.90 },
     { room: "Bedroom 2", side: "N", at: 0.60, w: 0.90 },
+    /* The up-and-over. No swinging leaf: a 2.8 m slab on a hinge would be
+       absurd, and a sectional door sits flat against the ceiling when open -
+       which is above the 0.95 m cut and therefore not drawn at all. */
+    { room: "Garage", side: "N", at: 1.80, w: 2.80, exterior: true, leaf: false },
   ],
 };
 
@@ -761,6 +791,15 @@ const PAL = {
   tile:     0xeceae5,   // large-format white bathroom floor tile
   glass:    0x7fb4d4,
   rattan:   0xbe9a6a,
+  concrete: 0x8a8d93,   // garage slab
+  /* Car glazing is NOT the building's glazing. PAL.glass is a pale sky blue
+     that works for a window you are looking through from outside; used on a
+     car it made the cabin a solid pale block sitting on a white slab. Tinted
+     automotive glass is nearly charcoal. */
+  carglass: 0x39424e,
+  tyre:     0x202226,
+  chrome:   0xc8ccd2,
+  tail:     0x8e2b2b,
   walnut:   0x4a3426,   // dark wood - the coffee table top
   charcoal: 0x3c4149,   // couch frame
   linen:    0xb9b2a6,   // couch cushions
@@ -781,18 +820,14 @@ const PAL = {
    silhouette. */
 const FURNITURE = {
   "Living + Kitchen": [
-    /* Floor-to-ceiling sliding glazing on the west wall. It is the single
-       biggest thing in that room and the model had it as blank plaster. */
-    /* The boxed soffit beside the glazing - the white wedge in the photograph
-       that slopes down to the floor at the north end and hides the bottom
-       corner of the glass. Drawn because it takes real floor space - you
-       cannot stand a sofa in it.
+    /* The boxed soffit, now at the EAST end of the north glazing where the
+       photo puts it - between the glass and the front door, which is why
+       there are shoes at its foot. Drawn because it takes real floor space.
        First attempt stepped the slope with three descending boxes. From an
        isometric camera three descending boxes are a staircase, and a
        staircase in a seventh-floor flat is a worse lie than a blunt edge, so
-       it is one mass. The sloping tail lives mostly above the 0.95 m cut
-       anyway. */
-    { t:"box", x:0.10, z:0.55, w:0.72, d:0.78, h:0.95, y:0, c:"wall" },
+       it is one mass. The sloping tail lives mostly above the 0.95 m cut. */
+    { t:"box", x:4.90, z:0.10, w:0.80, d:0.78, h:0.95, y:0, c:"wall" },
 
     /* THE LIVING END. This was deliberately left empty - the photographs were
        taken of an unfurnished flat and inventing a sofa would have been the
@@ -803,44 +838,50 @@ const FURNITURE = {
        constraint in this room: art hung at a realistic 1.3 m would float in
        mid-air above a wall that is not drawn, so the large piece LEANS on the
        floor the way it actually would while a flat is being arranged. */
-    // rug, laid between the couch and the TV wall
-    { t:"box", x:0.40, z:1.05, w:2.55, d:1.90, h:0.012, y:0.062, c:"rug" },
-    // couch along the south wall, facing the TV
-    { t:"box", x:0.55, z:2.85, w:2.10, d:0.85, h:0.36, y:0,    c:"charcoal" },
-    { t:"box", x:0.70, z:2.92, w:1.80, d:0.56, h:0.14, y:0.36, c:"linen" },
-    { t:"box", x:0.55, z:3.48, w:2.10, d:0.22, h:0.42, y:0.36, c:"charcoal" },
-    { t:"box", x:0.55, z:2.85, w:0.15, d:0.85, h:0.20, y:0.36, c:"charcoal" },
-    { t:"box", x:2.50, z:2.85, w:0.15, d:0.85, h:0.20, y:0.36, c:"charcoal" },
-    // TV on its console against the north wall
-    { t:"box", x:0.85, z:0.12, w:1.50, d:0.40, h:0.42, y:0,    c:"espresso" },
-    { t:"box", x:1.52, z:0.26, w:0.12, d:0.10, h:0.04, y:0.42, c:"black" },
-    { t:"box", x:0.95, z:0.23, w:1.30, d:0.05, h:0.46, y:0.46, c:"tileblk" },
+    /* RE-LAID for the glazing moving to the north wall. The north wall was
+       carrying the TV and the leaning picture; it is now 3.40 m of glass, so
+       the whole living end turned ninety degrees. The TV went to the west
+       wall - the only blank one left - and the couch faces it across the rug,
+       backing onto the room rather than onto a window. */
+    // rug
+    { t:"box", x:0.70, z:1.15, w:1.60, d:2.00, h:0.012, y:0.062, c:"rug" },
+    // couch facing west, back to the room
+    { t:"box", x:2.20, z:1.15, w:0.85, d:2.00, h:0.36, y:0,    c:"charcoal" },
+    { t:"box", x:2.26, z:1.30, w:0.57, d:1.70, h:0.14, y:0.36, c:"linen" },
+    { t:"box", x:2.83, z:1.15, w:0.22, d:2.00, h:0.42, y:0.36, c:"charcoal" },
+    { t:"box", x:2.20, z:1.15, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" },
+    { t:"box", x:2.20, z:3.00, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" },
+    // TV on its console against the west wall
+    { t:"box", x:0.12, z:1.30, w:0.42, d:1.45, h:0.42, y:0,    c:"espresso" },
+    { t:"box", x:0.26, z:1.96, w:0.12, d:0.10, h:0.04, y:0.42, c:"black" },
+    { t:"box", x:0.20, z:1.45, w:0.05, d:1.15, h:0.46, y:0.46, c:"tileblk" },
 
     /* COFFEE TABLE, to brief: "dark wood circular ... with black metal
        intricate legs". The intricacy is the point and a cylinder cannot carry
        it, so this is the one piece that needed a new primitive - two torus
        rings bracing eight thin uprights, which is what reads as wrought metal
        at this scale rather than four dowels. */
-    { t:"cyl", x:1.60, z:2.00, r:0.46,  h:0.055, y:0.370, c:"walnut" },
-    { t:"tor", x:1.60, z:2.00, r:0.385, tube:0.012, y:0.340, c:"black" },
-    { t:"tor", x:1.60, z:2.00, r:0.300, tube:0.010, y:0.090, c:"black" },
-    { t:"cyl", x:1.960, z:2.000, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.855, z:2.255, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.600, z:2.360, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.345, z:2.255, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.240, z:2.000, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.345, z:1.745, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.600, z:1.640, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.855, z:1.745, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.45, z:2.15, r:0.46,  h:0.055, y:0.370, c:"walnut" },
+    { t:"tor", x:1.45, z:2.15, r:0.385, tube:0.012, y:0.340, c:"black" },
+    { t:"tor", x:1.45, z:2.15, r:0.300, tube:0.010, y:0.090, c:"black" },
+    { t:"cyl", x:1.810, z:2.150, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.705, z:2.405, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.450, z:2.510, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.195, z:2.405, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.090, z:2.150, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.195, z:1.895, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.450, z:1.790, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.705, z:1.895, r:0.016, h:0.37, y:0, c:"black" },
 
-    // wall decor: one large leaning piece, one small frame by the couch
-    { t:"box", x:0.22, z:0.14, w:0.60, d:0.05, h:0.80, y:0.02, c:"walnut" },
-    { t:"box", x:0.26, z:0.17, w:0.52, d:0.02, h:0.70, y:0.07, c:"linen" },
-    { t:"box", x:2.78, z:3.64, w:0.32, d:0.05, h:0.40, y:0.38, c:"walnut" },
-    { t:"box", x:2.81, z:3.62, w:0.26, d:0.02, h:0.33, y:0.415, c:"white" },
-    /* Moved out of the couch, which now occupies the south-west corner. */
-    { t:"cyl", x:2.92, z:0.52, r:0.26, h:0.3, y:0,   c:"white" },
-    { t:"cyl", x:2.92, z:0.52, r:0.1,  h:1.0, y:0.3, c:"plant" },
+    // wall decor: the leaning piece moved to the south wall, the small frame
+    // to the west wall - the north wall is glass now
+    { t:"box", x:0.25, z:3.62, w:0.62, d:0.05, h:0.80, y:0.02, c:"walnut" },
+    { t:"box", x:0.29, z:3.60, w:0.54, d:0.02, h:0.70, y:0.07, c:"linen" },
+    { t:"box", x:0.12, z:0.45, w:0.05, d:0.36, h:0.38, y:0.40, c:"walnut" },
+    { t:"box", x:0.14, z:0.48, w:0.02, d:0.30, h:0.32, y:0.43, c:"white" },
+    // plant in the north-west corner, on the blank return beside the glass
+    { t:"cyl", x:0.62, z:0.52, r:0.26, h:0.3, y:0,   c:"white" },
+    { t:"cyl", x:0.62, z:0.52, r:0.1,  h:1.0, y:0.3, c:"plant" },
     /* THE KITCHEN L, TURNED. It used to run the full height of the east wall,
        z 0.12 to 3.52, which left nowhere for a front door on the only wall
        Matthew says the door is on. The photograph shows the fridge in its own
@@ -885,8 +926,12 @@ const FURNITURE = {
     { t:"box", x:5.30, z:3.16, w:0.44, d:0.42, h:0.06, y:0.92, c:"steel" },
     { t:"box", x:5.88, z:3.08, w:0.58, d:0.58, h:0.86, y:0,    c:"steel" },
     /* The peninsula that runs off the pillar, at worktop height. */
-    { t:"box", x:3.18, z:2.31, w:0.26, d:1.30, h:0.90, y:0,    c:"espresso" },
-    { t:"box", x:3.15, z:2.28, w:0.32, d:1.36, h:0.05, y:0.90, c:"grey" },
+    /* Shortened from 1.30 to 1.10 deep. The clearance check caught its far
+       corner running 50 mm into the hall doorway - a counter top finishing
+       inside a door opening, which is the sort of thing that is invisible in
+       a render and extremely visible with a hip. */
+    { t:"box", x:3.18, z:2.31, w:0.26, d:1.10, h:0.90, y:0,    c:"espresso" },
+    { t:"box", x:3.15, z:2.28, w:0.32, d:1.16, h:0.05, y:0.90, c:"grey" },
     /* The desk, moved to the south-west end of the open room per the markup. */
     { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak" },
     { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
@@ -918,6 +963,53 @@ const FURNITURE = {
     { t:"box", x:0.12, z:0.85, w:0.42, d:0.5,  h:0.72, y:0,    c:"vanity" },  // vanity
     { t:"box", x:0.1,  z:0.82, w:0.46, d:0.56, h:0.08, y:0.72, c:"white" },  // basin
   ],
+  /* WHITE TWO-DOOR BMW 328i, to brief, nose out through the up-and-over.
+
+     Proportions are the real car's: 4.49 m long, 1.76 m wide, 1.37 m tall on
+     a 2.72 m wheelbase - so the cabin sits back, the bonnet is long, and the
+     roof clears the 0.95 m wall cut the way the fridge does. Two doors means
+     one long door per side and a cabin that starts further back than a
+     saloon's, which is most of what makes the silhouette read as a coupe
+     rather than a generic car-shaped box.
+
+     Wheels are cylinders rolled onto their side with rz, which is why they
+     use `yc` for centre height - see the renderer. */
+  "Garage": [
+    // body
+    { t:"box", x:0.92, z:0.85, w:1.76, d:4.49, h:0.46, y:0.26, c:"white" },
+    /* Glasshouse then roof, each stepped in from the one below. The steps are
+       what stop this reading as a block on a slab: a real coupe tapers in at
+       the shoulder and again at the roof rail, and two 60 mm insets buy most
+       of that silhouette for nothing. */
+    { t:"box", x:1.02, z:2.05, w:1.56, d:1.90, h:0.36, y:0.72, c:"carglass" },
+    { t:"box", x:1.09, z:2.22, w:1.42, d:1.52, h:0.08, y:1.08, c:"white" },
+    // shoulder line: a thin band so the body does not read as one slab
+    { t:"box", x:0.90, z:0.85, w:1.80, d:4.49, h:0.035, y:0.685, c:"chrome" },
+    // kidney grille and headlights
+    { t:"box", x:1.58, z:0.82, w:0.44, d:0.08, h:0.16, y:0.44, c:"tyre" },
+    { t:"box", x:1.00, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" },
+    { t:"box", x:2.24, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" },
+    // tail lights
+    { t:"box", x:1.00, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" },
+    { t:"box", x:2.22, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" },
+    // mirrors
+    { t:"box", x:0.78, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" },
+    { t:"box", x:2.66, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" },
+    // wheels - 2.72 m wheelbase, so front axle at z 1.75, rear at 4.47
+    { t:"cyl", x:0.99, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
+    { t:"cyl", x:2.61, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
+    { t:"cyl", x:0.99, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
+    { t:"cyl", x:2.61, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
+    // alloys, slightly proud of the tyre so they catch light
+    { t:"cyl", x:0.97, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
+    { t:"cyl", x:2.63, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
+    { t:"cyl", x:0.97, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
+    { t:"cyl", x:2.63, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
+    // a workbench along the back wall, so the bay is not a white void
+    { t:"box", x:0.18, z:5.70, w:3.20, d:0.38, h:0.86, y:0,    c:"espresso" },
+    { t:"box", x:0.16, z:5.68, w:3.24, d:0.42, h:0.05, y:0.86, c:"grey" },
+  ],
+
   "Closet": [
     // stacked washer/dryer, from the photo
     { t:"box", x:0.16, z:0.16, w:0.62, d:0.62, h:0.85, y:0,    c:"white" },
@@ -1076,6 +1168,7 @@ if (host) {
         sill.position.set(sx, 0.055, sz);
         sill.receiveShadow = true;
         group.add(sill);
+        if (d.leaf === false) continue;
         // leaf, hinged at one jamb and swung ~75 degrees inward
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(d.w * 0.96, WALL_H * 0.98, 0.05), leafM);
         leaf.castShadow = true;
@@ -1164,9 +1257,17 @@ if (host) {
             : new THREE.BoxGeometry(f.w, f.h, f.d);
         const o = new THREE.Mesh(geo, mat(f.c));
         if (f.t === "tor") o.rotation.x = -Math.PI / 2;
+        /* rx/rz exist for wheels. A cylinder is authored upright, and a wheel
+           is a cylinder lying on its side, so it needs rolling over.
+           Once rotated, `y` - which means "height of the underside" for
+           everything else - stops being meaningful, because the object's
+           vertical extent is no longer f.h. `yc` gives the centre height
+           outright for exactly those cases. */
+        if (f.rx) o.rotation.x = f.rx;
+        if (f.rz) o.rotation.z = f.rz;
         o.castShadow = true; o.receiveShadow = true;
         o.position.set(r.x + f.x + (isBox ? f.w / 2 : 0),
-                       0.06 + (f.y || 0) + hh / 2,
+                       f.yc != null ? 0.06 + f.yc : 0.06 + (f.y || 0) + hh / 2,
                        r.z + f.z + (isBox ? f.d / 2 : 0));
         group.add(o);
       }
@@ -1197,7 +1298,11 @@ if (host) {
       const label = new THREE.Sprite(new THREE.SpriteMaterial({
         map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
       label.scale.set(2.2, 0.55, 1);
-      label.position.set(m.position.x, 1.5, m.position.z);
+      /* labelOffset nudges a caption off whatever is standing in the middle of
+         its room. The garage's centre is exactly where the car's roof is, so
+         "Garage" was printed across the cabin. */
+      const lo = r.labelOffset || [0, 0];
+      label.position.set(m.position.x + lo[0], 1.5, m.position.z + lo[1]);
       /* An inset cupboard sits almost on top of its host room's centre, so
          both sprites landed in the same few screen pixels and rendered as
          "Ha..oset". The cupboard is a metre square with a washer/dryer stack
