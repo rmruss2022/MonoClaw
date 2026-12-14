@@ -7823,42 +7823,61 @@ async function _makeWolfPupGLB(THREE){
     new GLTFLoader().load('/assets/wolfpup.glb',res,undefined,rej);
   });
   const model=gltf.scene;
-  // white spirit-glow override: keep the model's own texture as a subtle base but
-  // push it bone-white + self-luminous and fog:false so the pup punches through the
-  // scene fog/gate shadow just like the clay spirit dog did.
+  model.updateMatrixWorld(true);
+  // ---------------------------------------------------------------------------
+  // SKINNEDMESH BAKE (2026-12-14): the "Meshtint Cute series Wolf Pup" by Corsyop
+  // (CC-Attribution 4.0 -- https://sketchfab.com/3d-models/meshtint-cute-series-
+  // wolf-pup-932b5794fcdd4e8bb0abdba6d0235b2c) is exported as a SkinnedMesh with
+  // attached bindMode and vertices at raw ~110-290 FBX units. Parent-group scaling
+  // does NOT relocate attached-bindMode skinned vertices, so the pup used to render
+  // at ~110u -- the "giant white blob" that filled the top half of the frame.
+  // Fix: bake the rest-pose skin into a STATIC plain Mesh (applyBoneTransform), then
+  // measure the REAL baked bbox and apply center + scale + orientation to that.
   const SPIRIT=new THREE.Color(0xf6f8ff);
-  model.traverse((o)=>{ if(o.isMesh){
-    o.material=new THREE.MeshStandardMaterial({
-      color:SPIRIT, emissive:new THREE.Color(0xeaf2ff), emissiveIntensity:1.15,
-      roughness:0.9, metalness:0.0, transparent:true, opacity:1, depthWrite:true, fog:false });
-    o.castShadow=false; o.receiveShadow=false;
-  }});
-  // normalize: the FBX-derived model is Z-forward and ~110 units tall in its own
-  // space. Center it on origin and scale so its height matches the clay pup (~1.6u
-  // body), then orient it to walk toward -z (travel direction). Wrap in an outer
-  // group so transforms compose cleanly with the cinematic's dog.group.
-  const box=new THREE.Box3().setFromObject(model);
-  const size=new THREE.Vector3(); box.getSize(size);
-  const center=new THREE.Vector3(); box.getCenter(center);
+  let srcSkinned=null; model.traverse((o)=>{ if(o.isSkinnedMesh&&!srcSkinned) srcSkinned=o; });
   const inner=new THREE.Group();
-  model.position.sub(center);            // center the mesh on the inner group origin
-  // SIZING (2026-12-14, measured): the GLB's real bbox longest axis is ~0.013u, so
-  // target/longest is the pup's final body length in world-group space. Measured on
-  // the live scene: at this camera (dist ~25u, fov 40) the pup renders ~ (target*11.7)
-  // px tall, and the arch is ~68px. target=3.0 => ~35px pup = roughly HALF the arch
-  // height: clearly a small pup walking toward the gate, comfortably fits UNDER it.
-  // (Earlier target=1.5/0.8 made it a tiny speck; the giant white blob in headless
-  // captures was the blown-out additive portal GLOW under software WebGL, not the pup.)
-  const target=3.0; const longest=Math.max(size.x,size.y,size.z);
-  const s=target/(longest||1); inner.scale.setScalar(s);
-  // lift so feet sit on y=0 after scaling (box min y -> ground)
-  inner.position.y=-(box.min.y-center.y)*s;
-  // face the pup along -z travel: FBX forward +z, rotate 180° so it faces -z, and
-  // stand it upright (FBX is often Y-up already here; add a small tilt-correct if
-  // needed). We rotate the INNER group so the outer dog.group.rotation.y stays the
-  // clay convention consumers expect.
-  inner.rotation.y=Math.PI;             // face -z (into the gate)
-  inner.add(model);
+  if(srcSkinned){
+    const sk=srcSkinned; sk.updateMatrixWorld(true);
+    if(sk.skeleton&&sk.skeleton.update) sk.skeleton.update();
+    const pos=sk.geometry.attributes.position; const n=pos.count;
+    const baked=new Float32Array(n*3); const tmp=new THREE.Vector3();
+    for(let i=0;i<n;i++){ tmp.fromBufferAttribute(pos,i); sk.applyBoneTransform(i,tmp);
+      baked[i*3]=tmp.x; baked[i*3+1]=tmp.y; baked[i*3+2]=tmp.z; }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(baked,3));
+    if(sk.geometry.attributes.uv) geo.setAttribute('uv',sk.geometry.attributes.uv.clone());
+    if(sk.geometry.index) geo.setIndex(sk.geometry.index.clone());
+    geo.computeVertexNormals();
+    // real baked bbox -> scale longest axis to the pup's final body size.
+    geo.computeBoundingBox(); const bb0=geo.boundingBox; const sz0=new THREE.Vector3(); bb0.getSize(sz0);
+    const target=3.0; const longest=Math.max(sz0.x,sz0.y,sz0.z); const s=target/(longest||1);
+    const mat=new THREE.MeshStandardMaterial({ color:SPIRIT, emissive:new THREE.Color(0xeaf2ff),
+      emissiveIntensity:1.15, roughness:0.9, metalness:0.0, transparent:true, opacity:1,
+      depthWrite:true, fog:false });
+    const mesh=new THREE.Mesh(geo,mat); mesh.frustumCulled=false;
+    mesh.scale.setScalar(s);
+    // orientation (measured live): the baked FBX pup is Z-up; rotate -90deg X to make
+    // it Y-up, then yaw +90deg so it faces the camera as it pauses under the arch
+    // (the clearest, most recognizable pup read). order=YXZ so the yaw composes after
+    // the tilt. Then center on x/z and drop feet to y=0 in the mesh's own frame.
+    mesh.rotation.order='YXZ'; mesh.rotation.set(-Math.PI/2,Math.PI/2,0);
+    mesh.updateMatrixWorld(true);
+    const bb=geo.boundingBox.clone(); bb.applyMatrix4(mesh.matrix);
+    const c=new THREE.Vector3(); bb.getCenter(c);
+    mesh.position.x=-c.x; mesh.position.z=-c.z; mesh.position.y=-bb.min.y;
+    inner.add(mesh);
+    inner._pupMesh=mesh; inner._pupMat=mat;
+  } else {
+    // non-skinned fallback: old parent-scaling path (kept for robustness).
+    model.traverse((o)=>{ if(o.isMesh){ o.material=new THREE.MeshStandardMaterial({ color:SPIRIT,
+      emissive:new THREE.Color(0xeaf2ff), emissiveIntensity:1.15, roughness:0.9, metalness:0.0,
+      transparent:true, opacity:1, depthWrite:true, fog:false }); o.castShadow=false; o.receiveShadow=false; }});
+    const box=new THREE.Box3().setFromObject(model); const size=new THREE.Vector3(); box.getSize(size);
+    const center=new THREE.Vector3(); box.getCenter(center); model.position.sub(center);
+    const target=3.0; const longest=Math.max(size.x,size.y,size.z); const s=target/(longest||1);
+    inner.scale.setScalar(s); inner.position.y=-(box.min.y-center.y)*s; inner.rotation.y=Math.PI;
+    inner.add(model);
+  }
   const group=new THREE.Group(); group.add(inner);
   // dummy parts so _clayDogWalk/_clayDogSettle run without errors (they animate
   // these empties; the real pup rides the group bob + a subtle head/tail sway we
@@ -7868,7 +7887,8 @@ async function _makeWolfPupGLB(THREE){
   group.add(headG); group.add(tailG);
   const legs=[new THREE.Group(),new THREE.Group(),new THREE.Group(),new THREE.Group()];
   legs.forEach(l=>group.add(l));
-  const meshes=[]; model.traverse(o=>{ if(o.isMesh) meshes.push(o); });
+  // collect the visible material(s): baked static pup mesh if skinned, else model meshes.
+  const meshes=[]; if(inner._pupMesh){ meshes.push(inner._pupMesh); } else { model.traverse(o=>{ if(o.isMesh) meshes.push(o); }); }
   function setOpacity(o){ meshes.forEach(m=>{ if(m.material){ m.material.opacity=o; m.material.transparent=true; } }); }
   // give the whole pup a little life by letting the inner model pick up the tailG
   // sway + headG bob the walk/settle functions write (tie inner tilt to those).
