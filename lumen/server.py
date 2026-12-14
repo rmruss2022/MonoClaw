@@ -7886,7 +7886,10 @@ function _makeOrganicArch(THREE){
   // arch is driven mostly by a strong WHITE emissive (self-lit, not attenuated by the
   // scene lights) — reads as genuine white regardless of portal falloff. Light still
   // models the form via the lower-weight diffuse term.
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.95,roughness:0.85,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
+  // ACES Filmic tone mapping crushes mid emissive toward gray, so push emissive well
+  // ABOVE 1.0 (HDR) to land as true white after tone mapping. Form is still read via
+  // the lumpy normals + the directional/fill lights' specular shaping.
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:2.8,roughness:0.78,metalness:0.0,flatShading:false,side:THREE.DoubleSide});
   // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
   // splay into wide melted feet at the ground.
   // widened ~1.3x horizontally (apex stays centered, height unchanged) so the arch
