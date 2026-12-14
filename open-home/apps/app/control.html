@@ -877,32 +877,32 @@ const FURNITURE = {
     // rug
     { t:"box", x:0.70, z:1.15, w:1.60, d:2.00, h:0.012, y:0.062, c:"rug" },
     // couch facing west, back to the room
-    { t:"box", x:2.20, z:1.15, w:0.85, d:2.00, h:0.36, y:0,    c:"charcoal" },
-    { t:"box", x:2.26, z:1.30, w:0.57, d:1.70, h:0.14, y:0.36, c:"linen" },
-    { t:"box", x:2.83, z:1.15, w:0.22, d:2.00, h:0.42, y:0.36, c:"charcoal" },
-    { t:"box", x:2.20, z:1.15, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" },
-    { t:"box", x:2.20, z:3.00, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" },
+    { t:"box", x:2.20, z:1.15, w:0.85, d:2.00, h:0.36, y:0,    c:"charcoal" , grp:"sofa" },
+    { t:"box", x:2.26, z:1.30, w:0.57, d:1.70, h:0.14, y:0.36, c:"linen" , grp:"sofa" },
+    { t:"box", x:2.83, z:1.15, w:0.22, d:2.00, h:0.42, y:0.36, c:"charcoal" , grp:"sofa" },
+    { t:"box", x:2.20, z:1.15, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" , grp:"sofa" },
+    { t:"box", x:2.20, z:3.00, w:0.85, d:0.15, h:0.20, y:0.36, c:"charcoal" , grp:"sofa" },
     // TV on its console against the west wall
-    { t:"box", x:0.12, z:1.30, w:0.42, d:1.45, h:0.42, y:0,    c:"espresso" },
-    { t:"box", x:0.26, z:1.96, w:0.12, d:0.10, h:0.04, y:0.42, c:"black" },
-    { t:"box", x:0.20, z:1.45, w:0.05, d:1.15, h:0.46, y:0.46, c:"tileblk" },
+    { t:"box", x:0.12, z:1.30, w:0.42, d:1.45, h:0.42, y:0,    c:"espresso" , grp:"tv" },
+    { t:"box", x:0.26, z:1.96, w:0.12, d:0.10, h:0.04, y:0.42, c:"black" , grp:"tv" },
+    { t:"box", x:0.20, z:1.45, w:0.05, d:1.15, h:0.46, y:0.46, c:"tileblk" , grp:"tv" },
 
     /* COFFEE TABLE, to brief: "dark wood circular ... with black metal
        intricate legs". The intricacy is the point and a cylinder cannot carry
        it, so this is the one piece that needed a new primitive - two torus
        rings bracing eight thin uprights, which is what reads as wrought metal
        at this scale rather than four dowels. */
-    { t:"cyl", x:1.45, z:2.15, r:0.46,  h:0.055, y:0.370, c:"walnut" },
-    { t:"tor", x:1.45, z:2.15, r:0.385, tube:0.012, y:0.340, c:"black" },
-    { t:"tor", x:1.45, z:2.15, r:0.300, tube:0.010, y:0.090, c:"black" },
-    { t:"cyl", x:1.810, z:2.150, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.705, z:2.405, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.450, z:2.510, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.195, z:2.405, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.090, z:2.150, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.195, z:1.895, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.450, z:1.790, r:0.016, h:0.37, y:0, c:"black" },
-    { t:"cyl", x:1.705, z:1.895, r:0.016, h:0.37, y:0, c:"black" },
+    { t:"cyl", x:1.45, z:2.15, r:0.46,  h:0.055, y:0.370, c:"walnut" , grp:"coffeetable" },
+    { t:"tor", x:1.45, z:2.15, r:0.385, tube:0.012, y:0.340, c:"black" , grp:"coffeetable" },
+    { t:"tor", x:1.45, z:2.15, r:0.300, tube:0.010, y:0.090, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.810, z:2.150, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.705, z:2.405, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.450, z:2.510, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.195, z:2.405, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.090, z:2.150, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.195, z:1.895, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.450, z:1.790, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
+    { t:"cyl", x:1.705, z:1.895, r:0.016, h:0.37, y:0, c:"black" , grp:"coffeetable" },
 
     // wall decor: the leaning piece moved to the south wall, the small frame
     // to the west wall - the north wall is glass now
@@ -911,8 +911,8 @@ const FURNITURE = {
     { t:"box", x:0.12, z:0.45, w:0.05, d:0.36, h:0.38, y:0.40, c:"walnut" },
     { t:"box", x:0.14, z:0.48, w:0.02, d:0.30, h:0.32, y:0.43, c:"white" },
     // plant in the north-west corner, on the blank return beside the glass
-    { t:"cyl", x:0.62, z:0.52, r:0.26, h:0.3, y:0,   c:"white" },
-    { t:"cyl", x:0.62, z:0.52, r:0.1,  h:1.0, y:0.3, c:"plant" },
+    { t:"cyl", x:0.62, z:0.52, r:0.26, h:0.3, y:0,   c:"white" , grp:"plant" },
+    { t:"cyl", x:0.62, z:0.52, r:0.1,  h:1.0, y:0.3, c:"plant" , grp:"plant" },
     /* THE KITCHEN L, TURNED. It used to run the full height of the east wall,
        z 0.12 to 3.52, which left nowhere for a front door on the only wall
        Matthew says the door is on. The photograph shows the fridge in its own
@@ -978,17 +978,17 @@ const FURNITURE = {
   ],
 
   "Bedroom": [
-    { t:"box", x:0.55, z:0.45, w:1.55, d:2.0,  h:0.4,  y:0,    c:"white" },
-    { t:"box", x:0.55, z:0.45, w:1.55, d:0.55, h:0.12, y:0.4,  c:"grey" },
-    { t:"box", x:0.5,  z:0.3,  w:1.65, d:0.14, h:0.55, y:0.1,  c:"white" },
+    { t:"box", x:0.55, z:0.45, w:1.55, d:2.0,  h:0.4,  y:0,    c:"white" , grp:"bed" },
+    { t:"box", x:0.55, z:0.45, w:1.55, d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed" },
+    { t:"box", x:0.5,  z:0.3,  w:1.65, d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed" },
     { t:"box", x:2.35, z:0.5,  w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
-    { t:"cyl", x:2.9,  z:2.3,  r:0.2,  h:0.26, y:0,    c:"white" },
-    { t:"cyl", x:2.9,  z:2.3,  r:0.09, h:0.85, y:0.26, c:"plant" },
+    { t:"cyl", x:2.9,  z:2.3,  r:0.2,  h:0.26, y:0,    c:"white" , grp:"plant" },
+    { t:"cyl", x:2.9,  z:2.3,  r:0.09, h:0.85, y:0.26, c:"plant" , grp:"plant" },
   ],
   "Bedroom 2": [
-    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" },
-    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" },
-    { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" },
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" , grp:"bed" },
+    { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed" },
+    { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed" },
     { t:"box", x:2.55, z:0.55, w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
   ],
   "Bath": [
@@ -1540,14 +1540,16 @@ if (host) {
        is blocked - the House tab has never yet failed closed and should not
        start now. */
     const MESH_URL = "/assets/house-furniture.glb";
-    let bakedScene = null, carLoaded = false;
+    let bakedScene = null;
     new GLTFLoader().load(MESH_URL, (gltf) => {
       bakedScene = gltf.scene;
       /* These two loads race. If the real car wins, the baked furniture would
          cheerfully re-add the box model underneath it. */
-      if (carLoaded) {
+      /* These loads race. Any slot already filled by a real model must not
+         have its baked boxes put back underneath it. */
+      for (const grp of slotTaken) {
         for (const o of [...gltf.scene.children]) {
-          if (o.name && o.name.startsWith("Garage#car")) gltf.scene.remove(o);
+          if (o.name && o.name.includes("#" + grp + "_")) gltf.scene.remove(o);
         }
       }
       let n = 0;
@@ -1564,90 +1566,147 @@ if (host) {
       if (typeof render === "function") render();
     }, undefined, () => { /* keep the primitives */ });
 
-    /* A REAL CAR, if one has been dropped in at assets/car.glb.
+    /* ================= REAL MODELS IN PLACE OF PRIMITIVES =================
+       Every piece of furniture here began as boxes and cylinders. Each box is
+       tagged with a group - grp:"sofa", grp:"bed", grp:"car" - and if a
+       downloaded model exists for that group it takes the boxes' place.
 
-       The 328i in the garage is currently eleven boxes and eight cylinders.
-       A proper scan would be better, but Sketchfab - which is where the
-       usefully-licensed E46 models live - returns 401 on its download
-       endpoint without a logged-in token, so this cannot be fetched
-       unattended. Rather than leave that blocked, the viewer will pick up a
-       model the moment one exists at that path.
+       The boxes are not wasted when that happens: their combined bounding box
+       IS the brief. A model from a stranger arrives at an arbitrary size,
+       in arbitrary units, facing an arbitrary way - the sofa came in at 1.9
+       units, the bed at 327, the plant at 211 - so rather than hand-tuning a
+       transform per model, each one is measured and fitted into the volume
+       the primitive it replaces already occupied. Get the boxes right and
+       every future model lands correctly for free.
 
-       Deliberately tolerant about what it is handed, because a model from a
-       stranger will not arrive in our coordinate system: it measures the
-       thing, turns it so its long axis runs down the bay, scales it to a real
-       328i's 4.49 m, centres it in the garage and sets it on the floor. A
-       model in centimetres, or built facing sideways, still lands correctly. */
-    const CAR_URL = "/assets/car.glb";
-    new GLTFLoader().load(CAR_URL, (g) => {
-      const car = g.scene;
-      carLoaded = true;
-      let box = new THREE.Box3().setFromObject(car);
-      let size = box.getSize(new THREE.Vector3());
-      if (!isFinite(size.x) || size.x <= 0.0001) return;
+       Boxes are measured ONCE, here, before anything async can remove them.
+       ===================================================================== */
+    const grpBox = {};
+    for (const m of primFurn) {
+      const tag = m.name.includes("#") ? m.name.slice(0, m.name.lastIndexOf("_")) : null;
+      if (!tag) continue;
+      m.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(m);
+      grpBox[tag] = grpBox[tag] ? grpBox[tag].union(b) : b;
+    }
 
-      /* Turn the long axis down the bay, then add half a turn so the nose
-         points out through the up-and-over rather than at the back wall.
-         The auto-fit can tell which axis is the car's LENGTH - that is just
-         the bounding box - but nothing in a bounding box says which end is
-         the front, so that half turn is a looked-at-it constant, not a
-         derivation. If a different model is dropped in and parks backwards,
-         this is the line to flip. */
-      car.rotation.y = (size.x > size.z ? Math.PI / 2 : 0) + Math.PI;
-      box = new THREE.Box3().setFromObject(car);
-      size = box.getSize(new THREE.Vector3());
-      car.scale.setScalar(4.49 / Math.max(size.x, size.z));
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant"];
+    const slotTaken = new Set();
 
-      box = new THREE.Box3().setFromObject(car);
-      const mid = box.getCenter(new THREE.Vector3());
-      const bay = HOUSE.rooms.find((r) => r.name === "Garage");
-      if (!bay) return;
-      car.position.x += (bay.x + bay.w / 2) - mid.x;
-      car.position.z += (bay.z + bay.d / 2) - mid.z;
-      car.position.y += 0.06 - box.min.y;                  // wheels on the slab
-      /* Matthew asked for a WHITE 328i; this model is painted dark navy.
-         Retinting one material is cheaper and more honest than hunting for a
-         white-painted scan of the same car.
-
-         The body is found by name first, then by colour as a fallback, and
-         the colour test demands blue DOMINANCE rather than just "darkish and
-         a bit blue" - the car also carries near-black trim at (0.016, 0.016,
-         0.016), which a naive threshold matches and which would have turned
-         the window rubbers white too. glTF base colours are linear, so these
-         numbers are compared in linear space. */
-      const BODY = new THREE.Color(0xeef0f2);
-      let painted = 0;
-      car.traverse((o) => {
-        if (!o.isMesh) return;
-        o.castShadow = true; o.receiveShadow = true;
-        for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
-          if (!m || !m.color) continue;
-          const c = m.color;
-          const isBody = m.name === "BMWphong2SG1" ||
-            (c.b > 0.02 && c.b > c.r * 3 && c.b > c.g * 3 && c.b < 0.25);
-          if (!isBody) continue;
-          c.copy(BODY);
-          m.roughness = 0.26;
-          m.metalness = Math.min(m.metalness ?? 0.2, 0.25);
-          if ("clearcoat" in m) { m.clearcoat = 0.85; m.clearcoatRoughness = 0.1; }
-          m.needsUpdate = true;
-          painted++;
-        }
-      });
-      if (!painted) console.warn("car: no body material matched; left as authored");
-
-      // retire the box model, whichever form of it is currently on screen
-      for (const m of primFurn.filter((o) => o.name.startsWith("Garage#car"))) {
-        m.parent && m.parent.remove(m);
+    const stripSlot = (root, grp) => {
+      if (!root) return;
+      for (const o of [...root.children]) {
+        if (o.name && o.name.includes("#" + grp + "_")) root.remove(o);
       }
-      if (bakedScene) {
-        for (const o of [...bakedScene.children]) {
-          if (o.name && o.name.startsWith("Garage#car")) bakedScene.remove(o);
-        }
+    };
+
+    function placeModel(src, box, grp) {
+      const o = src.clone(true);
+      o.updateMatrixWorld(true);
+      let b = new THREE.Box3().setFromObject(o);
+      let sz = b.getSize(new THREE.Vector3());
+      if (!isFinite(sz.x) || sz.x <= 1e-6) return null;
+
+      /* Z-up correction. glTF says Y-up, but plenty of exports are not, and a
+         Z-up model is obvious for furniture: it stands taller than it is wide.
+         Nothing in a bounding box can tell a tall cabinet from a tipped-over
+         sofa, so this is a heuristic - but it is right for every piece here,
+         and the plant (genuinely taller than wide) is exempted by slot. */
+      if (grp !== "plant" && sz.y > Math.max(sz.x, sz.z) * 1.05) {
+        o.rotation.x = -Math.PI / 2;
+        o.updateMatrixWorld(true);
+        b = new THREE.Box3().setFromObject(o);
+        sz = b.getSize(new THREE.Vector3());
       }
-      group.add(car);
-      if (typeof render === "function") render();
-    }, undefined, () => { /* no car dropped in yet - keep the boxes */ });
+
+      // lie the long axis along the slot's long axis
+      const tgt = box.getSize(new THREE.Vector3());
+      const modelLongX = sz.x >= sz.z, slotLongX = tgt.x >= tgt.z;
+      if (modelLongX !== slotLongX) {
+        o.rotation.y += Math.PI / 2;
+        o.updateMatrixWorld(true);
+        b = new THREE.Box3().setFromObject(o);
+        sz = b.getSize(new THREE.Vector3());
+      }
+
+      /* Fit by footprint, never by height. Scaling a sofa so its back matches
+         the primitive's height makes it enormous in plan; scaling to the
+         footprint keeps it the size of the thing it replaces. */
+      /* Footprint first, then a height clamp. Footprint alone lets a model's
+         own proportions run away: the coffee table came out at dining height
+         because it was scaled to a 0.92 m top and happened to be tall for its
+         width. The clamp is loose (30% over) so a sofa back or a headboard
+         can still stand proud of the box it replaces - the boxes are a brief,
+         not a cage - but nothing ends up twice the height it should be. */
+      let k = Math.min(tgt.x / sz.x, tgt.z / sz.z);
+      if (sz.y * k > tgt.y * 1.3) k = (tgt.y * 1.3) / sz.y;
+      o.scale.multiplyScalar(k);
+      o.updateMatrixWorld(true);
+      b = new THREE.Box3().setFromObject(o);
+
+      const mid = b.getCenter(new THREE.Vector3());
+      const want = box.getCenter(new THREE.Vector3());
+      o.position.x += want.x - mid.x;
+      o.position.z += want.z - mid.z;
+      o.position.y += box.min.y - b.min.y;      // stand it on the floor
+      o.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+
+      /* Matthew wants the car white; this one is painted green. Repaint by
+         MATERIAL NAME - this model helpfully calls it "car_paint" - and fall
+         back to colour only if no name matches. The previous car had no such
+         name and needed a colour test, which had to demand hue DOMINANCE
+         rather than "darkish and tinted", because near-black window rubber
+         sits right next to dark paint in colour space and gets repainted too.
+         Materials are cloned first: three.js shares them across a clone(),
+         so retinting in place would also repaint the source. */
+      if (grp === "car") {
+        const WHITE = new THREE.Color(0xeef0f2);
+        let byName = 0, byColour = 0;
+        o.traverse((n) => {
+          if (!n.isMesh || !n.material) return;
+          const list = Array.isArray(n.material) ? n.material : [n.material];
+          const out = list.map((m) => {
+            if (!m || !m.color) return m;
+            const name = (m.name || "").toLowerCase();
+            const named = name.includes("car_paint") || name === "paint" ||
+                          name.includes("bodypaint") || name.includes("carpaint");
+            const c = m.color;
+            const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
+            const vivid = mx > 0.03 && mx < 0.6 && (mx - mn) > mx * 0.55;
+            if (!named && !vivid) return m;
+            const cm = m.clone();
+            cm.color.copy(WHITE);
+            cm.roughness = 0.24;
+            cm.metalness = Math.min(cm.metalness ?? 0.2, 0.25);
+            if ("clearcoat" in cm) { cm.clearcoat = 0.9; cm.clearcoatRoughness = 0.08; }
+            named ? byName++ : byColour++;
+            return cm;
+          });
+          n.material = Array.isArray(n.material) ? out : out[0];
+        });
+        if (!byName && !byColour) console.warn("car: no paint material matched");
+      }
+      return o;
+    }
+
+    for (const grp of SLOTS) {
+      new GLTFLoader().load("/assets/furn/" + grp + ".glb", (g) => {
+        const targets = Object.keys(grpBox).filter((k) => k.endsWith("#" + grp));
+        if (!targets.length) return;
+        let placed = 0;
+        for (const key of targets) {
+          const o = placeModel(g.scene, grpBox[key], grp);
+          if (o) { group.add(o); placed++; }
+        }
+        if (!placed) return;
+        slotTaken.add(grp);
+        for (const m of primFurn) {
+          if (m.name.includes("#" + grp + "_")) m.parent && m.parent.remove(m);
+        }
+        stripSlot(bakedScene, grp);
+        if (typeof render === "function") render();
+      }, undefined, () => { /* no model for this slot: keep the boxes */ });
+    }
 
     let yaw = Math.PI * 0.25, dragging = false, lastX = 0;
     function place() {
@@ -1738,13 +1797,30 @@ if (host) {
           /* CC-BY is a condition, not a courtesy: the car model is licensed on
              the understanding that it is credited wherever it appears, so the
              credit lives next to the thing rather than buried in a repo file. */
-          + " <span style='opacity:.62'>Car: <i>1999 BMW E46 328i Sport</i> by 007 "
-          + "(<a href='https://sketchfab.com/tangwang920' target='_blank' rel='noopener' "
-          + "style='color:inherit'>Sketchfab</a>), "
-          + "<a href='https://creativecommons.org/licenses/by/4.0/' target='_blank' "
-          + "rel='noopener' style='color:inherit'>CC&nbsp;BY&nbsp;4.0</a>, repainted white. "
-          + "Textures and HDRI: <a href='https://polyhaven.com' target='_blank' "
-          + "rel='noopener' style='color:inherit'>Poly&nbsp;Haven</a> (CC0).</span>";
+          + "<span id='houseCredits' style='opacity:.62'> Textures and HDRI: "
+          + "<a href='https://polyhaven.com' target='_blank' rel='noopener' "
+          + "style='color:inherit'>Poly&nbsp;Haven</a> (CC0).</span>";
+
+        /* Attribution is generated from the same credits.json the downloader
+           writes, so adding a model credits its author automatically. CC-BY
+           is a condition of use, and a hand-maintained credit list is one
+           refactor away from quietly becoming a licence breach. */
+        fetch("/assets/furn/credits.json").then((r) => r.ok ? r.json() : null).then((c) => {
+          if (!c) return;
+          const esc = (t) => String(t ?? "").replace(/[<>&"]/g,
+            (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[ch]));
+          const items = Object.values(c)
+            .filter((v) => v && v.name)
+            .map((v) => "<i>" + esc(v.name) + "</i> by "
+              + (v.authorUrl
+                  ? "<a href='" + esc(v.authorUrl) + "' target='_blank' rel='noopener' "
+                    + "style='color:inherit'>" + esc(v.author) + "</a>"
+                  : esc(v.author))
+              + " (" + esc(v.license) + ")");
+          if (!items.length) return;
+          const el = document.getElementById("houseCredits");
+          if (el) el.innerHTML += " Models via Sketchfab: " + items.join("; ") + ".";
+        }).catch(() => {});
       }
     }
 

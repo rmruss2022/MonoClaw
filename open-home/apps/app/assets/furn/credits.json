@@ -1,0 +1,74 @@
+{
+ "bed": {
+  "author": "Allan-Jay Branscombe",
+  "authorUrl": "https://sketchfab.com/AllanJayBranscombe",
+  "bytes": 2226704,
+  "faces": 12932,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/game-ready-double-bed-eeafb24592f249f08f9576c2511272d8",
+  "name": "Game Ready - Double Bed",
+  "slot": "bed"
+ },
+ "car": {
+  "author": "Cosmo",
+  "authorUrl": "https://sketchfab.com/Cosmo_312",
+  "bytes": 1599216,
+  "faces": 20870,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/bmw-m4-low-poly-225b190bcaa5496ea9059162f01571f0",
+  "name": "Bmw m4 low poly",
+  "slot": "car"
+ },
+ "coffeetable": {
+  "author": "Muwanga Mohammed",
+  "authorUrl": "https://sketchfab.com/muwanga",
+  "bytes": 1227016,
+  "faces": 5232,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/muwanga-round-coffee-table-8acb845af20b45b3b967ff7341628121",
+  "name": "Muwanga Round Coffee Table",
+  "slot": "coffeetable"
+ },
+ "plant": {
+  "author": "ouadierifi",
+  "authorUrl": "https://sketchfab.com/ouadierifi",
+  "bytes": 2473248,
+  "faces": 18432,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/bird-of-paradise-plant-potted-indoor-plant-63355803f8ec4f4e84ebae2fb7d7265a",
+  "name": "bird of paradise plant ( Potted Indoor Plant )",
+  "slot": "plant"
+ },
+ "sofa": {
+  "author": "richardweiner279",
+  "authorUrl": "https://sketchfab.com/richardweiner279",
+  "bytes": 1398916,
+  "faces": 36088,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/grey-sofa-064993e362914bd2b1419c45089bfdb7",
+  "name": "Grey Sofa",
+  "slot": "sofa"
+ },
+ "tv": {
+  "author": "HippoStance",
+  "authorUrl": "https://sketchfab.com/hippostance",
+  "bytes": 1924684,
+  "faces": 2706,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/flat-screen-television-f90d4fb91dd34b6791e8d66d00f96591",
+  "name": "Flat Screen Television",
+  "slot": "tv"
+ }
+}

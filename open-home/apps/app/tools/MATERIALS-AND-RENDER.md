@@ -142,3 +142,40 @@ Every one of these degrades to the previous look if its file is missing.
 as well, and even then PMREM on software WebGL is slow enough to blow past a
 200 s wall timeout. Drop the GPU flags entirely on macOS and Chrome picks up
 Metal, which renders this scene in seconds.
+
+## Real models in place of primitives
+
+Every piece of furniture started as boxes. Each box carries a group tag —
+`grp:"sofa"`, `grp:"bed"`, `grp:"car"` — and if `assets/furn/<grp>.glb`
+exists, the real model takes those boxes' place.
+
+The boxes are not wasted when that happens: **their combined bounding box is
+the brief.** Downloaded models arrive at arbitrary size, units and
+orientation — the sofa came in at 1.9 units, the bed at 327, the plant at 211
+— so rather than hand-tuning a transform per model, each is measured and
+fitted into the volume the primitive already occupied. Get the boxes right and
+every future model lands correctly for nothing.
+
+Fitting, in order:
+1. **Z-up correction.** glTF says Y-up; plenty of exports are not. A Z-up
+   piece of furniture is obvious because it stands taller than it is wide.
+   Heuristic, not proof — the plant is genuinely taller than wide, so it is
+   exempted by slot.
+2. **Long axis** aligned to the slot's long axis.
+3. **Footprint scale**, then a **height clamp at 1.3×**. Footprint alone lets
+   a model's proportions run away: the coffee table arrived at dining height
+   because it scaled to a 0.92 m top and happened to be tall for its width.
+   The clamp is loose so a sofa back can stand proud of its box — the boxes
+   are a brief, not a cage.
+4. Centred on the slot, sat on the floor.
+
+`fetch_sketchfab.py` searches, ranks and downloads, because doing it by hand
+offers the same three mistakes every time: taking the top hit (ranked by
+popularity, not by whether it will load — one CC-BY E46 had 2.2M faces),
+checking the licence afterwards, and losing the attribution. Licence and
+author are captured at download time into `credits.json`, and the House tab
+renders its credits from that file, so adding a model credits its author
+automatically. A hand-maintained credit list is one refactor away from
+quietly becoming a licence breach.
+
+All current models are **CC-BY** — no NonCommercial — see `assets/furn/credits.json`.
