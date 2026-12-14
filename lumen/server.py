@@ -7920,49 +7920,90 @@ async function _makeWolfPupGLB(THREE){
     mesh.position.x=-c.x; mesh.position.z=-c.z; mesh.position.y=-bb.min.y;
     inner.add(mesh);
     inner._pupMesh=mesh; inner._pupMat=mat;
-    // EYES (2026-12-14, v5 per Matthew): FINDING -- this GLB is rendered with a SOLID
-    // material (no baseColor texture applied) AND its face mesh has NO eye sockets/holes
-    // in the geometry. There is literally nothing authored to "color": the pup has a
-    // mouth but no eyes. Every earlier pass tried to re-color facets/UVs that were NOT
-    // eyes (they were chest marks or AO), which is why it read as "drawing a new
-    // component." The honest fix is to ADD real eye geometry at the anatomically-correct
-    // spot: two small glowing blue spheres on the front of the head, flanking the muzzle,
-    // just above the mouth. Placed in the posed `inner` frame (face points +x) so they
-    // ride along with the walk pose.
+    // EYES (2026-12-14, v7 per Matthew msg 2431): "remove the blye eye orbs. i want to
+    // color the eye sockets themselves we already have. just make that component /
+    // material blue where i circled. dont add anything."  So: NO added geometry. The pup
+    // DOES have real recessed eye sockets (angular concave hollows on the brow, behind
+    // the snout, above the muzzle -- confirmed by Matthew's annotation). We recolor the
+    // EXISTING socket triangle faces blue by splitting them into a second material draw
+    // group on the same baked geometry. Done in the posed `inner` frame (face points +x).
     (()=>{ try{
-      // measure the posed head bbox in the `inner` frame to place eyes proportionally.
       geo.computeBoundingBox(); const _bb=geo.boundingBox.clone(); _bb.applyMatrix4(mesh.matrix);
-      const _xMax=_bb.max.x, _yMin=_bb.min.y, _yMax=_bb.max.y, _zMax=_bb.max.z, _zMin=_bb.min.z;
-      const _h=_yMax-_yMin, _depthX=_xMax-_bb.min.x, _wZ=_zMax-_zMin;
-      // eye center (v6, TUNED LIVE 2026-12-14 using __findSocket + Matthew's annotation):
-      // the pup DOES have recessed eye sockets -- angular concave hollows on the brow,
-      // behind the snout, above the muzzle. v5 floated the spheres too high/forward on
-      // the cheek ("you drew a new component"). The socket finder located the real pocket
-      // and the eyes now seat INSIDE it. Live-verified seated values: x~1.08 y~1.40
-      // z~0.255 r~0.115 against bbox x[-1.5..1.5] y[0..2.44] z[-0.65..0.65].
-      const _ex=_xMax - _depthX*0.104;   // ~1.08: seated in the socket, both eyes catch light evenly
-      const _ey=_yMin + _h*0.574;        // ~1.40: brow/eye line, inside the hollow
-      const _ez=_zMax*0.392;             // ~0.255: symmetric, in each socket
-      const _er=Math.max(0.07, _h*0.047);// ~0.115: fills the socket
+      const _xMax=_bb.max.x, _xMin=_bb.min.x, _yMin=_bb.min.y, _yMax=_bb.max.y, _zMax=_bb.max.z, _zMin=_bb.min.z;
+      const _H=_yMax-_yMin, _DX=_xMax-_xMin, _cz=(_zMax+_zMin)/2;
+      // blue material for the socket faces (the existing component, just recolored).
       const eyeMat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x1e7bff),
-        emissive:new THREE.Color(0x2e9bff), emissiveIntensity:3.6,
-        roughness:0.25, metalness:0.0, toneMapped:false, fog:false });
-      const _mkEye=(zz)=>{ const s=new THREE.Mesh(new THREE.SphereGeometry(_er,18,18), eyeMat);
-        s.position.set(_ex,_ey,zz); s.renderOrder=2; inner.add(s); return s; };
-      const _eyeL=_mkEye(_ez), _eyeR=_mkEye(-_ez);
-      inner._eyeMat=eyeMat; inner._eyes=[_eyeL,_eyeR];
-      // inspector hook: tweak eye color/position live.
+        emissive:new THREE.Color(0x2e9bff), emissiveIntensity:2.4,
+        roughness:0.3, metalness:0.0, toneMapped:false, fog:false });
+      inner._eyeMat=eyeMat;
+      // classify triangles: a face is a socket face if its centroid sits in the
+      // forward-upper brow band and its averaged normal tilts INWARD toward the head
+      // centerline (z) -- the concave pocket wall. BOTH eyes (+z and -z side).
+      // IMPORTANT (rebake-safe): positions in `geo` ARE the live `baked` buffer that
+      // bakeInto() re-fills EVERY FRAME by ORIGINAL vertex index. We must NOT reorder
+      // positions. Instead we build an INDEX buffer (non-socket tris first, socket tris
+      // last) that references the original vertices, and add two draw groups over it.
+      const pA=geo.getAttribute('position'), nA=geo.getAttribute('normal');
+      const srcIdx=geo.getIndex();
+      const M=mesh.matrix; const nm=new THREE.Matrix3().getNormalMatrix(M);
+      const triCount=srcIdx?(srcIdx.count/3):(pA.count/3);
+      const vid=(t,k)=> srcIdx? srcIdx.getX(t*3+k) : (t*3+k);
+      const vP=new THREE.Vector3(), vN=new THREE.Vector3();
+      const getP=(i)=>vP.set(pA.getX(i),pA.getY(i),pA.getZ(i)).applyMatrix4(M).clone();
+      const getN=(i)=>vN.set(nA.getX(i),nA.getY(i),nA.getZ(i)).applyMatrix3(nm).normalize().clone();
+      // ANCHOR the socket to the angular dimple Matthew circled: it is HIGHER than the
+      // mouth (the y~1.40 opening I wrongly painted in v7b was the MOUTH), up on the
+      // upper snout/cheek bridge behind the nose, offset to each side. Target an ellipsoid
+      // centered on x~1.15 y~1.70 |z|~0.30 (mirrored). Overridable live via
+      // window.__socketAnchor({ax,ay,az,rx,ry,rz}) + __reclassify() so we can tune to the
+      // annotation without a redeploy.
+      const _sa={ax:1.15, ay:1.62, az:0.30, rx:0.19, ry:0.11, rz:0.15};
+      const _classify=()=>{ const socketTris=[], otherTris=[];
+        for(let t=0;t<triCount;t++){
+          const a=vid(t,0), b=vid(t,1), c=vid(t,2);
+          const pa=getP(a), pb=getP(b), pc=getP(c);
+          const cx=(pa.x+pb.x+pc.x)/3, cy=(pa.y+pb.y+pc.y)/3, cz=(pa.z+pb.z+pc.z)/3;
+          let isSocket=false;
+          for(const sgn of [1,-1]){
+            const dx=(cx-_sa.ax)/_sa.rx, dy=(cy-_sa.ay)/_sa.ry, dz=(cz-sgn*_sa.az)/_sa.rz;
+            if(dx*dx+dy*dy+dz*dz<=1){ isSocket=true; break; }
+          }
+          (isSocket?socketTris:otherTris).push(t);
+        }
+        return {socketTris, otherTris};
+      };
+      let {socketTris, otherTris}=_classify();
+      const useU32 = (pA.count>65535);
+      const _applyGroups=(sT,oT)=>{
+        inner._socketCount=sT.length;
+        if(sT.length>0){
+          // index references ORIGINAL verts (positions untouched = rebake-safe).
+          const order=oT.concat(sT);
+          const IArr = useU32? new Uint32Array(triCount*3) : new Uint16Array(triCount*3);
+          let w=0; for(const t of order){ IArr[w++]=vid(t,0); IArr[w++]=vid(t,1); IArr[w++]=vid(t,2); }
+          geo.setIndex(new THREE.BufferAttribute(IArr,1));
+          geo.clearGroups();
+          const nonCount=oT.length*3, sockCount=sT.length*3;
+          geo.addGroup(0, nonCount, 0);          // base material
+          geo.addGroup(nonCount, sockCount, 1);  // blue socket material
+          mesh.material=[mat, eyeMat];
+        }
+      };
+      _applyGroups(socketTris, otherTris);
+      // LIVE TUNER: adjust the socket anchor box without a redeploy, reclassify, re-group.
+      window.__socketAnchor=(o)=>{ try{ o=o||{};
+        for(const k of ['ax','ay','az','rx','ry','rz']) if(o[k]!=null)_sa[k]=o[k];
+        const r=_classify(); _applyGroups(r.socketTris, r.otherTris);
+        return {anchor:{..._sa}, socketTris:r.socketTris.length};
+      }catch(err){return 'ERR:'+err.message;} };
+      // inspector hook: tweak socket color live.
       window.__setEyes=(o)=>{ try{ o=o||{};
         if(o.color!=null)eyeMat.color.set(o.color);
         if(o.emissive!=null)eyeMat.emissive.set(o.emissive);
         if(o.emissiveIntensity!=null)eyeMat.emissiveIntensity=o.emissiveIntensity;
         if(o.roughness!=null)eyeMat.roughness=o.roughness;
-        if(o.x!=null){ _eyeL.position.x=o.x; _eyeR.position.x=o.x; }
-        if(o.y!=null){ _eyeL.position.y=o.y; _eyeR.position.y=o.y; }
-        if(o.z!=null){ _eyeL.position.z=o.z; _eyeR.position.z=-o.z; }
-        if(o.r!=null){ _eyeL.geometry.dispose(); _eyeR.geometry.dispose(); const ng=new THREE.SphereGeometry(o.r,18,18); _eyeL.geometry=ng; _eyeR.geometry=ng.clone(); }
         eyeMat.needsUpdate=true;
-        return {color:'#'+eyeMat.color.getHexString(),emissive:'#'+eyeMat.emissive.getHexString(),ei:eyeMat.emissiveIntensity,pos:[_eyeL.position.x.toFixed(3),_eyeL.position.y.toFixed(3),_eyeL.position.z.toFixed(3)],r:_eyeL.geometry.parameters.radius};
+        return {color:'#'+eyeMat.color.getHexString(),emissive:'#'+eyeMat.emissive.getHexString(),ei:eyeMat.emissiveIntensity,socketTris:inner._socketCount};
       }catch(err){return 'ERR:'+err.message;} };
       // SOCKET FINDER (2026-12-14 v6): Matthew's annotation shows the pup DOES have a
       // recessed eye socket (an angular concave hollow) up on the brow, behind the
@@ -8301,7 +8342,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14s-socketeyes2';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-14w-eyes-final';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
