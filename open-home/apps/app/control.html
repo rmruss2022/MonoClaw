@@ -1005,15 +1005,7 @@ const FURNITURE = {
        It was coming out 450 mm tall: the slot was 0.66 deep against a
        0.83 m deep run, and the fitter scales uniformly, so the depth
        shortfall took the height with it. */
-    /* THE EAST RETURN NOW ENDS WHERE THE WALL DOES. It ran z 2.34..3.46 -
-       stopping 240 mm short of the south wall at one end and crossing the
-       FRONT DOOR's opening (east wall, z 1.70..2.65) at the other. That is
-       what "the counters don't align" was: not a finish mismatch, a plan
-       collision. It now runs z 2.80..3.70, clear of the door by 150 mm and
-       flush into the corner, and the asset is re-cut to that 0.90 m so the
-       fitter still scales it by 1. */
-    { t:"box", x:6.27, z:2.82, w:0.79, d:0.86, h:0.90, y:0,    c:"espresso", grp:"counter2" },
-    { t:"box", x:6.25, z:2.80, w:0.83, d:0.90, h:0.05, y:0.90, c:"grey", grp:"counter2" },
+    // (the east return used to be here - see SLOTS for why it is gone)
     // stainless fridge, tall, nearest the living area
     /* The fridge is housed in a full-height cabinet surround, not free
        standing - photographed. The surround reads as part of the dark run and
@@ -1057,14 +1049,20 @@ const FURNITURE = {
        Turned to run NORTH-SOUTH so its long side faces the living end. The
        stools go on that side - behind the sofa - which is where Matthew
        wants them; across the short end there was nothing to sit at. */
-    /* Smaller again: 1.054 x 1.092, down from 1.16 x 1.20 and from 1.56 x
-       1.17 before that. Cut from the asset, never shrunk by the slot - the
-       slot scales uniformly and would drop the worktop below the counters.
-       1.05 m is close to the floor on length: the sink alone is 0.75 m. */
-    { t:"box", x:5.18, z:1.13, w:0.90, d:0.94, h:0.90, y:0,    c:"espresso", grp:"island" },
-    { t:"box", x:5.10, z:1.05, w:1.054, d:1.092, h:0.05, y:0.90, c:"grey", grp:"island" },
+    /* LONG AND SLIM, AND NO SINK. The sink was the thing setting the island's
+       size: it is 0.75 m on its own, so the island could never be shorter
+       than about a metre, and the tap took the bounding box to 1.46 m and
+       dragged the height fitting with it. Cut from a stretch of the source
+       island that has a hob and no basin instead - 2.04 x 0.95, worktop at
+       0.92, and only 0.93 m tall now that there is no tap in the box.
+
+       Runs north-south from 150 mm off the window wall down to z 2.19, which
+       is clear of the front door's swing (east wall, z 1.70..2.65) rather
+       than sitting in front of it. Aisle to the counter run is 680 mm. */
+    { t:"box", x:5.08, z:0.23, w:0.79, d:1.88, h:0.90, y:0,    c:"espresso", grp:"island" },
+    { t:"box", x:5.00, z:0.15, w:0.952, d:2.044, h:0.05, y:0.90, c:"grey", grp:"island" },
     // toe kick, so it reads as built-in rather than dropped on the floor
-    { t:"box", x:5.26, z:1.21, w:0.74, d:0.78, h:0.09, y:0,    c:"black", grp:"island" },
+    { t:"box", x:5.16, z:0.31, w:0.63, d:1.72, h:0.09, y:0,    c:"black", grp:"island" },
     // two woven stools tucked under the west overhang
     /* stool2 pulled from z 2.30 to z 1.25. With the island's north end now
        at z 0.90 it was standing past the end of the worktop, in the aisle,
@@ -1072,10 +1070,10 @@ const FURNITURE = {
     /* Stools on the island's WEST side - behind the sofa, facing the island,
        as asked. They were briefly on the north side, against the window
        wall, which is not where you sit at a bar. */
-    { t:"cyl", x:4.85, z:1.32, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
-    { t:"cyl", x:4.85, z:1.32, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
-    { t:"cyl", x:4.85, z:1.82, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
-    { t:"cyl", x:4.85, z:1.82, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
+    { t:"cyl", x:4.75, z:0.80, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
+    { t:"cyl", x:4.75, z:0.80, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
+    { t:"cyl", x:4.75, z:1.55, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
+    { t:"cyl", x:4.75, z:1.55, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
     /* The long working run, now on the south wall. */
     /* THE WHOLE RUN IS ONE SLOT, appliances included. The range, sink inset
        and dishwasher were separate primitives standing in front of the
@@ -1083,13 +1081,11 @@ const FURNITURE = {
        leaving them would push three boxes through it. They are inside the
        group so the model replaces them outright. The hob and sink the
        kitchen needs are on the island, which carries both. */
-    /* AND THE SOUTH RUN STARTS CLEAR OF THE HALL DOOR. It began at x 4.28,
-       and the door into the hall occupies x 3.70..4.70 of this same wall -
-       the run was standing across 420 mm of its opening. Now x 4.90..6.25,
-       butting into the east return at 6.25 so the two make one L instead of
-       two pieces that nearly meet. Re-cut to 1.35 m to suit. */
-    { t:"box", x:4.92, z:2.89, w:1.31, d:0.79, h:0.90, y:0,    c:"espresso", grp:"counter" },
-    { t:"box", x:4.90, z:2.87, w:1.35, d:0.83, h:0.05, y:0.90, c:"grey", grp:"counter" },
+    /* ONE RUN, CORNER TO CORNER: x 4.95..7.08, from 250 mm clear of the hall
+       door all the way into the south-east corner. Re-cut to 2.13 m so the
+       fitter still scales it by 1. No seam, nothing to look disconnected. */
+    { t:"box", x:4.97, z:2.89, w:2.09, d:0.79, h:0.90, y:0,    c:"espresso", grp:"counter" },
+    { t:"box", x:4.95, z:2.87, w:2.13, d:0.83, h:0.05, y:0.90, c:"grey", grp:"counter" },
     // black range nearest the living end, then sink, then dishwasher
     /* These three sit INSIDE the run's footprint deliberately. They are only
        the fallback drawing - the downloaded run replaces the whole group -
@@ -1097,9 +1093,9 @@ const FURNITURE = {
        out past the cabinets silently enlarges the slot and the model is
        scaled to the overstated size. The old range at x 4.42 was doing
        exactly that, which is half of why the run reached into the doorway. */
-    { t:"box", x:4.95, z:2.95, w:0.55, d:0.58, h:0.90, y:0,    c:"black", grp:"counter" },
-    { t:"box", x:5.58, z:3.02, w:0.40, d:0.42, h:0.06, y:0.90, c:"steel", grp:"counter" },
-    { t:"box", x:5.62, z:2.95, w:0.55, d:0.58, h:0.86, y:0,    c:"steel", grp:"counter" },
+    { t:"box", x:5.05, z:2.95, w:0.55, d:0.58, h:0.90, y:0,    c:"black", grp:"counter" },
+    { t:"box", x:5.90, z:3.02, w:0.40, d:0.42, h:0.06, y:0.90, c:"steel", grp:"counter" },
+    { t:"box", x:6.40, z:2.95, w:0.55, d:0.58, h:0.86, y:0,    c:"steel", grp:"counter" },
     /* The peninsula that runs off the pillar, at worktop height. */
     /* THE PENINSULA IS GONE. Matthew circled it: "remove the orange circled
        piece of the counter that isn't there either".
@@ -1874,7 +1870,15 @@ if (host) {
     /* bed and bed2 are the same kind of object in two rooms, deliberately
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair", "island", "counter", "counter2"];
+    /* counter2 is gone. The east return and the south run were two assets
+       meeting in a corner, and they read as "two separate pieces" because
+       the return's slot was 0.83 x 0.90 - near enough to square that which
+       way round the fitter laid it was a coin toss, and it kept landing
+       parallel to the run instead of across it. There is now ONE run, corner
+       to corner. A genuine L cannot be built here: the front door occupies z
+       1.70..2.65 of the east wall, leaving only 1.05 m south of it, and the
+       south run already covers 0.83 m of that. */
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair", "island", "counter"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
@@ -1907,7 +1911,7 @@ if (host) {
        bounding box, and an island's box includes its TAP, so a correct 0.92 m
        island reads as 1.46 m tall and gets squashed to three-quarter height.
        That is what "the island heights need to be adjusted" was. */
-    const SLOT_EXACT = new Set(["island", "counter", "counter2", "tv"]);
+    const SLOT_EXACT = new Set(["island", "counter", "tv"]);
 
     /* RECOLOUR BY MATERIAL NAME. Tint and shade both act on every material
        in a model, which is right for a single-finish object and wrong for a
@@ -1918,9 +1922,22 @@ if (host) {
        ("wood", "table"), so the fronts can be addressed on their own.
        Substring match, case-insensitive. */
     const SLOT_MAT = {
-      counter:  { wood: 0x202228 },
-      counter2: { wood: 0x202228 },
+      counter: { wood: 0x202228 },
+      /* The TV unit's filler material - the one its author just called
+         "material", on 186 of its parts - is #d2dade, a cold blue-grey.
+         Under this room's warm light it is the blue panel Matthew spotted.
+         Nudged to the same grey with the blue taken out of it rather than
+         replaced, so the parts using it still read as separate surfaces. */
+      tv: { "=material": 0xdedad2 },
     };
+
+    /* NO MIRRORS. The TV unit has a glass cabinet door and a glossy screen
+       bezel, and a near-mirror surface in this scene reflects the only big
+       thing around it - the navy background - so it renders as a panel of
+       flat blue inside the room. The model's backdrop plane was the large
+       half of that and is deleted from the asset; this handles the rest by
+       taking the gloss off anything mirror-smooth in the slot. */
+    const SLOT_MATTE = new Set(["tv"]);
 
 
     /* SHADE: recolour a model into one dark family while KEEPING its internal
@@ -1951,7 +1968,12 @@ if (host) {
       /* The island is a SECTION of a longer one, so both its ends are cut
          faces and one of them points at the room. A half-turn chooses which:
          without it the open carcass faced the camera across the aisle. */
-      island: Math.PI,
+      /* No half-turn now the island is a long north-south run: PI put its
+         open cut end at the room, and the end that has to be hidden matters
+         more than which long face carries the fluting. The open end goes
+         against the window wall. */
+      island: 0,
+
       desk: 0,
       // The couch sat facing the hallway instead of the television. A
       // bounding box cannot tell a sofa's front from its back, so like the
@@ -2103,6 +2125,24 @@ if (host) {
         });
       }
 
+      if (SLOT_MATTE.has(grp)) {
+        o.traverse((n) => {
+          if (!n.isMesh || !n.material) return;
+          const list = Array.isArray(n.material) ? n.material : [n.material];
+          const out = list.map((m) => {
+            if (!m || !("roughness" in m)) return m;
+            if ((m.roughness ?? 1) > 0.42 && (m.metalness ?? 0) < 0.3) return m;
+            const cm = m.clone();
+            cm.roughness = Math.max(cm.roughness ?? 0, 0.55);
+            cm.metalness = Math.min(cm.metalness ?? 0, 0.15);
+            cm.envMapIntensity = 0.2;
+            cm.needsUpdate = true;
+            return cm;
+          });
+          n.material = Array.isArray(n.material) ? out : out[0];
+        });
+      }
+
       if (SLOT_MAT[grp]) {
         const rules = Object.entries(SLOT_MAT[grp]);
         o.traverse((n) => {
@@ -2111,7 +2151,12 @@ if (host) {
           const out = list.map((m) => {
             if (!m || !m.color) return m;
             const nm = (m.name || "").toLowerCase();
-            const hit = rules.find(([k]) => nm.includes(k));
+            /* A leading "=" means EXACT name, not substring. Needed the
+               moment a model has both "material" and "material_1": the
+               substring rule meant for the first one also repainted the
+               second, which is the television's screen, and the picture
+               went blank. */
+            const hit = rules.find(([k]) => (k[0] === "=" ? nm === k.slice(1) : nm.includes(k)));
             if (!hit) return m;
             const cm = m.clone();        // shared across clone(); see below
             cm.color.setHex(hit[1]);
