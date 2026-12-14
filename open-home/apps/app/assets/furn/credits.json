@@ -12,18 +12,6 @@
   "note": "decimated and textures recompressed for web",
   "slot": "bed"
  },
- "bed2": {
-  "author": "rhcreations",
-  "authorUrl": "https://sketchfab.com/rhcreations",
-  "bytes": 2538396,
-  "faces": 5600,
-  "license": "CC Attribution",
-  "licenseSlug": "by",
-  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/double-bed-3-0e2d79b42d9b4147aa4414ddd1cd61f6",
-  "name": "Double Bed 3",
-  "slot": "bed2"
- },
  "car": {
   "author": "Ddiaz Design",
   "authorUrl": "https://sketchfab.com/ddiaz-design",

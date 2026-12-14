@@ -994,12 +994,12 @@ const FURNITURE = {
        closer to the television than to the seat. */
     { t:"box", x:1.03, z:1.51, w:0.70, d:1.30, h:0.40, y:0.10, c:"walnut", grp:"coffeetable" },
 
-    // wall decor: the leaning piece moved to the south wall, the small frame
-    // to the west wall - the north wall is glass now
-    { t:"box", x:0.25, z:3.62, w:0.62, d:0.05, h:0.80, y:0.02, c:"walnut" },
-    { t:"box", x:0.29, z:3.60, w:0.54, d:0.02, h:0.70, y:0.07, c:"linen" },
-    { t:"box", x:0.12, z:0.45, w:0.05, d:0.36, h:0.38, y:0.40, c:"walnut" },
-    { t:"box", x:0.14, z:0.48, w:0.02, d:0.30, h:0.32, y:0.43, c:"white" },
+    /* WALL DECOR REMOVED. Two primitives standing in for art: a leaning
+       panel on the south wall and a small frame on the west. They made sense
+       when the media wall was a box; next to a real wall unit with its own
+       shelves and slatted panel they read as a brown slab on the floor and a
+       brown square on the wall. A placeholder earns its place by being
+       better than nothing, and these were not. */
     // plant in the north-west corner, on the blank return beside the glass
     { t:"cyl", x:0.62, z:0.52, r:0.26, h:0.3, y:0,   c:"white" , grp:"plant" },
     { t:"cyl", x:0.62, z:0.52, r:0.1,  h:1.0, y:0.3, c:"plant" , grp:"plant" },
@@ -2403,9 +2403,13 @@ if (host) {
           /* Amber, uniformly. The hub does not probe whether a node is
              reachable - the pusher does that - so green or red here would be
              a colour we did not measure. */
-          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12),
+          /* Smaller and lower than they were. At 160 mm and 1.25 m up they
+             read as two gold balls hanging in mid-air in front of the
+             television rather than as beacons; a beacon is a small thing
+             that sits on something. */
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12),
             new THREE.MeshBasicMaterial({ color: 0xffc247 }));
-          dot.position.set(r.def.x + 0.65 + i * 0.55, 1.25,
+          dot.position.set(r.def.x + 0.65 + i * 0.4, 0.95,
                            r.def.z + r.def.d - 0.65);
           group.add(dot); r.dots.push(dot);
         });
