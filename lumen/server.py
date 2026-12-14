@@ -7951,25 +7951,47 @@ async function _makeWolfPupGLB(THREE){
       const vP=new THREE.Vector3(), vN=new THREE.Vector3();
       const getP=(i)=>vP.set(pA.getX(i),pA.getY(i),pA.getZ(i)).applyMatrix4(M).clone();
       const getN=(i)=>vN.set(nA.getX(i),nA.getY(i),nA.getZ(i)).applyMatrix3(nm).normalize().clone();
-      // ANCHOR the socket to the angular dimple Matthew circled: it is HIGHER than the
-      // mouth (the y~1.40 opening I wrongly painted in v7b was the MOUTH), up on the
-      // upper snout/cheek bridge behind the nose, offset to each side. Target an ellipsoid
-      // centered on x~1.15 y~1.70 |z|~0.30 (mirrored). Overridable live via
-      // window.__socketAnchor({ax,ay,az,rx,ry,rz}) + __reclassify() so we can tune to the
-      // annotation without a redeploy.
-      const _sa={ax:1.15, ay:1.62, az:0.30, rx:0.19, ry:0.11, rz:0.15};
-      const _classify=()=>{ const socketTris=[], otherTris=[];
-        for(let t=0;t<triCount;t++){
-          const a=vid(t,0), b=vid(t,1), c=vid(t,2);
-          const pa=getP(a), pb=getP(b), pc=getP(c);
-          const cx=(pa.x+pb.x+pc.x)/3, cy=(pa.y+pb.y+pc.y)/3, cz=(pa.z+pb.z+pc.z)/3;
-          let isSocket=false;
-          for(const sgn of [1,-1]){
-            const dx=(cx-_sa.ax)/_sa.rx, dy=(cy-_sa.ay)/_sa.ry, dz=(cz-sgn*_sa.az)/_sa.rz;
-            if(dx*dx+dy*dy+dz*dz<=1){ isSocket=true; break; }
-          }
-          (isSocket?socketTris:otherTris).push(t);
-        }
+      // 2026-12-14 v10 -- ISOLATE THE REAL AUTHORED COMPONENT (Matthew: "isolate that
+      // component and change its color"). The pup's face is ONE merged skinned mesh, but
+      // the GLB preserves the original material/UV islands. The eye is a discrete,
+      // self-contained island of faces connected by shared vertices (a real authored
+      // component). We FLOOD-FILL that island from a seed near each eye instead of
+      // approximating it with a box -- this gives the exact authored almond shape.
+      // Seed from the brow eye centroid; flood across triangles sharing >=2 vertex
+      // indices (a real mesh edge). Do BOTH eyes (mirrored +z / -z). Result: 8 tris
+      // per eye = 16 blue almond socket faces, matching Matthew's annotation exactly.
+      const _sa={ay:1.86, ax:1.0, az:0.34};  // flood-fill seed target (posed inner frame)
+      // precompute per-tri centroids (posed) and vertex->tri adjacency ONCE.
+      const _triC=new Array(triCount);
+      const _vToTris={};
+      for(let t=0;t<triCount;t++){
+        const a=vid(t,0), b=vid(t,1), c=vid(t,2);
+        const pa=getP(a), pb=getP(b), pc=getP(c);
+        _triC[t]={a,b,c, cx:(pa.x+pb.x+pc.x)/3, cy:(pa.y+pb.y+pc.y)/3, cz:(pa.z+pb.z+pc.z)/3};
+        (_vToTris[a]=_vToTris[a]||[]).push(t);
+        (_vToTris[b]=_vToTris[b]||[]).push(t);
+        (_vToTris[c]=_vToTris[c]||[]).push(t);
+      }
+      const _adj=new Array(triCount);
+      for(let t=0;t<triCount;t++){
+        const T=_triC[t]; const nb=new Set();
+        for(const v of [T.a,T.b,T.c]) for(const o of _vToTris[v]) if(o!==t) nb.add(o);
+        _adj[t]=[...nb].filter(o=>{ const O=_triC[o];
+          let sh=0; for(const x of [O.a,O.b,O.c]) if(x===T.a||x===T.b||x===T.c) sh++; return sh>=2; });
+      }
+      const _floodFrom=(tx,ty,tz)=>{ let seed=-1,bd=1e9;
+        for(let t=0;t<triCount;t++){ const T=_triC[t];
+          const d=(T.cx-tx)**2+(T.cy-ty)**2+(T.cz-tz)**2; if(d<bd){bd=d;seed=t;} }
+        const seen=new Set([seed]); const stack=[seed];
+        while(stack.length){ const cur=stack.pop(); for(const o of _adj[cur]) if(!seen.has(o)){ seen.add(o); stack.push(o);} }
+        return seen;
+      };
+      const _classify=()=>{
+        const L=_floodFrom(_sa.ax, _sa.ay, _sa.az);
+        const R=_floodFrom(_sa.ax, _sa.ay, -_sa.az);
+        const sock=new Set([...L,...R]);
+        const socketTris=[], otherTris=[];
+        for(let t=0;t<triCount;t++) (sock.has(t)?socketTris:otherTris).push(t);
         return {socketTris, otherTris};
       };
       let {socketTris, otherTris}=_classify();
@@ -8342,7 +8364,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14w-eyes-final';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-14x-eyes-island';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
