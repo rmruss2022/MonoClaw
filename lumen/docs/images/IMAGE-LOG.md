@@ -1,0 +1,42 @@
+# Lumen / Realized — Image Documentation Log
+
+This is the **canonical archive** of every image associated with the Lumen project —
+both images Matthew sends (screenshots, design references, spec sheets, feedback frames)
+and images Builder generates. These are not throwaway; they are **design documentation**.
+
+## Why this exists
+
+Images sent over chat land in hashed CLI staging dirs (`.openclaw-cli-images/`,
+`media/inbound/`) with opaque filenames and no index. Those dirs are ephemeral and
+un-searchable. This folder is the durable, named, committed record.
+
+## Rules
+
+1. **Every project image gets logged here** — user-sent and Builder-generated alike.
+2. **Rename on copy** using the convention: `YYYY-MM-DD_<feature>_<version-or-tag>_<short-desc>.<ext>`
+   - e.g. `2026-12-13_arch-passage_v184_final-frame.jpg`
+3. **User-sent** → `user-sent/`.  **Builder-generated** → `generated/`.
+4. **Add a row to the table below** with date, file, who sent it, and what it shows / why it matters.
+5. Commit alongside the related `server.py` ship when relevant.
+6. Make copied files group/world readable (`chmod 644`) — CLI cache originals are `600`.
+
+## Directory layout
+
+```
+docs/images/
+  IMAGE-LOG.md        <- this index
+  user-sent/          <- screenshots, spec sheets, feedback frames from Matthew
+  generated/          <- images Builder produced (image_generate, renders, etc.)
+```
+
+## Log
+
+| Date | File | Source | Feature / Version | What it shows & why it matters |
+|------|------|--------|-------------------|--------------------------------|
+| 2026-12-12 | `user-sent/2026-12-12_ghost-dog_spec-sheet_design1-claymation.jpg` | Matthew | ghost-dog / spec | **THE canonical design reference.** "THREE.JS WEBGL 3D MODEL SPECIFICATION — GHOST DOG COMPANION, DESIGN 1 (CLAYMATION STYLE)." Perspective/front/side/back/wireframe views + PBR material callouts: matte white clay base, hand-sculpted roughness, emissive blue eyes & vapor, ghostly translucent tail (alpha/transmission), collar + round tag, subtle contact shadow. This drove the v180 `_makeClayDog` rebuild. |
+| 2026-12-12 | `user-sent/2026-12-12_arch-passage_v182_tail-lingering-bug.jpg` | Matthew | arch-passage / v182 | Final-frame screenshot showing the lingering faint blue vapor-tail glow at the arch foot after the dog had gone. Feedback: "the tail didn't go to 0 opacity i can still see it." Drove the v183 fix (snap opacity to 0 when `f<0.04`, `group.visible=false`, divisor 1.8→2.4). |
+| 2026-12-13 | `user-sent/2026-12-13_arch-passage_v184_final-frame.jpg` | Matthew | arch-passage / v184 | Final frame of the post-meditation arch cinematic: glowing arch, ghost footprints trailing through, Continue CTA. Dog fully dissolved on the far side (fade-to-0 confirmed). Sent while establishing this image-logging convention. |
+
+| 2026-12-14 | `generated/2026-12-14_arch_render-check_fog-false.png` | Builder | arch-passage / white-fix | Verified render after the real gray fix: `fog:false` on the arch material exempts it from the near-black scene FogExp2 that had been blending the distant arch toward gray (tone mapping was a red herring). Arch now reads clean bright white; clay form preserved via portal glow + soft lighting; footprints trail in. |
+
+<!-- Append new rows above this line (chronological). -->
