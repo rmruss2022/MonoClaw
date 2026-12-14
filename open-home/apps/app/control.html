@@ -1071,10 +1071,15 @@ const FURNITURE = {
        Runs north-south from 150 mm off the window wall down to z 2.19, which
        is clear of the front door's swing (east wall, z 1.70..2.65) rather
        than sitting in front of it. Aisle to the counter run is 680 mm. */
-    { t:"box", x:5.23, z:0.33, w:0.62, d:1.19, h:0.90, y:0,    c:"espresso", grp:"island" },
-    { t:"box", x:5.15, z:0.25, w:0.772, d:1.350, h:0.05, y:0.90, c:"grey", grp:"island" },
+    /* LINED UP WITH THE RUN AND THE HALLWAY. The island's west face now sits
+       on x 4.798 - the same line as the counter run's west end, and 100 mm
+       off the hall doorway's east jamb. It was 350 mm east of that, so the
+       two pieces stepped past each other and the kitchen read as scattered
+       rather than planned. */
+    { t:"box", x:4.878, z:0.33, w:0.62, d:1.19, h:0.90, y:0,    c:"espresso", grp:"island" },
+    { t:"box", x:4.798, z:0.25, w:0.772, d:1.350, h:0.05, y:0.90, c:"grey", grp:"island" },
     // toe kick, so it reads as built-in rather than dropped on the floor
-    { t:"box", x:5.31, z:0.41, w:0.46, d:1.03, h:0.09, y:0,    c:"black", grp:"island" },
+    { t:"box", x:4.958, z:0.41, w:0.46, d:1.03, h:0.09, y:0,    c:"black", grp:"island" },
     // two woven stools tucked under the west overhang
     /* stool2 pulled from z 2.30 to z 1.25. With the island's north end now
        at z 0.90 it was standing past the end of the worktop, in the aisle,
@@ -1082,10 +1087,10 @@ const FURNITURE = {
     /* Stools on the island's WEST side - behind the sofa, facing the island,
        as asked. They were briefly on the north side, against the window
        wall, which is not where you sit at a bar. */
-    { t:"cyl", x:4.90, z:0.62, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
-    { t:"cyl", x:4.90, z:0.62, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
-    { t:"cyl", x:4.90, z:1.24, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
-    { t:"cyl", x:4.90, z:1.24, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
+    { t:"cyl", x:4.55, z:0.62, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
+    { t:"cyl", x:4.55, z:0.62, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
+    { t:"cyl", x:4.55, z:1.24, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
+    { t:"cyl", x:4.55, z:1.24, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
     /* The long working run, now on the south wall. */
     /* THE WHOLE RUN IS ONE SLOT, appliances included. The range, sink inset
        and dishwasher were separate primitives standing in front of the
