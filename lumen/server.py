@@ -7843,9 +7843,9 @@ async function _makeWolfPupGLB(THREE){
   const inner=new THREE.Group();
   model.position.sub(center);            // center the mesh on the inner group origin
   // model's longest axis (nose->tail) is Z (~110). Target pup body length ~2.0 units.
-  // was 2.0 = too big (Matthew: "the dog is huge"). ~1.0u reads as a cute pup
-  // walking UNDER the gate rather than filling the whole arch opening.
-  const target=1.0; const longest=Math.max(size.x,size.y,size.z);
+  // 2.0 was too big (Matthew: "the dog is huge"); 1.0 went invisible in the
+  // shadowed approach lane. 1.5 = clearly a pup but no longer fills the gate.
+  const target=1.5; const longest=Math.max(size.x,size.y,size.z);
   const s=target/(longest||1); inner.scale.setScalar(s);
   // lift so feet sit on y=0 after scaling (box min y -> ground)
   inner.position.y=-(box.min.y-center.y)*s;
