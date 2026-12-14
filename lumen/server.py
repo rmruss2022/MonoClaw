@@ -7775,14 +7775,14 @@ async function _playArchPassage(done){
   // keeps every proportion intact while making the arch read small & distant,
   // with lots of empty space around it in frame.
   const world=new THREE.Group();
-  world.scale.setScalar(0.5);          // half size
-  world.position.set(0,0,-7.0);        // pushed back into the distance
+  world.scale.setScalar(0.5);          // half size (arch stays small in frame)
+  world.position.set(0,0,-3.0);        // closer in so the portal light actually reaches it (far=dark)
   scene.add(world);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
   scene.add(new THREE.HemisphereLight(0x9aa6c4,0x070708,0.52));
   // portal source: warm-white light behind the arch, low to the ground
-  const portal=new THREE.PointLight(0xfff6ea,9.6,30,1.3);portal.position.set(0,1.6,-4.6);world.add(portal);
+  const portal=new THREE.PointLight(0xfff6ea,14.0,60,1.15);portal.position.set(0,1.6,-4.6);world.add(portal);
   // gentle fill so the near face of the clay reads (not pure silhouette)
   const fill=new THREE.DirectionalLight(0xdfe6f5,0.8);fill.position.set(5,6,7);scene.add(fill);
   const rim=new THREE.DirectionalLight(0xffffff,0.7);rim.position.set(-4,5,-3);scene.add(rim);
@@ -7811,7 +7811,7 @@ async function _playArchPassage(done){
   // Enter from down-and-left of frame: start offset toward screen-left (+x in this
   // iso view) and a touch lower, then ease back onto the centerline as it approaches.
   const DOG_X0=2.6, DOG_Y0=-0.35;
-  const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,3.6);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,5.6);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
   // --- glowing footprints left behind on the ground as it walks ---
   const printGeo=new THREE.CircleGeometry(0.12,16);
@@ -7825,7 +7825,7 @@ async function _playArchPassage(done){
   let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
   // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
   // into the portal light and dissolve as it crosses.
-  const DUR=5.0, walkFrom=3.6, walkTo=-7.0, GATE=-2.6;
+  const DUR=5.0, walkFrom=5.6, walkTo=-7.0, GATE=-2.6;
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
@@ -7860,7 +7860,7 @@ async function _playArchPassage(done){
     }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
-    portal.intensity=9.0+Math.sin(tm*1.8)*0.7;
+    portal.intensity=13.2+Math.sin(tm*1.8)*0.9;
     portalPlane.material.opacity=1.0+Math.sin(tm*1.6)*0.0;
     pool.material.opacity=0.92+Math.sin(tm*2.0)*0.06;
     motes.drift(dt,tm);
