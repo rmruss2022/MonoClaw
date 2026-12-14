@@ -47,10 +47,38 @@ def main():
     doors = H["doors"]
 
     # Cross-check the parse against raw occurrences so a silent miss can't pass.
+    # Bound this to the doors array itself. It used to run to the end of the
+    # HOUSE literal, which happened to work only because doors was the last
+    # key - adding `windows` ahead of it would have been fine, adding anything
+    # after it would have silently inflated the count and blocked every run.
     raw = open(path, encoding="utf-8").read()
-    raw_doors = raw.count('{ room: "', raw.find("doors: ["), raw.find("};", raw.find("doors: [")))
+
+    def array_span(key):
+        i = raw.find(key + ": [")
+        if i < 0:
+            return 0, 0
+        j = raw.index("[", i)
+        depth = 0
+        for k in range(j, len(raw)):
+            if raw[k] == "[":
+                depth += 1
+            elif raw[k] == "]":
+                depth -= 1
+                if depth == 0:
+                    return j, k
+        sys.exit("FAIL: unterminated %s array" % key)
+
+    d0, d1 = array_span("doors")
+    raw_doors = raw.count('{ room: "', d0, d1)
     if raw_doors != len(doors):
         sys.exit("FAIL: parsed %d doors but source shows %d" % (len(doors), raw_doors))
+
+    windows = H.get("windows", [])
+    w0, w1 = array_span("windows")
+    if w1:
+        raw_wins = raw.count('{ room: "', w0, w1)
+        if raw_wins != len(windows):
+            sys.exit("FAIL: parsed %d windows but source shows %d" % (len(windows), raw_wins))
 
     print("ROOMS")
     for n, r in rooms.items():
@@ -98,6 +126,39 @@ def main():
             bad.append("%s %s@%.2f opens into void" % (rm, side, at))
             verdict = "*** OPENS INTO NOTHING ***"
         print("  %-18s %s@%-5.2f w%.2f  %s" % (rm, side, at, w, verdict))
+
+    # ---- Windows ------------------------------------------------------------
+    # A window is cut out of the wall exactly like a door, so the same two
+    # things can go wrong: it can run off the end of its wall, and it can
+    # collide with a door. Two openings overlapping would delete the pier
+    # between them and silently merge into one hole.
+    if windows:
+        print("\nWINDOWS (%d)" % len(windows))
+    for q in windows:
+        rm, side, at, w = q["room"], q["side"], q["at"], q["w"]
+        if rm not in rooms:
+            bad.append("window in unknown room %s" % rm)
+            continue
+        r = rooms[rm]
+        span = r["w"] if side in ("N", "S") else r["d"]
+        lo, hi = at - w / 2, at + w / 2
+        notes = []
+        if lo < -0.01 or hi > span + 0.01:
+            bad.append("%s window %s@%.2f (%.2f..%.2f) runs off a %.2f m wall"
+                       % (rm, side, at, lo, hi, span))
+            notes.append("*** OFF THE END OF THE WALL ***")
+        for d in doors:
+            if d["room"] != rm or d["side"] != side:
+                continue
+            dlo, dhi = d["at"] - d["w"] / 2, d["at"] + d["w"] / 2
+            if min(hi, dhi) - max(lo, dlo) > 0.01:
+                bad.append("%s window %s@%.2f overlaps the door at %s@%.2f"
+                           % (rm, side, at, side, d["at"]))
+                notes.append("*** OVERLAPS A DOOR ***")
+        if q.get("estimated"):
+            notes.append("estimated")
+        print("  %-18s %s@%-5.2f w%.2f sill%.2f  %s"
+              % (rm, side, at, w, q.get("sill", 0), ", ".join(notes) or "ok"))
 
     # ---- Does anything stand in the doorway? -------------------------------
     # This is the check that was missing. The front door was "added" three

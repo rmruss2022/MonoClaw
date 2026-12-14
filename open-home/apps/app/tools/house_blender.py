@@ -55,17 +55,25 @@ def mat(key):
     """
     if key in _mats:
         return _mats[key]
-    hexv = PAL[key]
+    # "frame" is not in the viewer's palette - window frames are a one-off
+    # near-black in the renderer, so mirror that here rather than inventing a
+    # palette entry the viewer would not use.
+    hexv = 0x24262B if key == "frame" else PAL[key]
     r, g, b = (hexv >> 16) & 255, (hexv >> 8) & 255, hexv & 255
     m = bpy.data.materials.new("m_" + key)
     m.use_nodes = True
     bsdf = m.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (
         srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), 1.0)
-    rough = {"glass": 0.08, "steel": 0.32, "tile": 0.45, "grey": 0.5}.get(key, 0.72)
+    rough = {"glass": 0.06, "steel": 0.32, "tile": 0.45, "grey": 0.5,
+             "frame": 0.45}.get(key, 0.72)
     bsdf.inputs["Roughness"].default_value = rough
-    if key in ("steel", "black"):
+    if key in ("steel", "black", "frame"):
         bsdf.inputs["Metallic"].default_value = 0.65
+    if key == "glass":
+        # Match the viewer: glazing is translucent, not a solid blue slab.
+        bsdf.inputs["Alpha"].default_value = 0.34
+        m.blend_method = "BLEND"
     _mats[key] = m
     return m
 
@@ -111,7 +119,7 @@ for r in HOUSE["rooms"]:
                      y, r["w"], r["d"], FLOOR_T, key))
 
 # ---------------------------------------------------------------- walls
-def wall_runs(side, length, doors):
+def wall_runs(side, length, openings):
     """Yield (offset, length) spans, skipping each opening on that side.
 
     Same splitting rule as the viewer's run(): draw up to a gap, resume after
@@ -120,7 +128,7 @@ def wall_runs(side, length, doors):
     rather than trusting either renderer.
     """
     gaps = sorted(((d["at"] - d["w"] / 2, d["at"] + d["w"] / 2)
-                   for d in doors if d["side"] == side), key=lambda g: g[0])
+                   for d in openings if d["side"] == side), key=lambda g: g[0])
     at = 0.0
     for g0, g1 in gaps:
         if g0 > at:
@@ -132,17 +140,20 @@ def wall_runs(side, length, doors):
 
 for r in HOUSE["rooms"]:
     doors = [d for d in HOUSE["doors"] if d["room"] == r["name"]]
+    wins = [q for q in HOUSE.get("windows", []) if q["room"] == r["name"]]
+    # A window is an opening in the wall, same as a door - see the viewer.
+    openings = doors + wins
     cy = WALL_H / 2 + FLOOR_T
-    for a, l in wall_runs("N", r["w"], doors):
+    for a, l in wall_runs("N", r["w"], openings):
         if l > 0.001:
             built.append(box("wN", r["x"] + a + l / 2, r["z"] + WALL_T / 2, cy, l, WALL_T, WALL_H, "wall"))
-    for a, l in wall_runs("S", r["w"], doors):
+    for a, l in wall_runs("S", r["w"], openings):
         if l > 0.001:
             built.append(box("wS", r["x"] + a + l / 2, r["z"] + r["d"] - WALL_T / 2, cy, l, WALL_T, WALL_H, "wall"))
-    for a, l in wall_runs("W", r["d"], doors):
+    for a, l in wall_runs("W", r["d"], openings):
         if l > 0.001:
             built.append(box("wW", r["x"] + WALL_T / 2, r["z"] + a + l / 2, cy, WALL_T, l, WALL_H, "wall"))
-    for a, l in wall_runs("E", r["d"], doors):
+    for a, l in wall_runs("E", r["d"], openings):
         if l > 0.001:
             built.append(box("wE", r["x"] + r["w"] - WALL_T / 2, r["z"] + a + l / 2, cy, WALL_T, l, WALL_H, "wall"))
 
@@ -150,6 +161,37 @@ for r in HOUSE["rooms"]:
         if p["room"] == r["name"]:
             built.append(box("part", r["x"] + p["x"] + p["w"] / 2, r["z"] + p["z"] + p["d"] / 2,
                              cy, p["w"], p["d"], WALL_H, "wall"))
+
+# ---------------------------------------------------------------- windows
+for q in HOUSE.get("windows", []):
+    r = next(x for x in HOUSE["rooms"] if x["name"] == q["room"])
+    horiz = q["side"] in ("N", "S")
+    cx = r["x"] + q["at"] if horiz else (
+        r["x"] + WALL_T / 2 if q["side"] == "W" else r["x"] + r["w"] - WALL_T / 2)
+    cz = (r["z"] + WALL_T / 2 if q["side"] == "N" else r["z"] + r["d"] - WALL_T / 2) \
+        if horiz else r["z"] + q["at"]
+    sill = q.get("sill", 0)
+    y0 = FLOOR_T + sill
+    gh = (FLOOR_T + WALL_H) - y0
+    if gh <= 0.02:
+        continue
+    if sill > 0.001:
+        built.append(box("spandrel", cx, cz, FLOOR_T + sill / 2,
+                         q["w"] if horiz else WALL_T, WALL_T if horiz else q["w"],
+                         sill, "wall"))
+    built.append(box("glass", cx, cz, y0 + gh / 2,
+                     q["w"] if horiz else WALL_T * 0.30, WALL_T * 0.30 if horiz else q["w"],
+                     gh, "glass"))
+    T, DP = 0.045, WALL_T * 0.54
+    built.append(box("head", cx, cz, y0 + gh - T / 2,
+                     q["w"] if horiz else DP, DP if horiz else q["w"], T, "frame"))
+    built.append(box("cill", cx, cz, y0 + T / 2,
+                     q["w"] if horiz else DP, DP if horiz else q["w"], T, "frame"))
+    n = max(1, q.get("panes", 2))
+    for i in range(n + 1):
+        o = -q["w"] / 2 + q["w"] * i / n
+        built.append(box("mullion", cx + (o if horiz else 0), cz + (0 if horiz else o),
+                         y0 + gh / 2, T if horiz else DP, DP if horiz else T, gh, "frame"))
 
 # ---------------------------------------------------------------- exterior doors
 for d in HOUSE["doors"]:

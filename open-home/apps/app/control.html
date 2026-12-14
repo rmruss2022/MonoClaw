@@ -693,6 +693,28 @@ const HOUSE = {
        both: a worktop-height peninsula with a column where it stops. */
     { room: "Living + Kitchen", x: 3.18, z: 2.05, w: 0.26, d: 0.26 },
   ],
+  /* WINDOWS, read off the photographs.
+
+     Worth stating why there are only three. The walls are cut at 0.95 m, and
+     an ordinary window sills at about 0.9 m - so a normal window is entirely
+     ABOVE the cut and there is nothing to draw. Only the living room's
+     floor-to-ceiling glazing genuinely exists at this height, which is why it
+     gets the detail and the others get a spandrel and a band.
+
+     The glazing: black frames, four divisions - a narrow fixed light, a pair
+     of door leaves with handles on the meeting stile, then a wide fixed pane.
+     Floor to ceiling, with a roller blind cassette above. It is also wider
+     than the old model had it; the glass carries on behind the boxed soffit
+     at the north end rather than stopping at it. */
+  windows: [
+    { room: "Living + Kitchen", side: "W", at: 1.92, w: 2.75, panes: 4, sill: 0 },
+    /* ESTIMATED. No photograph shows either bedroom window. Both rooms are on
+       the building's south face and a legal bedroom has to have one, so a
+       single centred window is the conservative guess - flagged here rather
+       than quietly drawn as fact, the way the garage was. */
+    { room: "Bedroom",   side: "S", at: 1.70, w: 1.40, panes: 2, sill: 0.34, estimated: true },
+    { room: "Bedroom 2", side: "S", at: 1.85, w: 1.50, panes: 2, sill: 0.34, estimated: true },
+  ],
   doors: [
     { room: "Living + Kitchen", side: "S", at: 2.73, w: 1.0 },
     /* FRONT DOOR. Matthew, pointing at the render: "the door is on the
@@ -761,7 +783,16 @@ const FURNITURE = {
   "Living + Kitchen": [
     /* Floor-to-ceiling sliding glazing on the west wall. It is the single
        biggest thing in that room and the model had it as blank plaster. */
-    { t:"box", x:0.02, z:0.75, w:0.06, d:2.30, h:0.88, y:0.06, c:"glass" },
+    /* The boxed soffit beside the glazing - the white wedge in the photograph
+       that slopes down to the floor at the north end and hides the bottom
+       corner of the glass. Drawn because it takes real floor space - you
+       cannot stand a sofa in it.
+       First attempt stepped the slope with three descending boxes. From an
+       isometric camera three descending boxes are a staircase, and a
+       staircase in a seventh-floor flat is a worse lie than a blunt edge, so
+       it is one mass. The sloping tail lives mostly above the 0.95 m cut
+       anyway. */
+    { t:"box", x:0.10, z:0.55, w:0.72, d:0.78, h:0.95, y:0, c:"wall" },
 
     /* THE LIVING END. This was deliberately left empty - the photographs were
        taken of an unfurnished flat and inventing a sofa would have been the
@@ -1004,9 +1035,15 @@ if (host) {
         if (side) wallSegs.push({ mesh: b, side, x: wx, z: wz, w: ww, d: wd });
       };
       const doors = (HOUSE.doors || []).filter((d) => d.room === r.name);
+      const wins = (HOUSE.windows || []).filter((d) => d.room === r.name);
+      // A window is an opening too: the wall stops at it and a spandrel goes
+      // back in underneath if the window has a sill. Drawing the wall straight
+      // through and sticking glass on the inside face is what the old glazing
+      // did, and it read as a blue slab leaning on a wall.
+      const openings = doors.concat(wins);
       // Split a run at each opening rather than drawing through it.
       const run = (side, len, place) => {
-        const gaps = doors.filter((d) => d.side === side)
+        const gaps = openings.filter((d) => d.side === side)
           .map((d) => [d.at - d.w / 2, d.at + d.w / 2])
           .sort((a, b) => a[0] - b[0]);
         let at = 0;
@@ -1065,6 +1102,48 @@ if (host) {
          without it the open plan reads as one undifferentiated hall. */
       for (const p of (HOUSE.partitions || []).filter((q) => q.room === r.name)) {
         seg(r.x + p.x + p.w / 2, r.z + p.z + p.d / 2, p.w, p.d);
+      }
+
+      /* Window assemblies, built into the openings cut above. */
+      for (const q of wins) {
+        const horiz = q.side === "N" || q.side === "S";
+        const cx = horiz ? r.x + q.at
+                         : (q.side === "W" ? r.x + WALL_T / 2 : r.x + r.w - WALL_T / 2);
+        const cz = horiz ? (q.side === "N" ? r.z + WALL_T / 2 : r.z + r.d - WALL_T / 2)
+                         : r.z + q.at;
+        const sill = q.sill || 0;
+        const y0 = 0.06 + sill, gH = (0.06 + WALL_H) - y0;
+        if (gH <= 0.02) continue;
+
+        if (sill > 0.001) {
+          const sp = new THREE.Mesh(new THREE.BoxGeometry(
+            horiz ? q.w : WALL_T, sill, horiz ? WALL_T : q.w), wm);
+          sp.position.set(cx, 0.06 + sill / 2, cz);
+          sp.castShadow = true; sp.receiveShadow = true;
+          group.add(sp);
+        }
+        const glass = new THREE.Mesh(
+          new THREE.BoxGeometry(horiz ? q.w : WALL_T * 0.30, gH, horiz ? WALL_T * 0.30 : q.w),
+          new THREE.MeshStandardMaterial({ color: PAL.glass, transparent: true,
+            opacity: 0.34, roughness: 0.06, metalness: 0.1 }));
+        glass.position.set(cx, y0 + gH / 2, cz);
+        group.add(glass);
+
+        // Frames are near-black in the photograph, not white.
+        const fm = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.45, metalness: 0.3 });
+        const DP = WALL_T * 0.54, T = 0.045;
+        const bar = (bx, by, bz, sx, sy, sz) => {
+          const b2 = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), fm);
+          b2.position.set(bx, by, bz); b2.castShadow = true; group.add(b2);
+        };
+        bar(cx, y0 + gH - T / 2, cz, horiz ? q.w : DP, T, horiz ? DP : q.w);  // head
+        bar(cx, y0 + T / 2,      cz, horiz ? q.w : DP, T, horiz ? DP : q.w);  // cill
+        const n = Math.max(1, q.panes || 2);
+        for (let i = 0; i <= n; i++) {
+          const o = -q.w / 2 + (q.w * i) / n;
+          bar(horiz ? cx + o : cx, y0 + gH / 2, horiz ? cz : cz + o,
+              horiz ? T : DP, gH, horiz ? DP : T);
+        }
       }
 
       for (const f of (FURNITURE[r.name] || [])) {
