@@ -1049,6 +1049,10 @@ const FURNITURE = {
     { t:"box", x:0.58, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
     { t:"box", x:1.90, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
     { t:"box", x:1.62, z:2.03, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
+    /* Office chair, on the room side of the desk where someone would sit.
+       The slot is taller than it is wide, which is also what tells the fitter
+       this model is meant to stand up rather than be laid flat. */
+    { t:"box", x:0.97, z:1.18, w:0.62, d:0.62, h:1.10, y:0, c:"black", grp:"deskchair" },
     
     
     { t:"box", x:2.35, z:0.5,  w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
@@ -1751,7 +1755,7 @@ if (host) {
     /* bed and bed2 are the same kind of object in two rooms, deliberately
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2"];
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without

@@ -61,6 +61,18 @@
   "name": "Dual Monitor PC Setup - CGT116 Final Project",
   "slot": "desk"
  },
+ "deskchair": {
+  "author": "j.a.m",
+  "authorUrl": "https://sketchfab.com/j.a.m",
+  "bytes": 2820208,
+  "faces": 78355,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/office-chair-41973aa1808d4a13b84c24497fc77c63",
+  "name": "Office Chair",
+  "slot": "deskchair"
+ },
  "deskplant": {
   "author": "Teague McGinn",
   "authorUrl": "https://sketchfab.com/mcginn3",
