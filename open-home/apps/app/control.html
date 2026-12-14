@@ -256,7 +256,7 @@ h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spa
   </div>
 
   <div class="house" id="view-house"><div id="houseIso"></div><div id="houseNote"></div><div id="houseGrid"></div></div>
-  <div id="houseHint">scroll or pinch to zoom · drag to turn</div>
+  <div id="houseHint">drag to turn · scroll or pinch to zoom · right-drag, shift-drag, two fingers or arrow keys to pan · 0 to reset</div>
   <div id="houseExit">✕ exit full screen</div>
 
 <script>
@@ -1033,24 +1033,31 @@ const FURNITURE = {
        0.75 m tall - a counter-height run standing beside 0.95 m counters at
        three-quarter height. Matching the slot's depth to a real island's
        lets it stand at its own height. */
-    /* Slot = the island asset's real footprint, 1.556 x 1.17, moved north so
-       there is a working aisle: island z 0.90..2.07, aisle 0.80 m, run
-       2.87..3.70. */
-    { t:"box", x:4.78, z:0.98, w:1.40, d:1.01, h:0.90, y:0,    c:"espresso", grp:"island" },
-    { t:"box", x:4.70, z:0.90, w:1.556, d:1.17, h:0.05, y:0.90, c:"grey", grp:"island" },
+    /* SMALLER, AND TURNED. Matthew: "the kitchen island is too large". It was
+       1.556 x 1.17; the asset is re-cut to 1.20 x 1.09 - a quarter off the
+       length and 80 mm off the overhang - rather than shrunk by the slot,
+       because the slot scales uniformly and shrinking it would have dropped
+       the worktop back below the counters, which is the fault we had just
+       finished fixing.
+
+       Turned to run NORTH-SOUTH so its long side faces the living end. The
+       stools go on that side - behind the sofa - which is where Matthew
+       wants them; across the short end there was nothing to sit at. */
+    { t:"box", x:4.93, z:1.08, w:1.00, d:1.04, h:0.90, y:0,    c:"espresso", grp:"island" },
+    { t:"box", x:4.85, z:1.00, w:1.16, d:1.20, h:0.05, y:0.90, c:"grey", grp:"island" },
     // toe kick, so it reads as built-in rather than dropped on the floor
-    { t:"box", x:4.86, z:1.06, w:1.24, d:0.85, h:0.09, y:0,    c:"black", grp:"island" },
+    { t:"box", x:5.01, z:1.16, w:0.84, d:0.88, h:0.09, y:0,    c:"black", grp:"island" },
     // two woven stools tucked under the west overhang
     /* stool2 pulled from z 2.30 to z 1.25. With the island's north end now
        at z 0.90 it was standing past the end of the worktop, in the aisle,
        rather than under the overhang it is meant to be tucked into. */
-    /* Stools moved to the island's NORTH side. They were standing off its
-       west end, which is now a solid marble waterfall return - nothing to
-       put your knees under. On the long side they read as seating. */
-    { t:"cyl", x:5.10, z:0.60, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
-    { t:"cyl", x:5.10, z:0.60, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
-    { t:"cyl", x:5.85, z:0.60, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
-    { t:"cyl", x:5.85, z:0.60, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
+    /* Stools on the island's WEST side - behind the sofa, facing the island,
+       as asked. They were briefly on the north side, against the window
+       wall, which is not where you sit at a bar. */
+    { t:"cyl", x:4.60, z:1.32, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
+    { t:"cyl", x:4.60, z:1.32, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
+    { t:"cyl", x:4.60, z:1.88, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
+    { t:"cyl", x:4.60, z:1.88, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
     /* The long working run, now on the south wall. */
     /* THE WHOLE RUN IS ONE SLOT, appliances included. The range, sink inset
        and dishwasher were separate primitives standing in front of the
@@ -1675,11 +1682,17 @@ if (host) {
       setZoom(userZoom * Math.exp(-e.deltaY * 0.0015));
     }, { passive: false });
 
-    let pinch = 0;
+    /* Two fingers do BOTH: the distance between them zooms, their midpoint
+       pans. Separating the two gestures would mean a phone could zoom into a
+       corner and then have no way to reach it. */
+    let pinch = 0, midX = 0, midY = 0;
+    const mid = (t) => [(t[0].clientX + t[1].clientX) / 2,
+                        (t[0].clientY + t[1].clientY) / 2];
     host.addEventListener("touchstart", (e) => {
       if (e.touches.length === 2) {
         pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
                            e.touches[0].clientY - e.touches[1].clientY);
+        [midX, midY] = mid(e.touches);
       }
     }, { passive: true });
     host.addEventListener("touchmove", (e) => {
@@ -1687,6 +1700,9 @@ if (host) {
       e.preventDefault();
       const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
                            e.touches[0].clientY - e.touches[1].clientY);
+      const [mx, my] = mid(e.touches);
+      panBy(mx - midX, my - midY);
+      midX = mx; midY = my;
       if (d > 0) { setZoom(userZoom * (d / pinch)); pinch = d; }
     }, { passive: false });
     host.addEventListener("touchend", () => { pinch = 0; }, { passive: true });
@@ -1714,8 +1730,18 @@ if (host) {
       }, true);
     });
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && document.body.classList.contains("housefull")) setFull(false);
-      if (e.key === "0" && document.body.classList.contains("housefull")) setZoom(1);
+      const full = document.body.classList.contains("housefull");
+      if (e.key === "Escape" && full) setFull(false);
+      // 0 now resets the PAN as well. Zoom alone left you still looking at
+      // whichever corner you had dragged the view to, with no way back short
+      // of reloading.
+      if (e.key === "0" && full) resetView();
+      if (!full) return;
+      const step = 40;
+      if (e.key === "ArrowLeft")  { panBy(-step, 0); e.preventDefault(); }
+      if (e.key === "ArrowRight") { panBy(step, 0);  e.preventDefault(); }
+      if (e.key === "ArrowUp")    { panBy(0, -step); e.preventDefault(); }
+      if (e.key === "ArrowDown")  { panBy(0, step);  e.preventDefault(); }
     });
 
     // Deep link: /control#house reloads straight back into the full view.
@@ -1932,7 +1958,13 @@ if (host) {
          The slot knows what shape belongs there - if the slot itself is
          taller than it is wide, a tall model is correct and must be left
          alone. The name check is gone with it. */
-      const slotTall = tgt0.y > Math.max(tgt0.x, tgt0.z);
+      /* SLOT_EXACT assets are never tipped. They are cut and scaled in
+         Blender, so their up axis is known-good, and the heuristic below
+         gets them wrong by construction: a 1.20 m island that is 1.46 m tall
+         to the top of its TAP looks "taller than wide" and was laid on its
+         back and squashed to 0.99 m. The slot cannot vouch for it either -
+         a counter-height slot is 0.95 m, shorter than its own footprint. */
+      const slotTall = SLOT_EXACT.has(grp) || tgt0.y > Math.max(tgt0.x, tgt0.z);
       if (!slotTall && sz.y > Math.max(sz.x, sz.z) * 1.05) {
         o.rotation.x = -Math.PI / 2;
         o.updateMatrixWorld(true);
@@ -2104,12 +2136,41 @@ if (host) {
     }
 
     let yaw = Math.PI * 0.25, dragging = false, lastX = 0;
+
+    /* PAN. Rotating and zooming were not enough to look at a corner: an
+       orthographic camera locked to the centre of the flat puts whatever you
+       zoom into off the edge of the frame. The offset is applied to the
+       camera AND its target together, so the view translates without the
+       projection changing - the isometric angle is the whole point of this
+       drawing and must not shift. */
+    const panOff = new THREE.Vector3();
+    const PAN_LIMIT = Math.max(W, D) * 0.9;   // can't lose the flat off-screen
+    function panBy(dxPx, dyPx) {
+      // One screen pixel should move the model one screen pixel, so the
+      // conversion runs through the orthographic span, not a fixed constant -
+      // otherwise panning crawls when zoomed in and bolts when zoomed out.
+      const b = host.getBoundingClientRect();
+      const perPx = (cam.top - cam.bottom) / Math.max(1, b.height);
+      const right = new THREE.Vector3(), up = new THREE.Vector3();
+      cam.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+      panOff.addScaledVector(right, -dxPx * perPx);
+      panOff.addScaledVector(up, dyPx * perPx);
+      if (panOff.length() > PAN_LIMIT) panOff.setLength(PAN_LIMIT);
+    }
+    const resetView = () => { panOff.set(0, 0, 0); setZoom(1); };
+    // exposed so the pan can be tested from outside the page rather than by
+    // reading the source and believing it
+    window.__house.panBy = panBy;
+    window.__house.resetView = resetView;
+    window.__house.panOff = panOff;
+
     function place() {
       const d2 = 60;
       cam.position.set(cx + Math.cos(yaw) * d2 * Math.cos(ISO),
                        Math.sin(ISO) * d2,
                        cz + Math.sin(yaw) * d2 * Math.cos(ISO));
-      cam.lookAt(cx, 1.1, cz);
+      cam.position.add(panOff);
+      cam.lookAt(cx + panOff.x, 1.1 + panOff.y, cz + panOff.z);
 
       /* Drop the two wall sides facing the camera to a stub so they read as a
          cut edge instead of a screen. The camera orbits at angle `yaw` about
@@ -2130,13 +2191,28 @@ if (host) {
     /* stopPropagation, not just a local handler: this page binds a radial
        gesture on the stage underneath, and without it a drag to spin the house
        also spins the action dial. */
+    let panning = false, lastY = 0;
     host.addEventListener("pointerdown", (e) => {
-      dragging = true; lastX = e.clientX; e.stopPropagation();
+      // Right button, middle button, or shift - all three because there is no
+      // one gesture every pointing device on this house has. A trackpad with
+      // no right click still has shift.
+      panning = e.button === 1 || e.button === 2 || e.shiftKey;
+      dragging = true; lastX = e.clientX; lastY = e.clientY; e.stopPropagation();
     });
-    addEventListener("pointerup", () => { dragging = false; });
+    host.addEventListener("contextmenu", (e) => e.preventDefault());
+    /* pointercancel and blur as well as pointerup: a right-button drag that
+       ends over browser chrome, or a window that loses focus mid-drag, never
+       delivers pointerup - and a stuck `dragging` freezes the slow orbit with
+       no way to restart it. */
+    const endDrag = () => { dragging = false; panning = false; };
+    addEventListener("pointerup", endDrag);
+    addEventListener("pointercancel", endDrag);
+    addEventListener("blur", endDrag);
     addEventListener("pointermove", (e) => {
       if (!dragging) return;
-      yaw += (e.clientX - lastX) * 0.006; lastX = e.clientX; e.stopPropagation();
+      if (panning) panBy(e.clientX - lastX, e.clientY - lastY);
+      else yaw += (e.clientX - lastX) * 0.006;
+      lastX = e.clientX; lastY = e.clientY; e.stopPropagation();
     });
 
     /* COMPASS. Three rounds of corrections were spent on which side of the
