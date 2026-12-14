@@ -1015,7 +1015,12 @@ const FURNITURE = {
        all you ever saw was a plain brown block standing beside the door.
        The fridge itself stays; it is now a steel appliance rather than a
        wooden box with an appliance inside it. */
-    { t:"box", x:6.36, z:0.16, w:0.70, d:0.74, h:1.25, y:0,    c:"steel" },
+    /* THE FRIDGE IS GONE TOO. Last pass removed the brown cabinet surround
+       and left the steel appliance standing; Matthew then asked for "the
+       grey box next to the door", which is that appliance. So the north end
+       of the east wall is now empty floor. It is a box pretending to be a
+       fridge either way - when the kitchen gets a real appliance model it
+       goes back here. */
     // open shelving niche immediately beside it
     
     
@@ -1118,7 +1123,9 @@ const FURNITURE = {
     { t:"box", x:0.97, z:1.18, w:0.62, d:0.62, h:1.10, y:0, c:"black", grp:"deskchair" },
     
     
-    { t:"box", x:2.35, z:0.5,  w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
+    /* The oak cube that stood in for a nightstand is removed - "the two
+       boxes in the bedrooms". It was never anything but a placeholder, and a
+       cube next to a real bed reads as a packing crate. */
     { t:"cyl", x:2.9,  z:2.3,  r:0.2,  h:0.26, y:0,    c:"white" , grp:"plant" },
     { t:"cyl", x:2.9,  z:2.3,  r:0.09, h:0.85, y:0.26, c:"plant" , grp:"plant" },
   ],
@@ -1126,7 +1133,7 @@ const FURNITURE = {
     { t:"box", x:0.7,  z:0.5,  w:1.6,  d:2.05, h:0.4,  y:0,    c:"white" , grp:"bed" },
     { t:"box", x:0.7,  z:0.5,  w:1.6,  d:0.55, h:0.12, y:0.4,  c:"grey" , grp:"bed" },
     { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed" },
-    { t:"box", x:2.55, z:0.55, w:0.45, d:0.45, h:0.5,  y:0,    c:"oak" },
+    // the matching placeholder cube in Bedroom 2, removed for the same reason
   ],
   "Bath": [
     /* The black mosaic is a single ACCENT WALL behind the toilet and vanity,
