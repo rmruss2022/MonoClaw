@@ -7920,68 +7920,49 @@ async function _makeWolfPupGLB(THREE){
     mesh.position.x=-c.x; mesh.position.z=-c.z; mesh.position.y=-bb.min.y;
     inner.add(mesh);
     inner._pupMesh=mesh; inner._pupMat=mat;
-    // EYES (2026-12-14, v4 per Matthew): the GLB has NO separate eye geometry. The real
-    // eyes are the two ANGLED EGG-SHAPED (almond) facet clusters on the BROW/muzzle
-    // junction -- one on each side, with the white muzzle ridge between them. (v3 sat
-    // one band too high on the flat forehead; Matthew circled the lower, side-set almond
-    // sockets and said the blue was too high + too faint.) We color THOSE two side
-    // sockets light blue by classifying their triangles geometrically (side-offset |z|,
-    // brow-band y, forward x), split the index into base + eye draw groups, and paint the
-    // eye group with a brighter emissive blue so it POPS. No geometry added.
+    // EYES (2026-12-14, v5 per Matthew): FINDING -- this GLB is rendered with a SOLID
+    // material (no baseColor texture applied) AND its face mesh has NO eye sockets/holes
+    // in the geometry. There is literally nothing authored to "color": the pup has a
+    // mouth but no eyes. Every earlier pass tried to re-color facets/UVs that were NOT
+    // eyes (they were chest marks or AO), which is why it read as "drawing a new
+    // component." The honest fix is to ADD real eye geometry at the anatomically-correct
+    // spot: two small glowing blue spheres on the front of the head, flanking the muzzle,
+    // just above the mouth. Placed in the posed `inner` frame (face points +x) so they
+    // ride along with the walk pose.
     (()=>{ try{
-      // posed `inner` frame (mesh.matrix maps local -> inner). Head/face points +x.
-      // Eye facets: brow band y 1.66-1.88, forward (x>=0.65 so on the face not the skull
-      // side), side-set |z| 0.22-0.46 (two symmetric sockets L/R, white center between),
-      // and ANGLED (triangle normal not facing straight +x: nx<=0.75) -- the almond eyes.
-      const _pe=mesh.matrix.elements;
-      const _pos=geo.getAttribute('position'); const _n=_pos.count;
-      const _P=new Float32Array(_n*3);
-      for(let i=0;i<_n;i++){ const vx=_pos.getX(i),vy=_pos.getY(i),vz=_pos.getZ(i);
-        _P[i*3]=_pe[0]*vx+_pe[4]*vy+_pe[8]*vz+_pe[12];
-        _P[i*3+1]=_pe[1]*vx+_pe[5]*vy+_pe[9]*vz+_pe[13];
-        _P[i*3+2]=_pe[2]*vx+_pe[6]*vy+_pe[10]*vz+_pe[14]; }
-      // reorder the index so eye triangles are contiguous at the end, then set two
-      // draw groups + a two-material array (base + eye). An eye triangle is one whose
-      // CENTROID lands in the forehead-eye region and whose face normal is angled.
-      const _idxAttr=geo.getIndex();
-      const _triCount=_idxAttr?_idxAttr.count/3:_n/3;
-      const _get=(f,k)=> _idxAttr? _idxAttr.getX(f*3+k) : f*3+k;
-      const _vx=(i)=>_P[i*3], _vy=(i)=>_P[i*3+1], _vz=(i)=>_P[i*3+2];
-      const _isEye=(f)=>{ const a=_get(f,0),b=_get(f,1),c=_get(f,2);
-        const cx=(_vx(a)+_vx(b)+_vx(c))/3, cy=(_vy(a)+_vy(b)+_vy(c))/3, cz=(_vz(a)+_vz(b)+_vz(c))/3;
-        if(cy<1.66||cy>1.88) return false; if(cx<0.65) return false;
-        const az=Math.abs(cz); if(az<0.22||az>0.46) return false;
-        // face normal
-        const ux=_vx(b)-_vx(a),uy=_vy(b)-_vy(a),uz=_vz(b)-_vz(a);
-        const wx=_vx(c)-_vx(a),wy=_vy(c)-_vy(a),wz=_vz(c)-_vz(a);
-        const nx=uy*wz-uz*wy, ny=uz*wx-ux*wz, nz=ux*wy-uy*wx;
-        const nl=Math.hypot(nx,ny,nz)||1; return (nx/nl)<=0.75; };
-      const _base=[],_eye=[];
-      for(let f=0;f<_triCount;f++){ const a=_get(f,0),b=_get(f,1),c=_get(f,2);
-        (_isEye(f)?_eye:_base).push(a,b,c); }
-      if(_eye.length){
-        const _all=_base.concat(_eye);
-        const _Arr=(_n>65535)?Uint32Array:Uint16Array;
-        geo.setIndex(new THREE.BufferAttribute(new _Arr(_all),1));
-        geo.clearGroups();
-        geo.addGroup(0,_base.length,0);
-        geo.addGroup(_base.length,_eye.length,1);
-        const eyeMat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x7ec8ff),
-          emissive:new THREE.Color(0x4aa6ff), emissiveIntensity:1.9,
-          roughness:0.3, metalness:0.0, toneMapped:false, fog:false });
-        mesh.material=[mat,eyeMat];
-        inner._eyeMat=eyeMat;
-        // inspector hook: tweak the eye color live, then bake.
-        window.__setEyes=(o)=>{ try{ o=o||{};
-          if(o.color!=null)eyeMat.color.set(o.color);
-          if(o.emissive!=null)eyeMat.emissive.set(o.emissive);
-          if(o.emissiveIntensity!=null)eyeMat.emissiveIntensity=o.emissiveIntensity;
-          if(o.roughness!=null)eyeMat.roughness=o.roughness;
-          if(o.metalness!=null)eyeMat.metalness=o.metalness;
-          eyeMat.needsUpdate=true;
-          return {color:'#'+eyeMat.color.getHexString(),emissive:'#'+eyeMat.emissive.getHexString(),ei:eyeMat.emissiveIntensity,eyeTris:_eye.length/3};
-        }catch(err){return 'ERR:'+err.message;} };
-      }
+      // measure the posed head bbox in the `inner` frame to place eyes proportionally.
+      geo.computeBoundingBox(); const _bb=geo.boundingBox.clone(); _bb.applyMatrix4(mesh.matrix);
+      const _xMax=_bb.max.x, _yMin=_bb.min.y, _yMax=_bb.max.y, _zMax=_bb.max.z, _zMin=_bb.min.z;
+      const _h=_yMax-_yMin, _depthX=_xMax-_bb.min.x, _wZ=_zMax-_zMin;
+      // eye center (TUNED LIVE head-on, 2026-12-14 v5): on the forehead, just above the
+      // mouth, well forward on the face so the spheres sit ON the surface (not buried),
+      // symmetric and fairly close together. Expressed as fractions of the posed head
+      // bbox so it survives any re-scale. Live-verified values: x~1.46 y~1.76 z~0.22 r~0.1
+      // against bbox x[-1.42..1.50] y[0..2.44] z[-0.65..0.65].
+      const _ex=_xMax - _depthX*0.014;   // ~1.46: right at the face surface
+      const _ey=_yMin + _h*0.721;        // ~1.76: forehead, above the mouth
+      const _ez=_zMax*0.338;             // ~0.22: symmetric, close-set
+      const _er=Math.max(0.06, _h*0.041);// ~0.10: eye radius scales with head
+      const eyeMat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x1e7bff),
+        emissive:new THREE.Color(0x2e9bff), emissiveIntensity:3.6,
+        roughness:0.25, metalness:0.0, toneMapped:false, fog:false });
+      const _mkEye=(zz)=>{ const s=new THREE.Mesh(new THREE.SphereGeometry(_er,18,18), eyeMat);
+        s.position.set(_ex,_ey,zz); s.renderOrder=2; inner.add(s); return s; };
+      const _eyeL=_mkEye(_ez), _eyeR=_mkEye(-_ez);
+      inner._eyeMat=eyeMat; inner._eyes=[_eyeL,_eyeR];
+      // inspector hook: tweak eye color/position live.
+      window.__setEyes=(o)=>{ try{ o=o||{};
+        if(o.color!=null)eyeMat.color.set(o.color);
+        if(o.emissive!=null)eyeMat.emissive.set(o.emissive);
+        if(o.emissiveIntensity!=null)eyeMat.emissiveIntensity=o.emissiveIntensity;
+        if(o.roughness!=null)eyeMat.roughness=o.roughness;
+        if(o.x!=null){ _eyeL.position.x=o.x; _eyeR.position.x=o.x; }
+        if(o.y!=null){ _eyeL.position.y=o.y; _eyeR.position.y=o.y; }
+        if(o.z!=null){ _eyeL.position.z=o.z; _eyeR.position.z=-o.z; }
+        if(o.r!=null){ _eyeL.geometry.dispose(); _eyeR.geometry.dispose(); const ng=new THREE.SphereGeometry(o.r,18,18); _eyeL.geometry=ng; _eyeR.geometry=ng.clone(); }
+        eyeMat.needsUpdate=true;
+        return {color:'#'+eyeMat.color.getHexString(),emissive:'#'+eyeMat.emissive.getHexString(),ei:eyeMat.emissiveIntensity,pos:[_eyeL.position.x.toFixed(3),_eyeL.position.y.toFixed(3),_eyeL.position.z.toFixed(3)],r:_eyeL.geometry.parameters.radius};
+      }catch(err){return 'ERR:'+err.message;} };
     }catch(_){} })();
     const posAttr=geo.getAttribute('position');
     // WALK: pose the leg bones in a diagonal trot (LF+RB together, RF+LB opposite),
@@ -8284,7 +8265,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14k-eyebrow';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-14p-eyegeo2';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
