@@ -7782,32 +7782,38 @@ async function _playArchPassage(done){
   scene.add(world);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
-  scene.add(new THREE.HemisphereLight(0xeef2f8,0x141518,0.35));
-  // portal source: soft white haze-light behind the arch (fills the opening, pools low)
-  const portal=new THREE.PointLight(0xfbfbff,9.0,55,1.3);portal.position.set(0,2.4,-4.6);world.add(portal);
-  // FRONT KEY: the main soft light coming from the camera side + slightly above, which
-  // models the matte-white plaster surface (reveals the lumpy texture + gentle shadows
-  // exactly like the reference). Front-lit, not rim-lit.
-  const key=new THREE.DirectionalLight(0xffffff,2.1);key.position.set(0.8,7,11);scene.add(key);
-  // low fill from front-left to soften the shadow side without flattening it
-  const fill=new THREE.DirectionalLight(0xeef2ff,0.6);fill.position.set(-5,3,8);scene.add(fill);
+  // Very low ambient so the matte plaster keeps real tonal range (bright front vs
+  // gray shadow side) instead of washing to a uniform glow.
+  scene.add(new THREE.HemisphereLight(0xdfe6f0,0x0c0d10,0.18));
+  // portal source: soft white haze-light behind the arch (fills the opening). Kept
+  // modest + placed low/behind so it lights the HAZE, not the front of the arch.
+  const portal=new THREE.PointLight(0xf7f8ff,5.0,50,1.6);portal.position.set(0,2.0,-5.2);world.add(portal);
+  // FRONT KEY: the dominant soft light from the camera side, up-right. This alone
+  // models the plaster: bright front faces, clear gray shadow on the far/under sides,
+  // lumpy surface texture reads => matte sculpture, not a glowing tube.
+  const key=new THREE.DirectionalLight(0xffffff,2.6);key.position.set(1.4,6,12);scene.add(key);
+  // low fill from front-left so the shadow side is gray, not black (but still clearly
+  // darker than the key side => keeps the form).
+  const fill=new THREE.DirectionalLight(0xe8eeff,0.42);fill.position.set(-6,2.5,7);scene.add(fill);
   // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
   //     brightest near the ground, fading up — this IS the light the arch blocks. ---
   // Soft white haze that fills the arch opening and pools at the base (the reference's
   // luminous fog). Brightest low-center (just inside the mouth), fading up and out to
   // pure black. Cool-white, soft-edged => reads as glowing mist, not a hard disc.
   const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
-    const grd=g.createRadialGradient(128,176,6,128,160,138);
-    grd.addColorStop(0,'rgba(248,250,255,0.98)');grd.addColorStop(0.3,'rgba(232,236,244,0.72)');
-    grd.addColorStop(0.6,'rgba(170,178,196,0.30)');grd.addColorStop(0.82,'rgba(60,66,80,0.10)');grd.addColorStop(1,'rgba(6,6,10,0)');
+    const grd=g.createRadialGradient(128,150,8,128,150,150);
+    grd.addColorStop(0,'rgba(250,251,255,0.95)');grd.addColorStop(0.28,'rgba(236,240,247,0.74)');
+    grd.addColorStop(0.55,'rgba(188,196,212,0.40)');grd.addColorStop(0.78,'rgba(88,94,110,0.16)');grd.addColorStop(1,'rgba(6,6,10,0)');
     g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
-  // Tall soft haze panel sitting just behind the arch, filling the opening vertically.
-  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.4,9.6),
-    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  portalPlane.position.set(0,3.9,-4.2);world.add(portalPlane);
-  // floor pool of light where the haze meets the ground
-  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.1,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.7,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-3.0);world.add(pool);
+  // Large soft haze panel behind the arch filling the whole opening + spilling wide,
+  // like the luminous fog in the reference. NON-additive so it reads as soft gray-white
+  // mist against black rather than a hot additive bloom.
+  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(9.5,11),
+    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.NormalBlending,opacity:0.95}));
+  portalPlane.position.set(0,4.1,-4.6);world.add(portalPlane);
+  // floor pool of light where the haze meets the ground (soft, wide, low)
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.4,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-3.2);world.add(pool);
   // --- the clay arch ---
   const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);world.add(arch);
   // --- a single bright star above the apex ---
@@ -7913,7 +7919,7 @@ function _makeOrganicArch(THREE){
   // the distant arch from being grayed by scene fog; toneMapped:false keeps the whites
   // true. The soft FRONT key + fill lights model the lumpy surface => the texture,
   // gentle shadows and bone-white tone read exactly like the photo.
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.07,roughness:0.97,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false,fog:false});
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.02,roughness:0.98,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false,fog:false});
   // Shape from the reference: TALL and NARROW pointed-gothic arch. The opening is
   // clearly taller than it is wide; legs bow gently then splay into soft melted feet
   // at the ground. Apex ~7.4 high, half-width ~1.55 => tall/narrow silhouette.
