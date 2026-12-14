@@ -166,6 +166,12 @@
      view instead of hiding it: full screen should mean "the house fills the
      window", not "you are locked in a room with one small exit". */
   body.housefull .topbar{z-index:60;background:rgba(10,15,26,.74);backdrop-filter:blur(8px)}
+  /* The Control/House pills are NOT in .topbar - they are a separate .tabs
+     element at z-index 9, so raising the top nav alone left them buried under
+     the canvas and the House tab still did nothing. Measured: hit=false,
+     topEl=CANVAS. Every control that must stay reachable in full screen has
+     to be lifted, not just the one that looked like the nav. */
+  body.housefull .tabs{position:relative;z-index:61}
   #houseExit{position:fixed;right:14px;top:58px;z-index:62;display:none;
     font:12px -apple-system,system-ui,sans-serif;color:#cfe0ff;cursor:pointer;
     background:rgba(12,18,32,.72);border:1px solid rgba(160,180,215,.22);
@@ -1618,7 +1624,7 @@ if (host) {
 
     /* Leaving by the nav must also leave full screen, otherwise the next tab
        renders underneath a full-window canvas and looks broken. */
-    document.querySelectorAll(".topbar a, .topbar button").forEach((el) => {
+    document.querySelectorAll(".topbar a, .topbar button, .tabs a, .tabs button").forEach((el) => {
       el.addEventListener("click", () => {
         if (document.body.classList.contains("housefull")) setFull(false);
       }, true);
