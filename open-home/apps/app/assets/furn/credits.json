@@ -25,15 +25,16 @@
   "slot": "bed2"
  },
  "car": {
-  "author": "Cosmo",
-  "authorUrl": "https://sketchfab.com/Cosmo_312",
-  "bytes": 1599216,
-  "faces": 20870,
-  "license": "CC Attribution",
-  "licenseSlug": "by",
-  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/bmw-m4-low-poly-225b190bcaa5496ea9059162f01571f0",
-  "name": "Bmw m4 low poly",
+  "author": "Ddiaz Design",
+  "authorUrl": "https://sketchfab.com/ddiaz-design",
+  "bytes": 3630300,
+  "faces": 262813,
+  "license": "CC Attribution-NonCommercial-ShareAlike",
+  "licenseSlug": "by-nc-sa",
+  "licenseUrl": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/2021-bmw-m4-g82-coupe-m-performance-9ee2e82650614df6affaf69806973342",
+  "name": "2021 BMW M4 G82 Coup\u00e9 M Performance",
+  "note": "decimated and textures recompressed for web",
   "slot": "car"
  },
  "coffeetable": {

@@ -1625,6 +1625,12 @@ if (host) {
        ie brown". Multiplicative, so the texture's grain and shading survive;
        setting a flat colour instead would have thrown both away. */
     const SLOT_TINT = { tv: 0x7d5433 };
+
+    /* Extra half-turn for slots whose model faces the wrong way once fitted.
+       The long-axis alignment can tell which way a model LIES but not which
+       way it FACES - a desk's bounding box is identical whichever end the
+       monitors are on - so the facing is a looked-at-it constant. */
+    const SLOT_YAW = { desk: Math.PI };
     const slotTaken = new Set();
 
     const stripSlot = (root, grp) => {
@@ -1656,6 +1662,7 @@ if (host) {
       // lie the long axis along the slot's long axis
       const tgt = box.getSize(new THREE.Vector3());
       const modelLongX = sz.x >= sz.z, slotLongX = tgt.x >= tgt.z;
+      if (SLOT_YAW[grp]) o.rotation.y += SLOT_YAW[grp];
       if (modelLongX !== slotLongX) {
         o.rotation.y += Math.PI / 2;
         o.updateMatrixWorld(true);
@@ -1712,33 +1719,12 @@ if (host) {
         });
       }
 
-      if (grp === "car") {
-        const WHITE = new THREE.Color(0xeef0f2);
-        let byName = 0, byColour = 0;
-        o.traverse((n) => {
-          if (!n.isMesh || !n.material) return;
-          const list = Array.isArray(n.material) ? n.material : [n.material];
-          const out = list.map((m) => {
-            if (!m || !m.color) return m;
-            const name = (m.name || "").toLowerCase();
-            const named = name.includes("car_paint") || name === "paint" ||
-                          name.includes("bodypaint") || name.includes("carpaint");
-            const c = m.color;
-            const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
-            const vivid = mx > 0.03 && mx < 0.6 && (mx - mn) > mx * 0.55;
-            if (!named && !vivid) return m;
-            const cm = m.clone();
-            cm.color.copy(WHITE);
-            cm.roughness = 0.24;
-            cm.metalness = Math.min(cm.metalness ?? 0.2, 0.25);
-            if ("clearcoat" in cm) { cm.clearcoat = 0.9; cm.clearcoatRoughness = 0.08; }
-            named ? byName++ : byColour++;
-            return cm;
-          });
-          n.material = Array.isArray(n.material) ? out : out[0];
-        });
-        if (!byName && !byColour) console.warn("car: no paint material matched");
-      }
+      /* The car used to be repainted white here, because the models found by
+         search arrived green and navy. The one Matthew chose is already white
+         AND carries an M Performance livery - blue, red and purple stripes -
+         and the colour test looked for exactly that kind of vivid hue. It
+         would have painted the stripes out. Repaint removed rather than
+         narrowed: there is nothing left to correct. */
       return o;
     }
 
