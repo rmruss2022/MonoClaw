@@ -7920,6 +7920,52 @@ async function _makeWolfPupGLB(THREE){
     mesh.position.x=-c.x; mesh.position.z=-c.z; mesh.position.y=-bb.min.y;
     inner.add(mesh);
     inner._pupMesh=mesh; inner._pupMat=mat;
+    // EYES (2026-12-14): the GLB has no separate eye geometry (just a baked low-poly
+    // face), so add two small glossy blue eye spheres on the head. Positions are
+    // derived from the posed mesh's world bbox in `inner` frame: head is the front
+    // (+z, toward camera after the yaw) upper region. Exposed via window.__setEyes
+    // for live nudging in the inspector, then baked as the defaults below.
+    (()=>{ try{
+      mesh.updateMatrixWorld(true);
+      const wb=new THREE.Box3().setFromObject(mesh); const ws=new THREE.Vector3(); wb.getSize(ws);
+      // VERIFIED placement (2026-12-14, inspector-tuned): the pup's head/face points
+      // +x in `inner` frame; the baked mouth notch is the zig-zag at mid-face. Eyes
+      // sit just above the mouth on the face surface. Raw `inner`-frame coords (body
+      // bbox x[-1.42..1.5], y[0..2.44]): EX 1.42 (face surface), EY 1.50, |z| 0.25,
+      // r 0.115, pupil pushed +x so it faces forward. Stored as absolute values so
+      // they stay put regardless of the ws-fraction math.
+      const EYE={ _ex:1.42, y:1.50, z:0.25, dx:0.25, r:0.115 };
+      const eyeMat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x2f6fd6),
+        emissive:new THREE.Color(0x183a7a), emissiveIntensity:0.55,
+        roughness:0.25, metalness:0.1, fog:false });
+      const pupilMat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x05080f),
+        roughness:0.3, metalness:0.0, fog:false });
+      const eyeGeo=new THREE.SphereGeometry(1,16,12);
+      // each eye: iris sphere + a dark pupil pushed toward +x (the facing direction).
+      const mkEye=(sz)=>{ const g=new THREE.Group();
+        const e=new THREE.Mesh(eyeGeo,eyeMat); e.scale.setScalar(EYE.r); e.frustumCulled=false; g.add(e);
+        const pu=new THREE.Mesh(eyeGeo,pupilMat); pu.scale.setScalar(EYE.r*0.42);
+        pu.position.set(EYE.r*0.7,0,0); pu.frustumCulled=false; g.add(pu);
+        g.position.set(EYE._ex, EYE.y, sz*EYE.z); return {g,e,pu}; };
+      const L=mkEye(-1), R=mkEye(1);
+      inner.add(L.g); inner.add(R.g);
+      inner._eyes={L,R,mat:eyeMat,pupilMat,EYE};
+      window.__setEyes=(o)=>{ try{ o=o||{};
+        if(o.color!=null)eyeMat.color.set(o.color);
+        if(o.emissive!=null)eyeMat.emissive.set(o.emissive);
+        if(o.emissiveIntensity!=null)eyeMat.emissiveIntensity=o.emissiveIntensity;
+        if(o.roughness!=null)eyeMat.roughness=o.roughness;
+        if(o.metalness!=null)eyeMat.metalness=o.metalness;
+        if(o.ex!=null)EYE._ex=o.ex;
+        if(o.y!=null)EYE.y=o.y;
+        if(o.z!=null)EYE.z=o.z;
+        if(o.r!=null){ EYE.r=o.r; L.e.scale.setScalar(EYE.r); R.e.scale.setScalar(EYE.r);
+          L.pu.scale.setScalar(EYE.r*0.42); R.pu.scale.setScalar(EYE.r*0.42); L.pu.position.set(EYE.r*0.7,0,0); R.pu.position.set(EYE.r*0.7,0,0); }
+        L.g.position.set(EYE._ex,EYE.y,-EYE.z); R.g.position.set(EYE._ex,EYE.y,EYE.z);
+        eyeMat.needsUpdate=true; pupilMat.needsUpdate=true;
+        return {color:'#'+eyeMat.color.getHexString(),emissive:'#'+eyeMat.emissive.getHexString(),ei:eyeMat.emissiveIntensity,ex:EYE._ex.toFixed(3),y:EYE.y.toFixed(3),z:EYE.z.toFixed(3),r:EYE.r.toFixed(3)};
+      }catch(err){return 'ERR:'+err.message;} };
+    }catch(_){} })();
     const posAttr=geo.getAttribute('position');
     // WALK: pose the leg bones in a diagonal trot (LF+RB together, RF+LB opposite),
     // add a gentle spine/pelvis bob + tail sway, re-bake the skin into the static
@@ -8221,7 +8267,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14f';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-14h-eyes';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
