@@ -982,10 +982,20 @@ const FURNITURE = {
        The pillar stays - it is in HOUSE.partitions, it is full height, and it
        is what divides the kitchen end from the living end. */
     /* The desk, moved to the south-west end of the open room per the markup. */
-    { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak" , grp:"desk" },
-    { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" , grp:"desk" },
-    { t:"box", x:4.70, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" , grp:"desk" },
-    { t:"box", x:3.92, z:0.95, w:0.44, d:0.44, h:0.46, y:0,    c:"grey" , grp:"desk" },
+    /* Only the TOP carries grp:"desk". The downloaded model is a work
+       surface with dual monitors on it and no legs at all, so fitting it to a
+       box that started at the floor put the desktop at knee height. Tagging
+       the top slab alone makes the slot mean "the desk surface" - the model
+       lands on that plane and the primitive legs below stay to hold it up. */
+    { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak", grp:"desk" },
+    { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:4.70, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:3.92, z:0.95, w:0.44, d:0.44, h:0.46, y:0,    c:"grey" },
+    /* Desk plant, standing ON the desk rather than on the floor - so its slot
+       box starts at desk height instead of zero. The fitter stands a model on
+       the BOTTOM of its box, which is the whole trick for putting one thing
+       on top of another: raise the box and the model follows. */
+    { t:"box", x:4.42, z:0.46, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
   ],
 
   "Bedroom": [
@@ -1607,7 +1617,7 @@ if (host) {
     /* bed and bed2 are the same kind of object in two rooms, deliberately
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
-    const SLOTS = ["car", "sofa", "bed", "bed2", "coffeetable", "tv", "plant", "desk", "rug"];
+    const SLOTS = ["car", "sofa", "bed", "bed2", "coffeetable", "tv", "plant", "desk", "rug", "deskplant"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
@@ -1636,7 +1646,7 @@ if (host) {
          Nothing in a bounding box can tell a tall cabinet from a tipped-over
          sofa, so this is a heuristic - but it is right for every piece here,
          and the plant (genuinely taller than wide) is exempted by slot. */
-      if (grp !== "plant" && sz.y > Math.max(sz.x, sz.z) * 1.05) {
+      if (!/plant/.test(grp) && sz.y > Math.max(sz.x, sz.z) * 1.05) {
         o.rotation.x = -Math.PI / 2;
         o.updateMatrixWorld(true);
         b = new THREE.Box3().setFromObject(o);

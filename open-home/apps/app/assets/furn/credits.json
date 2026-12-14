@@ -49,16 +49,28 @@
   "slot": "coffeetable"
  },
  "desk": {
-  "author": "draakon_4d",
-  "authorUrl": "https://sketchfab.com/draakon_4d",
-  "bytes": 5066152,
-  "faces": 11208,
+  "author": "Leif Blake",
+  "authorUrl": "https://sketchfab.com/leifblake",
+  "bytes": 2324368,
+  "faces": 26696,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/computer-desk-98c5bd86d7bb4ca98dbc26dabb5e7196",
-  "name": "Computer Desk",
+  "modelUrl": "https://sketchfab.com/3d-models/dual-monitor-pc-setup-cgt116-final-project-702fcf04abae43ae9aa75d4b1620eb83",
+  "name": "Dual Monitor PC Setup - CGT116 Final Project",
   "slot": "desk"
+ },
+ "deskplant": {
+  "author": "Teague McGinn",
+  "authorUrl": "https://sketchfab.com/mcginn3",
+  "bytes": 2550672,
+  "faces": 2620,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/assignment-8-plant-4e4e9400cb95484e874daf37fa1a3f18",
+  "name": "Assignment 8: Plant",
+  "slot": "deskplant"
  },
  "plant": {
   "author": "ouadierifi",
