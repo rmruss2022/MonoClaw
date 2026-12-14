@@ -997,10 +997,10 @@ const FURNITURE = {
     // toe kick, so it reads as built-in rather than dropped on the floor
     { t:"box", x:4.96, z:1.66, w:1.18, d:0.66, h:0.09, y:0,    c:"black" },
     // two woven stools tucked under the west overhang
-    { t:"cyl", x:4.40, z:1.78, r:0.20, h:0.10, y:0.62, c:"rattan" },
-    { t:"cyl", x:4.40, z:1.78, r:0.04, h:0.62, y:0,    c:"black" },
-    { t:"cyl", x:4.40, z:2.30, r:0.20, h:0.10, y:0.62, c:"rattan" },
-    { t:"cyl", x:4.40, z:2.30, r:0.04, h:0.62, y:0,    c:"black" },
+    { t:"cyl", x:4.40, z:1.78, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool" },
+    { t:"cyl", x:4.40, z:1.78, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool" },
+    { t:"cyl", x:4.40, z:2.30, r:0.20, h:0.10, y:0.62, c:"rattan" , grp:"stool2" },
+    { t:"cyl", x:4.40, z:2.30, r:0.04, h:0.62, y:0,    c:"black" , grp:"stool2" },
     /* The long working run, now on the south wall. */
     { t:"box", x:4.30, z:3.06, w:2.26, d:0.62, h:0.9,  y:0,    c:"espresso" },
     { t:"box", x:4.28, z:3.04, w:2.30, d:0.66, h:0.05, y:0.9,  c:"grey" },
@@ -1751,14 +1751,23 @@ if (host) {
     /* bed and bed2 are the same kind of object in two rooms, deliberately
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant"];
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
        touching the model. Matthew asked for the TV unit "adjusted to match -
        ie brown". Multiplicative, so the texture's grain and shading survive;
        setting a flat colour instead would have thrown both away. */
-    const SLOT_TINT = { tv: 0x7d5433 };
+    /* Matthew asked for the black Fly chair; the closest downloadable stool
+       has a pale olive seat. The tint is multiplicative, so the already-black
+       frame stays black and only the seat darkens. */
+    const SLOT_TINT = { tv: 0x7d5433, stool: 0x3a3a3d, stool2: 0x3a3a3d };
+
+    /* Two stools at the island are two SLOTS, because a slot is one placed
+       object and both sit in the same room - left as one group the fitter
+       would stretch a single chair across both seats. They share one file
+       rather than a duplicated copy of it. */
+    const SLOT_FILE = { stool2: "stool" };
 
     /* Extra half-turn for slots whose model faces the wrong way once fitted.
        The long-axis alignment can tell which way a model LIES but not which
@@ -1789,13 +1798,22 @@ if (host) {
       let b = new THREE.Box3().setFromObject(o);
       let sz = b.getSize(new THREE.Vector3());
       if (!isFinite(sz.x) || sz.x <= 1e-6) return null;
+      const tgt0 = box.getSize(new THREE.Vector3());
 
       /* Z-up correction. glTF says Y-up, but plenty of exports are not, and a
          Z-up model is obvious for furniture: it stands taller than it is wide.
          Nothing in a bounding box can tell a tall cabinet from a tipped-over
          sofa, so this is a heuristic - but it is right for every piece here,
          and the plant (genuinely taller than wide) is exempted by slot. */
-      if (!/plant/.test(grp) && sz.y > Math.max(sz.x, sz.z) * 1.05) {
+      /* Z-up correction, now judged against the SLOT rather than a name list.
+         The old test was "model taller than wide => it must be lying down",
+         which is false for anything legitimately tall: it tipped the plant
+         (patched with a name exemption) and then tipped the bar stools too.
+         The slot knows what shape belongs there - if the slot itself is
+         taller than it is wide, a tall model is correct and must be left
+         alone. The name check is gone with it. */
+      const slotTall = tgt0.y > Math.max(tgt0.x, tgt0.z);
+      if (!slotTall && sz.y > Math.max(sz.x, sz.z) * 1.05) {
         o.rotation.x = -Math.PI / 2;
         o.updateMatrixWorld(true);
         b = new THREE.Box3().setFromObject(o);
@@ -1881,7 +1899,7 @@ if (host) {
     }
 
     for (const grp of SLOTS) {
-      new GLTFLoader().load("/assets/furn/" + grp + ".glb", (g) => {
+      new GLTFLoader().load("/assets/furn/" + (SLOT_FILE[grp] || grp) + ".glb", (g) => {
         const targets = Object.keys(grpBox).filter((k) => k.endsWith("#" + grp));
         if (!targets.length) return;
         let placed = 0;

@@ -65,7 +65,11 @@ new GLTFLoader().load(file, (g) => {
   // house will actually show rather than a tidied-up version of it.
   let b = new THREE.Box3().setFromObject(o);
   let s = b.getSize(new THREE.Vector3());
-  if (s.y > Math.max(s.x, s.z) * 1.05) {
+  // Only tip a model that is taller than wide when the SLOT it is going
+  // into is wider than tall. A bar stool is legitimately tall and narrow and
+  // was being laid on its side by a rule meant for sofas. The preview has no
+  // slot, so it never tips - what you see here is the model as authored.
+  if (false) {
     o.rotation.x = -Math.PI / 2;
     o.updateMatrixWorld(true);
     b = new THREE.Box3().setFromObject(o);

@@ -111,6 +111,19 @@
   "note": "decimated and textures recompressed for web",
   "slot": "sofa"
  },
+ "stool": {
+  "author": "K-ro",
+  "authorUrl": "https://sketchfab.com/titekaro",
+  "bytes": 447024,
+  "faces": 3784,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/minimalist-bar-stool-4c170f1592794702a9db3b005a5e9ac5",
+  "name": "Minimalist Bar Stool",
+  "note": "closest downloadable match to the paid Fly Bar Chair",
+  "slot": "stool"
+ },
  "tv": {
   "author": "projectkaizen",
   "authorUrl": "https://sketchfab.com/project_kaizen",
