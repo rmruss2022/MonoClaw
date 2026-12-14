@@ -160,7 +160,13 @@
     border:1px solid rgba(160,180,215,.18);border-radius:999px;padding:6px 14px;display:none;
     pointer-events:none;backdrop-filter:blur(6px)}
   .house.full ~ #houseHint,body.housefull #houseHint{display:block}
-  #houseExit{position:fixed;right:14px;top:14px;z-index:42;display:none;
+  /* The full-bleed view sits at z-index 40 and covers the whole viewport, so
+     the top nav - at z-index 20 - stopped receiving clicks entirely. Every
+     tab reported hit=false with the canvas on top. Lift the nav above the
+     view instead of hiding it: full screen should mean "the house fills the
+     window", not "you are locked in a room with one small exit". */
+  body.housefull .topbar{z-index:60;background:rgba(10,15,26,.74);backdrop-filter:blur(8px)}
+  #houseExit{position:fixed;right:14px;top:58px;z-index:62;display:none;
     font:12px -apple-system,system-ui,sans-serif;color:#cfe0ff;cursor:pointer;
     background:rgba(12,18,32,.72);border:1px solid rgba(160,180,215,.22);
     border-radius:999px;padding:6px 12px}
@@ -1601,6 +1607,14 @@ if (host) {
       requestAnimationFrame(() => { fit(); if (typeof render === "function") render(); });
     }
     exitBtn && exitBtn.addEventListener("click", () => setFull(false));
+
+    /* Leaving by the nav must also leave full screen, otherwise the next tab
+       renders underneath a full-window canvas and looks broken. */
+    document.querySelectorAll(".topbar a, .topbar button").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (document.body.classList.contains("housefull")) setFull(false);
+      }, true);
+    });
     addEventListener("keydown", (e) => {
       if (e.key === "Escape" && document.body.classList.contains("housefull")) setFull(false);
       if (e.key === "0" && document.body.classList.contains("housefull")) setZoom(1);
