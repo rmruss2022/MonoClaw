@@ -60,7 +60,7 @@
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
   "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
   "name": "modern scandinavian kitchen island",
-  "note": "one continuous run cut from the same scene, pre-scaled to 0.92 m; wood fronts recoloured black",
+  "note": "two runs cut from the same scene and joined into ONE L-shaped asset, pre-scaled to a 0.92 m worktop; wood fronts recoloured black",
   "slot": "counter"
  },
  "desk": {
@@ -109,7 +109,7 @@
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
   "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
   "name": "modern scandinavian kitchen island",
-  "note": "island section with the sink cut out, pre-scaled to a 0.92 m worktop",
+  "note": "small sinkless island section, pre-scaled to a 0.92 m worktop",
   "slot": "island"
  },
  "plant": {
