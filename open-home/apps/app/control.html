@@ -1132,7 +1132,21 @@ if (host) {
   catch (e) { r3 = null; }
 
   if (!r3) {
-    host.style.display = "none";
+    /* WebGL failed. This used to hide the container, which from the outside
+       is indistinguishable from "the House tab does nothing" - Matthew
+       reported exactly that three times and I kept testing the tab. Say so
+       instead; a visible failure can be diagnosed, a silent one cannot. */
+    host.style.display = "grid";
+    host.style.placeItems = "center";
+    host.style.minHeight = "260px";
+    host.innerHTML = '<div style="max-width:30rem;text-align:center;color:#9fb0cc;'
+      + 'font:14px -apple-system,system-ui,sans-serif;line-height:1.6;padding:24px">'
+      + '<b style="color:#e7ecf7">The 3D house could not start.</b><br>'
+      + 'This browser did not give the page a WebGL context, so there is nothing '
+      + 'to draw into. Everything else on this page still works.<br>'
+      + '<span style="opacity:.7">Usually hardware acceleration is off, or too '
+      + 'many tabs are holding GPU contexts. Closing some tabs and reloading '
+      + 'normally fixes it.</span></div>';
   } else {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const scene = new THREE.Scene();
