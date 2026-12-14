@@ -7948,7 +7948,7 @@ async function _makeWolfPupGLB(THREE){
     // WORLD x (lateral) vs z (fore/aft). The axis with the largest |dZ| and
     // smallest |dX| is the sagittal swing axis we want.
     try{ if(new URLSearchParams(location.search).get('pupdiag')==='1'){
-      window.__PROBEBUILD='walkfix-2026-12-14c';
+      window.__PROBEBUILD='pathpaw-2026-12-14d';
       window.__gait=gait; window.__skel=skel;
       window.__probeAxis=(axName,ang)=>{
         const V=new THREE.Vector3(axName==='x'?1:0,axName==='y'?1:0,axName==='z'?1:0);
@@ -8157,21 +8157,59 @@ async function _playArchPassage(done){
   const pupRim=new THREE.DirectionalLight(0x9ec6ff,0.0);
   pupRim.position.set(-2.0,3.0,-8.0);world.add(pupRim);pupRim.target.position.set(0,0.8,-3.0);world.add(pupRim.target);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
-  // --- glowing footprints left behind on the ground as it walks ---
-  const printGeo=new THREE.CircleGeometry(0.12,16);
-  const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending});
+  // --- glowing PAW prints left behind on the ground as it walks ---
+  // PAWPRINT (2026-12-14): Matthew wanted better footprints -> build an actual paw
+  // shape (a heel pad + four toe beans) instead of a single blurry oval. One merged
+  // ShapeGeometry per paw keeps it a single cheap draw with additive glow.
+  const _pawGeo=(()=>{
+    const sh=new THREE.Shape();
+    // heel pad: a rounded triangle-ish blob centered a bit behind origin
+    const hp=new THREE.Path();
+    const heel=(cx,cy,rx,ry)=>{ const p=new THREE.Path(); p.absellipse(cx,cy,rx,ry,0,Math.PI*2,false,0); return p; };
+    // We assemble the paw from several ellipse holes-as-fills by unioning via
+    // separate ShapeGeometries merged by hand. Simpler + robust: make one Shape with
+    // the heel pad outline and add toe beans as extra Shapes, then build a geometry
+    // group. Build each sub-shape and merge their triangles into one BufferGeometry.
+    const subs=[];
+    const ell=(cx,cy,rx,ry)=>{ const s=new THREE.Shape(); s.absellipse(cx,cy,rx,ry,0,Math.PI*2,false,0); return new THREE.ShapeGeometry(s,20); };
+    // heel pad (big, lower/back): paw points toward +y (forward), scaled small overall
+    subs.push(ell(0,-0.05,0.085,0.075));
+    // four toe beans across the front, slight fan
+    subs.push(ell(-0.075,0.085,0.035,0.045));
+    subs.push(ell(-0.028,0.125,0.035,0.05));
+    subs.push(ell(0.028,0.125,0.035,0.05));
+    subs.push(ell(0.075,0.085,0.035,0.045));
+    // merge positions/indices into one geometry
+    let totV=0,totI=0; subs.forEach(g=>{ totV+=g.attributes.position.count; totI+=g.index?g.index.count:0; });
+    const pos=new Float32Array(totV*3); const idx=new Uint16Array(totI);
+    let vo=0, io=0;
+    subs.forEach(g=>{ const gp=g.attributes.position; for(let i=0;i<gp.count;i++){ pos[(vo+i)*3]=gp.getX(i); pos[(vo+i)*3+1]=gp.getY(i); pos[(vo+i)*3+2]=0; } const gi=g.index; for(let i=0;i<gi.count;i++){ idx[io+i]=vo+gi.getX(i); } vo+=gp.count; io+=gi.count; g.dispose&&g.dispose(); });
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    geo.setIndex(new THREE.BufferAttribute(idx,1));
+    geo.computeVertexNormals();
+    return geo;
+  })();
+  const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
   const prints=[];
-  // drop a print under the dog's ACTUAL ground position (x follows the down-left
-  // entry offset so prints trail from where the dog really is, not screen-center)
-  const dropPrint=(z,side,baseX)=>{const m=new THREE.Mesh(printGeo,printMat());
-    m.rotation.x=-Math.PI/2;m.scale.set(1,1.5,1);m.position.set(baseX+side*0.22,0.03,z);world.add(m);
+  // drop a paw print under the dog's ACTUAL ground position. The paw shape points
+  // in the travel direction (-z, i.e. toward the arch) and alternates left/right of
+  // the pup's centerline so the trail reads as real alternating steps.
+  const dropPrint=(z,side,baseX)=>{const m=new THREE.Mesh(_pawGeo,printMat());
+    m.rotation.x=-Math.PI/2; // lay flat on ground
+    m.rotation.z=Math.PI;    // paw toes point toward the arch (travel dir)
+    m.scale.setScalar(0.9);
+    m.position.set(baseX+side*0.16,0.03,z);world.add(m);
     m._born=0;m._phase=Math.random()*Math.PI*2;prints.push(m);};
   let lastPrintZ=99, printSide=1;
   // --- play ---
   let raf=0,disposed=false,ended=false,ctaShown=false;const clock=new THREE.Clock();
   // Walk the whole way THROUGH the gate: arch sits at z=-2.6, so continue past it
   // into the portal light and dissolve as it crosses.
-  const DUR=5.0, walkFrom=2.5, walkTo=-7.0, GATE=-2.6;
+  // walkFrom bumped 2.5->4.0 (2026-12-14): Matthew wanted the pup to start further
+  // DOWN the path (further from the arch, nearer the bottom of frame) so there's a
+  // longer approach before it reaches the gate.
+  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:pathpaw-2026-12-14d*/
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
@@ -8195,15 +8233,23 @@ async function _playArchPassage(done){
       if(dog._rebake){ try{dog._rebake(tm,walking);}catch(_){} }
       dog.group._inner.position.y=Math.abs(Math.sin(tm*6.0))*0.04*(walking?1:0);
     }
-    // ease the down-left entry offset back to center over the first ~60% of the
-    // walk. Applied AFTER _clayDogWalk (which writes x stays / y bounce) so the
-    // entry offset isn't clobbered; the walk bounce is layered back on top of y.
-    // DOG_LEFT: final resting x under the arch, shifted left per Matthew's note
-    // (he wanted the pup to start/end more to the left, not dead center). URL
-    // override ?pupx=<n> for live tuning; baked default below.
-    const DOG_LEFT=(()=>{try{const v=new URLSearchParams(location.search).get('pupx');const n=parseFloat(v);return isFinite(n)?n:-1.4;}catch(e){return -1.4;}})();
+    // WALK-THROUGH-ARCH FIX (2026-12-14): the arch opening is centered at world x=0
+    // (measured live), but the old path eased the pup to DOG_LEFT=-1.4 and parked it
+    // there, so it walked PAST the arch on the left and never went through it.
+    // Matthew: "it doesn't really go through the arch anymore... make sure it goes
+    // straight through the arch" + "start further to the left." So: START on the
+    // left (DOG_START_X), then walk a straight line that arrives at the ARCH CENTER
+    // (x=0) exactly as it reaches the gate, and continue through x=0 into the portal.
+    // URL override ?pupx=<n> sets the LEFT start x for live tuning.
+    const DOG_START_X=(()=>{try{const v=new URLSearchParams(location.search).get('pupx');const n=parseFloat(v);return isFinite(n)?n:-2.2;}catch(e){return -2.2;}})();
+    const ARCH_X=0.0; // arch opening center (world x), measured live
+    // progress-to-gate: 0 at walkFrom, 1 when z reaches the GATE. Lerp x from the
+    // left start to the arch center over that span so the pup is dead-center under
+    // the arch at the threshold, then holds x=0 as it passes through.
+    const gateT=Math.max(0,Math.min(1,(walkFrom - z)/(walkFrom - GATE)));
+    dog.group.position.x=DOG_START_X + (ARCH_X-DOG_START_X)*gateT;
+    // ease the small downward entry offset back up over the first part of the walk
     const ein=_easeInOut(Math.min(1,p/0.6));
-    dog.group.position.x=DOG_LEFT + (DOG_X0-DOG_LEFT)*(1-ein);
     dog.group.position.y=dog.group.position.y+DOG_Y0*(1-ein);
     // [DOGFILL-1] park the fill just in front of + above the dog (camera side),
     // ramping brighter as it nears/enters the gate so the climax reads luminous.
