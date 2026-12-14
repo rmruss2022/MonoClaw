@@ -60,7 +60,7 @@
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
   "modelUrl": "https://sketchfab.com/3d-models/modern-scandinavian-kitchen-island-a9738f4e651b4779acdddcfbb89516f6",
   "name": "modern scandinavian kitchen island",
-  "note": "two runs cut from the same scene and joined into ONE L-shaped asset, pre-scaled to a 0.92 m worktop; wood fronts recoloured black",
+  "note": "two runs cut from the same scene and joined into ONE L, legs butting flush, carcass closed with added panels",
   "slot": "counter"
  },
  "desk": {
@@ -151,16 +151,16 @@
   "slot": "sofa"
  },
  "stool": {
-  "author": "K-ro",
-  "authorUrl": "https://sketchfab.com/titekaro",
-  "bytes": 447024,
-  "faces": 3784,
+  "author": "Semperfoo",
+  "authorUrl": "https://sketchfab.com/semperfoo",
+  "bytes": 380696,
+  "faces": 9604,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/minimalist-bar-stool-4c170f1592794702a9db3b005a5e9ac5",
-  "name": "Minimalist Bar Stool",
-  "note": "closest downloadable match to the paid Fly Bar Chair",
+  "modelUrl": "https://sketchfab.com/3d-models/adjustable-height-bar-stool-d052b9ddea1c4528a221c3869273a5af",
+  "name": "Adjustable Height Bar Stool",
+  "note": "bar stool chosen by Matthew; used as authored",
   "slot": "stool"
  },
  "tv": {

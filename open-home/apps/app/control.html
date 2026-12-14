@@ -1105,8 +1105,11 @@ const FURNITURE = {
        an area, and nothing competes.
        Short leg also run out to its limit, 1.05 m - that is the front door's
        frame at z 2.65, not an arbitrary stop. */
-    { t:"box", x:4.97, z:2.67, w:2.09, d:1.01, h:0.90, y:0,    c:"espresso", grp:"counter" },
-    { t:"box", x:4.95, z:2.655, w:2.132, d:1.050, h:0.05, y:0.90, c:"grey", grp:"counter" },
+    /* Long leg run further west: 1.52 -> 1.67 m, out to x 4.798, which puts
+       its end 100 mm off the hall doorway's jamb. That is the west limit the
+       same way z 2.65 is the north one. L is now 2.28 x 1.05. */
+    { t:"box", x:4.82, z:2.67, w:2.24, d:1.01, h:0.90, y:0,    c:"espresso", grp:"counter" },
+    { t:"box", x:4.798, z:2.655, w:2.282, d:1.050, h:0.05, y:0.90, c:"grey", grp:"counter" },
     // black range nearest the living end, then sink, then dishwasher
     /* These three sit INSIDE the run's footprint deliberately. They are only
        the fallback drawing - the downloaded run replaces the whole group -
@@ -1114,7 +1117,7 @@ const FURNITURE = {
        out past the cabinets silently enlarges the slot and the model is
        scaled to the overstated size. The old range at x 4.42 was doing
        exactly that, which is half of why the run reached into the doorway. */
-    { t:"box", x:5.15, z:3.12, w:0.55, d:0.52, h:0.90, y:0,    c:"black", grp:"counter" },
+    { t:"box", x:4.95, z:3.12, w:0.55, d:0.52, h:0.90, y:0,    c:"black", grp:"counter" },
     { t:"box", x:5.90, z:3.18, w:0.40, d:0.38, h:0.06, y:0.90, c:"steel", grp:"counter" },
     { t:"box", x:6.40, z:3.12, w:0.55, d:0.52, h:0.86, y:0,    c:"steel", grp:"counter" },
     /* The peninsula that runs off the pillar, at worktop height. */
@@ -1320,13 +1323,20 @@ if (host) {
     const key = new THREE.DirectionalLight(0xffffff, 1.5);
     key.position.set(-7, 13, 5);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    /* 4096 over a frustum AIMED AT THE FLAT. At 2048 over an 18 m square
+       centred on the world origin - which is a corner of the building, so
+       half the map was covering empty ground - a texel was ~9 mm, and the
+       island's shadow edge came out as a visible staircase across the
+       kitchen floor. Aiming the light at the middle of the flat and doubling
+       the map takes a texel to ~4 mm. */
+    key.shadow.mapSize.set(4096, 4096);
+    key.target.position.set(4.5, 0, 4.5);
     const sc = key.shadow.camera;
-    sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 40;
+    sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 1; sc.far = 40;
     key.shadow.bias = -0.0012;
     key.shadow.normalBias = 0.02;
     const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35); fill.position.set(9, 6, -7);
-    scene.add(key, fill);
+    scene.add(key, key.target, fill);
 
     /* Warm practicals, in the same places as the render's lamps. PointLight
        with decay 2 is what gives falloff - and falloff is the thing that
@@ -1932,7 +1942,12 @@ if (host) {
        bounding box, and an island's box includes its TAP, so a correct 0.92 m
        island reads as 1.46 m tall and gets squashed to three-quarter height.
        That is what "the island heights need to be adjusted" was. */
-    const SLOT_EXACT = new Set(["island", "counter", "tv"]);
+    /* stool/stool2 joined this set for the opposite reason to the counters:
+       not because they are pre-scaled, but because a bar stool is legitimately
+       two and a half times taller than it is wide, so both the height clamp
+       and the Z-up correction are wrong about it. Its slot footprint already
+       sizes it correctly - 0.40 m across gives a 1.01 m stool. */
+    const SLOT_EXACT = new Set(["island", "counter", "tv", "stool", "stool2"]);
 
     /* RECOLOUR BY MATERIAL NAME. Tint and shade both act on every material
        in a model, which is right for a single-finish object and wrong for a
@@ -1950,6 +1965,11 @@ if (host) {
          and sharing one rule left the sides reading mid-grey beside black
          drawers. */
       counter: { wood: 0x202228, "=carcass": 0x0b0c0f },
+      /* The island is a bisected section too, so both its ends were open -
+         and its front is a row of vertical fins, which seen along the cut
+         read as a staircase rather than a cabinet. Closed with the same
+         panels; this is the colour that matches its own dark body. */
+      island: { "=carcass": 0x25272b },
       /* The TV unit's filler material - the one its author just called
          "material", on 186 of its parts - is #d2dade, a cold blue-grey.
          Under this room's warm light it is the blue panel Matthew spotted.
