@@ -8,7 +8,10 @@
      that happens at module-resolution time it takes the WHOLE House module
      down with it - the loader, the geometry, everything. The tab renders
      nothing at all, not a degraded version.
-     Must come before any <script type="module">. -->
+     Must come before any module script on the page. (Deliberately not
+     spelling that tag out literally here - a tooling regex that scrapes
+     module bodies out of this file will happily match it inside a comment
+     and then report a syntax error that does not exist.) -->
 <script type="importmap">
 {
   "imports": {
@@ -1010,35 +1013,35 @@ const FURNITURE = {
      use `yc` for centre height - see the renderer. */
   "Garage": [
     // body
-    { t:"box", x:0.92, z:0.85, w:1.76, d:4.49, h:0.46, y:0.26, c:"white" },
+    { t:"box", x:0.92, z:0.85, w:1.76, d:4.49, h:0.46, y:0.26, c:"white" , grp:"car" },
     /* Glasshouse then roof, each stepped in from the one below. The steps are
        what stop this reading as a block on a slab: a real coupe tapers in at
        the shoulder and again at the roof rail, and two 60 mm insets buy most
        of that silhouette for nothing. */
-    { t:"box", x:1.02, z:2.05, w:1.56, d:1.90, h:0.36, y:0.72, c:"carglass" },
-    { t:"box", x:1.09, z:2.22, w:1.42, d:1.52, h:0.08, y:1.08, c:"white" },
+    { t:"box", x:1.02, z:2.05, w:1.56, d:1.90, h:0.36, y:0.72, c:"carglass" , grp:"car" },
+    { t:"box", x:1.09, z:2.22, w:1.42, d:1.52, h:0.08, y:1.08, c:"white" , grp:"car" },
     // shoulder line: a thin band so the body does not read as one slab
-    { t:"box", x:0.90, z:0.85, w:1.80, d:4.49, h:0.035, y:0.685, c:"chrome" },
+    { t:"box", x:0.90, z:0.85, w:1.80, d:4.49, h:0.035, y:0.685, c:"chrome" , grp:"car" },
     // kidney grille and headlights
-    { t:"box", x:1.58, z:0.82, w:0.44, d:0.08, h:0.16, y:0.44, c:"tyre" },
-    { t:"box", x:1.00, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" },
-    { t:"box", x:2.24, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" },
+    { t:"box", x:1.58, z:0.82, w:0.44, d:0.08, h:0.16, y:0.44, c:"tyre" , grp:"car" },
+    { t:"box", x:1.00, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" , grp:"car" },
+    { t:"box", x:2.24, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" , grp:"car" },
     // tail lights
-    { t:"box", x:1.00, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" },
-    { t:"box", x:2.22, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" },
+    { t:"box", x:1.00, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" , grp:"car" },
+    { t:"box", x:2.22, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" , grp:"car" },
     // mirrors
-    { t:"box", x:0.78, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" },
-    { t:"box", x:2.66, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" },
+    { t:"box", x:0.78, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" , grp:"car" },
+    { t:"box", x:2.66, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" , grp:"car" },
     // wheels - 2.72 m wheelbase, so front axle at z 1.75, rear at 4.47
-    { t:"cyl", x:0.99, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
-    { t:"cyl", x:2.61, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
-    { t:"cyl", x:0.99, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
-    { t:"cyl", x:2.61, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" },
+    { t:"cyl", x:0.99, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
+    { t:"cyl", x:2.61, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
+    { t:"cyl", x:0.99, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
+    { t:"cyl", x:2.61, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
     // alloys, slightly proud of the tyre so they catch light
-    { t:"cyl", x:0.97, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
-    { t:"cyl", x:2.63, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
-    { t:"cyl", x:0.97, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
-    { t:"cyl", x:2.63, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" },
+    { t:"cyl", x:0.97, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
+    { t:"cyl", x:2.63, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
+    { t:"cyl", x:0.97, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
+    { t:"cyl", x:2.63, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
     // a workbench along the back wall, so the bay is not a white void
     { t:"box", x:0.18, z:5.70, w:3.20, d:0.38, h:0.86, y:0,    c:"espresso" },
     { t:"box", x:0.16, z:5.68, w:3.24, d:0.42, h:0.05, y:0.86, c:"grey" },
@@ -1204,6 +1207,23 @@ if (host) {
         sill.position.set(sx, 0.055, sz);
         sill.receiveShadow = true;
         group.add(sill);
+
+        /* JAMBS. A doorway was a gap with a slab next to it; the gap had no
+           edge, so the wall just stopped. A lining on both reveals is the
+           cheapest thing that makes an opening read as made rather than
+           broken, and it is what your eye actually uses to tell a door from
+           a missing piece of wall. */
+        const jambM = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.5 });
+        const jamb = (jx, jz) => {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(
+            horiz ? 0.055 : WALL_T * 1.12, WALL_H, horiz ? WALL_T * 1.12 : 0.055), jambM);
+          b.position.set(jx, WALL_H / 2 + 0.06, jz);
+          b.castShadow = true; b.receiveShadow = true;
+          group.add(b);
+        };
+        if (horiz) { jamb(sx - d.w / 2, sz); jamb(sx + d.w / 2, sz); }
+        else { jamb(sx, sz - d.w / 2); jamb(sx, sz + d.w / 2); }
+
         if (d.leaf === false) continue;
         // leaf, hinged at one jamb and swung ~75 degrees inward
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(d.w * 0.96, WALL_H * 0.98, 0.05), leafM);
@@ -1220,6 +1240,28 @@ if (host) {
            NEGATIVE angle, and a south door a positive one. */
         if (!hz) { leaf.rotation.y = Math.PI / 2; pivot.rotation.y = inward * 1.31; }
         else { pivot.rotation.y = (d.side === "N" ? -1 : 1) * 1.31; }
+        /* Panelling and a handle. Both sides get panels - you can see the
+           back of an open door, and a leaf that is flat on one face reads as
+           cardboard the moment it swings. */
+        const panelM = new THREE.MeshStandardMaterial({ color: 0x2f2620, roughness: 0.62 });
+        for (const yo of [WALL_H * 0.20, -WALL_H * 0.20]) {
+          for (const zo of [0.030, -0.030]) {
+            const p = new THREE.Mesh(
+              new THREE.BoxGeometry(d.w * 0.66, WALL_H * 0.30, 0.012), panelM);
+            p.position.set(0, yo, zo);
+            leaf.add(p);
+          }
+        }
+        const brass = new THREE.MeshStandardMaterial({ color: 0xb9a06a, roughness: 0.32, metalness: 0.75 });
+        for (const zo of [0.052, -0.052]) {
+          const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 12), brass);
+          rose.rotation.x = Math.PI / 2;
+          rose.position.set(d.w * 0.34, 0, zo);
+          leaf.add(rose);
+          const lever = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.020, 0.020), brass);
+          lever.position.set(d.w * 0.34 - 0.042, 0, zo + (zo > 0 ? 0.018 : -0.018));
+          leaf.add(lever);
+        }
         pivot.add(leaf);
         group.add(pivot);
       }
@@ -1306,6 +1348,7 @@ if (host) {
         o.position.set(r.x + f.x + (isBox ? f.w / 2 : 0),
                        f.yc != null ? 0.06 + f.yc : 0.06 + (f.y || 0) + hh / 2,
                        r.z + f.z + (isBox ? f.d / 2 : 0));
+        o.name = (f.grp ? r.name + "#" + f.grp : r.name) + "_" + primFurn.length;
         group.add(o);
         primFurn.push(o);
       }
@@ -1404,7 +1447,16 @@ if (host) {
        is blocked - the House tab has never yet failed closed and should not
        start now. */
     const MESH_URL = "/assets/house-furniture.glb";
+    let bakedScene = null, carLoaded = false;
     new GLTFLoader().load(MESH_URL, (gltf) => {
+      bakedScene = gltf.scene;
+      /* These two loads race. If the real car wins, the baked furniture would
+         cheerfully re-add the box model underneath it. */
+      if (carLoaded) {
+        for (const o of [...gltf.scene.children]) {
+          if (o.name && o.name.startsWith("Garage#car")) gltf.scene.remove(o);
+        }
+      }
       let n = 0;
       gltf.scene.traverse((o) => {
         if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; n++; }
@@ -1418,6 +1470,57 @@ if (host) {
       group.add(gltf.scene);
       if (typeof render === "function") render();
     }, undefined, () => { /* keep the primitives */ });
+
+    /* A REAL CAR, if one has been dropped in at assets/car.glb.
+
+       The 328i in the garage is currently eleven boxes and eight cylinders.
+       A proper scan would be better, but Sketchfab - which is where the
+       usefully-licensed E46 models live - returns 401 on its download
+       endpoint without a logged-in token, so this cannot be fetched
+       unattended. Rather than leave that blocked, the viewer will pick up a
+       model the moment one exists at that path.
+
+       Deliberately tolerant about what it is handed, because a model from a
+       stranger will not arrive in our coordinate system: it measures the
+       thing, turns it so its long axis runs down the bay, scales it to a real
+       328i's 4.49 m, centres it in the garage and sets it on the floor. A
+       model in centimetres, or built facing sideways, still lands correctly. */
+    const CAR_URL = "/assets/car.glb";
+    new GLTFLoader().load(CAR_URL, (g) => {
+      const car = g.scene;
+      carLoaded = true;
+      let box = new THREE.Box3().setFromObject(car);
+      let size = box.getSize(new THREE.Vector3());
+      if (!isFinite(size.x) || size.x <= 0.0001) return;
+
+      if (size.x > size.z) car.rotation.y = Math.PI / 2;   // long axis -> bay
+      box = new THREE.Box3().setFromObject(car);
+      size = box.getSize(new THREE.Vector3());
+      car.scale.setScalar(4.49 / Math.max(size.x, size.z));
+
+      box = new THREE.Box3().setFromObject(car);
+      const mid = box.getCenter(new THREE.Vector3());
+      const bay = HOUSE.rooms.find((r) => r.name === "Garage");
+      if (!bay) return;
+      car.position.x += (bay.x + bay.w / 2) - mid.x;
+      car.position.z += (bay.z + bay.d / 2) - mid.z;
+      car.position.y += 0.06 - box.min.y;                  // wheels on the slab
+      car.traverse((o) => {
+        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+      });
+
+      // retire the box model, whichever form of it is currently on screen
+      for (const m of primFurn.filter((o) => o.name.startsWith("Garage#car"))) {
+        m.parent && m.parent.remove(m);
+      }
+      if (bakedScene) {
+        for (const o of [...bakedScene.children]) {
+          if (o.name && o.name.startsWith("Garage#car")) bakedScene.remove(o);
+        }
+      }
+      group.add(car);
+      if (typeof render === "function") render();
+    }, undefined, () => { /* no car dropped in yet - keep the boxes */ });
 
     let yaw = Math.PI * 0.25, dragging = false, lastX = 0;
     function place() {
