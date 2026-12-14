@@ -826,7 +826,11 @@ const HOUSE = {
        surround at its north end, and the working run has moved to the south
        wall - which is also how the photograph reads, with the fridge boxed in
        separately from the lower cabinets. */
-    { room: "Living + Kitchen", side: "E", at: 1.70, w: 0.95, exterior: true },
+    /* No swinging leaf. The open slab read as clutter in the middle of the
+       kitchen and it is what the counter run appears to collide with; the
+       threshold and jambs still say "door" without a 0.95 m panel standing
+       in the room. */
+    { room: "Living + Kitchen", side: "E", at: 1.70, w: 0.95, exterior: true, leaf: false },
     /* Hall openings, re-aimed at the widened corridor. Each one is checked by
        the connectivity assertion below: an interior door whose outward point
        does not land inside another room is a bug, not a style choice. */
@@ -1093,8 +1097,16 @@ const FURNITURE = {
        the short leg comes up the east wall to z 2.69, stopping at the front
        door's frame. At 0.83 deep there were only 220 mm of wall left to turn
        into and no L was possible at all. */
-    { t:"box", x:5.07, z:2.71, w:1.99, d:0.97, h:0.90, y:0,    c:"espresso", grp:"counter" },
-    { t:"box", x:5.048, z:2.698, w:2.032, d:1.002, h:0.05, y:0.90, c:"grey", grp:"counter" },
+    /* FLUSH, NOT OVERLAPPING. The two legs overlapped by 50 mm so they would
+       not show daylight between them - and two worktops at identical height
+       sharing 50 mm of area is textbook z-fighting: as the view turns, the
+       depth test flips between them and the corner flickers. Matthew saw it
+       as "stutter". They butt exactly now; adjacent faces share an edge, not
+       an area, and nothing competes.
+       Short leg also run out to its limit, 1.05 m - that is the front door's
+       frame at z 2.65, not an arbitrary stop. */
+    { t:"box", x:4.97, z:2.67, w:2.09, d:1.01, h:0.90, y:0,    c:"espresso", grp:"counter" },
+    { t:"box", x:4.95, z:2.655, w:2.132, d:1.050, h:0.05, y:0.90, c:"grey", grp:"counter" },
     // black range nearest the living end, then sink, then dishwasher
     /* These three sit INSIDE the run's footprint deliberately. They are only
        the fallback drawing - the downloaded run replaces the whole group -
