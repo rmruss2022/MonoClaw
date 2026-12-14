@@ -1718,7 +1718,13 @@ if (host) {
        The long-axis alignment can tell which way a model LIES but not which
        way it FACES - a desk's bounding box is identical whichever end the
        monitors are on - so the facing is a looked-at-it constant. */
-    const SLOT_YAW = { desk: Math.PI };
+    const SLOT_YAW = {
+      desk: Math.PI,
+      // The couch sat facing the hallway instead of the television. A
+      // bounding box cannot tell a sofa's front from its back, so like the
+      // desk this is a looked-at-it constant rather than anything derived.
+      sofa: Math.PI,
+    };
     const slotTaken = new Set();
 
     const stripSlot = (root, grp) => {
@@ -1750,9 +1756,18 @@ if (host) {
       // lie the long axis along the slot's long axis
       const tgt = box.getSize(new THREE.Vector3());
       const modelLongX = sz.x >= sz.z, slotLongX = tgt.x >= tgt.z;
-      if (SLOT_YAW[grp]) o.rotation.y += SLOT_YAW[grp];
       if (modelLongX !== slotLongX) {
         o.rotation.y += Math.PI / 2;
+        o.updateMatrixWorld(true);
+        b = new THREE.Box3().setFromObject(o);
+        sz = b.getSize(new THREE.Vector3());
+      }
+
+      /* Facing correction, applied AFTER the long-axis turn and re-measured,
+         because a quarter-turn changes which way the model lies and the
+         scale below is computed from that. */
+      if (SLOT_YAW[grp]) {
+        o.rotation.y += SLOT_YAW[grp];
         o.updateMatrixWorld(true);
         b = new THREE.Box3().setFromObject(o);
         sz = b.getSize(new THREE.Vector3());

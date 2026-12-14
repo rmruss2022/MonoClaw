@@ -13,15 +13,15 @@
   "slot": "bed"
  },
  "bed2": {
-  "author": "Mifu Saja",
-  "authorUrl": "https://sketchfab.com/mifusaja",
-  "bytes": 449164,
-  "faces": 6304,
+  "author": "rhcreations",
+  "authorUrl": "https://sketchfab.com/rhcreations",
+  "bytes": 2538396,
+  "faces": 5600,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/bed-sample-b547d81073b64d3e97200fd3ae9a74af",
-  "name": "Bed - Sample",
+  "modelUrl": "https://sketchfab.com/3d-models/double-bed-3-0e2d79b42d9b4147aa4414ddd1cd61f6",
+  "name": "Double Bed 3",
   "slot": "bed2"
  },
  "car": {
@@ -38,15 +38,15 @@
   "slot": "car"
  },
  "coffeetable": {
-  "author": "Muwanga Mohammed",
-  "authorUrl": "https://sketchfab.com/muwanga",
-  "bytes": 1227016,
-  "faces": 5232,
+  "author": "mhanna",
+  "authorUrl": "https://sketchfab.com/mhanna",
+  "bytes": 1662400,
+  "faces": 5128,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/muwanga-round-coffee-table-8acb845af20b45b3b967ff7341628121",
-  "name": "Muwanga Round Coffee Table",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-coffee-table-6bcc2cf5ffeb4c98b71db93773fa2efd",
+  "name": "modern coffee table",
   "slot": "coffeetable"
  },
  "desk": {
@@ -112,16 +112,15 @@
   "slot": "sofa"
  },
  "tv": {
-  "author": "projectkaizen",
-  "authorUrl": "https://sketchfab.com/project_kaizen",
-  "bytes": 3913752,
-  "faces": 255635,
+  "author": "NickTrep",
+  "authorUrl": "https://sketchfab.com/ntrepk01",
+  "bytes": 210396,
+  "faces": 2874,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/tv-unit-0074168f4dd64836823667ea871d13ba",
-  "name": "Tv Unit",
-  "note": "decimated and textures recompressed for web",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-tv-entertainment-center-6207edfe73e74c438fba96fc787af126",
+  "name": "Modern TV Entertainment Center",
   "slot": "tv"
  }
 }
