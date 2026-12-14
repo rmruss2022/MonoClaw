@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Calendar · Dash v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#06080e;--ink:#e9eefc;--dim:#78849f;--faint:#4a5570;--line:rgba(255,255,255,.09);
+  --hot:#2fd4e8;--card:#0b1018}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1500px;margin:0 auto;padding:22px 26px 60px}
+header{display:flex;align-items:flex-start;gap:20px;margin-bottom:16px;flex-wrap:wrap}
+#kicker{font-size:10px;letter-spacing:2.4px;color:var(--hot);font-weight:700;text-transform:uppercase}
+h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
+#sub{font-size:12px;color:var(--dim)}
+#nav{margin-left:auto;display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+#nav a{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:700;
+  color:var(--faint);border:1px solid var(--line);border-radius:7px;padding:6px 11px}
+#nav a:hover,#nav a.on{color:var(--hot);border-color:var(--hot)}
+
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pill{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--dim);background:var(--card);
+  border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+.pill:hover{color:var(--ink);border-color:#38bdf8}
+.pill.on{color:#021018;background:var(--hot);border-color:transparent}
+.pill .ic{margin-right:5px}
+.grow{flex:1}
+.homepill{color:var(--hot);background:transparent;border-color:var(--hot);cursor:default}
+.btn{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+  color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 13px}
+.btn:hover{border-color:var(--hot);color:var(--hot)}
+.btn.cta{color:#021018;background:var(--hot);border-color:transparent}
+
+#cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:16px}
+@media(max-width:980px){#cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 17px}
+.ch{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.ch b{font-size:13px;letter-spacing:.02em}
+.ch .r{margin-left:auto;display:flex;gap:7px;align-items:center}
+
+/* month grid */
+#monthHead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#monthHead b{font-size:16px;font-weight:800;letter-spacing:-.3px;min-width:170px}
+.nav-b{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#070b12;
+  color:var(--ink);cursor:pointer;font-size:15px;line-height:1}
+.nav-b:hover{border-color:var(--hot);color:var(--hot)}
+#dow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px}
+#dow span{font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--faint);
+  font-weight:700;text-align:center}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{background:#070b12;border:1px solid var(--line);border-radius:9px;min-height:86px;padding:6px 7px;
+  position:relative;overflow:hidden}
+.day.off{opacity:.3}
+.day.today{border-color:var(--hot)}
+.day .dn{font-size:11px;font-weight:700;color:var(--dim)}
+.day.today .dn{color:var(--hot)}
+.ev{display:block;margin-top:3px;font-size:10px;line-height:1.25;color:var(--ink);
+  background:rgba(47,212,232,.1);border-left:2px solid var(--hot);border-radius:3px;
+  padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ev.mine{background:rgba(255,184,77,.12);border-left-color:#ffb84d}
+.ev .t{color:var(--dim);font-variant-numeric:tabular-nums}
+.more{font-size:9.5px;color:var(--faint);margin-top:2px;cursor:pointer}
+
+/* upcoming list */
+#list{display:flex;flex-direction:column;gap:9px;max-height:760px;overflow:auto}
+.item{background:#070b12;border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+.item.near{border-color:rgba(47,212,232,.35)}
+.item .top{display:flex;align-items:baseline;gap:8px}
+.item .dt{font-size:10.5px;font-weight:700;color:var(--hot);font-variant-numeric:tabular-nums;white-space:nowrap}
+.item .tm{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.item h4{margin:4px 0 3px;font-size:13.5px;font-weight:700;line-height:1.3}
+.item h4 a:hover{color:var(--hot)}
+.item .meta{font-size:11px;color:var(--dim);display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.tag{font-size:9px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;border-radius:5px;
+  padding:2px 6px;background:rgba(255,255,255,.05);color:var(--faint)}
+.tag.cat{color:var(--hot);background:rgba(47,212,232,.08)}
+.tag.mine{color:#ffb84d;background:rgba(255,184,77,.1)}
+.tag.near{color:#36e39a;background:rgba(54,227,154,.1)}
+.item .x{margin-left:auto;color:var(--faint);cursor:pointer;font-size:14px}
+.item .x:hover{color:#ff6b7f}
+.empty{color:var(--faint);font-size:12px;padding:18px 4px;text-align:center}
+
+/* add modal */
+#scrim{position:fixed;inset:0;background:rgba(2,4,9,.72);display:none;align-items:center;
+  justify-content:center;padding:20px;z-index:50}
+#scrim.on{display:flex}
+#modal{width:min(460px,96vw);max-height:90vh;overflow:auto;background:var(--card);
+  border:1px solid var(--line);border-radius:16px;padding:20px}
+#modal h3{margin:0 0 14px;font-size:16px;font-weight:800}
+.fld{margin-bottom:11px}
+.fld label{display:block;font-size:10px;letter-spacing:.8px;text-transform:uppercase;
+  color:var(--faint);font-weight:700;margin-bottom:5px}
+.fld input,.fld select{width:100%;background:#070b12;border:1px solid var(--line);border-radius:9px;
+  padding:9px 10px;color:var(--ink);font-size:13px;outline:none}
+.fld input:focus,.fld select:focus{border-color:var(--hot)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#wk{display:flex;gap:5px;flex-wrap:wrap}
+#wk button{flex:1;min-width:38px;font-size:11px;font-weight:700;padding:7px 0;border-radius:7px;
+  border:1px solid var(--line);background:#070b12;color:var(--dim);cursor:pointer}
+#wk button.on{color:#021018;background:var(--hot);border-color:transparent}
+.mrow{display:flex;gap:9px;margin-top:6px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--card);
+  border:1px solid var(--hot);color:var(--ink);font-size:12px;font-weight:600;padding:9px 16px;
+  border-radius:10px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:60}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div id="kicker">Dash v2 · City Calendar</div>
+      <h1>What's on</h1>
+      <div id="sub">Live NYC events near <b id="homeName">Bushwick</b> — plus your own plans. <span id="freshT"></span></div>
+    </div>
+    <nav id="nav">
+      <a href="/">dash</a><a href="/v2">v2</a><a href="/calendar" class="on">calendar</a>
+      <a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a>
+    </nav>
+  </header>
+
+  <div class="bar">
+    <span class="pill homepill">📍 <span id="homeTag">Bushwick</span></span>
+    <span class="pill loc on" data-loc="all">All NYC</span>
+    <span class="pill loc" data-loc="near">★ Near me</span>
+    <span class="pill loc" data-loc="brooklyn">Brooklyn</span>
+    <span class="pill loc" data-loc="mine">★ Mine</span>
+    <span class="grow"></span>
+    <button class="btn" id="icsBtn">⇩ Subscribe (.ics)</button>
+    <button class="btn" id="refreshBtn">↻ Refresh</button>
+    <button class="btn cta" id="addBtn">+ Add event</button>
+  </div>
+
+  <div class="bar" id="cats"></div>
+
+  <div id="cols">
+    <section class="card">
+      <div id="monthHead">
+        <button class="nav-b" id="prevM">‹</button>
+        <b id="mLabel">—</b>
+        <button class="nav-b" id="nextM">›</button>
+        <button class="btn" id="todayBtn" style="margin-left:auto">Today</button>
+      </div>
+      <div id="dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+      <div id="cal"></div>
+    </section>
+
+    <section class="card">
+      <div class="ch"><b>Upcoming</b><span class="r"><span id="cnt" style="font-size:11px;color:var(--faint)"></span></span></div>
+      <div id="list"><div class="empty">Loading events…</div></div>
+    </section>
+  </div>
+</div>
+
+<div id="scrim"><div id="modal">
+  <h3>Add an event</h3>
+  <div class="fld"><label>Title</label><input id="mTitle" placeholder="Drinks at…"></div>
+  <div class="mrow"><label style="font-size:11px;color:var(--dim)"><input type="checkbox" id="mRec"> Repeats weekly</label></div>
+  <div class="fld" id="dateFld"><label>Date</label><input id="mDate" type="date"></div>
+  <div class="fld" id="wkFld" style="display:none"><label>Weekdays</label>
+    <div id="wk"></div></div>
+  <div class="two">
+    <div class="fld"><label>Time</label><input id="mTime" placeholder="7:00 PM"></div>
+    <div class="fld"><label>Category</label><select id="mCat"></select></div>
+  </div>
+  <div class="two">
+    <div class="fld"><label>Venue</label><input id="mVenue" placeholder="Baby Cobra Yoga"></div>
+    <div class="fld"><label>Neighborhood</label><input id="mHood" placeholder="Bushwick"></div>
+  </div>
+  <div class="fld"><label>Link (optional)</label><input id="mUrl" placeholder="https://"></div>
+  <div class="mrow" style="justify-content:flex-end">
+    <button class="btn" id="mCancel">Cancel</button>
+    <button class="btn cta" id="mSave">Save event</button>
+  </div>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+var CATS = [];
+var HOME = "Bushwick, Brooklyn";
+var EVENTS = [];           // all upcoming events (city + personal)
+var loc = "all", cat = "all";
+var viewY, viewM;          // currently displayed month
+var fetchedAt = 0;
+var CAT_ICON = {Music:"🎵",Art:"🎨",Food:"🍽️",Nightlife:"🌃",Comedy:"🎤",Theater:"🎭",
+  Film:"🎬",Sports:"🏅",Market:"🛍️",Community:"🤝",Wellness:"🧘",Other:"✨"};
+var MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function $(s){return document.querySelector(s);}
+function el(t,c){var e=document.createElement(t);if(c)e.className=c;return e;}
+function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(function(){t.classList.remove("on");},1900);}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+
+function matchLoc(e){
+  if(loc==="all") return true;
+  if(loc==="near") return !!e.near_home;
+  if(loc==="brooklyn") return (e.borough||"").toLowerCase()==="brooklyn";
+  if(loc==="mine") return !!e.mine;
+  return true;
+}
+function matchCat(e){ return cat==="all" || (e.category||"Other")===cat; }
+function filtered(){ return EVENTS.filter(function(e){return matchLoc(e)&&matchCat(e);}); }
+
+function renderCats(){
+  var box=$("#cats"); box.innerHTML="";
+  var all=el("span","pill cat"+(cat==="all"?" on":"")); all.textContent="All kinds";
+  all.onclick=function(){cat="all";renderCats();renderAll();}; box.appendChild(all);
+  CATS.forEach(function(c){
+    var p=el("span","pill cat"+(cat===c?" on":""));
+    p.innerHTML='<span class="ic">'+(CAT_ICON[c]||"•")+'</span>'+c;
+    p.onclick=function(){cat=(cat===c?"all":c);renderCats();renderAll();};
+    box.appendChild(p);
+  });
+}
+
+function renderMonth(){
+  $("#mLabel").textContent=MON[viewM]+" "+viewY;
+  var cal=$("#cal"); cal.innerHTML="";
+  var first=new Date(viewY,viewM,1);
+  var start=new Date(first); start.setDate(1-first.getDay());
+  var todayIso=iso(new Date());
+  var evs=filtered();
+  var byDay={};
+  evs.forEach(function(e){ (byDay[e.date]=byDay[e.date]||[]).push(e); });
+  for(var i=0;i<42;i++){
+    var d=new Date(start); d.setDate(start.getDate()+i);
+    var di=iso(d);
+    var cell=el("div","day"+(d.getMonth()!==viewM?" off":"")+(di===todayIso?" today":""));
+    var dn=el("div","dn"); dn.textContent=d.getDate(); cell.appendChild(dn);
+    var list=(byDay[di]||[]).slice();
+    list.sort(function(a,b){return (a.time||"").localeCompare(b.time||"");});
+    list.slice(0,3).forEach(function(e){
+      var ev=el("div","ev"+(e.mine?" mine":""));
+      ev.innerHTML=(e.time?'<span class="t">'+e.time.replace(/:00/,"")+'</span> ':'')+ (e.title||"");
+      ev.title=(e.title||"")+(e.venue?" · "+e.venue:"");
+      ev.onclick=function(){ if(e.url) window.open(e.url,"_blank"); };
+      cell.appendChild(ev);
+    });
+    if(list.length>3){var m=el("div","more");m.textContent="+"+(list.length-3)+" more";cell.appendChild(m);}
+    cal.appendChild(cell);
+  }
+  if(!cal.children.length) cal.innerHTML='<div class="empty">No events</div>';
+}
+
+function renderList(){
+  var box=$("#list"); box.innerHTML="";
+  var evs=filtered().slice();
+  // near-home first, then date order
+  evs.sort(function(a,b){
+    if(!!b.near_home - !!a.near_home) return (b.near_home?1:0)-(a.near_home?1:0);
+    return (a.date+"|"+(a.time||"")).localeCompare(b.date+"|"+(b.time||""));
+  });
+  $("#cnt").textContent=evs.length+" event"+(evs.length===1?"":"s");
+  if(!evs.length){box.innerHTML='<div class="empty">Nothing matches this filter.</div>';return;}
+  evs.slice(0,80).forEach(function(e){
+    var it=el("div","item"+(e.near_home?" near":""));
+    var top=el("div","top");
+    var dd=new Date(e.date+"T00:00:00");
+    var dt=el("span","dt"); dt.textContent=dd.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+    top.appendChild(dt);
+    if(e.time){var tm=el("span","tm");tm.textContent=e.time;top.appendChild(tm);}
+    if(e.mine){var xx=el("span","x");xx.textContent="×";xx.title="Remove";
+      xx.onclick=function(){delPersonal(e);};top.appendChild(xx);}
+    it.appendChild(top);
+    var h=el("h4");
+    h.innerHTML=e.url?'<a href="'+e.url+'" target="_blank">'+(e.title||"Untitled")+'</a>':(e.title||"Untitled");
+    it.appendChild(h);
+    var meta=el("div","meta");
+    if(e.category){var c=el("span","tag cat");c.innerHTML=(CAT_ICON[e.category]||"")+" "+e.category;meta.appendChild(c);}
+    if(e.venue||e.neighborhood){var v=el("span");v.textContent=[e.venue,e.neighborhood].filter(Boolean).join(" · ");meta.appendChild(v);}
+    if(e.mine){var tg=el("span","tag mine");tg.textContent="MINE";meta.appendChild(tg);}
+    else if(e.near_home){var nn=el("span","tag near");nn.textContent="NEAR YOU";meta.appendChild(nn);}
+    if(e.price){var pr=el("span");pr.textContent=e.price;meta.appendChild(pr);}
+    it.appendChild(meta);
+    box.appendChild(it);
+  });
+}
+
+function renderAll(){ renderMonth(); renderList(); }
+
+function load(force){
+  fetch("/api/cal/events"+(force?"?force=1":""),{cache:"no-store"})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      HOME=d.home||HOME; CATS=d.categories||CATS; fetchedAt=d.fetched_at||0;
+      EVENTS=(d.events||[]);
+      var hn=HOME.split(",")[0];
+      $("#homeName").textContent=hn; $("#homeTag").textContent=hn;
+      if(fetchedAt){var ago=Math.round((Date.now()/1000-fetchedAt)/60);
+        $("#freshT").textContent="Updated "+(ago<1?"just now":ago+" min ago")+".";}
+      fillCatSelect();
+      renderCats(); renderAll();
+    })
+    .catch(function(){ $("#list").innerHTML='<div class="empty">Could not reach the events engine.</div>'; });
+}
+
+function fillCatSelect(){
+  var s=$("#mCat"); if(s.children.length) return;
+  CATS.forEach(function(c){var o=el("option");o.value=c;o.textContent=c;s.appendChild(o);});
+}
+
+/* ---- personal events ---- */
+function delPersonal(e){
+  if(!e.id){toast("Can't remove that one");return;}
+  fetch("/api/cal/personal/delete",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({id:e.id})}).then(function(){toast("Removed");load(false);});
+}
+var wkSel=new Set();
+function buildWk(){
+  var wk=$("#wk"); if(wk.children.length) return;
+  ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(function(lbl,i){
+    var b=el("button");b.textContent=lbl;b.onclick=function(){
+      if(wkSel.has(i)){wkSel.delete(i);b.classList.remove("on");}else{wkSel.add(i);b.classList.add("on");}};
+    wk.appendChild(b);
+  });
+}
+function openAdd(){ $("#scrim").classList.add("on"); buildWk(); }
+function closeAdd(){ $("#scrim").classList.remove("on"); }
+function saveAdd(){
+  var title=$("#mTitle").value.trim();
+  if(!title){toast("Title required");return;}
+  var body={title:title,time:$("#mTime").value.trim(),venue:$("#mVenue").value.trim(),
+    neighborhood:$("#mHood").value.trim(),category:$("#mCat").value,url:$("#mUrl").value.trim()};
+  if($("#mRec").checked){
+    if(!wkSel.size){toast("Pick at least one weekday");return;}
+    body.weekdays=Array.from(wkSel);
+  }else{
+    if(!$("#mDate").value){toast("Pick a date");return;}
+    body.date=$("#mDate").value;
+  }
+  fetch("/api/cal/personal/add",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(body)}).then(function(r){return r.json();}).then(function(j){
+      if(j.ok){toast("Added to your calendar");closeAdd();
+        $("#mTitle").value="";$("#mVenue").value="";$("#mHood").value="";$("#mUrl").value="";
+        wkSel.clear();document.querySelectorAll("#wk button.on").forEach(function(b){b.classList.remove("on");});
+        load(false);
+      }else toast(j.error||"Could not add");
+    }).catch(function(){toast("Could not add");});
+}
+
+/* ---- wiring ---- */
+document.querySelectorAll(".loc").forEach(function(p){
+  p.onclick=function(){loc=p.dataset.loc;
+    document.querySelectorAll(".loc").forEach(function(x){x.classList.remove("on");});
+    p.classList.add("on"); renderAll();};
+});
+$("#prevM").onclick=function(){viewM--;if(viewM<0){viewM=11;viewY--;}renderMonth();};
+$("#nextM").onclick=function(){viewM++;if(viewM>11){viewM=0;viewY++;}renderMonth();};
+$("#todayBtn").onclick=function(){var n=new Date();viewY=n.getFullYear();viewM=n.getMonth();renderMonth();};
+$("#refreshBtn").onclick=function(){toast("Refreshing from the city…");
+  fetch("/api/cal/refresh",{method:"POST"}).then(function(){setTimeout(function(){load(true);},2500);});};
+$("#icsBtn").onclick=function(){window.open("/api/cal/calendar.ics","_blank");};
+$("#addBtn").onclick=openAdd;
+$("#mCancel").onclick=closeAdd;
+$("#mSave").onclick=saveAdd;
+$("#scrim").onclick=function(e){if(e.target===$("#scrim"))closeAdd();};
+$("#mRec").onchange=function(){
+  $("#dateFld").style.display=this.checked?"none":"block";
+  $("#wkFld").style.display=this.checked?"block":"none";
+};
+
+(function init(){var n=new Date();viewY=n.getFullYear();viewM=n.getMonth();load(false);
+  setInterval(function(){load(false);},300000);})();
+</script>
+</body>
+</html>

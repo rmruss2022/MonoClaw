@@ -367,8 +367,8 @@ CLAW_APPS = [
      "Daily NYC news digest &amp; archive — morning briefings with inline mp3 voice notes.", "public"),
     ("adminhub", "Admin Hub", "https://admin.bedrock.casa/",
      "Every app&rsquo;s real admin dashboard, tools &amp; docs in one place — Ora, Recilia, plus the OpenClaw ops dashboards.", "public"),
-    ("marquee", "Marquee", "https://marquee.bedrock.casa/",
-     "What&rsquo;s on in NYC — a live calendar of concerts, shows, nightlife, art, sports &amp; festivals, refreshed daily. Browse by day or category and tap through for tickets.", "public"),
+    ("calendar", "Calendar", "https://dash.bedrock.casa/calendar",
+     "What&rsquo;s on in NYC — a live calendar of concerts, shows, nightlife, art, sports &amp; festivals near Bushwick, plus your own plans. Now part of Dash v2 (formerly Marquee).", "public"),
     ("clawmap", "Architecture", "https://map.bedrock.casa/",
      "Live map of the whole Claw estate — agents, edge, apps, hosts &amp; external services, layered top-down. The app roster auto-updates from Foreman.", "public"),
 ]
@@ -1235,10 +1235,10 @@ PAGE = r'''<!DOCTYPE html>
 </div>
 
 <section class="wrap" style="margin-bottom:8px">
-  <a class="mqw" id="mqWidget" href="https://marquee.bedrock.casa/" target="_blank" rel="noopener" hidden>
+  <a class="mqw" id="mqWidget" href="/calendar" rel="noopener" hidden>
     <div class="mqw-head">
       <span class="mqw-mk"></span>
-      <div><div class="mqw-eyebrow">What&rsquo;s on in NYC</div><h2 class="mqw-title">Marquee</h2></div>
+      <div><div class="mqw-eyebrow">What&rsquo;s on in NYC</div><h2 class="mqw-title">Calendar</h2></div>
       <span class="mqw-all">Open calendar →</span>
     </div>
     <div class="mqw-list" id="mqList"></div>
@@ -1959,6 +1959,25 @@ def _dash_token():
             return f.read().strip()
     except Exception:
         return os.environ.get("DASH_API_TOKEN", "")
+
+
+# ---- Marquee (NYC events) internal proxy -----------------------------------
+# Marquee is deprecated as a public app; its engine still runs on loopback and
+# Dash v2's Calendar page is now its front door via /api/cal/*.
+MARQUEE_BASE = os.environ.get("MARQUEE_BASE", "http://127.0.0.1:18852")
+
+def _marquee_get(path, timeout=12):
+    req = urllib.request.Request(MARQUEE_BASE + path,
+                                 headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+def _marquee_post(path, raw, timeout=20):
+    req = urllib.request.Request(MARQUEE_BASE + path, data=raw or b"{}",
+                                 headers={"Content-Type": "application/json"},
+                                 method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
 
 
 # ---- BTC spot price proxy (keyless, short-cached) --------------------------
@@ -4533,7 +4552,7 @@ h2{font-size:17px;margin:0 0 10px}
 <div class="card">
   <div class="eyebrow">Recently worked on</div>
   <h1>What has been moving</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
   <div class="rowbtns" id="ranges"></div>
   <div id="projects"><p class="muted">Loading&hellip;</p></div>
 </div>
@@ -4653,7 +4672,7 @@ h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 <div class="card">
   <div class="eyebrow">v2 · scheduled jobs</div>
   <h1>Every recurring job on this box</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
 </div>
 
 <div class="card">
@@ -4783,7 +4802,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 <div class="card">
   <div class="eyebrow">Backlog</div>
   <h1>Ideas you have not gotten to yet</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
   <p class="lede">Parking something here costs nothing. Tap an idea to add detail,
   or promote it when it becomes real work.</p>
   <div class="row">
@@ -4918,6 +4937,15 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def do_GET(self):
         p = self._route()
+        # Marquee is deprecated -> its hostname now redirects into Dash v2's
+        # Calendar page (the events engine still runs internally on loopback).
+        host = (self.headers.get('Host') or '').split(':')[0].lower()
+        if host == 'marquee.bedrock.casa':
+            self.send_response(302)
+            self.send_header('Location', 'https://dash.bedrock.casa/calendar')
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            return
         if p == '/api/sms':
             if not _authorised(self):
                 return _deny(self)
@@ -5299,6 +5327,26 @@ class H(BaseHTTPRequestHandler):
             except OSError:
                 self.send_response(404); self.end_headers()
                 self.wfile.write(b'not found')
+        elif p == '/calendar':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'calendar.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
+        elif p.startswith('/api/cal/'):
+            # Dash v2 Calendar proxies the Marquee engine (now internal-only).
+            sub = p[len('/api/cal/'):]
+            qs = ('?' + self.path.split('?', 1)[1]) if '?' in self.path else ''
+            ctype = ('text/calendar; charset=utf-8' if sub.endswith('.ics')
+                     else 'application/json; charset=utf-8')
+            try:
+                body = _marquee_get('/api/' + sub + qs)
+                self._send(body, ctype)
+            except Exception as e:
+                self._send(json.dumps({'error': str(e)[:200]}),
+                           'application/json; charset=utf-8')
         elif p == '/library':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -5483,6 +5531,21 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlparse(self.path).path
+        if p.startswith('/api/cal/'):
+            # Dash v2 Calendar write-through to the internal Marquee engine.
+            sub = p[len('/api/cal/'):]
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                raw = self.rfile.read(n) if n else b'{}'
+            except Exception:
+                raw = b'{}'
+            try:
+                body = _marquee_post('/api/' + sub, raw)
+                self._send(body, 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'ok': False, 'error': str(e)[:200]}),
+                           'application/json; charset=utf-8')
+            return
         if p == '/api/openhome':
             # Device-key gated, like /api/memo. Writes are atomic via rename so
             # the dashboard can never read a half-written snapshot.
