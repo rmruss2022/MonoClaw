@@ -206,3 +206,199 @@ saved report 2026-11-13.json (audio=digest-2026-11-13.mp3)
 [2026-11-13 15:00:01 UTC] skip: ET hour 10 != configured delivery hour 8
 [2026-11-13 16:00:01 UTC] === digest run start (2026-11-13) ===
 [2026-11-13 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8
+[2026-12-07 09:00:01 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 09:00:01 UTC] skip: ET hour 4 != configured delivery hour 8
+[2026-12-07 10:00:01 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 10:00:01 UTC] skip: ET hour 5 != configured delivery hour 8
+[2026-12-07 11:00:02 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 11:00:02 UTC] skip: ET hour 6 != configured delivery hour 8
+[2026-12-07 12:00:01 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 12:00:01 UTC] skip: ET hour 7 != configured delivery hour 8
+[2026-12-07 13:00:01 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 13:00:01 UTC] delivery hour matched (ET 8 == 8); proceeding
+[2026-12-07 13:00:01 UTC] prompt built from report template (report_config.json)
+[2026-12-07 13:00:02 UTC] live weather: LIVE NYC WEATHER (Open-Meteo, use these exact numbers): current 64F (feels 62F), high 65F, low 37F, precipitation chance 100%.
+[2026-12-07 13:00:02 UTC] calling claude CLI for briefing...
+[2026-12-07 13:00:37 UTC] briefing composed (2015 bytes); generating voice note...
+[2026-12-07 13:00:43 UTC] voice note saved: /root/.openclaw/workspace/media/tts/digest-2026-12-07.mp3
+saved report 2026-12-07.json (audio=digest-2026-12-07.mp3)
+[2026-12-07 13:00:43 UTC] report saved to portal
+✅ Sent via telegram. Message ID: 846
+[2026-12-07 13:00:52 UTC] briefing text delivered
+✅ Sent via telegram. Message ID: 847
+[2026-12-07 13:01:05 UTC] voice note delivered
+[2026-12-07 13:01:05 UTC] === digest run complete ===
+[2026-12-07 14:00:01 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 14:00:01 UTC] skip: ET hour 9 != configured delivery hour 8
+[2026-12-07 15:00:02 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 15:00:02 UTC] skip: ET hour 10 != configured delivery hour 8
+[2026-12-07 16:00:01 UTC] === digest run start (2026-12-07) ===
+[2026-12-07 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8
+[2026-12-08 09:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 09:00:01 UTC] skip: ET hour 4 != configured delivery hour 8
+[2026-12-08 10:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 10:00:01 UTC] skip: ET hour 5 != configured delivery hour 8
+[2026-12-08 11:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 11:00:01 UTC] skip: ET hour 6 != configured delivery hour 8
+[2026-12-08 12:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 12:00:01 UTC] skip: ET hour 7 != configured delivery hour 8
+[2026-12-08 13:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 13:00:01 UTC] delivery hour matched (ET 8 == 8); proceeding
+[2026-12-08 13:00:01 UTC] prompt built from report template (report_config.json)
+[2026-12-08 13:00:02 UTC] live weather: LIVE NYC WEATHER (Open-Meteo, use these exact numbers): current 38F (feels 31F), high 48F, low 36F, precipitation chance 0%.
+[2026-12-08 13:00:02 UTC] calling claude CLI for briefing...
+[2026-12-08 13:00:47 UTC] briefing composed (1765 bytes); generating voice note...
+[2026-12-08 13:00:52 UTC] voice note saved: /root/.openclaw/workspace/media/tts/digest-2026-12-08.mp3
+saved report 2026-12-08.json (audio=digest-2026-12-08.mp3)
+[2026-12-08 13:00:52 UTC] report saved to portal
+✅ Sent via telegram. Message ID: 851
+[2026-12-08 13:01:03 UTC] briefing text delivered
+✅ Sent via telegram. Message ID: 852
+[2026-12-08 13:01:19 UTC] voice note delivered
+[2026-12-08 13:01:19 UTC] === digest run complete ===
+[2026-12-08 14:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 14:00:01 UTC] skip: ET hour 9 != configured delivery hour 8
+[2026-12-08 15:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 15:00:01 UTC] skip: ET hour 10 != configured delivery hour 8
+[2026-12-08 16:00:01 UTC] === digest run start (2026-12-08) ===
+[2026-12-08 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8
+[2026-12-09 09:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 09:00:02 UTC] skip: ET hour 4 != configured delivery hour 8
+[2026-12-09 10:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 10:00:01 UTC] skip: ET hour 5 != configured delivery hour 8
+[2026-12-09 11:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 11:00:01 UTC] skip: ET hour 6 != configured delivery hour 8
+[2026-12-09 12:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 12:00:01 UTC] skip: ET hour 7 != configured delivery hour 8
+[2026-12-09 13:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 13:00:01 UTC] delivery hour matched (ET 8 == 8); proceeding
+[2026-12-09 13:00:01 UTC] prompt built from report template (report_config.json)
+[2026-12-09 13:00:02 UTC] live weather: LIVE NYC WEATHER (Open-Meteo, use these exact numbers): current 36F (feels 29F), high 50F, low 34F, precipitation chance 0%.
+[2026-12-09 13:00:02 UTC] calling claude CLI for briefing...
+[2026-12-09 13:00:44 UTC] briefing composed (1769 bytes); generating voice note...
+[2026-12-09 13:00:48 UTC] voice note saved: /root/.openclaw/workspace/media/tts/digest-2026-12-09.mp3
+saved report 2026-12-09.json (audio=digest-2026-12-09.mp3)
+[2026-12-09 13:00:48 UTC] report saved to portal
+✅ Sent via telegram. Message ID: 864
+[2026-12-09 13:00:59 UTC] briefing text delivered
+✅ Sent via telegram. Message ID: 865
+[2026-12-09 13:01:12 UTC] voice note delivered
+[2026-12-09 13:01:12 UTC] === digest run complete ===
+[2026-12-09 14:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 14:00:01 UTC] skip: ET hour 9 != configured delivery hour 8
+[2026-12-09 15:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 15:00:01 UTC] skip: ET hour 10 != configured delivery hour 8
+[2026-12-09 16:00:01 UTC] === digest run start (2026-12-09) ===
+[2026-12-09 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8
+[2026-12-10 09:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 09:00:01 UTC] skip: ET hour 4 != configured delivery hour 8
+[2026-12-10 10:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 10:00:01 UTC] skip: ET hour 5 != configured delivery hour 8
+[2026-12-10 11:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 11:00:02 UTC] skip: ET hour 6 != configured delivery hour 8
+[2026-12-10 12:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 12:00:01 UTC] skip: ET hour 7 != configured delivery hour 8
+[2026-12-10 13:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 13:00:01 UTC] delivery hour matched (ET 8 == 8); proceeding
+[2026-12-10 13:00:01 UTC] prompt built from report template (report_config.json)
+[2026-12-10 13:00:02 UTC] live weather: LIVE NYC WEATHER (Open-Meteo, use these exact numbers): current 38F (feels 33F), high 50F, low 36F, precipitation chance 4%.
+[2026-12-10 13:00:02 UTC] calling claude CLI for briefing...
+[2026-12-10 13:00:35 UTC] briefing composed (1781 bytes); generating voice note...
+[2026-12-10 13:00:40 UTC] voice note saved: /root/.openclaw/workspace/media/tts/digest-2026-12-10.mp3
+saved report 2026-12-10.json (audio=digest-2026-12-10.mp3)
+[2026-12-10 13:00:40 UTC] report saved to portal
+✅ Sent via telegram. Message ID: 869
+[2026-12-10 13:00:49 UTC] briefing text delivered
+✅ Sent via telegram. Message ID: 870
+[2026-12-10 13:01:03 UTC] voice note delivered
+[2026-12-10 13:01:03 UTC] === digest run complete ===
+[2026-12-10 14:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 14:00:01 UTC] skip: ET hour 9 != configured delivery hour 8
+[2026-12-10 15:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 15:00:01 UTC] skip: ET hour 10 != configured delivery hour 8
+[2026-12-10 16:00:01 UTC] === digest run start (2026-12-10) ===
+[2026-12-10 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8
+[2026-12-11 09:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 09:00:01 UTC] skip: ET hour 4 != configured delivery hour 8
+[2026-12-11 10:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 10:00:02 UTC] skip: ET hour 5 != configured delivery hour 8
+[2026-12-11 11:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 11:00:01 UTC] skip: ET hour 6 != configured delivery hour 8
+[2026-12-11 12:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 12:00:01 UTC] skip: ET hour 7 != configured delivery hour 8
+[2026-12-11 13:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 13:00:01 UTC] delivery hour matched (ET 8 == 8); proceeding
+[2026-12-11 13:00:01 UTC] prompt built from report template (report_config.json)
+[2026-12-11 13:00:02 UTC] live weather: LIVE NYC WEATHER (Open-Meteo, use these exact numbers): current 40F (feels 35F), high 49F, low 38F, precipitation chance 11%.
+[2026-12-11 13:00:02 UTC] calling claude CLI for briefing...
+[2026-12-11 13:00:34 UTC] briefing composed (1611 bytes); generating voice note...
+[2026-12-11 13:00:37 UTC] voice note saved: /root/.openclaw/workspace/media/tts/digest-2026-12-11.mp3
+saved report 2026-12-11.json (audio=digest-2026-12-11.mp3)
+[2026-12-11 13:00:37 UTC] report saved to portal
+✅ Sent via telegram. Message ID: 874
+[2026-12-11 13:00:47 UTC] briefing text delivered
+✅ Sent via telegram. Message ID: 875
+[2026-12-11 13:01:00 UTC] voice note delivered
+[2026-12-11 13:01:00 UTC] === digest run complete ===
+[2026-12-11 14:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 14:00:02 UTC] skip: ET hour 9 != configured delivery hour 8
+[2026-12-11 15:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 15:00:01 UTC] skip: ET hour 10 != configured delivery hour 8
+[2026-12-11 16:00:01 UTC] === digest run start (2026-12-11) ===
+[2026-12-11 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8
+[2026-12-12 09:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 09:00:01 UTC] skip: ET hour 4 != configured delivery hour 8
+[2026-12-12 10:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 10:00:01 UTC] skip: ET hour 5 != configured delivery hour 8
+[2026-12-12 11:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 11:00:01 UTC] skip: ET hour 6 != configured delivery hour 8
+[2026-12-12 12:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 12:00:01 UTC] skip: ET hour 7 != configured delivery hour 8
+[2026-12-12 13:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 13:00:01 UTC] delivery hour matched (ET 8 == 8); proceeding
+[2026-12-12 13:00:01 UTC] prompt built from report template (report_config.json)
+[2026-12-12 13:00:02 UTC] live weather: LIVE NYC WEATHER (Open-Meteo, use these exact numbers): current 39F (feels 31F), high 48F, low 36F, precipitation chance 1%.
+[2026-12-12 13:00:02 UTC] calling claude CLI for briefing...
+[2026-12-12 13:00:36 UTC] briefing composed (1753 bytes); generating voice note...
+[2026-12-12 13:00:41 UTC] voice note saved: /root/.openclaw/workspace/media/tts/digest-2026-12-12.mp3
+saved report 2026-12-12.json (audio=digest-2026-12-12.mp3)
+[2026-12-12 13:00:41 UTC] report saved to portal
+✅ Sent via telegram. Message ID: 880
+[2026-12-12 13:00:48 UTC] briefing text delivered
+✅ Sent via telegram. Message ID: 881
+[2026-12-12 13:00:55 UTC] voice note delivered
+[2026-12-12 13:00:55 UTC] === digest run complete ===
+[2026-12-12 14:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 14:00:01 UTC] skip: ET hour 9 != configured delivery hour 8
+[2026-12-12 15:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 15:00:01 UTC] skip: ET hour 10 != configured delivery hour 8
+[2026-12-12 16:00:01 UTC] === digest run start (2026-12-12) ===
+[2026-12-12 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8
+[2026-12-13 09:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 09:00:01 UTC] skip: ET hour 4 != configured delivery hour 8
+[2026-12-13 10:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 10:00:01 UTC] skip: ET hour 5 != configured delivery hour 8
+[2026-12-13 11:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 11:00:01 UTC] skip: ET hour 6 != configured delivery hour 8
+[2026-12-13 12:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 12:00:01 UTC] skip: ET hour 7 != configured delivery hour 8
+[2026-12-13 13:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 13:00:01 UTC] delivery hour matched (ET 8 == 8); proceeding
+[2026-12-13 13:00:01 UTC] prompt built from report template (report_config.json)
+[2026-12-13 13:00:02 UTC] live weather: LIVE NYC WEATHER (Open-Meteo, use these exact numbers): current 36F (feels 30F), high 54F, low 35F, precipitation chance 3%.
+[2026-12-13 13:00:02 UTC] calling claude CLI for briefing...
+[2026-12-13 13:00:55 UTC] briefing composed (2180 bytes); generating voice note...
+[2026-12-13 13:00:58 UTC] voice note saved: /root/.openclaw/workspace/media/tts/digest-2026-12-13.mp3
+saved report 2026-12-13.json (audio=digest-2026-12-13.mp3)
+[2026-12-13 13:00:58 UTC] report saved to portal
+✅ Sent via telegram. Message ID: 886
+[2026-12-13 13:01:04 UTC] briefing text delivered
+✅ Sent via telegram. Message ID: 887
+[2026-12-13 13:01:14 UTC] voice note delivered
+[2026-12-13 13:01:14 UTC] === digest run complete ===
+[2026-12-13 14:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 14:00:01 UTC] skip: ET hour 9 != configured delivery hour 8
+[2026-12-13 15:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 15:00:01 UTC] skip: ET hour 10 != configured delivery hour 8
+[2026-12-13 16:00:01 UTC] === digest run start (2026-12-13) ===
+[2026-12-13 16:00:01 UTC] skip: ET hour 11 != configured delivery hour 8

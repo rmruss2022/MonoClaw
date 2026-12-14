@@ -232,3 +232,18 @@ The goal: Be helpful without being annoying. Check in a few times a day, do usef
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.
+
+## 🖼️ Lumen Image Documentation (MANDATORY)
+
+Every image Matthew sends OR I generate for the **Lumen/Realized** project is design
+documentation. Log it — don't leave it in the ephemeral hashed CLI cache.
+
+**Archive:** `/root/realized-site/lumen/docs/images/` (index: `IMAGE-LOG.md`)
+- `user-sent/` — his screenshots, spec sheets, feedback frames
+- `generated/` — images I produce
+
+**On every Lumen image:**
+1. Copy from `.openclaw-cli-images/` or `media/inbound/` → `docs/images/<user-sent|generated>/`
+2. Rename: `YYYY-MM-DD_<feature>_<version>_<desc>.ext`  (then `chmod 644`)
+3. Add a row to `IMAGE-LOG.md` (date, file, source, feature/version, what it shows & why)
+4. Commit (+ push + mirror to `/root/MonoClaw/lumen/docs/images/`)

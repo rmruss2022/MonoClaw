@@ -3770,13 +3770,16 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .ss-ta{width:100%;flex:1;min-height:180px;border-radius:16px;border:1px solid rgba(65,65,65,.5);padding:14px;background:rgba(248,248,248,.88);color:#2c2c2c;font-family:var(--serif);font-size:16px;line-height:1.6;resize:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
 .ss-field{flex:0 0 auto}
 .ss-field .ss-ta{flex:0 0 auto;min-height:92px}
-.ss-area-in{background:rgba(248,248,248,.9)!important}
 .ss-ta::placeholder{color:rgba(65,65,65,.5)}
+/* Keep every focus-area row visually identical: neutralize the brighter focus/autofill
+   tint the first row was picking up so entry 1 matches entries 2 & 3. */
+.ss-area-in:focus{background:rgba(238,238,238,.85)!important;outline:none}
+.ss-area-in:-webkit-autofill,.ss-area-in:-webkit-autofill:hover,.ss-area-in:-webkit-autofill:focus,.ss-area-in:-webkit-autofill:active{-webkit-box-shadow:0 0 0 1000px rgba(238,238,238,.85) inset!important;box-shadow:0 0 0 1000px rgba(238,238,238,.85) inset!important;-webkit-text-fill-color:#2c2c2c!important;transition:background-color 9999s ease 0s}
 .ss-field{margin-bottom:12px}
 .ss-flabel{font-size:12.5px;font-weight:700;letter-spacing:.02em;color:#e9e4d6;margin-bottom:6px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .ss-area-row{display:flex;gap:10px;align-items:center;margin-bottom:10px}
 .ss-area-num{flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#e9e9e9,#acacac);color:#1c1c1c;font-weight:800;display:flex;align-items:center;justify-content:center}
-.ss-area-in{flex:1;border-radius:12px;border:1px solid rgba(65,65,65,.5);padding:11px 12px;background:rgba(248,248,248,.6);color:#2c2c2c;font-size:15px}
+.ss-area-in{flex:1;border-radius:12px;border:1px solid rgba(65,65,65,.5);padding:11px 12px;background:rgba(238,238,238,.85);color:#2c2c2c;font-size:15px}
 .ss-save{width:100%;margin-top:14px;display:flex;align-items:center;justify-content:center;gap:9px;padding:15px;font-size:16px;font-weight:800;color:#272727;border:0;border-radius:16px;cursor:pointer;
   background:linear-gradient(170deg,#e0e0e0,#b6b6b6);box-shadow:0 10px 24px -12px rgba(182,182,182,.8)}
 .ss-sub{font-size:13px;color:#515151;margin-bottom:10px}
@@ -7684,7 +7687,19 @@ async function shareMeditation(d){
 function _makeClayDog(THREE){
   const group=new THREE.Group();
   const CLAY=new THREE.Color(0xf4f1ec), BLUE=new THREE.Color(0x7cc8ff);
-  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:BLUE,emissiveIntensity:em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true});
+  // [SPIRITGLOW-1] give the clay a gentle self-luminance (it's a SPIRIT dog) so it
+  // never silhouettes to flat black when it walks into the arch's shadow under the
+  // gate. A soft white emissive keeps the pup reading as a pale glowing clay form.
+  // [SPIRITGLOW-2] crank the self-luminance HARD. In the live scene the pup walks
+  // into the arch's cast shadow at a small/distant framing; a low emissive gets
+  // crushed to dark gray. A spirit dog SHOULD glow, so push emissive high enough
+  // that the pale clay reads luminous bone-white even in full shadow.
+  // [SPIRITGLOW-3 / FOGFIX-1] The real culprit for the dark-gray pup was scene fog:
+  // FogExp2(0.045) attenuates the distant dog (world pushed to z=-7.0, scaled 0.5)
+  // ~69% toward the black bg, crushing any emissive to gray. A spirit dog should
+  // not be fogged: set fog:false on the clay so the pup punches through bone-white,
+  // with a moderate emissive (1.35) for the self-luminous spirit glow.
+  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:new THREE.Color(0xf4f8ff),emissiveIntensity:1.30+em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true,fog:false});
   const solids=[]; const C=(m)=>{solids.push(m);return m;};
   // --- torso: chest tapering to a tucked waist + rounded haunch ---
   const chest=new THREE.Mesh(new THREE.SphereGeometry(0.5,22,18),clay());chest.position.set(0.5,1.02,0);chest.scale.set(1.05,1.08,0.98);group.add(C(chest));
@@ -7696,57 +7711,103 @@ function _makeClayDog(THREE){
   const tag=new THREE.Mesh(new THREE.CircleGeometry(0.09,16),clay(new THREE.Color(0xd9dde6),0.1));tag.position.set(1.06,1.08,0.02);group.add(tag);
   // --- head: rounded skull + defined muzzle + black nose ---
   const headG=new THREE.Group();headG.position.set(1.14,1.52,0);group.add(headG);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(0.4,24,20),clay());head.scale.set(1.0,1.0,0.94);headG.add(C(head));
-  const cheekL=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,12),clay());cheekL.position.set(0.14,-0.12,0.2);headG.add(C(cheekL));
+  // [HAPPYDOG-1] lift the head a touch so it reads eager/up, not neutral-droop
+  headG.rotation.z=0.12;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.42,24,20),clay());head.scale.set(1.0,1.02,0.96);headG.add(C(head));
+  const cheekL=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,12),clay());cheekL.position.set(0.14,-0.1,0.2);headG.add(C(cheekL));
   const cheekR=cheekL.clone();cheekR.position.z=-0.2;headG.add(C(cheekR));
-  const muzzle=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.3,8,14),clay());muzzle.rotation.z=Math.PI/2;muzzle.position.set(0.42,-0.12,0);muzzle.scale.set(1,0.82,0.92);headG.add(C(muzzle));
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.095,14,12),new THREE.MeshStandardMaterial({color:0x2c2c34,roughness:0.5,transparent:true,opacity:1}));nose.position.set(0.63,-0.08,0);headG.add(C(nose));
-  // --- perky triangular ears (pointed up + slightly out) ---
-  const earGeo=new THREE.ConeGeometry(0.17,0.5,4);
-  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.position.set(-0.04,0.42,0.22);earL.rotation.set(0.1,Math.PI/4,-0.22);headG.add(C(earL));
-  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.position.set(-0.04,0.42,-0.22);earR.rotation.set(-0.1,Math.PI/4,-0.22);headG.add(C(earR));
+  const muzzle=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.28,8,14),clay());muzzle.rotation.z=Math.PI/2;muzzle.position.set(0.42,-0.1,0);muzzle.scale.set(1,0.82,0.92);headG.add(C(muzzle));
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.1,14,12),new THREE.MeshStandardMaterial({color:0x2c2c34,roughness:0.5,transparent:true,opacity:1}));nose.position.set(0.64,-0.04,0);headG.add(C(nose));
+  // [HAPPYDOG-1] a little open smile + tongue so it looks cheerful, not mean
+  const tongue=new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.14,6,10),new THREE.MeshStandardMaterial({color:0xf3b7c4,emissive:new THREE.Color(0xf3b7c4),emissiveIntensity:0.12,roughness:0.9,transparent:true,opacity:1}));
+  tongue.rotation.z=Math.PI/2;tongue.rotation.x=0.2;tongue.position.set(0.52,-0.22,0);tongue.scale.set(1,0.7,0.8);headG.add(C(tongue));
+  // --- floppy droopy pup ears: rounded ellipsoids draped down the sides of the
+  //     head (NOT upright cones). [HAPPYDOG-3] Verified in bakes: upright triangular
+  //     cone ears were the dominant "cat" tell at game framing; flattened ovoid
+  //     ears hanging down kill the feline read and sell a happy floppy-eared pup.
+  const earGeo=new THREE.SphereGeometry(0.17,14,12);
+  const earL=new THREE.Mesh(earGeo,clay(CLAY,0.08));earL.scale.set(0.55,1.25,0.95);earL.position.set(-0.04,0.18,0.3);earL.rotation.set(0.3,0,0.25);headG.add(C(earL));
+  const earR=new THREE.Mesh(earGeo,clay(CLAY,0.08));earR.scale.set(0.55,1.25,0.95);earR.position.set(-0.04,0.18,-0.3);earR.rotation.set(-0.3,0,0.25);headG.add(C(earR));
   // --- glowing blue eyes ---
-  const eyeMat=new THREE.MeshStandardMaterial({color:0xeaf6ff,emissive:BLUE,emissiveIntensity:2.4,transparent:true,opacity:1});
-  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.058,12,12),eyeMat);eyeL.position.set(0.3,0.06,0.17);headG.add(C(eyeL));
-  const eyeR=eyeL.clone();eyeR.position.z=-0.17;headG.add(C(eyeR));
+  // [HAPPYDOG-1] bigger, brighter, softer eyes set a touch higher/forward = wide-eyed & friendly
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xf2faff,emissive:new THREE.Color(0x9fd6ff),emissiveIntensity:2.9,transparent:true,opacity:1});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(0.075,14,14),eyeMat);eyeL.position.set(0.32,0.1,0.18);headG.add(C(eyeL));
+  const eyeR=eyeL.clone();eyeR.position.z=-0.18;headG.add(C(eyeR));
+  // tiny white catchlights for life
+  const catchMat=new THREE.MeshBasicMaterial({color:0xffffff});
+  const catchL=new THREE.Mesh(new THREE.SphereGeometry(0.022,8,8),catchMat);catchL.position.set(0.39,0.14,0.21);headG.add(C(catchL));
+  const catchR=catchL.clone();catchR.position.z=-0.15;headG.add(C(catchR));
   // --- legs: front straighter, rear tucked; rounded paws ---
   const legGeo=new THREE.CapsuleGeometry(0.13,0.52,6,12);
   const mkLeg=(x,z)=>{const l=new THREE.Mesh(legGeo,clay());l.position.set(x,0.44,z);group.add(l);C(l);
     const paw=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),clay());paw.position.set(0.04,-0.3,0);paw.scale.set(1.1,0.68,1.1);l.add(paw);C(paw);return l;};
   const legs=[mkLeg(0.66,0.28),mkLeg(0.66,-0.28),mkLeg(-0.56,0.28),mkLeg(-0.56,-0.28)];
-  // --- translucent blue vapor tail (additive wisp, not solid) ---
-  const tailG=new THREE.Group();tailG.position.set(-1.02,1.1,0);group.add(tailG);
-  const vapor=(r,y,x,s)=>{const m=new THREE.Mesh(new THREE.ConeGeometry(r,0.4,10),
-    new THREE.MeshBasicMaterial({color:BLUE,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending}));
-    m.position.set(x,y,0);m.material.opacity=s;tailG.add(m);return m;};
-  const tailWisps=[vapor(0.2,0.1,-0.1,0.5),vapor(0.17,0.42,-0.26,0.42),vapor(0.13,0.72,-0.46,0.32),vapor(0.09,0.98,-0.7,0.22)];
-  tailWisps.forEach(w=>w.rotation.z=-0.7);
+  // --- SOLID clay tail: a real tapering plume that curls UP and BACK from the
+  //     haunch, built from a smooth Catmull-Rom tube so it's one clean sweep (no
+  //     loose blue blobs). Same matte clay as the body, with a faint cool glow. ---
+  /* [DOGTAIL-ISO-2] */
+  // A full, happy spirit-dog PLUME: sweeps up off the haunch, curls up-and-
+  // FORWARD over the back (husky/shiba carriage) instead of hanging back. Built
+  // from a smooth Catmull-Rom tube, thick at the root, feathering to a glowing tip.
+  const tailG=new THREE.Group();tailG.position.set(-1.05,1.02,0);group.add(tailG);
+  // [DOGTAIL-ISO-3] a flowing dog plume that sweeps UP off the haunch then arcs
+  // BACK and gently up (a relaxed sabre/plume carriage) instead of the tight
+  // forward C-curl that read as a cat's upright tail.
+  // [DOGTAIL-ISO-4] A back-swept sabre plume: sweeps UP off the haunch then arcs
+  // BACK and gently up at a shallow diagonal (tip at y~0.82, not vertical y~1.58).
+  // Verified in bakes: the near-vertical tail read as a cat's upright tail; this
+  // low back-swept carriage reads unmistakably as a happy walking dog.
+  const tailPts=[
+    new THREE.Vector3( 0.00, 0.00, 0.0),
+    new THREE.Vector3(-0.30, 0.18, 0.0),
+    new THREE.Vector3(-0.60, 0.36, 0.0),
+    new THREE.Vector3(-0.90, 0.52, 0.0),
+    new THREE.Vector3(-1.20, 0.64, 0.0),
+    new THREE.Vector3(-1.50, 0.72, 0.0),
+    new THREE.Vector3(-1.78, 0.82, 0.0)
+  ];
+  const tailCurve=new THREE.CatmullRomCurve3(tailPts,false,'catmullrom',0.5);
+  const TAIL_TSEG=36, TAIL_RSEG=14;
+  const tailGeo=new THREE.TubeGeometry(tailCurve,TAIL_TSEG,0.22,TAIL_RSEG,false);
+  // taper the radius: fat plume at the root, feathering smoothly to a point.
+  {const tp=tailGeo.attributes.position;const ring=TAIL_RSEG+1;
+   for(let i=0;i<tp.count;i++){const r=Math.floor(i/ring);const t=r/TAIL_TSEG;
+     const k=Math.pow(1-t,0.65);                  // 1 at root -> 0 at tip (fuller mid)
+     const cp=tailCurve.getPointAt(Math.min(1,t));
+     const vx=tp.getX(i),vy=tp.getY(i),vz=tp.getZ(i);
+     tp.setXYZ(i, cp.x+(vx-cp.x)*k, cp.y+(vy-cp.y)*k, cp.z+(vz-cp.z)*k);}
+   tp.needsUpdate=true;tailGeo.computeVertexNormals();}
+  const tail=new THREE.Mesh(tailGeo,clay(CLAY,0.06));tailG.add(C(tail));
+  // a soft blue glow bulb at the very tip so it keeps a hint of the spirit look
+  const tailTip=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,12),
+    new THREE.MeshStandardMaterial({color:0xdcefff,emissive:BLUE,emissiveIntensity:1.1,roughness:0.9,transparent:true,opacity:1}));
+  tailTip.position.set(-1.78,0.82,0);tailG.add(C(tailTip));
   group.scale.setScalar(0.82);
-  function setOpacity(o){solids.forEach(m=>{if(m.material){m.material.opacity=o;}});
-    tailWisps.forEach((w,i)=>{w.material.opacity=[0.5,0.42,0.32,0.22][i]*o;});}
-  return {group,headG,tailG,tailWisps,legs,earL,earR,chest,belly,setOpacity};
+  function setOpacity(o){solids.forEach(m=>{if(m.material){m.material.opacity=o;}});}
+  return {group,headG,tailG,tail,tailTip,legs,earL,earR,chest,belly,setOpacity};
 }
 function _clayDogWalk(dog,tm,moving){
   const s=moving?tm*7.2:0;
   // calm trotting gait: diagonal pairs, modest reach
   dog.legs[0].rotation.x=Math.sin(s)*0.5; dog.legs[3].rotation.x=Math.sin(s)*0.5;
   dog.legs[1].rotation.x=-Math.sin(s)*0.5; dog.legs[2].rotation.x=-Math.sin(s)*0.5;
-  // very subtle body rise (no frantic bounce)
-  dog.group.position.y=(moving?Math.abs(Math.sin(s*0.5))*0.05:0);
-  // gentle, slow head + ears + tail sway (this was the "shaking" — now calm)
-  dog.headG.rotation.z=Math.sin(tm*1.6)*0.04;
-  dog.headG.rotation.y=Math.sin(tm*0.9)*0.05;
-  dog.earL.rotation.z=-0.22+Math.sin(tm*2.0)*0.05; dog.earR.rotation.z=-0.22-Math.sin(tm*2.0)*0.05;
-  dog.tailG.rotation.z=0.1+Math.sin(tm*2.6)*0.22;      // slow wag
-  dog.tailG.rotation.x=Math.sin(tm*1.7)*0.08;
+  // [HAPPYDOG-1] a light, happy trot bounce (a bit more lift than before)
+  dog.group.position.y=(moving?Math.abs(Math.sin(s*0.5))*0.08:0);
+  // eager head bob + cheerful sway; floppy ears bounce around their drooped rest
+  dog.headG.rotation.z=0.12+Math.sin(tm*1.6)*0.05+(moving?Math.abs(Math.sin(s*0.5))*0.04:0);
+  dog.headG.rotation.y=Math.sin(tm*0.9)*0.06;
+  dog.earL.rotation.set(0.3,0,0.25+Math.sin(tm*2.2)*0.08); dog.earR.rotation.set(-0.3,0,0.25-Math.sin(tm*2.2)*0.08);
+  dog.tailG.rotation.z=0.06+Math.sin(tm*3.4)*0.30;      // low back-swept happy wag
+  dog.tailG.rotation.x=Math.sin(tm*2.1)*0.12;
 }
 function _clayDogSettle(dog,tm){
   // arrived: settle, breathe, slow wag, lift head toward the star
   dog.group.position.y=Math.sin(tm*1.4)*0.02;
   dog.legs.forEach(l=>l.rotation.x*=0.9);
-  dog.headG.rotation.z=-0.22+Math.sin(tm*1.1)*0.03;    // look up at the star
-  dog.headG.rotation.y=Math.sin(tm*0.7)*0.04;
-  dog.tailG.rotation.z=0.1+Math.sin(tm*3.2)*0.3;        // gentle happy wag
+  dog.headG.rotation.z=0.18+Math.sin(tm*1.1)*0.04;     // chin up toward the star, happy
+  dog.headG.rotation.y=Math.sin(tm*0.7)*0.05;
+  dog.earL.rotation.set(0.3,0,0.25+Math.sin(tm*1.8)*0.06); dog.earR.rotation.set(-0.3,0,0.25-Math.sin(tm*1.8)*0.06);
+  dog.tailG.rotation.z=0.08+Math.sin(tm*4.0)*0.34;      // excited low happy wag
   dog.tailG.rotation.x=Math.sin(tm*1.9)*0.1;
 }
 async function _playArchPassage(done){
@@ -7764,14 +7825,14 @@ async function _playArchPassage(done){
   const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.46;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=2.05;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
-  // STRAIGHT-ON FRONT camera at ~eye level, centered on the arch opening (per the
-  // reference photo). Slightly narrow FOV so perspective stays flat/photographic and
-  // the tall arch reads as a front elevation, not an iso 3/4 view.
-  const cam=new THREE.PerspectiveCamera(34,W()/H(),0.1,260);
-  cam.position.set(0,4.6,18.5);cam.lookAt(0,4.6,-4.0);
+  // ISO camera: offset to the right and raised, looking down toward the arch mouth.
+  // This is the original cinematic angle the dog's down-and-left entry was designed
+  // around — the dog walks in from screen-left-and-near and crosses under the gate.
+  const cam=new THREE.PerspectiveCamera(40,W()/H(),0.1,260);
+  cam.position.set(8.6,4.4,16.4);cam.lookAt(0,1.5,-5.0);
   // WORLD group: everything (arch, portal, dog, ground glow, star, motes) lives
   // in here so we can shrink + push the whole scene deeper. Scaling the group
   // keeps every proportion intact while making the arch read small & distant,
@@ -7782,64 +7843,87 @@ async function _playArchPassage(done){
   scene.add(world);
   // --- lighting: the glow lives BEHIND the arch (a portal). The clay arch is
   //     silhouetted + rim-lit by it, with a soft cool fill from the camera side. ---
-  // Very low ambient so the matte plaster keeps real tonal range (bright front vs
-  // gray shadow side) instead of washing to a uniform glow.
-  scene.add(new THREE.HemisphereLight(0xcdd6e4,0x08090c,0.12));
-  // portal source: soft white haze-light behind the arch (fills the opening). Kept
-  // modest + placed low/behind so it lights the HAZE, not the front of the arch.
-  const portal=new THREE.PointLight(0xf7f8ff,3.4,50,1.6);portal.position.set(0,3.0,-5.2);world.add(portal);
-  // FRONT KEY: the dominant soft light from the camera side, up-right. This alone
-  // models the plaster: bright front faces, clear gray shadow on the far/under sides,
-  // lumpy surface texture reads => matte sculpture, not a glowing tube.
-  // Key comes from the front-LEFT (like the reference: left faces bright, right in
-  // gray shadow). Strong, soft, slightly above eye level.
-  const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(-2.8,5.5,11);scene.add(key);
-  // very low fill from the right just so the shadow side is deep-gray, not black.
-  const fill=new THREE.DirectionalLight(0xdfe6f6,0.75);fill.position.set(5.0,3,8);scene.add(fill);
+  // [REFSHAPE13] low ambient so shadow pockets read; the plaster is MODELED by a hard
+  // raking key, not flooded flat by emissive. This is the fix for the gray-noise look.
+  scene.add(new THREE.HemisphereLight(0x8793ad,0x050506,0.16));
+  // portal source: warm-white light behind the arch, low to the ground
+  const portal=new THREE.PointLight(0xfffdf7,16.0,60,1.1);portal.position.set(0,1.6,-4.6);world.add(portal);
+  // KEY: hard warm raking light from the upper-RIGHT-SIDE-front. Pulled further to the
+  // side (lower y / bigger x) so it SKIMS the surface and casts the plaster pitting into
+  // relief — right face bright bone-white, left face drops to soft shadow (reference look).
+  const key=new THREE.DirectionalLight(0xfff8ee,21.0);key.position.set(9,5,8);scene.add(key);
+  // FILL: very dim cool bounce from the shadow (left) side so it isn't crushed black
+  const fill=new THREE.DirectionalLight(0xb9c4de,0.22);fill.position.set(-7,2,8);scene.add(fill);
+  // RIM: tight bright rim from behind-right to spark the plaster ridges along the edge
+  const rim=new THREE.DirectionalLight(0xffffff,2.6);rim.position.set(4,6,-4);scene.add(rim);
   // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
   //     brightest near the ground, fading up — this IS the light the arch blocks. ---
-  // Soft white haze that fills the arch opening and pools at the base (the reference's
-  // luminous fog). Brightest low-center (just inside the mouth), fading up and out to
-  // pure black. Cool-white, soft-edged => reads as glowing mist, not a hard disc.
   const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
-    const grd=g.createRadialGradient(128,130,18,128,136,150);
-    grd.addColorStop(0,'rgba(255,255,255,1.0)');grd.addColorStop(0.42,'rgba(253,254,255,1.0)');
-    grd.addColorStop(0.62,'rgba(240,244,251,0.9)');grd.addColorStop(0.78,'rgba(198,205,220,0.56)');
-    grd.addColorStop(0.9,'rgba(90,96,112,0.2)');grd.addColorStop(1,'rgba(6,6,10,0)');
+    const grd=g.createRadialGradient(128,168,8,128,150,150);
+    grd.addColorStop(0,'rgba(255,252,246,1.0)');grd.addColorStop(0.35,'rgba(245,243,236,0.78)');
+    grd.addColorStop(0.7,'rgba(196,202,216,0.26)');grd.addColorStop(1,'rgba(10,10,14,0)');
     g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
-  // Big bright soft haze panel filling the ENTIRE opening and spilling just past the
-  // legs, centered mid-opening (not pooled at the feet) — the luminous fog doorway in
-  // the reference. NON-additive => soft gray-white mist against black.
-  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.8,13.0),
-    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.NormalBlending,opacity:1.0}));
-  portalPlane.position.set(0,4.5,-3.9);world.add(portalPlane);
-  // extra bright core right in the doorway mouth so the opening glows like the reference
-  const portalCore=new THREE.Mesh(new THREE.PlaneGeometry(3.6,8.6),
-    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.9}));
-  portalCore.position.set(0,4.4,-3.7);world.add(portalCore);
-  // a second, wider + dimmer haze further back to give the glow soft depth/falloff
-  const portalPlane2=new THREE.Mesh(new THREE.PlaneGeometry(10,13),
-    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.NormalBlending,opacity:0.6}));
-  portalPlane2.position.set(0,4.8,-5.6);world.add(portalPlane2);
-  // soft floor pool where the haze meets the ground — brighter spill at the base
-  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.7,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-3.3);world.add(pool);
+  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.4,9.5),
+    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  portalPlane.position.set(0,3.4,-4.2);world.add(portalPlane);
+  // floor pool of light where the portal meets the ground
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);world.add(pool);
   // --- the clay arch ---
-  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);arch.scale.set(1.0,1.0,1.0);world.add(arch);
+  const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);world.add(arch);
   // --- a single bright star above the apex ---
   const star=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
-  star.position.set(0.02,9.85,-3.1);world.add(star);
+  star.position.set(0.02,8.1,-2.9);world.add(star);
   const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}));
   starGlow.position.copy(star.position);world.add(starGlow);
+  // --- [WHITEFLAME-1 / FLAME-ABOVE-1] a white flame that, when lit, FLOATS ABOVE
+  // the arch (not resting on the crown). Per Matthew: the flame should hover above
+  // the gate when it ignites. It lights as the dog crosses under the gate. Pure
+  // additive white->pale-blue layered cones, flicker-animated (procedural, ~nil cost). ---
+  const fire=new THREE.Group();
+  // float it ABOVE the crown: arch apex ~y 6.1, so base at y~6.95 leaves a clear
+  // gap so the flame visibly hovers over the gate (star crowns above it at y~8.1).
+  fire.position.set(0.02,6.95,-2.6);world.add(fire);
+  const FIRE_WHITE=new THREE.Color(0xffffff), FIRE_TIP=new THREE.Color(0xcfe4ff);
+  const flameMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending});
+  // three nested teardrop cones: wide soft base, mid, sharp bright core
+  // [WHITEFLAME-2] bigger teardrop cones so the flame reads clearly against the
+  // white apex; a soft blue-white tip gives it contrast vs the plaster.
+  const fOuter=new THREE.Mesh(new THREE.ConeGeometry(0.62,2.00,18,1,true),flameMat(new THREE.Color(0x9ec6ff),0.5));
+  const fMid  =new THREE.Mesh(new THREE.ConeGeometry(0.40,1.50,18,1,true),flameMat(new THREE.Color(0xd6e8ff),0.7));
+  const fCore =new THREE.Mesh(new THREE.ConeGeometry(0.22,1.04,16,1,true),flameMat(FIRE_WHITE,0.98));
+  fOuter.position.y=0.98;fMid.position.y=0.76;fCore.position.y=0.56;
+  fire.add(fOuter);fire.add(fMid);fire.add(fCore);
+  // [WHITEFLAME-2] additive glow halo behind the flame so it blooms like fire
+  const fGlowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+    const grd=g.createRadialGradient(64,64,2,64,64,62);
+    grd.addColorStop(0,'rgba(255,255,255,1)');grd.addColorStop(0.3,'rgba(214,232,255,0.7)');
+    grd.addColorStop(0.7,'rgba(158,198,255,0.2)');grd.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=grd;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+  const fGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:fGlowTex,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  fGlow.scale.set(3.0,3.4,1);fGlow.position.y=1.0;fire.add(fGlow);
+  // a few rising ember sparks
+  const emberGeo=new THREE.BufferGeometry();const EN=22;const epos=new Float32Array(EN*3);const eph=new Float32Array(EN);
+  for(let i=0;i<EN;i++){epos[i*3]=(Math.random()-0.5)*0.3;epos[i*3+1]=Math.random()*0.9;epos[i*3+2]=(Math.random()-0.5)*0.3;eph[i]=Math.random();}
+  emberGeo.setAttribute('position',new THREE.BufferAttribute(epos,3));
+  const embers=new THREE.Points(emberGeo,new THREE.PointsMaterial({color:0xeaf3ff,size:0.055,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));
+  fire.add(embers);
+  // warm-white point light that blooms up from the flame as it lights
+  const fireLight=new THREE.PointLight(0xf2f6ff,0.0,9,2.0);fireLight.position.set(0.02,7.5,-2.4);world.add(fireLight);
+  let ignite=0; // 0 unlit -> 1 fully lit
+  fire.scale.setScalar(0.0001);
+  // [REFSHAPE14]
   // --- the spirit dog (clay look), trotting in to stand beneath the arch ---
   const accRGB=_hexToRGB('#eaf0ff');
   // Enter from down-and-left of frame: start offset toward screen-left (+x in this
   // iso view) and a touch lower, then ease back onto the centerline as it approaches.
   const DOG_X0=2.6, DOG_Y0=-0.35;
   const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,7.8);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // [DOGFILL-1] a soft cool fill that FOLLOWS the dog from the camera side so the
+  // spirit pup stays luminous white even once it's deep under the gate (backlit by
+  // the portal). Without this it silhouettes to black at the emotional climax.
+  const dogFill=new THREE.PointLight(0xeaf2ff,0.0,20,1.4);world.add(dogFill);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
-  // keep the ambient motes very faint so the resting arch matches the clean reference
-  try{motes.points.material.opacity=(motes.points.material.opacity||1)*0.28;motes.points.material.transparent=true;}catch(e){}
   // --- glowing footprints left behind on the ground as it walks ---
   const printGeo=new THREE.CircleGeometry(0.12,16);
   const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending});
@@ -7875,6 +7959,13 @@ async function _playArchPassage(done){
     const ein=_easeInOut(Math.min(1,p/0.6));
     dog.group.position.x=DOG_X0*(1-ein);
     dog.group.position.y=dog.group.position.y+DOG_Y0*(1-ein);
+    // [DOGFILL-1] park the fill just in front of + above the dog (camera side),
+    // ramping brighter as it nears/enters the gate so the climax reads luminous.
+    const nearGate=Math.max(0,Math.min(1,(z- -2.6+3.2)/3.2)); // ~0 far, ~1 at gate
+    // keep the fill on the CAMERA side of the dog (cam is at +x,+y,+z) and ramp it
+    // up hard as the pup enters the gate shadow so it stays luminous white.
+    dogFill.position.set(dog.group.position.x+3.4,dog.group.position.y+3.0,z+4.2);
+    dogFill.intensity=14.0+18.0*nearGate;
     // leave a footprint roughly every 0.5 units of travel, alternating sides
     // (only up to the gate — none beyond, where it's dissolving into light)
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide,dog.group.position.x);printSide*=-1;lastPrintZ=z;}
@@ -7883,7 +7974,7 @@ async function _playArchPassage(done){
     prints.forEach(m=>{m._born+=dt;
       const fadeIn=Math.min(1,m._born*2.2);
       const breathe=0.5+0.5*Math.sin(m._born*1.25+m._phase); // 0..1, ~5s period
-      m.material.opacity=fadeIn*(0.08+0.16*breathe);}); // subtle: keep the resting frame clean like the reference
+      m.material.opacity=fadeIn*(0.18+0.42*breathe);});
     // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
     if(z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
     // once it's crossing the threshold, reveal Continue and start fading the prints
@@ -7891,9 +7982,28 @@ async function _playArchPassage(done){
       if(!ctaShown){ctaShown=true;cta.classList.add('on');}
       prints.forEach(m=>{m.material.opacity*=0.99;});
     }
+    // --- [WHITEFLAME-1] ignite the flame as the dog passes UNDER the gate ---
+    // light begins the moment it reaches the gate, fully lit ~1.4 units later.
+    const wantLit=z<=GATE?Math.min(1,(GATE-z)/1.4+0.08):0;
+    ignite+=(wantLit-ignite)*Math.min(1,dt*3.2); // smooth ramp
+    if(ignite>0.002){
+      fire.visible=true;
+      const fl=0.82+0.18*Math.sin(tm*17.0)+0.07*Math.sin(tm*31.0); // flicker
+      const s=ignite*fl;
+      fire.scale.set(s*0.9,s,s*0.9);
+      // sway the tongues slightly out of phase
+      fOuter.rotation.z=Math.sin(tm*6.0)*0.05; fMid.rotation.z=Math.sin(tm*7.3+1)*0.07; fCore.rotation.z=Math.sin(tm*9.1+2)*0.06;
+      fOuter.material.opacity=0.5*ignite; fMid.material.opacity=0.7*ignite; fCore.material.opacity=0.98*ignite;
+      fGlow.material.opacity=ignite*(0.85+Math.sin(tm*17.0)*0.12); fGlow.scale.set(3.0*fl,3.4*fl,1);
+      fireLight.intensity=ignite*(8.5+Math.sin(tm*17.0)*1.2);
+      // embers rise and recycle
+      const ep=embers.geometry.attributes.position;
+      for(let i=0;i<EN;i++){let y=ep.getY(i)+dt*(0.5+eph[i]*0.5);if(y>1.1)y=0;ep.setY(i,y);}
+      ep.needsUpdate=true; embers.material.opacity=ignite*0.7;
+    } else { fire.visible=false; fireLight.intensity=0; }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
-    portal.intensity=3.4+Math.sin(tm*1.8)*0.4;
+    portal.intensity=13.2+Math.sin(tm*1.8)*0.9;
     portalPlane.material.opacity=1.0+Math.sin(tm*1.6)*0.0;
     pool.material.opacity=0.92+Math.sin(tm*2.0)*0.06;
     motes.drift(dt,tm);
@@ -7909,65 +8019,85 @@ function _makeOrganicArch(THREE){
   // Soft clay / plaster with a gentle self-glow so the arch reads bright even where
   // the modelling lights fall off. Warm emissive keeps the claymation feel but lifts
   // it out of the dark portal backdrop. Flat roughness = claymation.
-  // MeshStandardMaterial in dim light renders a white surface as mid-gray, so the
-  // arch is driven mostly by a strong WHITE emissive (self-lit, not attenuated by the
-  // scene lights) — reads as genuine white regardless of portal falloff. Light still
-  // models the form via the lower-weight diffuse term.
-  // IMPORTANT: ACES tone mapping was crushing the emissive to gray no matter how high
-  // we pushed it. Fix = toneMapped:false so the arch bypasses tone mapping and renders
-  // at its literal (white) value. White color + white emissive => genuine white; the
-  // lumpy normals + fill/rim diffuse still give it just enough form.
-  // toneMapped:false => output is literally (color*light + emissive). A white emissive
-  // floor of ~0.72 keeps the whole arch bright-white, and the white fill/rim lights add
-  // on top (can exceed 1.0 => blown-white highlights) so form still reads via shading.
-  // THE GRAY CULPRIT was scene fog (FogExp2 near-black) blending the distant arch
-  // toward the dark fog color — no amount of emissive could beat it. fog:false exempts
-  // the arch from fog entirely. toneMapped:false also bypasses ACES. Together the arch
-  // now renders at its literal white color + lighting. Moderate emissive keeps it bright
-  // while lighting preserves the clay form.
-  // MATTE WHITE PLASTER (reference): a real front-lit matte-white sculpture, NOT a
-  // self-glowing tube. Pure white diffuse, high roughness (chalky plaster), minimal
-  // emissive floor just so deep-shadow sides never crush to pure black. fog:false keeps
-  // the distant arch from being grayed by scene fog; toneMapped:false keeps the whites
-  // true. The soft FRONT key + fill lights model the lumpy surface => the texture,
-  // gentle shadows and bone-white tone read exactly like the photo.
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.02,roughness:0.98,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false,fog:false});
-  // Shape from the reference: a tall rounded-gothic arch whose LEGS ARE NEARLY VERTICAL
-  // and parallel for most of their height, flaring out only in the bottom fifth into
-  // soft melted feet. The two legs curve in near the top to meet at a soft rounded
-  // Reference match: a TALL, SLIM gothic doorway. Slender legs rise nearly vertical &
-  // parallel for most of their height (holding x~±1.05 up to ~y=6.6 so the DOORWAY stays
-  // tall and open), then arc over a rounded crown to a soft apex at y~9.2. Feet flare out
-  // only at the very base. Overall: tall & narrow, not a stubby horseshoe.
+  // toneMapped:false => ACES does NOT crush the arch to gray; it renders literal white.
+  // Strong white emissive floor so the clay reads bright bone-white even in shadow. [WHITEARCH3]
+  // Lower emissive floor so the KEY light can carve real shadow (per reference), but
+  // toneMapped:false keeps the lit faces true bone-white, not ACES gray.
+  // Lower emissive floor so the KEY light carves strong highlight/shadow modeling like the
+  // reference, but toneMapped:false keeps lit faces true bone-white (ACES doesn't gray them).
+  // roughness lowered so the key light creates brighter, crisper white highlights on the
+  // plaster ridges; emissive floor kept modest so the highlight/shadow contrast reads strong.
+  // Back to a MATTE chalky plaster (high roughness) so it reads like the reference's dry
+  // sculpted surface; the strong key light carves the irregular relief into bright bumps +
+  // soft shadow pockets. toneMapped:false keeps lit faces bone-white (not ACES gray).
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xe9e6df,emissiveIntensity:0.34,roughness:0.95,metalness:0.0,flatShading:false,side:THREE.DoubleSide,toneMapped:false});
+  // Shape from the reference: narrow pointed-ish apex, legs that bow outward then
+  // splay into wide melted feet at the ground.
+  // REFSHAPE6: matches the photo on a STRAIGHT-ON view. A tall open rounded doorway.
+  // Columns are widest at the base (soft roots splaying onto the floor), LEAN INWARD
+  // as they rise so the shaft narrows toward the top, then arc over in a rounded
+  // ogee crown (gently rounded, slightly pointed — not a flat semicircle, not a sharp
+  // point). Big open walk-through interior. Slight organic asymmetry (right leg a touch
+  // thicker/wider) like the reference. Apex ~6.3, base half-width ~2.0, inner void wide.
   const pts=[
-    new THREE.Vector3(-1.18,0.0,0), new THREE.Vector3(-1.08,1.0,0), new THREE.Vector3(-1.05,2.4,0),
-    new THREE.Vector3(-1.05,3.8,0), new THREE.Vector3(-1.05,5.1,0), new THREE.Vector3(-1.06,6.3,0),
-    new THREE.Vector3(-1.04,7.4,0), new THREE.Vector3(-0.96,8.2,0), new THREE.Vector3(-0.60,8.85,0),
-    new THREE.Vector3(0.0,9.05,0),
-    new THREE.Vector3(0.60,8.85,0), new THREE.Vector3(0.96,8.2,0), new THREE.Vector3(1.04,7.4,0),
-    new THREE.Vector3(1.06,6.3,0), new THREE.Vector3(1.05,5.1,0), new THREE.Vector3(1.05,3.8,0),
-    new THREE.Vector3(1.05,2.4,0), new THREE.Vector3(1.08,1.0,0), new THREE.Vector3(1.18,0.0,0)
+    // Upside-down U. LEFT leg is DEAD STRAIGHT vertical all the way to the floor (constant
+    // x=-1.35, zero splay). Right leg also straight. No fan-out whatsoever at the base.
+    new THREE.Vector3(-1.35,0.0,0),  new THREE.Vector3(-1.35,0.8,0),  new THREE.Vector3(-1.35,1.7,0),
+    new THREE.Vector3(-1.35,2.7,0),  new THREE.Vector3(-1.35,3.6,0),  new THREE.Vector3(-1.35,4.4,0),
+    new THREE.Vector3(-1.33,5.1,0),  new THREE.Vector3(-1.16,5.78,0), new THREE.Vector3(-0.80,6.30,0),
+    new THREE.Vector3(-0.42,6.58,0),
+    // broad rounded dome crown (the apex is a WIDE arc, not a point)
+    new THREE.Vector3(0.0,6.66,0),
+    // RIGHT leg (straight down, no splay)
+    new THREE.Vector3(0.42,6.58,0),  new THREE.Vector3(0.80,6.30,0),  new THREE.Vector3(1.16,5.78,0),
+    new THREE.Vector3(1.33,5.1,0),   new THREE.Vector3(1.35,4.4,0),   new THREE.Vector3(1.35,3.6,0),
+    new THREE.Vector3(1.35,2.7,0),   new THREE.Vector3(1.35,1.7,0),   new THREE.Vector3(1.35,0.8,0),
+    new THREE.Vector3(1.35,0.0,0)
   ];
   const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.5);
-  // Thick, slightly varying tube. Radius tapers toward the crown (thinner at top).
-  const SEG=180,RAD=16;
-  const tube=new THREE.TubeGeometry(curve,SEG,0.44,RAD,false);
+  // Thick, slightly varying tube. Radius tapers toward the crown (thinner at top),
+  // and fattens hard toward the base so the feet read as a heavy melted flare.
+  const SEG=420,RAD=40, APEX=6.66;
+  const tube=new THREE.TubeGeometry(curve,SEG,0.46,RAD,false);
   const pos=tube.attributes.position;const v=new THREE.Vector3();
   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);
     const u=i/pos.count;
-    // taper: pinch the tube radius toward the top (u~0.5 is apex)
-    const taper=1-0.14*Math.sin(Math.min(1,v.y/9.20)*Math.PI);
-    // lumpy clay surface: low-freq bulges + fine bumps
-    const bump=Math.sin(v.y*1.4+v.x*1.1)*0.03+Math.sin(v.y*3.1+v.z*2.0)*0.018+Math.sin(v.y*6.5+v.x*4.0)*0.011+Math.sin(v.y*13.0)*0.005;
-    const cx=(v.x)*taper; const cz=(v.z)*taper;
-    pos.setXYZ(i,cx+bump*0.5,v.y,cz+bump);}
+    // taper: pinch toward the top (thin crown), swell toward the floor (heavy feet).
+    const h=Math.min(1,v.y/APEX);
+    const crownPinch=1-0.14*Math.sin(h*Math.PI);              // keep the crown thick (barely thinner at apex)
+    const baseSwell=1.0; // NO base flare at all — legs are uniform straight columns to the floor
+    const taper=crownPinch*baseSwell;
+    // ROUGH HAND-SCULPTED PLASTER: irregular pitted relief like the reference — random bumps
+    // and hollows all over, soft shadow pockets, trowel sweeps, denser gouges near the apex
+    // bend. Built from multi-octave pseudo-noise (non-harmonic layered sines on the surface
+    // coordinates) so it reads organic/random, NOT patterned ridges or snake bulges.
+    const cl=curve.getPointAt(Math.min(1,Math.max(0,u)));   // centerline point at this height
+    const dx=v.x-cl.x, dz=v.z-cl.z;                          // offset from centerline => radial dir
+    const ang=Math.atan2(dz,dx);
+    // surface coords: a (around, wraps 0..2pi) and s (along the shaft)
+    const a=ang, s=v.y;
+    // 2D value-noise-ish via layered irrational-frequency sines (fbm, ~4 octaves)
+    const n2=(x,y)=>Math.sin(x*1.0+1.7)*Math.cos(y*1.3+0.4)
+                   +Math.sin(x*2.3+4.1)*Math.cos(y*2.9+2.2)*0.5;
+    const fbm=( n2(a*3.0, s*1.6)*1.00
+              + n2(a*6.1+2.0, s*3.3+1.0)*0.52
+              + n2(a*12.7+5.0, s*6.9+3.0)*0.26
+              + n2(a*25.3+9.0, s*13.1+7.0)*0.13 )/1.91;   // ~[-1,1]
+    // base irregular relief (bumps + hollows)
+    let disp=fbm*0.055;
+    // faint lengthwise trowel sweeps (subtle directional grain over the random relief)
+    disp+=Math.sin(a*5.0+Math.sin(s*0.5)*1.2)*0.010;
+    // clustered gouges / denser pitting near the top apex bend (y ~5.2-6.3)
+    const apexBand=Math.exp(-Math.pow((s-5.7)/0.9,2));
+    disp+=apexBand*n2(a*9.0+1.1,s*7.0)*0.030;
+    // tiny fine grain everywhere
+    disp+=n2(a*40.0,s*34.0)*0.006;
+    const nx=Math.cos(ang), nz=Math.sin(ang);
+    const cx=cl.x+(dx)*taper+nx*disp;
+    const cz=cl.z+(dz)*taper+nz*disp;
+    pos.setXYZ(i,cx,v.y,cz);}
   pos.needsUpdate=true;tube.computeVertexNormals();
   const mesh=new THREE.Mesh(tube,mat);mesh.castShadow=false;g.add(mesh);
-  // melted feet: wide, soft spheres where legs sink into the glowing floor
-  // soft wide melted bases that spread sideways and sink into the floor haze
-  [[-1.18,0.0],[1.18,0.0]].forEach(([x,z])=>{
-    const foot=new THREE.Mesh(new THREE.SphereGeometry(0.44,20,14),mat);
-    foot.position.set(x,0.02,z);foot.scale.set(1.55,0.3,1.2);g.add(foot);});
   return g;
 }
 function showRewards(res,minutes){
