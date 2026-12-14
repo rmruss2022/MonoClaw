@@ -53,7 +53,7 @@ TEXTURED = {
     "oak":      ("oak_wood_planks", 2.2, False),
     "linen":    ("rough_linen", 0.7, True),
     "charcoal": ("rough_linen", 0.7, True),
-    "concrete": ("smooth_concrete_floor", 3.0, False),
+    "concrete": ("concrete_floor_worn_001", 3.0, False),
     "tile":     ("long_white_tiles", 1.4, False),
 }
 D = json.load(open(SRC))

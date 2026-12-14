@@ -664,6 +664,7 @@ var st=[].concat.apply([],Array.from({length:70},function(){return[{x:Math.rando
    ========================================================================= */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 
 const HOUSE = {
   /* OPEN PLAN. The first version drew Living Area and Kitchen as two rooms
@@ -1085,25 +1086,95 @@ if (host) {
     r3.setClearColor(0x1b2740, 1);
     r3.shadowMap.enabled = true;
     r3.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    /* ============ BRINGING THE OFFLINE RENDER'S LOOK IN HERE ============
+       The Cycles render and this view were drawing identical geometry and
+       looking nothing alike. Ranked by how much each actually mattered - and
+       the order is not the intuitive one:
+
+         1. TONE MAPPING. Without it every bright surface clips to flat white
+            and the picture has no shoulder. This one line does more than any
+            amount of extra geometry.
+         2. AN ENVIRONMENT MAP. Flat colours lit by two directional lights
+            cannot look like materials, because real surfaces are mostly
+            showing you their surroundings. 414 KB of HDRI buys every
+            material a sky and a street to reflect.
+         3. WARM LOCAL LIGHTS. Cosy is pools of 2700 K light with falloff,
+            not an evenly-lit room.
+         4. TEXTURES. Last, and still worth it - roughness variation is what
+            separates oak from brown plastic.
+       ==================================================================== */
+    r3.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+    r3.toneMappingExposure = 1.15;
     host.appendChild(r3.domElement);
 
     const W = HOUSE.rooms.reduce((m, r) => Math.max(m, r.x + r.w), 0);
     const D = HOUSE.rooms.reduce((m, r) => Math.max(m, r.z + r.d), 0);
     const cx = W / 2, cz = D / 2;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5570, 2.2));
-    const key = new THREE.DirectionalLight(0xffffff, 2.6);
+    // Ambient drops a long way because the environment map now supplies most
+    // of the soft fill. Leaving it at 2.2 on top of an HDRI washes everything
+    // out - the two are doing the same job and you only want one of them.
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5570, 0.55));
+    const key = new THREE.DirectionalLight(0xffffff, 1.5);
     key.position.set(-7, 13, 5);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
     const sc = key.shadow.camera;
     sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 40;
     key.shadow.bias = -0.0012;
-    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7); fill.position.set(9, 6, -7);
+    key.shadow.normalBias = 0.02;
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35); fill.position.set(9, 6, -7);
     scene.add(key, fill);
+
+    /* Warm practicals, in the same places as the render's lamps. PointLight
+       with decay 2 is what gives falloff - and falloff is the thing that
+       makes light read as coming from somewhere rather than from nowhere.
+       Hung at 1.95 m: at 1.30 m they scorch a 0.95 m worktop to white, which
+       is exactly what went wrong in the first Cycles render. */
+    const TUNGSTEN = 0xffb46e;
+    for (const [lx, lz, power] of [
+      [1.5, 2.1, 26], [5.4, 2.6, 20], [3.4, 4.9, 9],
+      [1.7, 7.4, 12], [5.2, 7.5, 12], [1.0, 4.9, 7], [11.0, 5.5, 16],
+    ]) {
+      const pl = new THREE.PointLight(TUNGSTEN, power, 9, 2);
+      pl.position.set(lx, 1.95, lz);
+      scene.add(pl);
+    }
+
+    /* Environment map. Loaded async and applied when it lands, so a slow or
+       blocked fetch costs nothing - the scene is already lit without it. */
+    new RGBELoader().load("/assets/tex/env.hdr", (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(r3);
+      scene.environment = pmrem.fromEquirectangular(hdr).texture;
+      scene.environmentIntensity = 0.75;
+      hdr.dispose(); pmrem.dispose();
+      if (typeof render === "function") render();
+    }, undefined, () => { /* no IBL: the lights above still stand alone */ });
 
     // No plinth. The reference floats the model on flat colour; a slab just
     // reads as a grey tray the apartment is sitting in.
+
+    /* One texture set per floor kind, shared by every room that uses it.
+       Returns null and leaves the flat colour alone if the files are not
+       there, so this degrades to exactly the previous look rather than to a
+       black floor. */
+    const _tex = {}, _texLoader = new THREE.TextureLoader();
+    function floorTex(kind) {
+      if (kind in _tex) return _tex[kind];
+      const get = (suffix, srgb) => {
+        const t = _texLoader.load("/assets/tex/" + kind + "_" + suffix + ".jpg",
+          () => { if (typeof render === "function") render(); },
+          undefined, () => {});
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = Math.min(8, r3.capabilities.getMaxAnisotropy());
+        return t;
+      };
+      _tex[kind] = { map: get("diff", true), rough: get("rough", false), nor: get("nor_gl", false) };
+      return _tex[kind];
+    }
 
     const group = new THREE.Group();
     scene.add(group);
@@ -1148,6 +1219,28 @@ if (host) {
           roughness: r.floor === "tile" ? 0.45 : 0.72,
         }));
       // Inset cupboards sit on the host room's floor; lift a hair to stop z-fighting.
+      /* Photographic floor, if the maps are there. Tiling is baked into the
+         box's UVs rather than set as texture.repeat, so every room can share
+         ONE texture at its own real-world scale - a 2.2 m oak board stays
+         2.2 m whether the room is the hall or the living end. Cloning a
+         texture per room just to change repeat would mean a separate upload
+         of the same bitmap for each. */
+      const fkind = { tile: "tile", concrete: "concrete" }[r.floor] || "oak";
+      const tiling = { oak: 2.2, tile: 1.4, concrete: 3.0 }[fkind];
+      const uv = floor.geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * (r.w / tiling), uv.getY(i) * (r.d / tiling));
+      }
+      uv.needsUpdate = true;
+      const fx = floorTex(fkind);
+      if (fx) {
+        floor.material.map = fx.map;
+        floor.material.roughnessMap = fx.rough;
+        floor.material.normalMap = fx.nor;
+        floor.material.normalScale = new THREE.Vector2(0.6, 0.6);
+        floor.material.color.setScalar(1);   // the map carries the colour now
+        floor.material.needsUpdate = true;
+      }
       floor.position.set(r.x + r.w / 2, r.inset ? 0.038 : 0.03, r.z + r.d / 2);
       floor.receiveShadow = true;
       group.add(floor);
@@ -1493,7 +1586,14 @@ if (host) {
       let size = box.getSize(new THREE.Vector3());
       if (!isFinite(size.x) || size.x <= 0.0001) return;
 
-      if (size.x > size.z) car.rotation.y = Math.PI / 2;   // long axis -> bay
+      /* Turn the long axis down the bay, then add half a turn so the nose
+         points out through the up-and-over rather than at the back wall.
+         The auto-fit can tell which axis is the car's LENGTH - that is just
+         the bounding box - but nothing in a bounding box says which end is
+         the front, so that half turn is a looked-at-it constant, not a
+         derivation. If a different model is dropped in and parks backwards,
+         this is the line to flip. */
+      car.rotation.y = (size.x > size.z ? Math.PI / 2 : 0) + Math.PI;
       box = new THREE.Box3().setFromObject(car);
       size = box.getSize(new THREE.Vector3());
       car.scale.setScalar(4.49 / Math.max(size.x, size.z));
@@ -1505,9 +1605,36 @@ if (host) {
       car.position.x += (bay.x + bay.w / 2) - mid.x;
       car.position.z += (bay.z + bay.d / 2) - mid.z;
       car.position.y += 0.06 - box.min.y;                  // wheels on the slab
+      /* Matthew asked for a WHITE 328i; this model is painted dark navy.
+         Retinting one material is cheaper and more honest than hunting for a
+         white-painted scan of the same car.
+
+         The body is found by name first, then by colour as a fallback, and
+         the colour test demands blue DOMINANCE rather than just "darkish and
+         a bit blue" - the car also carries near-black trim at (0.016, 0.016,
+         0.016), which a naive threshold matches and which would have turned
+         the window rubbers white too. glTF base colours are linear, so these
+         numbers are compared in linear space. */
+      const BODY = new THREE.Color(0xeef0f2);
+      let painted = 0;
       car.traverse((o) => {
-        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true;
+        for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+          if (!m || !m.color) continue;
+          const c = m.color;
+          const isBody = m.name === "BMWphong2SG1" ||
+            (c.b > 0.02 && c.b > c.r * 3 && c.b > c.g * 3 && c.b < 0.25);
+          if (!isBody) continue;
+          c.copy(BODY);
+          m.roughness = 0.26;
+          m.metalness = Math.min(m.metalness ?? 0.2, 0.25);
+          if ("clearcoat" in m) { m.clearcoat = 0.85; m.clearcoatRoughness = 0.1; }
+          m.needsUpdate = true;
+          painted++;
+        }
       });
+      if (!painted) console.warn("car: no body material matched; left as authored");
 
       // retire the box model, whichever form of it is currently on screen
       for (const m of primFurn.filter((o) => o.name.startsWith("Garage#car"))) {
@@ -1607,7 +1734,17 @@ if (host) {
           + "<b>" + dark.join(", ") + "</b> are outlined because the hub has no node "
           + "in them — they cannot light up, which is not the same as empty. "
           + "Dots are beacons; the hub does not probe whether they are reachable, "
-          + "so none is coloured as up or down.";
+          + "so none is coloured as up or down."
+          /* CC-BY is a condition, not a courtesy: the car model is licensed on
+             the understanding that it is credited wherever it appears, so the
+             credit lives next to the thing rather than buried in a repo file. */
+          + " <span style='opacity:.62'>Car: <i>1999 BMW E46 328i Sport</i> by 007 "
+          + "(<a href='https://sketchfab.com/tangwang920' target='_blank' rel='noopener' "
+          + "style='color:inherit'>Sketchfab</a>), "
+          + "<a href='https://creativecommons.org/licenses/by/4.0/' target='_blank' "
+          + "rel='noopener' style='color:inherit'>CC&nbsp;BY&nbsp;4.0</a>, repainted white. "
+          + "Textures and HDRI: <a href='https://polyhaven.com' target='_blank' "
+          + "rel='noopener' style='color:inherit'>Poly&nbsp;Haven</a> (CC0).</span>";
       }
     }
 

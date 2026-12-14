@@ -25,7 +25,11 @@ UA = "OpenHomeHouse/1.0 (personal home dashboard; one-shot asset fetch)"
 TEXTURES = {
     "oak_wood_planks":      ["Diffuse", "nor_gl", "Rough", "AO"],
     "rough_linen":          ["Diffuse", "nor_gl", "Rough"],
-    "smooth_concrete_floor": ["Diffuse", "nor_gl", "Rough"],
+    # Measured, not assumed: "smooth_concrete_floor" sounds right and is
+    # actually brown - rgb(85,60,41), saturation 0.30 - and rendered the
+    # garage floor as mud. concrete_floor_worn_001 is rgb(86,86,85),
+    # saturation 0.012, i.e. genuinely neutral grey.
+    "concrete_floor_worn_001": ["Diffuse", "nor_gl", "Rough"],
     "long_white_tiles":     ["Diffuse", "nor_gl", "Rough"],
 }
 HDRIS = {"modern_evening_street": "2k"}

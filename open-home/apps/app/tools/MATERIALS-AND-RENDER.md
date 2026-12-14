@@ -96,3 +96,49 @@ belongs in this file when one is chosen.
 
 The alternative to downloading by hand is a Sketchfab API token, which would
 let the fetch be scripted the same way the Poly Haven one is.
+
+## Attribution
+
+- **Car:** *1999 BMW E46 328i Sport* by **007** (<https://sketchfab.com/tangwang920>),
+  **CC BY 4.0** — <https://creativecommons.org/licenses/by/4.0/>. Repainted
+  white in the viewer by retinting one material; geometry unmodified. The
+  credit is rendered in the House tab caption, not just here, because CC-BY is
+  a condition rather than a courtesy.
+- **Textures and HDRI:** Poly Haven, CC0 — <https://polyhaven.com>
+
+## Verify assets, do not trust their names
+
+`smooth_concrete_floor` sounds like grey concrete. It is brown: rgb(85,60,41),
+saturation 0.30, and it rendered the garage floor as mud. Six candidates were
+downloaded at 1k and measured; `concrete_floor_worn_001` came back rgb(86,86,85)
+at saturation 0.012 — genuinely neutral. One ffmpeg one-liner per candidate
+settled in seconds what reading asset names could not.
+
+## Bringing the offline look into the live WebGL view
+
+Ranked by how much each actually moved the picture:
+
+1. **Tone mapping** (`AgXToneMapping`, exposure 1.15). Without it every bright
+   surface clips to flat white. One line, more effect than any geometry.
+2. **Environment map.** 414 KB HDRI through `PMREMGenerator`. Flat colours lit
+   by two directional lights cannot look like materials, because real surfaces
+   mostly show you their surroundings. Ambient drops from 2.2 to 0.55 at the
+   same time — IBL and a strong hemisphere light do the same job, and running
+   both just washes everything out.
+3. **Warm point lights**, decay 2, at 1.95 m. Falloff is what makes light read
+   as coming from somewhere.
+4. **Textures**, last and still worth it.
+
+Floor tiling is baked into the box UVs rather than set via `texture.repeat`,
+so every room shares ONE texture at its own real-world scale — a 2.2 m oak
+board stays 2.2 m whether it is the hall or the living end. Cloning a texture
+per room to vary repeat would re-upload the same bitmap for each.
+
+Every one of these degrades to the previous look if its file is missing.
+
+### Headless testing note
+
+`--disable-gpu --use-angle=swiftshader` now needs `--enable-unsafe-swiftshader`
+as well, and even then PMREM on software WebGL is slow enough to blow past a
+200 s wall timeout. Drop the GPU flags entirely on macOS and Chrome picks up
+Metal, which renders this scene in seconds.
