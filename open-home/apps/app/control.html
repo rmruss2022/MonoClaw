@@ -664,12 +664,23 @@ const HOUSE = {
     { name: "Living + Kitchen", hub: "Living Room", x: 0, z: 0, w: 7.11, d: 3.80, h: 2.6 },
     { name: "Bath",      hub: null,      x: 0,    z: 3.90, w: 2.13, d: 2.05, h: 2.6, estimated: true },
     { name: "Laundry",   hub: null,      x: 3.30, z: 3.90, w: 0.95, d: 0.95, h: 2.6, estimated: true },
+    /* ANNOTATED BY MATTHEW on the render, 2026-12-13. The closet by the
+       entry is where the router lives, which makes it the most load-bearing
+       cupboard in the flat - every node on this dashboard is reachable or
+       not because of what is in there. */
+    { name: "Closet",    hub: null,      x: 6.21, z: 0.10, w: 0.90, d: 0.85, h: 2.6, estimated: true },
     { name: "Hall",      hub: null,      x: 2.23, z: 3.90, w: 1.00, d: 2.05, h: 2.6, estimated: true },
     { name: "Bedroom",   hub: "Bedroom", x: 0,    z: 6.05, w: 3.45, d: 2.82, h: 2.6 },
     { name: "Bedroom 2", hub: null,      x: 3.45, z: 6.05, w: 3.66, d: 2.92, h: 2.6 },
   ],
+  /* Walls that are not room boundaries. */
+  partitions: [
+    { room: "Living + Kitchen", x: 3.20, z: 2.35, w: 0.10, d: 1.45 },
+  ],
   doors: [
     { room: "Living + Kitchen", side: "S", at: 2.73, w: 1.0 },
+    // the exit door, north-east corner, matching the swing on the plan
+    { room: "Living + Kitchen", side: "N", at: 5.55, w: 0.95 },
     { room: "Hall",      side: "N", at: 0.5, w: 1.0 },
     { room: "Hall",      side: "W", at: 1.0, w: 0.85 },
     { room: "Hall",      side: "S", at: 0.5, w: 1.0 },
@@ -725,6 +736,16 @@ const FURNITURE = {
     { t:"cyl", x:5.95, z:2.10, r:0.045, h:0.98, y:0,   c:"black" },
     { t:"cyl", x:4.60, z:2.35, r:0.21, h:0.1,  y:0.62, c:"rattan" },
     { t:"cyl", x:4.60, z:1.60, r:0.21, h:0.1,  y:0.62, c:"rattan" },
+    /* The counter does not stop at the corner - it turns and runs back west
+       along the south wall of the kitchen end. Drawn as a straight run before,
+       which is why it looked like a galley rather than an L. */
+    { t:"box", x:4.85, z:3.06, w:1.70, d:0.62, h:0.9,  y:0,    c:"espresso" },
+    { t:"box", x:4.83, z:3.04, w:1.74, d:0.66, h:0.05, y:0.9,  c:"grey" },
+    /* The desk, where the work actually happens. */
+    { t:"box", x:2.35, z:2.85, w:1.40, d:0.65, h:0.05, y:0.72, c:"oak" },
+    { t:"box", x:2.38, z:2.88, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:3.65, z:2.88, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:2.90, z:3.05, w:0.42, d:0.42, h:0.45, y:0,    c:"grey" },
   ],
 
   "Bedroom": [
@@ -746,6 +767,10 @@ const FURNITURE = {
     { t:"box", x:0.12, z:1.5,  w:0.38, d:0.6,  h:0.4,  y:0,    c:"white" },  // toilet
     { t:"box", x:0.12, z:0.85, w:0.42, d:0.5,  h:0.72, y:0,    c:"teal"  },  // vanity
     { t:"box", x:0.1,  z:0.82, w:0.46, d:0.56, h:0.08, y:0.72, c:"white" },  // basin
+  ],
+  "Closet": [
+    // the router - small, unglamorous, and the reason anything else here works
+    { t:"box", x:0.22, z:0.26, w:0.34, d:0.26, h:0.07, y:0.95, c:"black" },
   ],
   "Laundry": [
     // stacked washer/dryer, from the photo
@@ -861,6 +886,15 @@ if (host) {
       run("S", r.w, (a, l) => seg(r.x + a + l / 2, r.z + r.d - WALL_T / 2, l, WALL_T));
       run("W", r.d, (a, l) => seg(r.x + WALL_T / 2, r.z + a + l / 2, WALL_T, l));
       run("E", r.d, (a, l) => seg(r.x + r.w - WALL_T / 2, r.z + a + l / 2, WALL_T, l));
+
+      /* Free-standing partitions: pieces of wall that are not a room edge.
+         The hallway's west wall carries on PAST the hall and into the open
+         room, which is what divides the kitchen end from the desk end. A
+         model built only from room rectangles cannot express that, and
+         without it the open plan reads as one undifferentiated hall. */
+      for (const p of (HOUSE.partitions || []).filter((q) => q.room === r.name)) {
+        seg(r.x + p.x + p.w / 2, r.z + p.z + p.d / 2, p.w, p.d);
+      }
 
       for (const f of (FURNITURE[r.name] || [])) {
         const geo = f.t === "cyl"
