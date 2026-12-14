@@ -7823,42 +7823,61 @@ async function _makeWolfPupGLB(THREE){
     new GLTFLoader().load('/assets/wolfpup.glb',res,undefined,rej);
   });
   const model=gltf.scene;
-  // white spirit-glow override: keep the model's own texture as a subtle base but
-  // push it bone-white + self-luminous and fog:false so the pup punches through the
-  // scene fog/gate shadow just like the clay spirit dog did.
+  model.updateMatrixWorld(true);
+  // ---------------------------------------------------------------------------
+  // SKINNEDMESH BAKE (2026-12-14): the "Meshtint Cute series Wolf Pup" by Corsyop
+  // (CC-Attribution 4.0 -- https://sketchfab.com/3d-models/meshtint-cute-series-
+  // wolf-pup-932b5794fcdd4e8bb0abdba6d0235b2c) is exported as a SkinnedMesh with
+  // attached bindMode and vertices at raw ~110-290 FBX units. Parent-group scaling
+  // does NOT relocate attached-bindMode skinned vertices, so the pup used to render
+  // at ~110u -- the "giant white blob" that filled the top half of the frame.
+  // Fix: bake the rest-pose skin into a STATIC plain Mesh (applyBoneTransform), then
+  // measure the REAL baked bbox and apply center + scale + orientation to that.
   const SPIRIT=new THREE.Color(0xf6f8ff);
-  model.traverse((o)=>{ if(o.isMesh){
-    o.material=new THREE.MeshStandardMaterial({
-      color:SPIRIT, emissive:new THREE.Color(0xeaf2ff), emissiveIntensity:1.15,
-      roughness:0.9, metalness:0.0, transparent:true, opacity:1, depthWrite:true, fog:false });
-    o.castShadow=false; o.receiveShadow=false;
-  }});
-  // normalize: the FBX-derived model is Z-forward and ~110 units tall in its own
-  // space. Center it on origin and scale so its height matches the clay pup (~1.6u
-  // body), then orient it to walk toward -z (travel direction). Wrap in an outer
-  // group so transforms compose cleanly with the cinematic's dog.group.
-  const box=new THREE.Box3().setFromObject(model);
-  const size=new THREE.Vector3(); box.getSize(size);
-  const center=new THREE.Vector3(); box.getCenter(center);
+  let srcSkinned=null; model.traverse((o)=>{ if(o.isSkinnedMesh&&!srcSkinned) srcSkinned=o; });
   const inner=new THREE.Group();
-  model.position.sub(center);            // center the mesh on the inner group origin
-  // SIZING (2026-12-14, measured): the GLB's real bbox longest axis is ~0.013u, so
-  // target/longest is the pup's final body length in world-group space. Measured on
-  // the live scene: at this camera (dist ~25u, fov 40) the pup renders ~ (target*11.7)
-  // px tall, and the arch is ~68px. target=3.0 => ~35px pup = roughly HALF the arch
-  // height: clearly a small pup walking toward the gate, comfortably fits UNDER it.
-  // (Earlier target=1.5/0.8 made it a tiny speck; the giant white blob in headless
-  // captures was the blown-out additive portal GLOW under software WebGL, not the pup.)
-  const target=3.0; const longest=Math.max(size.x,size.y,size.z);
-  const s=target/(longest||1); inner.scale.setScalar(s);
-  // lift so feet sit on y=0 after scaling (box min y -> ground)
-  inner.position.y=-(box.min.y-center.y)*s;
-  // face the pup along -z travel: FBX forward +z, rotate 180° so it faces -z, and
-  // stand it upright (FBX is often Y-up already here; add a small tilt-correct if
-  // needed). We rotate the INNER group so the outer dog.group.rotation.y stays the
-  // clay convention consumers expect.
-  inner.rotation.y=Math.PI;             // face -z (into the gate)
-  inner.add(model);
+  if(srcSkinned){
+    const sk=srcSkinned; sk.updateMatrixWorld(true);
+    if(sk.skeleton&&sk.skeleton.update) sk.skeleton.update();
+    const pos=sk.geometry.attributes.position; const n=pos.count;
+    const baked=new Float32Array(n*3); const tmp=new THREE.Vector3();
+    for(let i=0;i<n;i++){ tmp.fromBufferAttribute(pos,i); sk.applyBoneTransform(i,tmp);
+      baked[i*3]=tmp.x; baked[i*3+1]=tmp.y; baked[i*3+2]=tmp.z; }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(baked,3));
+    if(sk.geometry.attributes.uv) geo.setAttribute('uv',sk.geometry.attributes.uv.clone());
+    if(sk.geometry.index) geo.setIndex(sk.geometry.index.clone());
+    geo.computeVertexNormals();
+    // real baked bbox -> scale longest axis to the pup's final body size.
+    geo.computeBoundingBox(); const bb0=geo.boundingBox; const sz0=new THREE.Vector3(); bb0.getSize(sz0);
+    const target=3.0; const longest=Math.max(sz0.x,sz0.y,sz0.z); const s=target/(longest||1);
+    const mat=new THREE.MeshStandardMaterial({ color:SPIRIT, emissive:new THREE.Color(0xeaf2ff),
+      emissiveIntensity:1.15, roughness:0.9, metalness:0.0, transparent:true, opacity:1,
+      depthWrite:true, fog:false });
+    const mesh=new THREE.Mesh(geo,mat); mesh.frustumCulled=false;
+    mesh.scale.setScalar(s);
+    // orientation (measured live): the baked FBX pup is Z-up; rotate -90deg X to make
+    // it Y-up, then yaw +90deg so it faces the camera as it pauses under the arch
+    // (the clearest, most recognizable pup read). order=YXZ so the yaw composes after
+    // the tilt. Then center on x/z and drop feet to y=0 in the mesh's own frame.
+    mesh.rotation.order='YXZ'; mesh.rotation.set(-Math.PI/2,Math.PI/2,0);
+    mesh.updateMatrixWorld(true);
+    const bb=geo.boundingBox.clone(); bb.applyMatrix4(mesh.matrix);
+    const c=new THREE.Vector3(); bb.getCenter(c);
+    mesh.position.x=-c.x; mesh.position.z=-c.z; mesh.position.y=-bb.min.y;
+    inner.add(mesh);
+    inner._pupMesh=mesh; inner._pupMat=mat;
+  } else {
+    // non-skinned fallback: old parent-scaling path (kept for robustness).
+    model.traverse((o)=>{ if(o.isMesh){ o.material=new THREE.MeshStandardMaterial({ color:SPIRIT,
+      emissive:new THREE.Color(0xeaf2ff), emissiveIntensity:1.15, roughness:0.9, metalness:0.0,
+      transparent:true, opacity:1, depthWrite:true, fog:false }); o.castShadow=false; o.receiveShadow=false; }});
+    const box=new THREE.Box3().setFromObject(model); const size=new THREE.Vector3(); box.getSize(size);
+    const center=new THREE.Vector3(); box.getCenter(center); model.position.sub(center);
+    const target=3.0; const longest=Math.max(size.x,size.y,size.z); const s=target/(longest||1);
+    inner.scale.setScalar(s); inner.position.y=-(box.min.y-center.y)*s; inner.rotation.y=Math.PI;
+    inner.add(model);
+  }
   const group=new THREE.Group(); group.add(inner);
   // dummy parts so _clayDogWalk/_clayDogSettle run without errors (they animate
   // these empties; the real pup rides the group bob + a subtle head/tail sway we
@@ -7868,7 +7887,8 @@ async function _makeWolfPupGLB(THREE){
   group.add(headG); group.add(tailG);
   const legs=[new THREE.Group(),new THREE.Group(),new THREE.Group(),new THREE.Group()];
   legs.forEach(l=>group.add(l));
-  const meshes=[]; model.traverse(o=>{ if(o.isMesh) meshes.push(o); });
+  // collect the visible material(s): baked static pup mesh if skinned, else model meshes.
+  const meshes=[]; if(inner._pupMesh){ meshes.push(inner._pupMesh); } else { model.traverse(o=>{ if(o.isMesh) meshes.push(o); }); }
   function setOpacity(o){ meshes.forEach(m=>{ if(m.material){ m.material.opacity=o; m.material.transparent=true; } }); }
   // give the whole pup a little life by letting the inner model pick up the tailG
   // sway + headG bob the walk/settle functions write (tie inner tilt to those).
@@ -7883,6 +7903,14 @@ async function _playArchPassage(done){
   host.innerHTML=`<canvas class="arch-pass-cv"></canvas>`+
     `<div class="arch-pass-cta"><button class="arch-pass-btn" type="button">Continue</button></div>`;
   document.body.appendChild(host);requestAnimationFrame(()=>host.classList.add('on'));
+  // [FXOFF] capture-only flag: ?fxoff=1 skips the portal glow planes + portal light and
+  // drops exposure, so a GPU-less headless browser can render the pup+arch without the
+  // additive glow saturating to a white wall. Does not affect normal users.
+  const FXOFF=(()=>{try{return new URLSearchParams(location.search).get('fxoff')==='1';}catch(e){return false;}})();
+  // [PUPFREEZE] capture-only flag: ?pupfreeze=<0..1> clamps the walk progress to a
+  // fixed value so the pup holds under the arch (fully opaque, no dissolve, no finish)
+  // for verification screenshots. Inert for normal users (null => no clamp).
+  const PUPFREEZE=(()=>{try{const v=new URLSearchParams(location.search).get('pupfreeze');if(v===null)return null;const n=parseFloat(v);return isFinite(n)?Math.max(0,Math.min(0.98,n)):null;}catch(e){return null;}})();
   const cv=host.querySelector('.arch-pass-cv');
   const cta=host.querySelector('.arch-pass-cta');
   const btn=host.querySelector('.arch-pass-btn');
@@ -7890,7 +7918,7 @@ async function _playArchPassage(done){
   const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H(),false);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=2.05;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=FXOFF?1.0:2.05;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x060607);
   scene.fog=new THREE.FogExp2(0x060607,0.045);
   // ISO camera: offset to the right and raised, looking down toward the arch mouth.
@@ -7911,8 +7939,11 @@ async function _playArchPassage(done){
   // [REFSHAPE13] low ambient so shadow pockets read; the plaster is MODELED by a hard
   // raking key, not flooded flat by emissive. This is the fix for the gray-noise look.
   scene.add(new THREE.HemisphereLight(0x8793ad,0x050506,0.16));
-  // portal source: warm-white light behind the arch, low to the ground
-  const portal=new THREE.PointLight(0xfffdf7,16.0,60,1.1);portal.position.set(0,1.6,-4.6);world.add(portal);
+  // portal source: warm-white light behind the arch, low to the ground.
+  // [GLOW-SHRINK 2026-12-14] Matthew (real iPhone): "the thing is huge" = this portal
+  // glow was a giant white wall filling the top half of the frame. Dropped intensity
+  // 16->5.0 and tightened range so it lights the arch mouth, not the whole sky.
+  const portal=new THREE.PointLight(0xfffdf7,FXOFF?0.0:5.0,34,1.6);portal.position.set(0,1.4,-4.6);world.add(portal);
   // KEY: hard warm raking light from the upper-RIGHT-SIDE-front. Pulled further to the
   // side (lower y / bigger x) so it SKIMS the surface and casts the plaster pitting into
   // relief — right face bright bone-white, left face drops to soft shadow (reference look).
@@ -7923,17 +7954,21 @@ async function _playArchPassage(done){
   const rim=new THREE.DirectionalLight(0xffffff,2.6);rim.position.set(4,6,-4);scene.add(rim);
   // --- the glowing portal plane: a soft radial gradient sprite behind the arch,
   //     brightest near the ground, fading up — this IS the light the arch blocks. ---
+  // [GLOW-SHRINK 2026-12-14] gradient falls off FAST now: tight hot core, quick fade to
+  // transparent, so additive blending on a real GPU doesn't bloom into a white wall.
   const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
-    const grd=g.createRadialGradient(128,168,8,128,150,150);
-    grd.addColorStop(0,'rgba(255,252,246,1.0)');grd.addColorStop(0.35,'rgba(245,243,236,0.78)');
-    grd.addColorStop(0.7,'rgba(196,202,216,0.26)');grd.addColorStop(1,'rgba(10,10,14,0)');
+    const grd=g.createRadialGradient(128,158,6,128,150,118);
+    grd.addColorStop(0,'rgba(255,252,246,0.92)');grd.addColorStop(0.28,'rgba(245,243,236,0.46)');
+    grd.addColorStop(0.55,'rgba(196,202,216,0.12)');grd.addColorStop(1,'rgba(10,10,14,0)');
     g.fillStyle=grd;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
-  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.4,9.5),
-    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  portalPlane.position.set(0,3.4,-4.2);world.add(portalPlane);
+  // [GLOW-SHRINK] plane 6.4x9.5@y3.4 -> 3.8x5.2@y2.2: a contained aperture inside the
+  // arch mouth (top ~y4.8), not a wall rising to y8 above the gate.
+  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(3.8,5.2),
+    new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending}));
+  portalPlane.position.set(0,2.2,-4.2);portalPlane.visible=!FXOFF;world.add(portalPlane);
   // floor pool of light where the portal meets the ground
-  const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);world.add(pool);
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(2.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-2.6);pool.visible=!FXOFF;world.add(pool);
   // --- the clay arch ---
   const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);world.add(arch);
   // --- a single bright star above the apex ---
@@ -7994,6 +8029,20 @@ async function _playArchPassage(done){
   // Start it back near z=2.5 (roughly 2/3 of the way to the arch) so it reads as a
   // small pup approaching, not a close-up. walkFrom below matches this.
   dog.group.position.set(DOG_X0,DOG_Y0,2.5);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // [PUPDIAG] ?pupdiag=1 exposes a projected-screen-bbox probe for the pup so headless
+  // verification can measure its real on-screen size/position without relying on the
+  // blown-out glow. No effect on normal users.
+  try{if(new URLSearchParams(location.search).get('pupdiag')==='1'){
+    window.__dog=dog; window.__dogbbox=()=>{const b=new THREE.Box3().setFromObject(dog.group);
+      if(!isFinite(b.min.x))return{empty:true};const W2=W(),H2=H(),pts=[];
+      for(let xi=0;xi<2;xi++)for(let yi=0;yi<2;yi++)for(let zi=0;zi<2;zi++){
+        const v=new THREE.Vector3(xi?b.max.x:b.min.x,yi?b.max.y:b.min.y,zi?b.max.z:b.min.z);
+        v.project(cam);pts.push([(v.x*0.5+0.5)*W2,(1-(v.y*0.5+0.5))*H2]);}
+      const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+      return{W:W2,H:H2,x0:Math.round(Math.min(...xs)),x1:Math.round(Math.max(...xs)),
+        y0:Math.round(Math.min(...ys)),y1:Math.round(Math.max(...ys)),
+        worldPos:[+dog.group.position.x.toFixed(2),+dog.group.position.y.toFixed(2),+dog.group.position.z.toFixed(2)],
+        visible:dog.group.visible};};}}catch(e){}
   // [DOGFILL-1] a soft cool fill that FOLLOWS the dog from the camera side so the
   // spirit pup stays luminous white even once it's deep under the gate (backlit by
   // the portal). Without this it silhouettes to black at the emotional climax.
@@ -8023,10 +8072,10 @@ async function _playArchPassage(done){
   function frame(){
     if(disposed)return;raf=requestAnimationFrame(frame);
     const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
-    const p=Math.min(1,tm/DUR);const e=_easeInOut(p);
+    let p=Math.min(1,tm/DUR);if(PUPFREEZE!==null)p=PUPFREEZE;const e=_easeInOut(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
     dog.group.position.z=z;
-    const walking=p<1;
+    const walking=PUPFREEZE!==null?true:(p<1);
     _clayDogWalk(dog,tm,walking);
     // [WOLFPUP-GLB-1] the GLB pup is one rigged mesh, so add a little life on its
     // inner model: gentle trot bob + tail-like body sway so it reads alive.
@@ -8084,9 +8133,12 @@ async function _playArchPassage(done){
     } else { fire.visible=false; fireLight.intensity=0; }
     // portal + star breathe
     starGlow.scale.setScalar(1+Math.sin(tm*2.6)*0.28);
-    portal.intensity=13.2+Math.sin(tm*1.8)*0.9;
-    portalPlane.material.opacity=1.0+Math.sin(tm*1.6)*0.0;
-    pool.material.opacity=0.92+Math.sin(tm*2.0)*0.06;
+    // [GLOW-SHRINK] keep the animated breathing BUT around the reduced base values, not
+    // the old 13.2/1.0/0.92 which were silently overriding the constructor shrink every
+    // frame (this was the real reason "the thing is huge" persisted). FXOFF zeroes it.
+    portal.intensity=FXOFF?0.0:(5.0+Math.sin(tm*1.8)*0.4);
+    portalPlane.material.opacity=FXOFF?0.0:(0.85+Math.sin(tm*1.6)*0.06);
+    pool.material.opacity=FXOFF?0.0:(0.55+Math.sin(tm*2.0)*0.05);
     motes.drift(dt,tm);
     renderer.render(scene,cam);
   }
