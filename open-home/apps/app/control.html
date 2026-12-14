@@ -881,7 +881,12 @@ const FURNITURE = {
        wall - the only blank one left - and the couch faces it across the rug,
        backing onto the room rather than onto a window. */
     // rug
-    { t:"box", x:0.70, z:1.15, w:1.60, d:2.00, h:0.012, y:0.062, c:"rug" },
+    /* Enlarged on request - "make it big enough". It now runs from just
+       clear of the TV unit to under the front of the sofa, which is what a
+       living-room rug is supposed to do: tie the seating together rather than
+       sit politely in the gap between it. Thickness raised from 12 mm to
+       50 mm because the real model is a shag pile, not a mat. */
+    { t:"box", x:0.55, z:0.92, w:2.30, d:2.55, h:0.05, y:0.062, c:"rug", grp:"rug" },
     // couch facing west, back to the room
     { t:"box", x:2.20, z:1.15, w:0.85, d:2.00, h:0.36, y:0,    c:"charcoal" , grp:"sofa" },
     { t:"box", x:2.26, z:1.30, w:0.57, d:1.70, h:0.14, y:0.36, c:"linen" , grp:"sofa" },
@@ -1602,7 +1607,7 @@ if (host) {
     /* bed and bed2 are the same kind of object in two rooms, deliberately
        given separate slots so the bedrooms are not furnished identically.
        A slot is "one model file", not "one type of thing". */
-    const SLOTS = ["car", "sofa", "bed", "bed2", "coffeetable", "tv", "plant", "desk"];
+    const SLOTS = ["car", "sofa", "bed", "bed2", "coffeetable", "tv", "plant", "desk", "rug"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
@@ -1658,7 +1663,11 @@ if (host) {
          can still stand proud of the box it replaces - the boxes are a brief,
          not a cage - but nothing ends up twice the height it should be. */
       let k = Math.min(tgt.x / sz.x, tgt.z / sz.z);
-      if (sz.y * k > tgt.y * 1.3) k = (tgt.y * 1.3) / sz.y;
+      /* The clamp scales UNIFORMLY, so forcing a height also shrinks the
+         footprint. On a rug - a 50 mm slab - that collapsed a 2.3 m rug to a
+         doormat. Only clamp things with real height; for anything flat the
+         footprint IS the specification. */
+      if (tgt.y > 0.15 && sz.y * k > tgt.y * 1.3) k = (tgt.y * 1.3) / sz.y;
       o.scale.multiplyScalar(k);
       o.updateMatrixWorld(true);
       b = new THREE.Box3().setFromObject(o);

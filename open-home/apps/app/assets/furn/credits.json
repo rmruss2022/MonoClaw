@@ -72,16 +72,30 @@
   "name": "bird of paradise plant ( Potted Indoor Plant )",
   "slot": "plant"
  },
- "sofa": {
-  "author": "Renend Studio",
-  "authorUrl": "https://sketchfab.com/RenendStudio",
-  "bytes": 1214056,
-  "faces": 7912,
+ "rug": {
+  "author": "diwhy.life",
+  "authorUrl": "https://sketchfab.com/diwhy.life",
+  "bytes": 2084620,
+  "faces": 93746,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/modern-fabric-sofa-low-poly-game-ready-5a1ccfe43ffd4f1883abe4dca7d2b3bb",
-  "name": "Modern Fabric Sofa - Low Poly / Game Ready",
+  "modelUrl": "https://sketchfab.com/3d-models/descanso-5x7-off-white-shag-rug-266799cf672444ea8d2c480b5c981b02",
+  "name": "Descanso 5X7 Off White Shag Rug",
+  "note": "decimated and textures recompressed for web",
+  "slot": "rug"
+ },
+ "sofa": {
+  "author": "nghihuutr",
+  "authorUrl": "https://sketchfab.com/nghihuutr",
+  "bytes": 1058332,
+  "faces": 224674,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/luxury-modern-couch-black-d8e81d75f05b45b6b1cc7ce2563eaabb",
+  "name": "Luxury Modern Couch - Black",
+  "note": "decimated and textures recompressed for web",
   "slot": "sofa"
  },
  "tv": {
