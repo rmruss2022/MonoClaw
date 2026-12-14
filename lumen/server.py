@@ -7873,15 +7873,17 @@ async function _playArchPassage(done){
   const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);world.add(arch);
   // --- a single bright star above the apex ---
   const star=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
-  star.position.set(0.02,7.2,-2.9);world.add(star);
+  star.position.set(0.02,8.1,-2.9);world.add(star);
   const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}));
   starGlow.position.copy(star.position);world.add(starGlow);
-  // --- [WHITEFLAME-1] a white flame resting UNLIT on the apex of the arch; it
-  // ignites when the dog crosses under the gate. Pure additive white->pale-blue
-  // layered cones, flicker-animated. No external asset (procedural, ~nil cost). ---
+  // --- [WHITEFLAME-1 / FLAME-ABOVE-1] a white flame that, when lit, FLOATS ABOVE
+  // the arch (not resting on the crown). Per Matthew: the flame should hover above
+  // the gate when it ignites. It lights as the dog crosses under the gate. Pure
+  // additive white->pale-blue layered cones, flicker-animated (procedural, ~nil cost). ---
   const fire=new THREE.Group();
-  // sit it right on the crown of the arch (arch apex ~y 6.1, arch pos z=-2.6)
-  fire.position.set(0.02,6.18,-2.6);world.add(fire);
+  // float it ABOVE the crown: arch apex ~y 6.1, so base at y~6.95 leaves a clear
+  // gap so the flame visibly hovers over the gate (star crowns above it at y~8.1).
+  fire.position.set(0.02,6.95,-2.6);world.add(fire);
   const FIRE_WHITE=new THREE.Color(0xffffff), FIRE_TIP=new THREE.Color(0xcfe4ff);
   const flameMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending});
   // three nested teardrop cones: wide soft base, mid, sharp bright core
@@ -7907,7 +7909,7 @@ async function _playArchPassage(done){
   const embers=new THREE.Points(emberGeo,new THREE.PointsMaterial({color:0xeaf3ff,size:0.055,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));
   fire.add(embers);
   // warm-white point light that blooms up from the flame as it lights
-  const fireLight=new THREE.PointLight(0xf2f6ff,0.0,9,2.0);fireLight.position.set(0.02,6.7,-2.4);world.add(fireLight);
+  const fireLight=new THREE.PointLight(0xf2f6ff,0.0,9,2.0);fireLight.position.set(0.02,7.5,-2.4);world.add(fireLight);
   let ignite=0; // 0 unlit -> 1 fully lit
   fire.scale.setScalar(0.0001);
   // [REFSHAPE14]
