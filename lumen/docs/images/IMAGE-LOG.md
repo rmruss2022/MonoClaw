@@ -37,4 +37,6 @@ docs/images/
 | 2026-12-12 | `user-sent/2026-12-12_arch-passage_v182_tail-lingering-bug.jpg` | Matthew | arch-passage / v182 | Final-frame screenshot showing the lingering faint blue vapor-tail glow at the arch foot after the dog had gone. Feedback: "the tail didn't go to 0 opacity i can still see it." Drove the v183 fix (snap opacity to 0 when `f<0.04`, `group.visible=false`, divisor 1.8→2.4). |
 | 2026-12-13 | `user-sent/2026-12-13_arch-passage_v184_final-frame.jpg` | Matthew | arch-passage / v184 | Final frame of the post-meditation arch cinematic: glowing arch, ghost footprints trailing through, Continue CTA. Dog fully dissolved on the far side (fade-to-0 confirmed). Sent while establishing this image-logging convention. |
 
+| 2026-12-14 | `generated/2026-12-14_arch_render-check_fog-false.png` | Builder | arch-passage / white-fix | Verified render after the real gray fix: `fog:false` on the arch material exempts it from the near-black scene FogExp2 that had been blending the distant arch toward gray (tone mapping was a red herring). Arch now reads clean bright white; clay form preserved via portal glow + soft lighting; footprints trail in. |
+
 <!-- Append new rows above this line (chronological). -->
