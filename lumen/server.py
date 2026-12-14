@@ -7687,7 +7687,10 @@ async function shareMeditation(d){
 function _makeClayDog(THREE){
   const group=new THREE.Group();
   const CLAY=new THREE.Color(0xf4f1ec), BLUE=new THREE.Color(0x7cc8ff);
-  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:BLUE,emissiveIntensity:em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true});
+  // [SPIRITGLOW-1] give the clay a gentle self-luminance (it's a SPIRIT dog) so it
+  // never silhouettes to flat black when it walks into the arch's shadow under the
+  // gate. A soft white emissive keeps the pup reading as a pale glowing clay form.
+  const clay=(c=CLAY,em=0.05)=>new THREE.MeshStandardMaterial({color:c,emissive:new THREE.Color(0xeef4ff),emissiveIntensity:0.26+em,roughness:0.98,metalness:0.0,transparent:true,opacity:1,depthWrite:true});
   const solids=[]; const C=(m)=>{solids.push(m);return m;};
   // --- torso: chest tapering to a tucked waist + rounded haunch ---
   const chest=new THREE.Mesh(new THREE.SphereGeometry(0.5,22,18),clay());chest.position.set(0.5,1.02,0);chest.scale.set(1.05,1.08,0.98);group.add(C(chest));
@@ -7863,11 +7866,21 @@ async function _playArchPassage(done){
   const FIRE_WHITE=new THREE.Color(0xffffff), FIRE_TIP=new THREE.Color(0xcfe4ff);
   const flameMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending});
   // three nested teardrop cones: wide soft base, mid, sharp bright core
-  const fOuter=new THREE.Mesh(new THREE.ConeGeometry(0.34,1.05,16,1,true),flameMat(FIRE_TIP,0.45));
-  const fMid  =new THREE.Mesh(new THREE.ConeGeometry(0.22,0.80,16,1,true),flameMat(new THREE.Color(0xeaf3ff),0.6));
-  const fCore =new THREE.Mesh(new THREE.ConeGeometry(0.12,0.56,14,1,true),flameMat(FIRE_WHITE,0.95));
-  fOuter.position.y=0.52;fMid.position.y=0.42;fCore.position.y=0.32;
+  // [WHITEFLAME-2] bigger teardrop cones so the flame reads clearly against the
+  // white apex; a soft blue-white tip gives it contrast vs the plaster.
+  const fOuter=new THREE.Mesh(new THREE.ConeGeometry(0.62,2.00,18,1,true),flameMat(new THREE.Color(0x9ec6ff),0.5));
+  const fMid  =new THREE.Mesh(new THREE.ConeGeometry(0.40,1.50,18,1,true),flameMat(new THREE.Color(0xd6e8ff),0.7));
+  const fCore =new THREE.Mesh(new THREE.ConeGeometry(0.22,1.04,16,1,true),flameMat(FIRE_WHITE,0.98));
+  fOuter.position.y=0.98;fMid.position.y=0.76;fCore.position.y=0.56;
   fire.add(fOuter);fire.add(fMid);fire.add(fCore);
+  // [WHITEFLAME-2] additive glow halo behind the flame so it blooms like fire
+  const fGlowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+    const grd=g.createRadialGradient(64,64,2,64,64,62);
+    grd.addColorStop(0,'rgba(255,255,255,1)');grd.addColorStop(0.3,'rgba(214,232,255,0.7)');
+    grd.addColorStop(0.7,'rgba(158,198,255,0.2)');grd.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=grd;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+  const fGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:fGlowTex,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  fGlow.scale.set(3.0,3.4,1);fGlow.position.y=1.0;fire.add(fGlow);
   // a few rising ember sparks
   const emberGeo=new THREE.BufferGeometry();const EN=22;const epos=new Float32Array(EN*3);const eph=new Float32Array(EN);
   for(let i=0;i<EN;i++){epos[i*3]=(Math.random()-0.5)*0.3;epos[i*3+1]=Math.random()*0.9;epos[i*3+2]=(Math.random()-0.5)*0.3;eph[i]=Math.random();}
@@ -7885,6 +7898,10 @@ async function _playArchPassage(done){
   // iso view) and a touch lower, then ease back onto the centerline as it approaches.
   const DOG_X0=2.6, DOG_Y0=-0.35;
   const dog=_makeClayDog(THREE);dog.group.position.set(DOG_X0,DOG_Y0,7.8);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // [DOGFILL-1] a soft cool fill that FOLLOWS the dog from the camera side so the
+  // spirit pup stays luminous white even once it's deep under the gate (backlit by
+  // the portal). Without this it silhouettes to black at the emotional climax.
+  const dogFill=new THREE.PointLight(0xeaf2ff,0.0,20,1.4);world.add(dogFill);
   const motes=_makeMotes(THREE,accRGB);world.add(motes.points);
   // --- glowing footprints left behind on the ground as it walks ---
   const printGeo=new THREE.CircleGeometry(0.12,16);
@@ -7921,6 +7938,13 @@ async function _playArchPassage(done){
     const ein=_easeInOut(Math.min(1,p/0.6));
     dog.group.position.x=DOG_X0*(1-ein);
     dog.group.position.y=dog.group.position.y+DOG_Y0*(1-ein);
+    // [DOGFILL-1] park the fill just in front of + above the dog (camera side),
+    // ramping brighter as it nears/enters the gate so the climax reads luminous.
+    const nearGate=Math.max(0,Math.min(1,(z- -2.6+3.2)/3.2)); // ~0 far, ~1 at gate
+    // keep the fill on the CAMERA side of the dog (cam is at +x,+y,+z) and ramp it
+    // up hard as the pup enters the gate shadow so it stays luminous white.
+    dogFill.position.set(dog.group.position.x+3.4,dog.group.position.y+3.0,z+4.2);
+    dogFill.intensity=14.0+18.0*nearGate;
     // leave a footprint roughly every 0.5 units of travel, alternating sides
     // (only up to the gate — none beyond, where it's dissolving into light)
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide,dog.group.position.x);printSide*=-1;lastPrintZ=z;}
@@ -7948,8 +7972,9 @@ async function _playArchPassage(done){
       fire.scale.set(s*0.9,s,s*0.9);
       // sway the tongues slightly out of phase
       fOuter.rotation.z=Math.sin(tm*6.0)*0.05; fMid.rotation.z=Math.sin(tm*7.3+1)*0.07; fCore.rotation.z=Math.sin(tm*9.1+2)*0.06;
-      fOuter.material.opacity=0.45*ignite; fMid.material.opacity=0.6*ignite; fCore.material.opacity=0.95*ignite;
-      fireLight.intensity=ignite*(5.4+Math.sin(tm*17.0)*0.8);
+      fOuter.material.opacity=0.5*ignite; fMid.material.opacity=0.7*ignite; fCore.material.opacity=0.98*ignite;
+      fGlow.material.opacity=ignite*(0.85+Math.sin(tm*17.0)*0.12); fGlow.scale.set(3.0*fl,3.4*fl,1);
+      fireLight.intensity=ignite*(8.5+Math.sin(tm*17.0)*1.2);
       // embers rise and recycle
       const ep=embers.geometry.attributes.position;
       for(let i=0;i<EN;i++){let y=ep.getY(i)+dt*(0.5+eph[i]*0.5);if(y>1.1)y=0;ep.setY(i,y);}
