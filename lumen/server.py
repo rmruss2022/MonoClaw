@@ -8209,7 +8209,17 @@ async function _playArchPassage(done){
   // walkFrom bumped 2.5->4.0 (2026-12-14): Matthew wanted the pup to start further
   // DOWN the path (further from the arch, nearer the bottom of frame) so there's a
   // longer approach before it reaches the gate.
-  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:pathpaw-2026-12-14d*/
+  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:pupspeed-2026-12-14e*/
+  // Pup speed profile (2026-12-14): Matthew - ramp up FASTER, lower TOP speed.
+  // Old _easeInOut peaked at 2.0x avg velocity (too slow at start, too fast mid).
+  // Trapezoidal profile: quick ease-in (RI), flat/linear cruise, gentle ease-out (RO).
+  // Peak velocity = 1/(1 - RI/2 - RO/2) ~= 1.18x avg -> much gentler top speed,
+  // and the short RI means it gets up to cruise speed quickly.
+  const _pupEase=(p)=>{ const RI=0.14, RO=0.18; const norm=1-RI/2-RO/2;
+    if(p<=0)return 0; if(p>=1)return 1;
+    if(p<RI){ const t=p/RI; return (0.5*RI*t*t)/norm; }
+    if(p>1-RO){ const t=(p-(1-RO))/RO; return (RI/2 + (1-RI-RO) + RO*(t-0.5*t*t))/norm; }
+    return (RI/2 + (p-RI))/norm; };
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
@@ -8219,7 +8229,7 @@ async function _playArchPassage(done){
   function frame(){
     if(disposed)return;raf=requestAnimationFrame(frame);
     const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
-    let p=Math.min(1,tm/DUR);if(PUPFREEZE!==null)p=PUPFREEZE;const e=_easeInOut(p);
+    let p=Math.min(1,tm/DUR);if(PUPFREEZE!==null)p=PUPFREEZE;const e=_pupEase(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
     dog.group.position.z=z;
     const walking=PUPFREEZE!==null?true:(p<1);
