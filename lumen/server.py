@@ -7771,7 +7771,7 @@ async function _playArchPassage(done){
   // reference photo). Slightly narrow FOV so perspective stays flat/photographic and
   // the tall arch reads as a front elevation, not an iso 3/4 view.
   const cam=new THREE.PerspectiveCamera(34,W()/H(),0.1,260);
-  cam.position.set(0,4.1,17.5);cam.lookAt(0,4.1,-4.0);
+  cam.position.set(0,4.6,18.5);cam.lookAt(0,4.6,-4.0);
   // WORLD group: everything (arch, portal, dog, ground glow, star, motes) lives
   // in here so we can shrink + push the whole scene deeper. Scaling the group
   // keeps every proportion intact while making the arch read small & distant,
@@ -7810,17 +7810,17 @@ async function _playArchPassage(done){
   // Big bright soft haze panel filling the ENTIRE opening and spilling just past the
   // legs, centered mid-opening (not pooled at the feet) — the luminous fog doorway in
   // the reference. NON-additive => soft gray-white mist against black.
-  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.8,11.6),
+  const portalPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.8,13.0),
     new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.NormalBlending,opacity:1.0}));
-  portalPlane.position.set(0,4.0,-3.9);world.add(portalPlane);
+  portalPlane.position.set(0,4.5,-3.9);world.add(portalPlane);
   // extra bright core right in the doorway mouth so the opening glows like the reference
-  const portalCore=new THREE.Mesh(new THREE.PlaneGeometry(4.2,7.6),
+  const portalCore=new THREE.Mesh(new THREE.PlaneGeometry(3.6,8.6),
     new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.9}));
-  portalCore.position.set(0,4.1,-3.7);world.add(portalCore);
+  portalCore.position.set(0,4.4,-3.7);world.add(portalCore);
   // a second, wider + dimmer haze further back to give the glow soft depth/falloff
   const portalPlane2=new THREE.Mesh(new THREE.PlaneGeometry(10,13),
     new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.NormalBlending,opacity:0.6}));
-  portalPlane2.position.set(0,4.3,-5.6);world.add(portalPlane2);
+  portalPlane2.position.set(0,4.8,-5.6);world.add(portalPlane2);
   // soft floor pool where the haze meets the ground — brighter spill at the base
   const pool=new THREE.Mesh(new THREE.CircleGeometry(3.6,48),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,opacity:0.7,depthWrite:false,blending:THREE.AdditiveBlending}));
   pool.rotation.x=-Math.PI/2;pool.position.set(0,0.02,-3.3);world.add(pool);
@@ -7828,7 +7828,7 @@ async function _playArchPassage(done){
   const arch=_makeOrganicArch(THREE);arch.position.set(0,0,-2.6);arch.scale.set(1.0,1.0,1.0);world.add(arch);
   // --- a single bright star above the apex ---
   const star=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:0xffffff}));
-  star.position.set(0.02,8.95,-3.1);world.add(star);
+  star.position.set(0.02,9.85,-3.1);world.add(star);
   const starGlow=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}));
   starGlow.position.copy(star.position);world.add(starGlow);
   // --- the spirit dog (clay look), trotting in to stand beneath the arch ---
@@ -7935,46 +7935,39 @@ function _makeOrganicArch(THREE){
   // Shape from the reference: a tall rounded-gothic arch whose LEGS ARE NEARLY VERTICAL
   // and parallel for most of their height, flaring out only in the bottom fifth into
   // soft melted feet. The two legs curve in near the top to meet at a soft rounded
-  // point (ogive). Apex ~7.5, legs sit at ~x±1.3 and only widen to ~±1.75 at the base.
-  // Left leg (bottom->shoulder): near-vertical, constant x, slight outward flare only
-  // at the very base. Then a WIDE smooth rounded crown across the top (a half-ellipse,
-  // NOT a sharp peak), then the mirror right leg back down. The crown keeps width so
-  // the apex reads as a soft rounded arch like the reference, not an inverted V.
-  // Reference match: a TALL NARROW gothic doorway. Feet planted close together, legs
-  // rise nearly VERTICAL and parallel (slight inward lean), then arc into a slightly
-  // POINTED rounded crown (ogee), not a wide dome. Legs are inside the feet, not splayed.
-  // Tall narrow gothic horseshoe. Legs rise straight & nearly parallel, then arc over a
-  // WIDE ROUNDED crown that keeps the top opening open (a rounded arch/horseshoe, NOT a
-  // pinched point). Crown shoulders stay well apart so the apex reads rounded like the ref.
+  // Reference match: a TALL, SLIM gothic doorway. Slender legs rise nearly vertical &
+  // parallel for most of their height (holding x~±1.05 up to ~y=6.6 so the DOORWAY stays
+  // tall and open), then arc over a rounded crown to a soft apex at y~9.2. Feet flare out
+  // only at the very base. Overall: tall & narrow, not a stubby horseshoe.
   const pts=[
-    new THREE.Vector3(-1.22,0.0,0), new THREE.Vector3(-1.12,0.9,0), new THREE.Vector3(-1.08,2.1,0),
-    new THREE.Vector3(-1.06,3.4,0), new THREE.Vector3(-1.06,4.7,0), new THREE.Vector3(-1.07,5.8,0),
-    new THREE.Vector3(-1.02,6.7,0), new THREE.Vector3(-0.86,7.45,0), new THREE.Vector3(-0.52,8.05,0),
-    new THREE.Vector3(0.0,8.30,0),
-    new THREE.Vector3(0.52,8.05,0), new THREE.Vector3(0.86,7.45,0), new THREE.Vector3(1.02,6.7,0),
-    new THREE.Vector3(1.07,5.8,0), new THREE.Vector3(1.06,4.7,0), new THREE.Vector3(1.06,3.4,0),
-    new THREE.Vector3(1.08,2.1,0), new THREE.Vector3(1.12,0.9,0), new THREE.Vector3(1.22,0.0,0)
+    new THREE.Vector3(-1.18,0.0,0), new THREE.Vector3(-1.08,1.0,0), new THREE.Vector3(-1.05,2.4,0),
+    new THREE.Vector3(-1.05,3.8,0), new THREE.Vector3(-1.05,5.1,0), new THREE.Vector3(-1.06,6.3,0),
+    new THREE.Vector3(-1.04,7.4,0), new THREE.Vector3(-0.96,8.2,0), new THREE.Vector3(-0.60,8.85,0),
+    new THREE.Vector3(0.0,9.05,0),
+    new THREE.Vector3(0.60,8.85,0), new THREE.Vector3(0.96,8.2,0), new THREE.Vector3(1.04,7.4,0),
+    new THREE.Vector3(1.06,6.3,0), new THREE.Vector3(1.05,5.1,0), new THREE.Vector3(1.05,3.8,0),
+    new THREE.Vector3(1.05,2.4,0), new THREE.Vector3(1.08,1.0,0), new THREE.Vector3(1.18,0.0,0)
   ];
   const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.5);
   // Thick, slightly varying tube. Radius tapers toward the crown (thinner at top).
-  const SEG=170,RAD=16;
-  const tube=new THREE.TubeGeometry(curve,SEG,0.54,RAD,false);
+  const SEG=180,RAD=16;
+  const tube=new THREE.TubeGeometry(curve,SEG,0.44,RAD,false);
   const pos=tube.attributes.position;const v=new THREE.Vector3();
   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);
     const u=i/pos.count;
     // taper: pinch the tube radius toward the top (u~0.5 is apex)
-    const taper=1-0.16*Math.sin(Math.min(1,v.y/8.30)*Math.PI);
+    const taper=1-0.14*Math.sin(Math.min(1,v.y/9.20)*Math.PI);
     // lumpy clay surface: low-freq bulges + fine bumps
-    const bump=Math.sin(v.y*1.6+v.x*1.3)*0.035+Math.sin(v.y*3.7+v.z*2.4)*0.016+Math.sin(v.y*9.0)*0.006;
+    const bump=Math.sin(v.y*1.4+v.x*1.1)*0.03+Math.sin(v.y*3.1+v.z*2.0)*0.018+Math.sin(v.y*6.5+v.x*4.0)*0.011+Math.sin(v.y*13.0)*0.005;
     const cx=(v.x)*taper; const cz=(v.z)*taper;
     pos.setXYZ(i,cx+bump*0.5,v.y,cz+bump);}
   pos.needsUpdate=true;tube.computeVertexNormals();
   const mesh=new THREE.Mesh(tube,mat);mesh.castShadow=false;g.add(mesh);
   // melted feet: wide, soft spheres where legs sink into the glowing floor
   // soft wide melted bases that spread sideways and sink into the floor haze
-  [[-1.22,0.0],[1.22,0.0]].forEach(([x,z])=>{
-    const foot=new THREE.Mesh(new THREE.SphereGeometry(0.50,20,14),mat);
-    foot.position.set(x,0.02,z);foot.scale.set(1.45,0.3,1.15);g.add(foot);});
+  [[-1.18,0.0],[1.18,0.0]].forEach(([x,z])=>{
+    const foot=new THREE.Mesh(new THREE.SphereGeometry(0.44,20,14),mat);
+    foot.position.set(x,0.02,z);foot.scale.set(1.55,0.3,1.2);g.add(foot);});
   return g;
 }
 function showRewards(res,minutes){
