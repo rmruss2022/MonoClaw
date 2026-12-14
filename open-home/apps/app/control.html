@@ -751,7 +751,7 @@ const HOUSE = {
        flagged `detached` so the reachability check does not demand a door
        from the hallway into it. That distinction is the whole point: it is
        next to the apartment, not in it. */
-    { name: "Garage", hub: null, x: 9.20, z: 2.40, w: 3.60, d: 6.20, h: 2.6,
+    { name: "Garage", hub: null, x: 4.00, z: 9.60, w: 6.20, d: 3.60, h: 2.6,
       detached: true, estimated: true, floor: "concrete", labelOffset: [0, -2.5],
       /* The garage exists to show the car, so its walls never stand full
          height. The camera-side rule was not enough: it lowers whichever two
@@ -852,7 +852,10 @@ const HOUSE = {
     /* The up-and-over. No swinging leaf: a 2.8 m slab on a hinge would be
        absurd, and a sectional door sits flat against the ceiling when open -
        which is above the 0.95 m cut and therefore not drawn at all. */
-    { room: "Garage", side: "N", at: 1.80, w: 2.80, exterior: true, leaf: false },
+    /* at is the CENTRE for this opening, not its start - the checker reads it
+       that way and caught a 2.8 m door hanging a metre off the end of a 3.6 m
+       wall. 1.80 centres it on the new west wall. */
+    { room: "Garage", side: "W", at: 1.80, w: 2.80, exterior: true, leaf: false },
   ],
 };
 
@@ -1215,35 +1218,35 @@ const FURNITURE = {
      use `yc` for centre height - see the renderer. */
   "Garage": [
     // body
-    { t:"box", x:0.92, z:0.85, w:1.76, d:4.49, h:0.46, y:0.26, c:"white" , grp:"car" },
+    { t:"box", x:0.85, z:0.92, w:4.49, d:1.76, h:0.46, y:0.26, c:"white" , grp:"car" },
     /* Glasshouse then roof, each stepped in from the one below. The steps are
        what stop this reading as a block on a slab: a real coupe tapers in at
        the shoulder and again at the roof rail, and two 60 mm insets buy most
        of that silhouette for nothing. */
-    { t:"box", x:1.02, z:2.05, w:1.56, d:1.90, h:0.36, y:0.72, c:"carglass" , grp:"car" },
-    { t:"box", x:1.09, z:2.22, w:1.42, d:1.52, h:0.08, y:1.08, c:"white" , grp:"car" },
+    { t:"box", x:2.05, z:1.02, w:1.90, d:1.56, h:0.36, y:0.72, c:"carglass" , grp:"car" },
+    { t:"box", x:2.22, z:1.09, w:1.52, d:1.42, h:0.08, y:1.08, c:"white" , grp:"car" },
     // shoulder line: a thin band so the body does not read as one slab
-    { t:"box", x:0.90, z:0.85, w:1.80, d:4.49, h:0.035, y:0.685, c:"chrome" , grp:"car" },
+    { t:"box", x:0.85, z:0.90, w:4.49, d:1.80, h:0.035, y:0.685, c:"chrome" , grp:"car" },
     // kidney grille and headlights
-    { t:"box", x:1.58, z:0.82, w:0.44, d:0.08, h:0.16, y:0.44, c:"tyre" , grp:"car" },
-    { t:"box", x:1.00, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" , grp:"car" },
-    { t:"box", x:2.24, z:0.84, w:0.44, d:0.07, h:0.13, y:0.48, c:"chrome" , grp:"car" },
+    { t:"box", x:0.82, z:1.58, w:0.08, d:0.44, h:0.16, y:0.44, c:"tyre" , grp:"car" },
+    { t:"box", x:0.84, z:2.16, w:0.07, d:0.44, h:0.13, y:0.48, c:"chrome" , grp:"car" },
+    { t:"box", x:0.84, z:0.92, w:0.07, d:0.44, h:0.13, y:0.48, c:"chrome" , grp:"car" },
     // tail lights
-    { t:"box", x:1.00, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" , grp:"car" },
-    { t:"box", x:2.22, z:5.28, w:0.46, d:0.07, h:0.12, y:0.50, c:"tail" , grp:"car" },
+    { t:"box", x:5.28, z:2.14, w:0.07, d:0.46, h:0.12, y:0.50, c:"tail" , grp:"car" },
+    { t:"box", x:5.28, z:0.92, w:0.07, d:0.46, h:0.12, y:0.50, c:"tail" , grp:"car" },
     // mirrors
-    { t:"box", x:0.78, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" , grp:"car" },
-    { t:"box", x:2.66, z:2.14, w:0.16, d:0.09, h:0.07, y:0.70, c:"white" , grp:"car" },
+    { t:"box", x:2.14, z:2.66, w:0.09, d:0.16, h:0.07, y:0.70, c:"white" , grp:"car" },
+    { t:"box", x:2.14, z:0.78, w:0.09, d:0.16, h:0.07, y:0.70, c:"white" , grp:"car" },
     // wheels - 2.72 m wheelbase, so front axle at z 1.75, rear at 4.47
-    { t:"cyl", x:0.99, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
-    { t:"cyl", x:2.61, z:1.75, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
-    { t:"cyl", x:0.99, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
-    { t:"cyl", x:2.61, z:4.47, r:0.32, h:0.22, yc:0.32, rz:1.5708, c:"tyre" , grp:"car" },
+    { t:"cyl", x:1.75, z:2.61, r:0.32, h:0.22, yc:0.32, rx:1.5708, c:"tyre" , grp:"car" },
+    { t:"cyl", x:1.75, z:0.99, r:0.32, h:0.22, yc:0.32, rx:1.5708, c:"tyre" , grp:"car" },
+    { t:"cyl", x:4.47, z:2.61, r:0.32, h:0.22, yc:0.32, rx:1.5708, c:"tyre" , grp:"car" },
+    { t:"cyl", x:4.47, z:0.99, r:0.32, h:0.22, yc:0.32, rx:1.5708, c:"tyre" , grp:"car" },
     // alloys, slightly proud of the tyre so they catch light
-    { t:"cyl", x:0.97, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
-    { t:"cyl", x:2.63, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
-    { t:"cyl", x:0.97, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
-    { t:"cyl", x:2.63, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
+    { t:"cyl", x:1.75, z:2.63, r:0.19, h:0.24, yc:0.32, rx:1.5708, c:"chrome" , grp:"car" },
+    { t:"cyl", x:1.75, z:0.97, r:0.19, h:0.24, yc:0.32, rx:1.5708, c:"chrome" , grp:"car" },
+    { t:"cyl", x:4.47, z:2.63, r:0.19, h:0.24, yc:0.32, rx:1.5708, c:"chrome" , grp:"car" },
+    { t:"cyl", x:4.47, z:0.97, r:0.19, h:0.24, yc:0.32, rx:1.5708, c:"chrome" , grp:"car" },
     /* A workbench used to run along z 5.70. It was described in the comment
        as "along the back wall", which it was - but the bay is viewed from the
        south, so the back wall is the NEAR one and the bench stood directly
@@ -2042,6 +2045,11 @@ if (host) {
        way it FACES - a desk's bounding box is identical whichever end the
        monitors are on - so the facing is a looked-at-it constant. */
     const SLOT_YAW = {
+      /* The car. Turning the garage a quarter makes the bay run east-west and
+         the fitter lays the model along it, but a bounding box cannot say
+         which end is the nose - it came out facing east, into the garden.
+         Half a turn points it west, out through the door and at the flat. */
+      car: Math.PI,
       /* The island is a SECTION of a longer one, so both its ends are cut
          faces and one of them points at the room. A half-turn chooses which:
          without it the open carcass faced the camera across the aisle. */
