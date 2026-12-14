@@ -89,3 +89,12 @@ nightsweep/work/*-claude-*.log
 roomie-app/.build.log
 roomie-app/.claude/
 **/memory/.dreams/
+
+# Runtime logs rewritten every night -- not source
+croppa/data/croppa.log
+nightsweep/logs/cron.log
+portal/digest.log
+portal/digest-cron.log
+
+# Local git worktree of ora-health -- never commit as a gitlink
+/ora-health-realized-meditations/
