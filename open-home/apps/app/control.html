@@ -715,7 +715,13 @@ const HOUSE = {
        from the hallway into it. That distinction is the whole point: it is
        next to the apartment, not in it. */
     { name: "Garage", hub: null, x: 9.20, z: 2.40, w: 3.60, d: 6.20, h: 2.6,
-      detached: true, estimated: true, floor: "concrete", labelOffset: [0, -2.5] },
+      detached: true, estimated: true, floor: "concrete", labelOffset: [0, -2.5],
+      /* The garage exists to show the car, so its walls never stand full
+         height. The camera-side rule was not enough: it lowers whichever two
+         sides face the camera, which still left the west wall at full height
+         across the bay. Rather than add another angle rule for one structure,
+         this one is simply a low perimeter from every angle. */
+      lowWalls: 0.22 },
   ],
   /* Walls that are not room boundaries. */
   /* EMPTY, and that is the finding.
@@ -1258,7 +1264,8 @@ if (host) {
         b.position.set(wx, WALL_H / 2 + 0.06, wz);
         b.castShadow = true; b.receiveShadow = true;
         group.add(b);
-        if (side) wallSegs.push({ mesh: b, side, x: wx, z: wz, w: ww, d: wd });
+        if (side) wallSegs.push({ mesh: b, side, x: wx, z: wz, w: ww, d: wd,
+                                  low: r.lowWalls || 0 });
       };
       const doors = (HOUSE.doors || []).filter((d) => d.room === r.name);
       const wins = (HOUSE.windows || []).filter((d) => d.room === r.name);
@@ -1727,7 +1734,7 @@ if (host) {
       for (const w of wallSegs) {
         const near = (w.side === "E" && cy > 0.02) || (w.side === "W" && cy < -0.02)
                   || (w.side === "S" && sy > 0.02) || (w.side === "N" && sy < -0.02);
-        const s = (near || w.interior) ? 0.26 : 1;
+        const s = w.low ? w.low : ((near || w.interior) ? 0.26 : 1);
         if (w.mesh.scale.y !== s) {
           w.mesh.scale.y = s;
           w.mesh.position.y = (WALL_H * s) / 2 + 0.06;

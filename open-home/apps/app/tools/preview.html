@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<!-- Model preview rig. Open as preview.html?m=<file.glb>
+     Exists because ranking by metadata is blind: face count, licence and file
+     size cannot tell you that a bed has a carved headboard, or that a "desk"
+     is really a desk plus a chair plus a room. Every candidate gets looked at
+     before anything ships. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  html,body{margin:0;height:100%;background:#eceef2;font:13px -apple-system,system-ui,sans-serif}
+  #cap{position:fixed;left:10px;top:8px;color:#2a2f3a;z-index:2}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<div id="cap"></div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const file = new URLSearchParams(location.search).get("m") || "";
+document.getElementById("cap").textContent = file;
+
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(innerWidth, innerHeight);
+r.setPixelRatio(Math.min(devicePixelRatio, 2));
+r.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = 1.1;
+r.shadowMap.enabled = true;
+r.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(r.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeceef2);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3b4, 2.0));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(3, 6, 4); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.8);
+fill.position.set(-4, 3, -3); scene.add(fill);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60),
+  new THREE.ShadowMaterial({ opacity: 0.22 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.01, 500);
+
+new GLTFLoader().load(file, (g) => {
+  const o = g.scene;
+  o.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+
+  // Same Z-up correction the house viewer uses, so the preview shows what the
+  // house will actually show rather than a tidied-up version of it.
+  let b = new THREE.Box3().setFromObject(o);
+  let s = b.getSize(new THREE.Vector3());
+  if (s.y > Math.max(s.x, s.z) * 1.05) {
+    o.rotation.x = -Math.PI / 2;
+    o.updateMatrixWorld(true);
+    b = new THREE.Box3().setFromObject(o);
+    s = b.getSize(new THREE.Vector3());
+  }
+  const k = 2 / Math.max(s.x, s.y, s.z);
+  o.scale.multiplyScalar(k);
+  o.updateMatrixWorld(true);
+  b = new THREE.Box3().setFromObject(o);
+  const c = b.getCenter(new THREE.Vector3());
+  o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z));
+  scene.add(o);
+
+  cam.position.set(2.6, 2.0, 3.2);
+  cam.lookAt(0, 0.85, 0);
+  r.render(scene, cam);
+  document.title = "READY " + file;
+}, undefined, (e) => {
+  document.title = "FAIL " + file;
+  document.getElementById("cap").textContent = file + " — FAILED TO LOAD";
+});
+</script>
+</body>
+</html>

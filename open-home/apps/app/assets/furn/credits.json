@@ -1,14 +1,14 @@
 {
  "bed": {
-  "author": "3D MODEL  Available \u2022 Custom Orders \ud83d\udc4d",
-  "authorUrl": "https://sketchfab.com/Areebacat123",
-  "bytes": 1925088,
-  "faces": 7274,
+  "author": "Allan-Jay Branscombe",
+  "authorUrl": "https://sketchfab.com/AllanJayBranscombe",
+  "bytes": 2226704,
+  "faces": 12932,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/modern-wooden-double-bed-low-poly-bed-ef3d1dd7917142aaaa9482db40c3d4bf",
-  "name": "Modern Wooden Double Bed | Low Poly Bed",
+  "modelUrl": "https://sketchfab.com/3d-models/game-ready-double-bed-eeafb24592f249f08f9576c2511272d8",
+  "name": "Game Ready - Double Bed",
   "slot": "bed"
  },
  "car": {
@@ -36,15 +36,15 @@
   "slot": "coffeetable"
  },
  "desk": {
-  "author": "Visth\u00e9tique",
-  "authorUrl": "https://sketchfab.com/visthetique",
-  "bytes": 598132,
-  "faces": 2566,
+  "author": "draakon_4d",
+  "authorUrl": "https://sketchfab.com/draakon_4d",
+  "bytes": 5066152,
+  "faces": 11208,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/modern-office-desk-a960cf40826849f2adc0f262203f8d41",
-  "name": "Modern Office Desk",
+  "modelUrl": "https://sketchfab.com/3d-models/computer-desk-98c5bd86d7bb4ca98dbc26dabb5e7196",
+  "name": "Computer Desk",
   "slot": "desk"
  },
  "plant": {

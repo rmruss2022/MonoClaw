@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -32,7 +33,12 @@ UA = "OpenHomeHouse/1.0"
 # happily and looks absurd.
 JUNK = ("wheel", "rim", "engine", "headlight", "logo", "emblem", "badge",
         "leg only", "cushion only", "fabric sample", "texture", "material",
-        "scan test", "lowpoly test")
+        "scan test", "lowpoly test",
+        # Accessories that live ON the thing you searched for and therefore
+        # match its name. Searching "desk" returned a desk LAMP and a curved
+        # reception counter before these were excluded.
+        "lamp", "chair only", "monitor", "keyboard", "mouse", "mug",
+        "reception", "counter", "clock", "organizer", "pen ")
 
 # Deliberately crude aesthetics. These are fine models and completely wrong
 # here: asked for "better beds", the ranker happily picked a PSX-style one,
@@ -181,13 +187,24 @@ def main():
     # Face count is a poor proxy for download weight - a 12k-face bed arrived
     # at 6.8 MB because of its textures. Ask what each actually costs before
     # committing, cheapest-acceptable-first, rather than finding out after.
+    # --candidates=N downloads the top N to <slot>_0.glb ... for visual
+    # review instead of committing to one. Metadata cannot tell you a bed has
+    # a carved headboard or that a "desk" is a desk plus a chair plus a room.
+    nwant = next((int(f.split("=")[1]) for f in flags if f.startswith("--candidates=")), 0)
+
     cap = 6 * 1024 * 1024
-    for sc, m in ranked[:6]:
+    got = 0
+    for sc, m in ranked[:10 if nwant else 6]:
         if sc < 0:
             break
         try:
             dl = api("models/%s/download" % m["uid"])
-        except Exception:
+        except Exception as e:
+            # Was a bare `continue`, which turned a rate-limit into the
+            # misleading message "nothing acceptable under 6 MB" - the
+            # candidates were fine, the API was saying slow down.
+            print("   download-info failed for %s: %s" % (m["name"][:30], e))
+            time.sleep(2)
             continue
         glb = dl.get("glb")
         if not glb:
@@ -195,7 +212,15 @@ def main():
         if glb.get("size", 0) > cap:
             print("   skip %-34s %.1f MB over cap" % (m["name"][:34], glb["size"] / 1048576))
             continue
+        if nwant:
+            _download(m["uid"], dest, "%s_%d" % (slot, got))
+            got += 1
+            if got >= nwant:
+                return
+            continue
         _download(m["uid"], dest, slot)
+        return
+    if nwant and got:
         return
     sys.exit("FAIL: nothing acceptable and under %d MB for %r" % (cap // 1048576, query))
 
