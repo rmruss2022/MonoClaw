@@ -1,14 +1,14 @@
 {
  "bed": {
-  "author": "Allan-Jay Branscombe",
-  "authorUrl": "https://sketchfab.com/AllanJayBranscombe",
-  "bytes": 2226704,
-  "faces": 12932,
+  "author": "3D MODEL  Available \u2022 Custom Orders \ud83d\udc4d",
+  "authorUrl": "https://sketchfab.com/Areebacat123",
+  "bytes": 1925088,
+  "faces": 7274,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/game-ready-double-bed-eeafb24592f249f08f9576c2511272d8",
-  "name": "Game Ready - Double Bed",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-wooden-double-bed-low-poly-bed-ef3d1dd7917142aaaa9482db40c3d4bf",
+  "name": "Modern Wooden Double Bed | Low Poly Bed",
   "slot": "bed"
  },
  "car": {
@@ -35,6 +35,18 @@
   "name": "Muwanga Round Coffee Table",
   "slot": "coffeetable"
  },
+ "desk": {
+  "author": "Visth\u00e9tique",
+  "authorUrl": "https://sketchfab.com/visthetique",
+  "bytes": 598132,
+  "faces": 2566,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-office-desk-a960cf40826849f2adc0f262203f8d41",
+  "name": "Modern Office Desk",
+  "slot": "desk"
+ },
  "plant": {
   "author": "ouadierifi",
   "authorUrl": "https://sketchfab.com/ouadierifi",
@@ -48,15 +60,15 @@
   "slot": "plant"
  },
  "sofa": {
-  "author": "richardweiner279",
-  "authorUrl": "https://sketchfab.com/richardweiner279",
-  "bytes": 1398916,
-  "faces": 36088,
+  "author": "Renend Studio",
+  "authorUrl": "https://sketchfab.com/RenendStudio",
+  "bytes": 1214056,
+  "faces": 7912,
   "license": "CC Attribution",
   "licenseSlug": "by",
   "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/grey-sofa-064993e362914bd2b1419c45089bfdb7",
-  "name": "Grey Sofa",
+  "modelUrl": "https://sketchfab.com/3d-models/modern-fabric-sofa-low-poly-game-ready-5a1ccfe43ffd4f1883abe4dca7d2b3bb",
+  "name": "Modern Fabric Sofa - Low Poly / Game Ready",
   "slot": "sofa"
  },
  "tv": {

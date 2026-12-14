@@ -19,6 +19,7 @@ Token is read from ~/.config/openhome/sketchfab.token and never printed.
 """
 import json
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -32,6 +33,19 @@ UA = "OpenHomeHouse/1.0"
 JUNK = ("wheel", "rim", "engine", "headlight", "logo", "emblem", "badge",
         "leg only", "cushion only", "fabric sample", "texture", "material",
         "scan test", "lowpoly test")
+
+# Deliberately crude aesthetics. These are fine models and completely wrong
+# here: asked for "better beds", the ranker happily picked a PSX-style one,
+# because 1850 faces scores beautifully on every metric except looking good.
+STYLISED = ("psx", "ps1", "n64", "retro style", "stylized", "stylised",
+            "cartoon", "voxel", "minecraft", "pixel art", "toon", "blocky")
+
+# Period styling. Asked for "better beds" the ranker returned an antique one
+# with a carved headboard, which is a fine model of the wrong thing. Matched
+# on WORD boundaries, because "old" as a substring also matches golden, bold,
+# scaffold and household.
+PERIOD = ("old", "antique", "vintage", "rustic", "medieval", "victorian",
+          "classic", "ancient", "baroque", "ornate")
 
 
 def token():
@@ -49,10 +63,40 @@ def api(path, **params):
         return json.load(r)
 
 
+def licence_of(m):
+    """Normalise a licence to a set of tokens: {"by"}, {"by","nc"}, {"cc0"}...
+
+    The search endpoint returns a licence LABEL but no slug, so reading
+    .get("slug") produced an empty string for every result - which meant the
+    licence rules scored nothing at all and every candidate came back with an
+    identical score. The bug was invisible because the first few picks
+    happened to be CC-BY anyway. Parse whichever field is present.
+    """
+    lic = m.get("license") or {}
+    slug = (lic.get("slug") or "").lower()
+    if slug:
+        return set(slug.replace("cc-", "").split("-"))
+    label = (lic.get("label") or "").lower()
+    if not label:
+        return set()
+    if "cc0" in label or "public domain" in label:
+        return {"cc0"}
+    out = set()
+    if "attribution" in label:
+        out.add("by")
+    if "noncommercial" in label or "non-commercial" in label:
+        out.add("nc")
+    if "sharealike" in label or "share-alike" in label:
+        out.add("sa")
+    if "noderiv" in label:
+        out.add("nd")
+    return out or {"other"}
+
+
 def score(m, want, max_faces, allow_nc):
     name = m["name"].lower()
     faces = m.get("faceCount") or 10 ** 9
-    lic = ((m.get("license") or {}).get("slug") or "").lower()
+    parts = licence_of(m)
     s = 0.0
 
     # Face count dominates. This has to render in a browser alongside a flat.
@@ -65,18 +109,32 @@ def score(m, want, max_faces, allow_nc):
     else:
         s -= 70
 
-    if lic in ("cc0", "cc-by"):
-        s += 30                      # usable anywhere, credit and done
-    elif "nc" in lic:
-        s += (6 if allow_nc else -45)
-    elif lic:
-        s -= 10                      # bespoke "free standard" terms: avoid
+    # Licence is a HARD filter, not a score. As a penalty it was simply
+    # outvoted: an NC sofa still won once the CC-BY candidates were skipped
+    # for other reasons, which is the exact outcome the penalty existed to
+    # prevent. A licence you have decided not to accept is not a trade-off.
+    if "nc" in parts and not allow_nc:
+        return -1e9
+    if "sa" in parts or "nd" in parts:
+        return -1e9            # ShareAlike is viral; NoDerivs forbids reuse
+    if "other" in parts:
+        return -1e9            # bespoke "free standard" terms: not worth it
+    if parts & {"cc0", "by"}:
+        s += 30
 
     for w in want:
         if w in name:
             s += 12
     if any(j in name for j in JUNK):
         s -= 80
+    if any(w in name for w in STYLISED):
+        s -= 70
+    words = set(re.findall(r"[a-z0-9]+", name))
+    if words & set(PERIOD):
+        s -= 55
+    # ...and reward the opposite, so modern phrasing wins ties
+    if words & {"modern", "contemporary", "minimalist", "scandinavian"}:
+        s += 14
     return s
 
 
@@ -120,11 +178,26 @@ def main():
             s, m["name"][:38], ((m.get("license") or {}).get("label") or "?")[:24],
             m.get("faceCount", "?")))
 
-    best_score, best = ranked[0]
-    if best_score < 0:
-        sys.exit("FAIL: nothing acceptable for %r (best scored %.0f)" % (query, best_score))
-
-    _download(best["uid"], dest, slot)
+    # Face count is a poor proxy for download weight - a 12k-face bed arrived
+    # at 6.8 MB because of its textures. Ask what each actually costs before
+    # committing, cheapest-acceptable-first, rather than finding out after.
+    cap = 6 * 1024 * 1024
+    for sc, m in ranked[:6]:
+        if sc < 0:
+            break
+        try:
+            dl = api("models/%s/download" % m["uid"])
+        except Exception:
+            continue
+        glb = dl.get("glb")
+        if not glb:
+            continue
+        if glb.get("size", 0) > cap:
+            print("   skip %-34s %.1f MB over cap" % (m["name"][:34], glb["size"] / 1048576))
+            continue
+        _download(m["uid"], dest, slot)
+        return
+    sys.exit("FAIL: nothing acceptable and under %d MB for %r" % (cap // 1048576, query))
 
 
 def _download(uid, dest, slot):

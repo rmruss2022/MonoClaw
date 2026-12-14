@@ -688,7 +688,7 @@ const HOUSE = {
        photo 3 shows: a corridor with white closet doors in it. Modelling it as
        a sibling rectangle is what pushed the hall into a 1 m stub and left
        the second bedroom with no way in. */
-    { name: "Closet",    hub: null,      x: 3.30, z: 3.90, w: 0.95, d: 0.95, h: 2.6, estimated: true, inset: "Hall" },
+    { name: "Closet",    hub: null,      x: 2.13, z: 3.90, w: 0.95, d: 0.95, h: 2.6, estimated: true, inset: "Hall" },
     /* There is no second closet. The model had one in the kitchen's north-east
        corner, which the connectivity check flagged as having no door at all -
        and the kitchen photograph shows why it could not have one: that corner
@@ -772,7 +772,7 @@ const HOUSE = {
     { room: "Bedroom 2", side: "S", at: 1.85, w: 1.50, panes: 2, sill: 0.34, estimated: true },
   ],
   doors: [
-    { room: "Living + Kitchen", side: "S", at: 2.73, w: 1.0 },
+    { room: "Living + Kitchen", side: "S", at: 3.70, w: 1.0 },
     /* FRONT DOOR. Matthew, pointing at the render: "the door is on the
        adjacent wall where the brown fridge thing is" - the EAST wall.
        The reason it kept moving is that the east wall was also carrying the
@@ -787,7 +787,7 @@ const HOUSE = {
     /* Hall openings, re-aimed at the widened corridor. Each one is checked by
        the connectivity assertion below: an interior door whose outward point
        does not land inside another room is a bug, not a style choice. */
-    { room: "Hall",      side: "N", at: 0.60, w: 1.00 },   // -> Living + Kitchen (pairs with its S@2.73)
+    { room: "Hall",      side: "N", at: 1.57, w: 1.00 },   // -> Living + Kitchen (pairs with its S@3.70)
     { room: "Hall",      side: "W", at: 1.40, w: 0.85 },   // -> Bath
     { room: "Hall",      side: "S", at: 0.60, w: 0.90 },   // -> Bedroom
     { room: "Hall",      side: "S", at: 1.92, w: 0.90 },   // -> Bedroom 2  (the fix)
@@ -971,10 +971,10 @@ const FURNITURE = {
        The pillar stays - it is in HOUSE.partitions, it is full height, and it
        is what divides the kitchen end from the living end. */
     /* The desk, moved to the south-west end of the open room per the markup. */
-    { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak" },
-    { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:4.70, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:3.92, z:0.95, w:0.44, d:0.44, h:0.46, y:0,    c:"grey" },
+    { t:"box", x:3.35, z:0.35, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak" , grp:"desk" },
+    { t:"box", x:3.38, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" , grp:"desk" },
+    { t:"box", x:4.70, z:0.38, w:0.07, d:0.58, h:0.72, y:0,    c:"black" , grp:"desk" },
+    { t:"box", x:3.92, z:0.95, w:0.44, d:0.44, h:0.46, y:0,    c:"grey" , grp:"desk" },
   ],
 
   "Bedroom": [
@@ -1043,9 +1043,11 @@ const FURNITURE = {
     { t:"cyl", x:2.63, z:1.75, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
     { t:"cyl", x:0.97, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
     { t:"cyl", x:2.63, z:4.47, r:0.19, h:0.24, yc:0.32, rz:1.5708, c:"chrome" , grp:"car" },
-    // a workbench along the back wall, so the bay is not a white void
-    { t:"box", x:0.18, z:5.70, w:3.20, d:0.38, h:0.86, y:0,    c:"espresso" },
-    { t:"box", x:0.16, z:5.68, w:3.24, d:0.42, h:0.05, y:0.86, c:"grey" },
+    /* A workbench used to run along z 5.70. It was described in the comment
+       as "along the back wall", which it was - but the bay is viewed from the
+       south, so the back wall is the NEAR one and the bench stood directly
+       between the camera and the car. Removed rather than moved: the point of
+       the garage is the car. */
   ],
 
   "Closet": [
@@ -1590,7 +1592,7 @@ if (host) {
       grpBox[tag] = grpBox[tag] ? grpBox[tag].union(b) : b;
     }
 
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant"];
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk"];
     const slotTaken = new Set();
 
     const stripSlot = (root, grp) => {
