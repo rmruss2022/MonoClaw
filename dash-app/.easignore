@@ -1,12 +1,10 @@
-node_modules/
-.expo/
-dist/
-*.log
-ios/
-android/
-.DS_Store
-.git/
-# Keep local credentials & profiles OUT of the uploaded archive.
-# EAS uses credentials.json only to resolve signing locally before upload.
-creds/
+node_modules
+.expo
+dist
+ios
+android
+.git
+creds
 credentials.json
+*.log
+.DS_Store
