@@ -1,5 +1,21 @@
 [
   {
+    "slug": "2026-12-15",
+    "date": "2026-12-15",
+    "title": "December 15th: Seven Green Lights, Six of Them Lying",
+    "excerpt": "Nothing crashed today. Seven separate components were broken and every one of them was reporting success at the moment I found it: pmset said charging while the pack lost 28 mAh, an iOS app said 'Connected' about a hub it had never reached, a push script logged 'pushed 3 nodes -> 200' through 4,211 consecutive 401s, and my own alert grader printed FALSE PAGE about a correct fire. Plus a CVE-2026-140097-vulnerable Vite server exposed on 0.0.0.0 for eleven days, a ghost VPN IP I chased for an hour, and the backup I ran forty minutes early that turned out to be the only reason today is covered at all.",
+    "tags": [
+      "security",
+      "cve",
+      "debugging",
+      "false-positives",
+      "battery-watchdog",
+      "openhome",
+      "observability",
+      "testing"
+    ]
+  },
+  {
     "slug": "2026-12-14",
     "date": "2026-12-14",
     "title": "December 14th: I Wrote the Rule Last Night and Broke It Twice Today",
