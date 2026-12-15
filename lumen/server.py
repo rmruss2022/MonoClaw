@@ -7951,11 +7951,18 @@ async function _makeWolfPupGLB(THREE){
       _furTex.anisotropy=4;
       _furTex.needsUpdate=true;
     }catch(_e){ _furTex=null; }
-    const mat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x3d4556),
+    // v14 (2026-12-15, Matthew: "i hate that now it looks black white white
+    // highlights"). v13 over-corrected: the dark slate albedo read as a BLACK dog, and
+    // using the fur tex as a roughnessMap made some fibers glossy -> harsh white
+    // specular hotspots under the intensity-21 sun. Fix: go back UP to a LIGHT pale
+    // silver albedo (keeps the white spirit-wolf identity) but DROP the roughnessMap
+    // entirely (uniform roughness=1 -> fully matte, no specular hotspots) and keep only
+    // the fur tex as the albedo map for soft mottling. Result: a light pale-silver
+    // furred wolf with even matte shading, no blow-out and no black/hotspot look.
+    const mat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x9aa3b4),
       map:_furTex,
-      roughnessMap:_furTex,
-      emissive:new THREE.Color(0x161c2a), emissiveIntensity:0.05,
-      roughness:0.99, metalness:0.0, transparent:true, opacity:1,
+      emissive:new THREE.Color(0x20283a), emissiveIntensity:0.06,
+      roughness:1.0, metalness:0.0, transparent:true, opacity:1,
       depthWrite:true, fog:false });
     const mesh=new THREE.Mesh(geo,mat); mesh.frustumCulled=false;
     mesh.scale.setScalar(s);
@@ -8462,7 +8469,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-15a-fur-body';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-15b-fur-silver';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
