@@ -29,13 +29,34 @@ NODE_IPS = {  # BLE addr -> last known LAN ip, for the "reachable" column
 }
 
 
-def hub_password():
+# The file systemd actually loads into the hub process. It is the only
+# authoritative answer to "what is the hub's password", and it must be read
+# FIRST: auth.env used to be a second copy of the same secret, the hub's
+# password was rotated in hub-runtime.env, auth.env kept the old 16-character
+# value, and every push since died on a 401 at login() before it so much as
+# looked at dash. Two files holding one secret is a bug waiting for a rotation.
+HUB_ENV = os.path.expanduser("~/.openhome/hub-runtime.env")
+
+
+def _password_from(path):
     try:
-        for line in open(AUTH_ENV):
+        for line in open(path):
             if line.startswith("OPEN_HOME_PASSWORD="):
                 return line.split("=", 1)[1].strip().strip('"').strip("'")
     except OSError:
         pass
+    return ""
+
+
+def hub_password():
+    for path in (HUB_ENV, AUTH_ENV):
+        pw = _password_from(path)
+        if pw:
+            if path is not HUB_ENV:
+                print(f"warning: falling back to {path}; {HUB_ENV} has no "
+                      "OPEN_HOME_PASSWORD and is what the hub really loads",
+                      file=sys.stderr)
+            return pw
     return ""
 
 
@@ -66,10 +87,27 @@ def main():
         print("login failed", file=sys.stderr); return 2
 
     rooms = get("/rooms", token)
+
+    # /health/data carries the rich vitals, but it only exists on newer hubs -
+    # an older one 404s here and the except swallowed it, which quietly pushed
+    # an EMPTY ring object and made a perfectly healthy ring look absent on the
+    # dashboard. /ring is present on every version and is the source of truth
+    # for connection, battery, rssi, sample rate and gesture counts, so take
+    # that unconditionally and let /health/data enrich it when it is there.
     try:
         health = get("/health/data", token)
     except Exception:
         health = {}
+
+    try:
+        ring = get("/ring", token) or {}
+    except Exception as e:
+        print(f"warning: /ring unavailable: {e}", file=sys.stderr)
+        ring = {}
+    ring = {**ring, **((health or {}).get("ring") or {})}
+    if not ring:
+        print("warning: pushing an EMPTY ring object - the dashboard will "
+              "show the ring as missing", file=sys.stderr)
 
     nodes = []
     for b in rooms.get("beacons", []):
@@ -91,7 +129,7 @@ def main():
         "rooms": rooms.get("rooms", []),
         "nodes": nodes,
         "presence": rooms.get("presence", []),
-        "ring": (health or {}).get("ring", {}),
+        "ring": ring,
         "health": {
             "latest": (health or {}).get("latest", {}),
             "updated": (health or {}).get("updated", {}),
@@ -121,6 +159,8 @@ def main():
         d = snap.get("daily") or {}
         print(time.strftime("%H:%M:%S"), "pushed",
               f"{len(nodes)} nodes, {len(snap['rooms'])} rooms,",
+              f"ring={'yes' if ring else 'NO'}",
+              f"batt={ring.get('battery', '?')}",
               f"daily={d.get('day') or 'none'} ->", r.status)
     return 0
 
