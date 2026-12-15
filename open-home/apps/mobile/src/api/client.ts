@@ -93,13 +93,25 @@ export type BlockReason = "forbidden" | "unreachable" | null;
 let lastBlockReason: BlockReason = null;
 export function getLastBlockReason(): BlockReason { return lastBlockReason; }
 
-/** Is this URL a live hub? Short timeout — we are racing, not waiting. */
+/**
+ * Is this URL a live hub? Short timeout — we are racing, not waiting.
+ *
+ * Sends the home grant when we have one. The hub restricts its ANONYMOUS
+ * surface to approved networks, so an unauthenticated probe is refused on a
+ * VPN, on cellular, and on any WiFi that isn't home — which made discovery
+ * fail for a phone that was perfectly entitled to connect. resolveHome()
+ * obtains the grant before it probes, so by this point we usually have one.
+ */
 async function probe(url: string, timeoutMs = 1500): Promise<boolean> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
-    const r = await fetch(`${url}/health`, { signal: ctrl.signal });
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (homeToken) headers.Authorization = `Bearer ${homeToken}`;
+    const r = await fetch(`${url}/health`, { signal: ctrl.signal, headers });
     clearTimeout(t);
+    // 403 with a grant in hand means the hub genuinely refused us, not that
+    // we forgot to identify ourselves.
     if (r.status === 403) { lastBlockReason = "forbidden"; return false; }
     if (!r.ok) return false;
     const j = await r.json().catch(() => null);

@@ -70,9 +70,10 @@ export default function ConnectHubScreen({
       // because "we can't find your hub" sends people to check the hardware
       // when the real cause is usually a changed home IP address.
       setNote(
-        "Your hub answered but refused this network. It only accepts approved " +
-        "networks, and your home's IP address may have changed. Connect to your " +
-        "home WiFi or VPN, or add this network on the hub's Settings page."
+        "Your hub answered but refused this connection. A signed-in app is " +
+        "normally let in from any network, so this usually means your sign-in " +
+        "has expired — sign out and back in. If that doesn't help, the hub " +
+        "needs updating, or add this network on its Settings page."
       );
     }
   }, [handoff]);
@@ -136,7 +137,7 @@ export default function ConnectHubScreen({
           <>
             <Text style={s.title}>
               {client.getLastBlockReason() === "forbidden"
-                ? "Your hub refused this network"
+                ? "Your hub refused this connection"
                 : "We can't find your hub"}
             </Text>
             <Text style={s.help}>

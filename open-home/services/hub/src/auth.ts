@@ -197,17 +197,45 @@ function ipAllowed(ip: string): boolean {
 // to the allowlist if nothing ever says what was refused.
 const refused = new Set<string>();
 
-/** True when an optional IP allowlist is set and this request isn't on it. */
+/**
+ * True when an optional IP allowlist is set, this request isn't on it, AND
+ * the request has not already proved who it is.
+ *
+ * The allow-list guards the hub's ANONYMOUS surface: pairing, the login form,
+ * anything reachable without credentials. It was never meant to decide whether
+ * an already-signed-in owner may reach their own home, but that is what it did
+ * - on a VPN, on cellular, on hotel WiFi, the app was refused before anything
+ * looked at its token.
+ *
+ * A session or home token is an HMAC-SHA256 signature over an expiry and this
+ * home's id, compared in constant time. That is stronger evidence than a source
+ * address, which is shared, reassigned without warning, and in a VPN's case
+ * belongs to thousands of unrelated people. So a proven caller comes in from
+ * anywhere, and an unproven one still has to be on an approved network.
+ */
 export function ipBlocked(req: IncomingMessage): boolean {
   if (ALLOW_IPS.length === 0) return false;
   const ip = clientIp(req);
   if (ipAllowed(ip)) return false;
+  if (cookieAuthed(req)) {
+    if (!admitted.has(ip)) {
+      admitted.add(ip);
+      console.log(`[auth] admitted ${ip} off-allowlist on a valid token`);
+    }
+    return false;
+  }
   if (!refused.has(ip)) {
     refused.add(ip);
     console.log(`[auth] refused ${ip} — not in OPEN_HOME_ALLOW_IPS`);
   }
   return true;
 }
+
+// Logged once per address, for the same reason refusals are: when something
+// reaches the hub from an unexpected network you want a record of it, and
+// "a valid token arrived from an address I do not recognise" is exactly the
+// line worth being able to find later.
+const admitted = new Set<string>();
 
 export function cookieAuthed(req: IncomingMessage): boolean {
   // Accept either a locally-issued session token or a valid cloud home token,
