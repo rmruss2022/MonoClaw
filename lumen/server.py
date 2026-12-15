@@ -8342,13 +8342,29 @@ async function _playArchPassage(done){
   fire.position.set(0.02,7.8,-2.6);world.add(fire);
   const FIRE_WHITE=new THREE.Color(0xffffff), FIRE_TIP=new THREE.Color(0xcfe4ff);
   const flameMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending});
-  // three nested teardrop cones: wide soft base, mid, sharp bright core
-  // [WHITEFLAME-2] bigger teardrop cones so the flame reads clearly against the
-  // white apex; a soft blue-white tip gives it contrast vs the plaster.
-  const fOuter=new THREE.Mesh(new THREE.ConeGeometry(0.62,2.00,18,1,true),flameMat(new THREE.Color(0x9ec6ff),0.5));
-  const fMid  =new THREE.Mesh(new THREE.ConeGeometry(0.40,1.50,18,1,true),flameMat(new THREE.Color(0xd6e8ff),0.7));
-  const fCore =new THREE.Mesh(new THREE.ConeGeometry(0.22,1.04,16,1,true),flameMat(FIRE_WHITE,0.98));
-  fOuter.position.y=0.98;fMid.position.y=0.76;fCore.position.y=0.56;
+  // [FLAME-ORB-1] (2026-12-15) Matthew: "fix the bottom of the flame, it just looks
+  // like a triangle, make it more orb and fire shaped." Each layer is now a real
+  // teardrop: a rounded ORB base (sphere, flattened a touch) fused with a tapering
+  // cone tongue above it, so the bottom bulges like fire and wisps to a tip.
+  // teardrop(radius, height, color, opacity) -> Group {base sphere + top cone}
+  const teardrop=(r,h,c,o)=>{
+    const g=new THREE.Group();
+    const mat=flameMat(c,o);
+    // rounded orb base, slightly squashed vertically so it reads as a fire bulb
+    const base=new THREE.Mesh(new THREE.SphereGeometry(r,20,16),mat);
+    base.scale.set(1.0,0.78,1.0); base.position.y=r*0.55;
+    // cone tongue rising out of the top of the orb, starting at the orb radius so
+    // the join is seamless, tapering to a soft point
+    const tongue=new THREE.Mesh(new THREE.ConeGeometry(r*0.92,h,20,1,true),mat);
+    tongue.position.y=r*0.55+h*0.42;
+    g.add(base); g.add(tongue);
+    g.userData.mat=mat; // shared material so flicker opacity drives both parts
+    return g;
+  };
+  const fOuter=teardrop(0.60,1.80,new THREE.Color(0x9ec6ff),0.42);
+  const fMid  =teardrop(0.40,1.40,new THREE.Color(0xd6e8ff),0.62);
+  const fCore =teardrop(0.24,1.00,FIRE_WHITE,0.95);
+  fOuter.position.y=0.30;fMid.position.y=0.34;fCore.position.y=0.38;
   fire.add(fOuter);fire.add(fMid);fire.add(fCore);
   // [WHITEFLAME-2] additive glow halo behind the flame so it blooms like fire
   const fGlowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
@@ -8357,7 +8373,11 @@ async function _playArchPassage(done){
     grd.addColorStop(0.7,'rgba(158,198,255,0.2)');grd.addColorStop(1,'rgba(0,0,0,0)');
     g.fillStyle=grd;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
   const fGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:fGlowTex,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
-  fGlow.scale.set(3.0,3.4,1);fGlow.position.y=1.0;fire.add(fGlow);
+  fGlow.scale.set(3.0,3.4,1);fGlow.position.y=0.75;fire.add(fGlow);
+  // [FLAME-ORB-1] a second, tighter + brighter glow centered low on the orb base so
+  // the BOTTOM of the flame blooms like a ball of fire instead of a hard cone edge.
+  const fBaseGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:fGlowTex,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  fBaseGlow.scale.set(1.9,1.9,1);fBaseGlow.position.y=0.42;fire.add(fBaseGlow);
   // a few rising ember sparks
   const emberGeo=new THREE.BufferGeometry();const EN=22;const epos=new Float32Array(EN*3);const eph=new Float32Array(EN);
   for(let i=0;i<EN;i++){epos[i*3]=(Math.random()-0.5)*0.3;epos[i*3+1]=Math.random()*0.9;epos[i*3+2]=(Math.random()-0.5)*0.3;eph[i]=Math.random();}
@@ -8476,7 +8496,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-15e-nodog-flame';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-15f-flame-orb';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
@@ -8532,7 +8552,7 @@ async function _playArchPassage(done){
   // walkFrom bumped 2.5->4.0 (2026-12-14): Matthew wanted the pup to start further
   // DOWN the path (further from the arch, nearer the bottom of frame) so there's a
   // longer approach before it reaches the gate.
-  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:nodog-flame-2026-12-15e*/
+  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:flame-orb-2026-12-15f*/
   // [PUP-TURN-1] (2026-12-15) Matthew: "add a spin animation so the dog looks at us
   // and naturally turns towards the arch and then walks." Before the walk, the pup
   // stands at the start spot FACING THE CAMERA (looks at us), holds a beat, then
@@ -8670,8 +8690,11 @@ async function _playArchPassage(done){
       fire.scale.set(s*0.9,s,s*0.9);
       // sway the tongues slightly out of phase
       fOuter.rotation.z=Math.sin(tm*6.0)*0.05; fMid.rotation.z=Math.sin(tm*7.3+1)*0.07; fCore.rotation.z=Math.sin(tm*9.1+2)*0.06;
-      fOuter.material.opacity=0.5*ignite; fMid.material.opacity=0.7*ignite; fCore.material.opacity=0.98*ignite;
+      // [FLAME-ORB-1] teardrops are Groups now; drive the shared material opacity.
+      fOuter.userData.mat.opacity=0.42*ignite; fMid.userData.mat.opacity=0.62*ignite; fCore.userData.mat.opacity=0.95*ignite;
       fGlow.material.opacity=ignite*(0.85+Math.sin(tm*17.0)*0.12); fGlow.scale.set(3.0*fl,3.4*fl,1);
+      // base orb glow pulses a touch faster so the bottom shimmers like a fireball
+      fBaseGlow.material.opacity=ignite*(0.75+Math.sin(tm*21.0)*0.14); fBaseGlow.scale.set(1.9*fl,1.9*fl,1);
       fireLight.intensity=ignite*(8.5+Math.sin(tm*17.0)*1.2);
       // embers rise and recycle
       const ep=embers.geometry.attributes.position;
