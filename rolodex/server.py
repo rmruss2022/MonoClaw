@@ -637,6 +637,63 @@ def import_instagram(text, owner=None, stage=True):
     walk(data)
     return _add_ig_handles(found, owner=owner, stage=stage)
 
+def import_native_contacts(payload, owner=None):
+    """Accept a batch of records read from the native iOS address book via
+    expo-contacts and route them into the Review inbox. Each record may carry
+    expo-contacts shapes (phoneNumbers/emails/socialProfiles arrays) or already
+    flattened strings. Returns {added, refreshed}."""
+    items = payload.get("contacts") if isinstance(payload, dict) else payload
+    if not isinstance(items, list):
+        return {"added": 0, "refreshed": 0}
+    recs = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        name = (it.get("name") or it.get("firstName", "") + " " + it.get("lastName", "")).strip()
+        if not name:
+            continue
+        def first(key, sub):
+            v = it.get(key)
+            if isinstance(v, str):
+                return v.strip()
+            if isinstance(v, list) and v:
+                e = v[0]
+                if isinstance(e, dict):
+                    return (e.get(sub) or "").strip()
+                if isinstance(e, str):
+                    return e.strip()
+            return ""
+        phone = first("phone", "number") or first("phoneNumbers", "number")
+        email = first("email", "email") or first("emails", "email")
+        company = (it.get("company") or "").strip()
+        title = (it.get("title") or it.get("jobTitle") or "").strip()
+        # Instagram can arrive as a socialProfiles[] entry or a urlAddresses[].
+        ig = ""
+        for key in ("socialProfiles", "urlAddresses", "instagram"):
+            if ig:
+                break
+            v = it.get(key)
+            if isinstance(v, str):
+                ig = _ig_from_value(v)
+            elif isinstance(v, list):
+                for e in v:
+                    if isinstance(e, dict):
+                        cand = e.get("username") or e.get("url") or e.get("service") or ""
+                        svc = (e.get("service") or "").lower()
+                        if "instagram" in svc and e.get("username"):
+                            ig = _ig_from_value(e.get("username")); break
+                        ig = _ig_from_value(cand)
+                        if ig:
+                            break
+                    elif isinstance(e, str):
+                        ig = _ig_from_value(e)
+                        if ig:
+                            break
+        recs.append({"name": name, "phone": phone, "email": email,
+                     "company": company, "title": title,
+                     "instagram": ig, "notes": (it.get("notes") or "").strip()})
+    return stage_records(recs, "icloud", owner=owner)
+
 # ---------- your profile ----------
 PROFILE_FIELDS = ["name","headline","bio","services","interests","location","instagram","website"]
 
@@ -977,17 +1034,25 @@ class H(BaseHTTPRequestHandler):
                 return v
         return None
 
+    def _token(self):
+        """Session token from either the web cookie or a native app's
+        Authorization: Bearer <tok> header."""
+        auth = self.headers.get("Authorization", "") or ""
+        if auth[:7].lower() == "bearer ":
+            return auth[7:].strip()
+        return self._cookie("rolo_sess")
+
     def _authed(self):
         if not AUTH:
             return True
-        tok = self._cookie("rolo_sess")
+        tok = self._token()
         return bool(tok and session_ok(tok))
 
     def _user(self):
         """The owner (email) whose data this request may touch."""
         if not AUTH:
             return os.environ.get("ROLODEX_DEFAULT_OWNER", "matthew.motivate@proton.me").lower()
-        tok = self._cookie("rolo_sess"); v = SESSIONS.get(tok) if tok else None
+        tok = self._token(); v = SESSIONS.get(tok) if tok else None
         return v[0] if v else None
 
     def do_GET(self):
@@ -1079,6 +1144,11 @@ class H(BaseHTTPRequestHandler):
                 self._send(200, {"ok": True, **res}); return
             if p == "/api/import/instagram":
                 res = import_instagram(self._body().decode("utf-8", "ignore"), owner=owner)
+                self._send(200, {"ok": True, **res}); return
+            if p == "/api/import/native":
+                # Native iOS Contacts (expo-contacts) posts a batch of records
+                # here; they land in the Review inbox just like a CardDAV sync.
+                res = import_native_contacts(json.loads(self._body() or b"{}"), owner=owner)
                 self._send(200, {"ok": True, **res}); return
             if p == "/api/import/carddav":
                 d = json.loads(self._body() or b"{}")

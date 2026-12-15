@@ -18,7 +18,14 @@
           "backgroundColor": "#0b0b12"
         }
       ],
-      "@bacons/apple-targets"
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Dash uses your contacts so you can review and selectively add people to your Contacts network."
+        }
+      ],
+      "@bacons/apple-targets",
+      "expo-secure-store"
     ],
     "assetBundlePatterns": [
       "**/*"
@@ -28,7 +35,8 @@
       "bundleIdentifier": "casa.bedrock.dash",
       "appleTeamId": "CKYAQ94KAH",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSContactsUsageDescription": "Dash uses your contacts so you can review and selectively add people to your Contacts network."
       }
     },
     "android": {
