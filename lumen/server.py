@@ -7903,9 +7903,59 @@ async function _makeWolfPupGLB(THREE){
     // shaded side have real tonal range, and cut emissive to a faint spirit fill so
     // shadows stay readable instead of self-illuminating flat. roughness high = soft
     // matte plaster-like falloff; no metalness (software WebGL clips metal specular).
-    const mat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x6a7388),
-      emissive:new THREE.Color(0x20283c), emissiveIntensity:0.07,
-      roughness:0.9, metalness:0.0, transparent:true, opacity:1,
+    //
+    // FUR PASS (2026-12-15, Matthew: "It's bright white right now... fix it such that
+    // it's not as white... keep the arch's same lighting, but the dog has better
+    // textures and isn't as bright of a white... make the material more like fur").
+    // Root cause of the blow-out: the scene has an intensity-21 "sun" DirectionalLight
+    // (which the arch needs and we must NOT touch). Even a mid-grey albedo x21 clips to
+    // flat white after tone-mapping. Fix is entirely on the PUP MATERIAL:
+    //   1) darker dove/slate albedo (0x3d4556) so albedo*sun still lands in a visible
+    //      tonal range instead of saturating -> real lit/shadow separation (verified
+    //      live before baking).
+    //   2) near-max roughness so no bright plaster specular highlight.
+    //   3) a procedural greyscale FUR texture used as both map (albedo mottling) and
+    //      roughnessMap (fiber shimmer): fine vertical fiber streaks + large soft
+    //      mottling, sampled on the GLB's own intact UVs (913 verts). Turns the smooth
+    //      plaster surface into a soft furred read without any geometry change.
+    let _furTex=null;
+    try{
+      const _fc=document.createElement('canvas'); _fc.width=512; _fc.height=512;
+      const _fg=_fc.getContext('2d');
+      // base mid grey
+      _fg.fillStyle='#808895'; _fg.fillRect(0,0,512,512);
+      // large soft mottling (clumps of fur) via scattered translucent blobs
+      for(let i=0;i<260;i++){
+        const x=Math.random()*512, y=Math.random()*512, r=18+Math.random()*60;
+        const v=118+Math.floor(Math.random()*70); // 118..188 grey
+        const rg=_fg.createRadialGradient(x,y,0,x,y,r);
+        rg.addColorStop(0,'rgba('+v+','+v+','+v+',0.5)');
+        rg.addColorStop(1,'rgba('+v+','+v+','+v+',0)');
+        _fg.fillStyle=rg; _fg.beginPath(); _fg.arc(x,y,r,0,7); _fg.fill();
+      }
+      // fine directional fiber streaks (vertical-ish, slight jitter) = the fur grain
+      _fg.lineWidth=1;
+      for(let i=0;i<2600;i++){
+        const x=Math.random()*512, y=Math.random()*512;
+        const len=6+Math.random()*16, dx=(Math.random()-0.5)*4;
+        const dark=Math.random()<0.5;
+        const a=0.10+Math.random()*0.18;
+        _fg.strokeStyle=dark? 'rgba(40,46,58,'+a+')' : 'rgba(210,218,230,'+a+')';
+        _fg.beginPath(); _fg.moveTo(x,y); _fg.lineTo(x+dx,y+len); _fg.stroke();
+      }
+      _furTex=new THREE.CanvasTexture(_fc);
+      _furTex.wrapS=THREE.RepeatWrapping; _furTex.wrapT=THREE.RepeatWrapping;
+      _furTex.repeat.set(3,3); // tile a few times so fibers stay fine across the body
+      _furTex.colorSpace=THREE.SRGBColorSpace;
+      _furTex.flipY=false;
+      _furTex.anisotropy=4;
+      _furTex.needsUpdate=true;
+    }catch(_e){ _furTex=null; }
+    const mat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x3d4556),
+      map:_furTex,
+      roughnessMap:_furTex,
+      emissive:new THREE.Color(0x161c2a), emissiveIntensity:0.05,
+      roughness:0.99, metalness:0.0, transparent:true, opacity:1,
       depthWrite:true, fog:false });
     const mesh=new THREE.Mesh(geo,mat); mesh.frustumCulled=false;
     mesh.scale.setScalar(s);
@@ -8412,7 +8462,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14z-eyes-blue';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-15a-fur-body';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
@@ -12833,7 +12883,7 @@ async function renderProfile(){
     +`<p class="muted" style="font-size:13px;margin:0 0 10px" id="locstate">${p.city?(ic('pin')+' '+esc(p.city)):'Not set — your sessions aren’t shown on the map until you set this.'}</p><button class="btn ghost" id="loc">${ic('pin')} Use my current location</button><p class="muted" id="lochelp" style="font-size:12px;margin:10px 0 0;display:none"></p>`
   +`</div></details>`
   +`<details class="acc"><summary>${ic('spark')} Account</summary><div class="acc-body">`
-    +`<a class="btn ghost" href="survey" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;border-color:rgba(233,233,233,.4);color:var(--gold)">${ic('spark','g')} Share feedback — help shape Realized</a><button class="btn ghost" id="out" style="margin-top:10px">Sign out</button><button class="btn ghost" id="del" style="margin-top:10px;border-color:#2f2f2f;color:#b0b0b0">Delete account</button><p class="muted" style="font-size:11px;text-align:center;margin:8px 10px 0">Deleting your account permanently removes your profile, sessions, journal, and progress. This can’t be undone.</p><p class="muted" style="font-size:11px;text-align:center;margin:12px 10px 0;opacity:.7">Interface sounds: dev_tones by <a href="https://rcptones.com" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none">RCP Tones</a>.</p><p class="muted" style="font-size:11px;text-align:center;margin:4px 10px 0;opacity:.7">Spirit wolf pup: “Meshtint Cute Series Wolf Pup” by <a href="https://sketchfab.com/Corsyop" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none">Corsyop</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none">CC BY 4.0</a> (modified: recolored, eyes retextured).</p>`
+    +`<a class="btn ghost" href="survey" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;border-color:rgba(233,233,233,.4);color:var(--gold)">${ic('spark','g')} Share feedback — help shape Realized</a><button class="btn ghost" id="out" style="margin-top:10px">Sign out</button><button class="btn ghost" id="del" style="margin-top:10px;border-color:#2f2f2f;color:#b0b0b0">Delete account</button><p class="muted" style="font-size:11px;text-align:center;margin:8px 10px 0">Deleting your account permanently removes your profile, sessions, journal, and progress. This can’t be undone.</p><p class="muted" style="font-size:11px;text-align:center;margin:12px 10px 0;opacity:.7">Interface sounds: dev_tones by <a href="https://rcptones.com" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none">RCP Tones</a>.</p>`
   +`</div></details>`;
   $('#loc').onclick=async()=>{
     const btn=$('#loc'),help=$('#lochelp');help.style.display='none';
