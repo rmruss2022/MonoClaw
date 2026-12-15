@@ -8469,7 +8469,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-15b-fur-silver';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-15c-pupturn';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
@@ -8525,7 +8525,18 @@ async function _playArchPassage(done){
   // walkFrom bumped 2.5->4.0 (2026-12-14): Matthew wanted the pup to start further
   // DOWN the path (further from the arch, nearer the bottom of frame) so there's a
   // longer approach before it reaches the gate.
-  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:pupspeed-2026-12-14e*/
+  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:pupturn-2026-12-15d*/
+  // [PUP-TURN-1] (2026-12-15) Matthew: "add a spin animation so the dog looks at us
+  // and naturally turns towards the arch and then walks." Before the walk, the pup
+  // stands at the start spot FACING THE CAMERA (looks at us), holds a beat, then
+  // eases its yaw around to the travel heading and starts trotting toward the gate.
+  // dog.group.rotation.y headings: WALK_YAW is the proven walk-facing (down the path
+  // to the arch); FACE_YAW turns ~55deg toward the camera (+x,+z) = looking at us.
+  const WALK_YAW=Math.PI/2;              // travel heading (toward the arch)
+  const FACE_YAW=Math.PI/2+0.95;         // turned toward the camera (looks at us)
+  const TURN_HOLD=1.1;                   // seconds held facing camera before turning
+  const TURN_DUR=1.3;                    // seconds to ease the yaw around to WALK_YAW
+  const TURN_END=TURN_HOLD+TURN_DUR;     // walk progress starts after this
   // Pup speed profile (2026-12-14): Matthew - ramp up FASTER, lower TOP speed.
   // Old _easeInOut peaked at 2.0x avg velocity (too slow at start, too fast mid).
   // Trapezoidal profile: quick ease-in (RI), flat/linear cruise, gentle ease-out (RO).
@@ -8536,6 +8547,7 @@ async function _playArchPassage(done){
     if(p<RI){ const t=p/RI; return (0.5*RI*t*t)/norm; }
     if(p>1-RO){ const t=(p-(1-RO))/RO; return (RI/2 + (1-RI-RO) + RO*(t-0.5*t*t))/norm; }
     return (RI/2 + (p-RI))/norm; };
+  try{if(new URLSearchParams(location.search).get('pupdiag')==='1'){window.__renderer=renderer;window.__scene=scene;window.__cam=cam;}}catch(_){}
   try{Sound.chime&&Sound.chime();}catch(e){}
   const finish=()=>{if(ended)return;ended=true;disposed=true;cancelAnimationFrame(raf);
     try{renderer.forceContextLoss&&renderer.forceContextLoss();}catch(e){}
@@ -8545,10 +8557,30 @@ async function _playArchPassage(done){
   function frame(){
     if(disposed)return;raf=requestAnimationFrame(frame);
     const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
-    let p=Math.min(1,tm/DUR);if(PUPFREEZE!==null)p=PUPFREEZE;const e=_pupEase(p);
+    // [PUP-POSE] capture-only: window.__POSE={yaw,px,py,pz} pins the pup to a fixed
+    // pose and re-renders every frame so headless verification can grab any phase of
+    // the turn/walk deterministically (no wall-clock racing). No effect for users.
+    if(typeof window!=='undefined' && window.__POSE){ const P=window.__POSE;
+      dog.group.rotation.y=P.yaw; dog.group.position.set(P.px,P.py,P.pz);
+      dog.group.visible=true; try{dog.setOpacity&&dog.setOpacity(1);}catch(_){}
+      if(dog._rebake){ try{dog._rebake(tm,!!P.walk);}catch(_){} }
+      if(dog.group._inner){ dog.group._inner.position.y=0; }
+      renderer.render(scene,cam); return;
+    }
+    // [PUP-TURN-1] walk progress only advances AFTER the look-at-us + turn is done.
+    const wtm=Math.max(0,tm-TURN_END);
+    let p=Math.min(1,wtm/DUR);if(PUPFREEZE!==null)p=PUPFREEZE;const e=_pupEase(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
     dog.group.position.z=z;
-    const walking=PUPFREEZE!==null?true:(p<1);
+    // [PUP-TURN-1] yaw: hold FACE_YAW (looking at us), then smooth-ease to WALK_YAW,
+    // then keep WALK_YAW through the walk for a natural turn.
+    let turning=false;
+    if(PUPFREEZE!==null){ dog.group.rotation.y=WALK_YAW; }
+    else if(tm<TURN_HOLD){ dog.group.rotation.y=FACE_YAW; }
+    else if(tm<TURN_END){ const tp=_easeInOut((tm-TURN_HOLD)/TURN_DUR); dog.group.rotation.y=FACE_YAW+(WALK_YAW-FACE_YAW)*tp; turning=true; }
+    else { dog.group.rotation.y=WALK_YAW; }
+    // walking = trotting legs: only once the turn is finished and the walk is running.
+    const walking=PUPFREEZE!==null?true:(tm>=TURN_END&&p<1);
     _clayDogWalk(dog,tm,walking);
     // [WOLFPUP-GLB-1] the GLB pup is one rigged mesh, so add a little life on its
     // inner model: gentle trot bob + tail-like body sway so it reads alive.
