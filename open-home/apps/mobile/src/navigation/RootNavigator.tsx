@@ -55,11 +55,15 @@ function tabIcon(name: string) {
   };
 }
 
-function NoHome() {
+function NoHome({ onConnected }: { onConnected: () => Promise<boolean> }) {
   // The old version told the user to pair a hub and reopen the app — a dead
   // end with Sign out as its only button. ConnectHubScreen searches, offers a
   // pairing code, and accepts a manual address, so every branch has a way on.
-  return <ConnectHubScreen />;
+  //
+  // onConnected is REQUIRED, not optional. It used to be omitted here, which
+  // meant the screen could reach "Connected ✓" and then never hand control
+  // back — the app stopped at a success message with no home screen behind it.
+  return <ConnectHubScreen onConnected={onConnected} />;
 }
 
 const noHomeStyles = StyleSheet.create({
@@ -69,12 +73,12 @@ const noHomeStyles = StyleSheet.create({
 });
 
 export default function RootNavigator() {
-  const { status } = useAuth();
+  const { status, recheck } = useAuth();
 
   return (
     <NavigationContainer theme={navTheme}>
       {status === "noHome" ? (
-        <NoHome />
+        <NoHome onConnected={recheck} />
       ) : status === "signedIn" ? (
         <Tab.Navigator
           screenOptions={({ route }) => ({

@@ -13,6 +13,12 @@
  *   2. Pairing code      read 6 characters off the hub — no networking knowledge
  *   3. Address by hand   for people who run their own DNS
  *   4. Help              for people who have not set a hub up at all
+ *
+ * And "connected" is NOT an exception to that rule. It used to be the one
+ * terminal state in the file: it printed "Connected ✓" and stopped, because
+ * the only way onward was an optional callback the navigator never passed.
+ * Success with no door out is still a dead end, so it now hands control back
+ * and keeps a button on screen until it does.
  */
 import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, TextInput, Pressable, ActivityIndicator } from "react-native";
@@ -26,20 +32,50 @@ type Phase = "searching" | "failed" | "connecting" | "connected";
 /** Addresses worth trying on a local network when the cloud knows nothing. */
 const LAN_GUESSES = ["http://openhome.local:4700", "http://raspberrypi.local:4700"];
 
-export default function ConnectHubScreen({ onConnected }: { onConnected?: () => void }) {
+export default function ConnectHubScreen({
+  onConnected,
+}: {
+  /** Resolve true once the app has actually switched to the main UI. */
+  onConnected?: () => void | boolean | Promise<boolean | void>;
+}) {
   const [phase, setPhase] = useState<Phase>("searching");
   const [code, setCode] = useState("");
   const [manual, setManual] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(false);
 
+  /**
+   * Hand off to the navigator. If the parent reports the hub still isn't
+   * usable, say so instead of leaving a "Connected ✓" that isn't true — a
+   * cached address can satisfy a lookup and still not answer.
+   */
+  const handoff = useCallback(async () => {
+    setPhase("connected");
+    if (!onConnected) return;
+    const r = await onConnected();
+    if (r === false) {
+      setPhase("failed");
+      setNote("We found an address for your hub but it didn't answer. Check the hub is powered on, and that this phone is on your home WiFi or VPN.");
+    }
+  }, [onConnected]);
+
   const search = useCallback(async () => {
     setPhase("searching");
     setNote(null);
     const ok = await client.ensureHome();
-    if (ok) { setPhase("connected"); onConnected?.(); }
-    else setPhase("failed");
-  }, [onConnected]);
+    if (ok) { await handoff(); return; }
+    setPhase("failed");
+    if (client.getLastBlockReason() === "forbidden") {
+      // The hub answered — it just refused this network. Say exactly that,
+      // because "we can't find your hub" sends people to check the hardware
+      // when the real cause is usually a changed home IP address.
+      setNote(
+        "Your hub answered but refused this network. It only accepts approved " +
+        "networks, and your home's IP address may have changed. Connect to your " +
+        "home WiFi or VPN, or add this network on the hub's Settings page."
+      );
+    }
+  }, [handoff]);
 
   useEffect(() => { void search(); }, [search]);
 
@@ -53,7 +89,7 @@ export default function ConnectHubScreen({ onConnected }: { onConnected?: () => 
     setPhase("connecting");
     setNote(null);
     const url = await client.claimWithCode(code, candidates());
-    if (url) { setPhase("connected"); onConnected?.(); }
+    if (url) await handoff();
     else {
       setPhase("failed");
       setNote("That code didn't work. Codes expire after 10 minutes — check the hub for a fresh one, and make sure your phone is on the same WiFi.");
@@ -65,7 +101,7 @@ export default function ConnectHubScreen({ onConnected }: { onConnected?: () => 
     setPhase("connecting");
     setNote(null);
     const ok = await client.setHubUrlManual(manual);
-    if (ok) { setPhase("connected"); onConnected?.(); }
+    if (ok) await handoff();
     else {
       setPhase("failed");
       setNote("Couldn't reach a hub at that address. Check it's running and includes the port (usually :4700).");
@@ -89,10 +125,20 @@ export default function ConnectHubScreen({ onConnected }: { onConnected?: () => 
           <View style={s.center}>
             <Text style={s.big}>Connected ✓</Text>
             <Text style={s.help}>Your hub is reachable.</Text>
+            {/* Always leave a way forward. If the handoff above already
+                worked this view is being torn down anyway; if anything
+                stalls, this is the difference between a pause and a
+                permanently stuck app. */}
+            <View style={s.gap} />
+            <PrimaryButton label="Continue to your home" onPress={handoff} />
           </View>
         ) : (
           <>
-            <Text style={s.title}>We can't find your hub</Text>
+            <Text style={s.title}>
+              {client.getLastBlockReason() === "forbidden"
+                ? "Your hub refused this network"
+                : "We can't find your hub"}
+            </Text>
             <Text style={s.help}>
               Your account is signed in — we just can't reach a hub right now.
               Any of these will fix it.

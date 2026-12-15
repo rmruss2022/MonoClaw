@@ -81,6 +81,18 @@ function normalise(u: string): string {
   return /^https?:\/\//.test(s) ? s : `https://${s}`;
 }
 
+/**
+ * Why the last probe failed, when the reason is worth telling the user.
+ *
+ * A hub that refuses you because your network isn't on its allow-list answers
+ * perfectly well — it just answers 403. Treating that the same as "no reply"
+ * sent people hunting for a dead Raspberry Pi when the actual cause was their
+ * home IP changing. Keep the distinction.
+ */
+export type BlockReason = "forbidden" | "unreachable" | null;
+let lastBlockReason: BlockReason = null;
+export function getLastBlockReason(): BlockReason { return lastBlockReason; }
+
 /** Is this URL a live hub? Short timeout — we are racing, not waiting. */
 async function probe(url: string, timeoutMs = 1500): Promise<boolean> {
   try {
@@ -88,6 +100,7 @@ async function probe(url: string, timeoutMs = 1500): Promise<boolean> {
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
     const r = await fetch(`${url}/health`, { signal: ctrl.signal });
     clearTimeout(t);
+    if (r.status === 403) { lastBlockReason = "forbidden"; return false; }
     if (!r.ok) return false;
     const j = await r.json().catch(() => null);
     return !!j && (j.status === "ok" || j.service === "open-home-hub");
@@ -122,9 +135,21 @@ async function raceAddresses(urls: string[], timeoutMs = 2500): Promise<string |
 
 /** Addresses the control-plane knows about, best first. */
 let knownAddresses: HubAddress[] = [];
+
+/**
+ * Has the CURRENT hubUrl actually answered a probe in this process?
+ *
+ * This matters because resolveHome() deliberately keeps a best-guess hubUrl
+ * when every probe fails, so the UI has something to show. Without this flag
+ * ensureHome() saw a non-null hubUrl plus a homeToken and returned true
+ * immediately — reporting "Connected, your hub is reachable" about an address
+ * that had just failed to answer. A guess is not a connection.
+ */
+let hubVerified = false;
 export function getKnownAddresses(): HubAddress[] { return knownAddresses; }
 
 async function resolveHome(): Promise<boolean> {
+  lastBlockReason = null;
   if (!cpSession) return false;
   let body: any = null;
   try {
@@ -149,14 +174,21 @@ async function resolveHome(): Promise<boolean> {
 
   // The last known-good address gets its own quick shot first: the usual case
   // is nothing has changed, and that should resolve in milliseconds.
-  if (lastGood && (await probe(normalise(lastGood), 1200))) {
+  if (lastGood && (await probe(normalise(lastGood), 1800))) {
     hubUrl = normalise(lastGood);
+    hubVerified = true;
     await persist();
     return true;
   }
 
-  const winner = await raceAddresses([...ranked, ...legacy]);
+  // 2.5s was too tight for the real world: over a VPN or cellular the first
+  // attempt at sign-in would time out, the app would decide the account had no
+  // home, and a retry one second later would succeed. That inconsistency was
+  // the whole bug report. Sign-in happens once, so spend the extra seconds.
+  const winner = await raceAddresses([...ranked, ...legacy], 6000);
   if (!winner) {
+    hubVerified = false;
+    if (!lastBlockReason) lastBlockReason = "unreachable";
     // Keep the best guess so the UI can show it and offer a manual override,
     // rather than leaving the user with nothing to act on.
     hubUrl = ranked[0] ? normalise(ranked[0]) : legacy[0] ? normalise(legacy[0]) : null;
@@ -164,6 +196,8 @@ async function resolveHome(): Promise<boolean> {
     return false;
   }
   hubUrl = winner;
+  hubVerified = true;
+  lastBlockReason = null;
   await AsyncStorage.setItem(LAST_GOOD_KEY, winner);
   await persist();
   return true;
@@ -174,6 +208,7 @@ export async function setHubUrlManual(url: string): Promise<boolean> {
   const u = normalise(url);
   if (!(await probe(u, 4000))) return false;
   hubUrl = u;
+  hubVerified = true;
   await AsyncStorage.setItem(LAST_GOOD_KEY, u);
   await persist();
   return true;
@@ -196,6 +231,7 @@ export async function claimWithCode(code: string, candidates: string[]): Promise
       const j = await r.json();
       if (j?.ok) {
         hubUrl = c;
+        hubVerified = true;
         await AsyncStorage.setItem(LAST_GOOD_KEY, c);
         await persist();
         return c;
@@ -234,8 +270,27 @@ export async function login(mail: string, password: string): Promise<"ok" | "no_
 
 /** True if we have a usable grant (or can refresh one) for the hub. */
 export async function ensureHome(): Promise<boolean> {
-  if (hubUrl && homeToken) return true;
+  if (hubUrl && homeToken && hubVerified) return true;
   return resolveHome();
+}
+
+/**
+ * Prove the hub is really usable right now: a grant AND a live answer from it.
+ *
+ * ensureHome() can be satisfied by cached state; this is what the UI should
+ * gate on before it claims to be connected and swaps in the main tab bar.
+ */
+export async function verifyHome(): Promise<boolean> {
+  if (!(await ensureHome())) return false;
+  try {
+    await api("/health", { timeoutMs: 6000 });
+    return true;
+  } catch (e) {
+    // A 401 is recoverable (api() already retried with a fresh grant and
+    // failed), anything else means the address is not actually serving us.
+    hubVerified = false;
+    return false;
+  }
 }
 
 /**

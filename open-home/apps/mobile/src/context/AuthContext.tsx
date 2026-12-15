@@ -12,6 +12,15 @@ interface AuthValue {
   setControlPlane: (url: string) => Promise<void>;
   /** Call when a hub request 401s and can't refresh — bounce to sign-in. */
   expire: () => void;
+  /**
+   * Re-test whether the signed-in account can reach its hub, and move the app
+   * on if it can. Returns true once the main UI is showing.
+   *
+   * Without this there was no transition out of "noHome" at all: the connect
+   * screen could find the hub, announce "Connected ✓", and then sit there
+   * forever because nothing ever changed status back to signedIn.
+   */
+  recheck: () => Promise<boolean>;
 }
 
 const Ctx = createContext<AuthValue | null>(null);
@@ -20,6 +29,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [controlPlane, setCP] = useState<string>(client.DEFAULT_CONTROL_PLANE);
   const [email, setEmail] = useState<string | null>(null);
+
+  const recheck = useCallback(async (): Promise<boolean> => {
+    if (!client.hasSession()) {
+      setStatus("signedOut");
+      return false;
+    }
+    const ok = await client.verifyHome();
+    setStatus(ok ? "signedIn" : "noHome");
+    return ok;
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -31,18 +50,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       // Have a control-plane session — confirm we can reach the house.
-      try {
-        if (await client.ensureHome()) {
-          await client.api("/health"); // hub reachable with the grant
-          setStatus("signedIn");
-        } else {
-          setStatus("noHome");
-        }
-      } catch {
-        setStatus("signedOut");
-      }
+      // A hub we can't reach is NOT a reason to throw the session away: that
+      // sent people back to a login screen they'd already passed. Only a
+      // missing session means signed out.
+      await recheck();
     })();
-  }, []);
+  }, [recheck]);
 
   const signIn = useCallback(async (mail: string, password: string) => {
     const r = await client.login(mail, password);
@@ -55,6 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     return r;
   }, []);
+
 
   const signOut = useCallback(async () => {
     await client.logout();
@@ -70,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const expire = useCallback(() => setStatus("signedOut"), []);
 
   return (
-    <Ctx.Provider value={{ status, controlPlane, email, signIn, signOut, setControlPlane, expire }}>
+    <Ctx.Provider value={{ status, controlPlane, email, signIn, signOut, setControlPlane, expire, recheck }}>
       {children}
     </Ctx.Provider>
   );
