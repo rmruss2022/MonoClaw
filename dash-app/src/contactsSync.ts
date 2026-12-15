@@ -1,6 +1,11 @@
 // Reads the on-device iOS address book with expo-contacts and flattens
-// each record into the shape the backend's /api/import/native expects.
-import * as Contacts from 'expo-contacts';
+// each record into the shape importNative() expects (now a LOCAL store).
+//
+// NOTE: we import the *legacy* subpath. The default `expo-contacts`
+// `getContactsAsync` is deprecated and throws at runtime in this SDK; the
+// legacy module still provides the working Fields / requestPermissionsAsync /
+// getContactsAsync API. Nothing read here leaves the device.
+import * as Contacts from 'expo-contacts/legacy';
 import { importNative } from './api';
 
 // Pull a usable Instagram handle out of an expo-contacts record.

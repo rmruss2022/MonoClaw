@@ -1,12 +1,15 @@
-// The whole native "Contacts" experience: login gate, a Network/Review
-// sub-tab bar, and pushed detail / profile screens. Self-contained state
-// router so we avoid adding a navigation native-module dependency.
+// The whole native "Contacts" experience: a Network/Review sub-tab bar, and
+// pushed detail / profile screens. Self-contained state router so we avoid
+// adding a navigation native-module dependency.
+//
+// LOCAL MODE: everything is stored on-device (see src/api.ts). There is no
+// cloud account, so there is nothing to log into — the login gate is removed
+// and the app opens straight to the Network tab.
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C } from './theme';
-import { Contact, Profile, loadToken, isAuthed } from './api';
-import LoginScreen from './screens/LoginScreen';
+import { Contact, Profile, loadToken } from './api';
 import NetworkScreen from './screens/NetworkScreen';
 import ReviewScreen from './screens/ReviewScreen';
 import ContactScreen from './screens/ContactScreen';
@@ -19,7 +22,6 @@ type Route =
 
 export default function ContactsApp() {
   const [ready, setReady] = useState(false);
-  const [authed, setAuthed] = useState(false);
   const [tab, setTab] = useState<'network' | 'review'>('network');
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
   const [reviewCount, setReviewCount] = useState(0);
@@ -28,8 +30,8 @@ export default function ContactsApp() {
 
   useEffect(() => {
     (async () => {
+      // Warm the local store, then open straight to the Network tab.
       await loadToken();
-      setAuthed(isAuthed());
       setReady(true);
     })();
   }, []);
@@ -49,10 +51,6 @@ export default function ContactsApp() {
     );
   }
 
-  if (!authed) {
-    return <LoginScreen onDone={() => setAuthed(true)} />;
-  }
-
   if (route.name === 'contact') {
     return (
       <ContactScreen
@@ -70,7 +68,7 @@ export default function ContactsApp() {
         onBack={() => setRoute({ name: 'tabs' })}
         onSaved={bumpNet}
         onSignedOut={() => {
-          setAuthed(false);
+          // Local mode: no account to sign out of. Just return to the tabs.
           setRoute({ name: 'tabs' });
           setTab('network');
         }}
