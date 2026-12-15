@@ -160,6 +160,21 @@ def init_db():
             owner TEXT PRIMARY KEY,
             icloud_email TEXT, secret TEXT,
             last_synced TEXT, last_count INTEGER DEFAULT 0)""")
+        # Staging inbox: synced people (iCloud + Instagram) land here FIRST, not in
+        # contacts. You review and selectively pull individuals into your real list,
+        # choosing which fields + an optional follow-up item at pull time.
+        # dkey = stable dedupe key (source+identity) so re-syncs refresh, not pile up.
+        c.execute("""CREATE TABLE IF NOT EXISTS staged(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner TEXT NOT NULL,
+            source TEXT,            -- 'icloud' | 'instagram'
+            dkey TEXT NOT NULL,     -- source:identity, unique per owner
+            name TEXT, company TEXT, title TEXT, category TEXT,
+            phone TEXT, email TEXT, location TEXT, instagram TEXT, notes TEXT,
+            first_seen TEXT, last_seen TEXT,
+            status TEXT DEFAULT 'new'  -- 'new' | 'imported' | 'dismissed'
+        )""")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_staged_dkey ON staged(owner, dkey)")
 
 _SYNC_XOR = (os.environ.get("ROLODEX_SYNC_KEY", "contacts-carddav-v1") or "k").encode()
 
@@ -208,6 +223,122 @@ def sync_status(owner):
 def disconnect_sync(owner):
     with db() as c:
         c.execute("DELETE FROM sync_creds WHERE owner=?", (owner,))
+
+# ---------- staging inbox (review-before-import) ----------
+_STAGE_FIELDS = ("name", "company", "title", "category", "phone",
+                 "email", "location", "instagram", "notes")
+
+def _dkey(source, rec):
+    """Stable identity for a staged person so re-syncs update instead of dup."""
+    if source == "instagram":
+        ident = (rec.get("instagram") or rec.get("name") or "").lower().lstrip("@")
+    else:
+        ident = (rec.get("email") or "").lower() or \
+                ((rec.get("name") or "").lower() + "|" + (rec.get("phone") or ""))
+    return source + ":" + ident
+
+def stage_records(records, source, owner=None):
+    """Upsert people into the staging inbox. Returns {added, refreshed}.
+    A person already pulled into contacts (by email / IG / name) is skipped so the
+    inbox only shows genuinely new people to review."""
+    added = refreshed = 0
+    for rec in records:
+        name = (rec.get("name") or "").strip()
+        if not name:
+            continue
+        dk = _dkey(source, rec)
+        # Already in real contacts? Don't restage.
+        with db() as c:
+            em = (rec.get("email") or "").lower()
+            ig = (rec.get("instagram") or "").lower().lstrip("@")
+            in_contacts = c.execute(
+                """SELECT 1 FROM contacts WHERE owner=? AND (
+                     (?<>'' AND lower(ifnull(email,''))=?)
+                  OR (?<>'' AND lower(ifnull(instagram,''))=?)
+                  OR lower(name)=? )""",
+                (owner, em, em, ig, ig, name.lower())).fetchone()
+            if in_contacts:
+                continue
+            row = c.execute("SELECT id FROM staged WHERE owner=? AND dkey=?",
+                            (owner, dk)).fetchone()
+            vals = {k: (rec.get(k) or "").strip() for k in _STAGE_FIELDS}
+            if row:
+                sets = ", ".join(f"{k}=COALESCE(NULLIF(?,''), {k})" for k in _STAGE_FIELDS)
+                c.execute(f"UPDATE staged SET {sets}, last_seen=?, status=CASE WHEN status='dismissed' THEN 'dismissed' ELSE status END WHERE id=?",
+                          [vals[k] for k in _STAGE_FIELDS] + [now_iso(), row["id"]])
+                refreshed += 1
+            else:
+                cols = "owner,source,dkey," + ",".join(_STAGE_FIELDS) + ",first_seen,last_seen,status"
+                ph = ",".join(["?"] * (3 + len(_STAGE_FIELDS) + 3))
+                c.execute(f"INSERT INTO staged({cols}) VALUES({ph})",
+                          [owner, source, dk] + [vals[k] for k in _STAGE_FIELDS] + [now_iso(), now_iso(), "new"])
+                added += 1
+    return {"added": added, "refreshed": refreshed}
+
+def list_staged(owner=None, status="new", q=""):
+    with db() as c:
+        rows = c.execute(
+            "SELECT * FROM staged WHERE owner=? AND status=? ORDER BY name COLLATE NOCASE",
+            (owner, status)).fetchall()
+    ql = (q or "").strip().lower()
+    out = []
+    for r in rows:
+        d = dict(r)
+        if ql and ql not in " ".join(str(d.get(k) or "") for k in
+                                     ("name", "company", "title", "email", "instagram", "notes")).lower():
+            continue
+        out.append(d)
+    return out
+
+def staged_counts(owner=None):
+    with db() as c:
+        r = c.execute("SELECT status, COUNT(*) n FROM staged WHERE owner=? GROUP BY status",
+                      (owner,)).fetchall()
+    return {row["status"]: row["n"] for row in r}
+
+def import_staged(sid, owner=None, fields=None, follow_up_note="", follow_up_date="", priority=0):
+    """Pull ONE staged person into real contacts, bringing only the chosen fields
+    plus an optional follow-up item. Marks the staged row 'imported'."""
+    with db() as c:
+        s = c.execute("SELECT * FROM staged WHERE id=? AND owner=?", (sid, owner)).fetchone()
+    if not s:
+        return None
+    s = dict(s)
+    allow = set(fields) if fields else set(_STAGE_FIELDS)
+    allow.add("name")  # name always comes in
+    data = {k: s.get(k) for k in _STAGE_FIELDS if k in allow and (s.get(k) or "").strip()}
+    data["how_met"] = "Instagram" if s.get("source") == "instagram" else "iCloud contacts"
+    fn = (follow_up_note or "").strip()
+    if fn:
+        data["follow_up_note"] = fn
+    if (follow_up_date or "").strip():
+        data["follow_up_date"] = follow_up_date.strip()
+    _PRIO = {"high": 2, "key": 2, "2": 2, "normal": 1, "warm": 1, "1": 1, "low": 0, "0": 0, "": 0}
+    if isinstance(priority, str):
+        data["priority"] = _PRIO.get(priority.strip().lower(), 0)
+    else:
+        try:
+            data["priority"] = int(priority or 0)
+        except (TypeError, ValueError):
+            data["priority"] = 0
+    cid = upsert(data, owner=owner)
+    # A follow-up note also puts them on the curated "reach out" running list.
+    if fn:
+        set_reachout(cid, True, reason=fn, owner=owner)
+    with db() as c:
+        c.execute("UPDATE staged SET status='imported' WHERE id=? AND owner=?", (sid, owner))
+    return cid
+
+def dismiss_staged(sid, owner=None):
+    with db() as c:
+        c.execute("UPDATE staged SET status='dismissed' WHERE id=? AND owner=?", (sid, owner))
+
+def clear_staged(owner=None, status="dismissed"):
+    with db() as c:
+        if status == "all":
+            c.execute("DELETE FROM staged WHERE owner=?", (owner,))
+        else:
+            c.execute("DELETE FROM staged WHERE owner=? AND status=?", (owner, status))
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
@@ -393,6 +524,10 @@ def parse_vcards(text):
             key, val = line.split(":", 1)
             params = key.split(";")
             k = params[0].upper()
+            # Apple groups properties as `item1.URL`, `item2.X-SOCIALPROFILE`, etc.
+            # Strip the `itemN.` group prefix so the base property name matches.
+            if "." in k:
+                k = k.split(".", 1)[1]
             ptxt = ";".join(params[1:]).lower()
             val = val.replace("\\,", ",").replace("\\n", " ").strip()
             if k == "FN": cur["name"] = val
@@ -443,34 +578,47 @@ def import_vcards(text, owner=None):
         added += 1
     return {"added": added, "updated": updated}
 
-def _add_ig_handles(pairs, owner=None):
-    added = 0; seen = set()
+def _ig_records(pairs):
+    """Turn (handle-or-url, href) pairs into clean staging records, validated
+    through _ig_from_value so junk (post urls, blanks) is dropped."""
+    recs = []; seen = set()
     for handle, href in pairs:
-        h = (handle or "").lstrip("@").strip()
+        h = _ig_from_value(handle) or _ig_from_value(href)
         if not h or h.lower() in seen:
             continue
         seen.add(h.lower())
+        recs.append({"name": "@" + h, "instagram": h, "category": "Instagram",
+                     "notes": href or ("https://instagram.com/" + h)})
+    return recs
+
+def _add_ig_handles(pairs, owner=None, stage=True):
+    recs = _ig_records(pairs)
+    if stage:
+        return stage_records(recs, "instagram", owner=owner)
+    # direct-to-contacts path (legacy; not used by sync)
+    added = 0
+    for rec in recs:
         with db() as c:
             dup = c.execute("SELECT id FROM contacts WHERE owner=? AND lower(ifnull(instagram,''))=?",
-                            (owner, h.lower())).fetchone()
+                            (owner, rec["instagram"].lower())).fetchone()
         if dup:
             continue
-        upsert({"name": "@" + h, "instagram": h, "category": "Instagram",
-                "how_met": "Instagram", "notes": href or ("https://instagram.com/" + h)}, owner=owner)
+        upsert({**rec, "how_met": "Instagram"}, owner=owner)
         added += 1
-    return added
+    return {"added": added}
 
-def import_instagram(text, owner=None):
+def import_instagram(text, owner=None, stage=True):
     """Import from Instagram's official 'Download Your Information' export
-    (followers/following JSON), or a plain list of @handles (one per line)."""
+    (followers/following JSON), or a plain list of @handles (one per line).
+    By default lands people in the staging inbox for review."""
     text = (text or "").strip()
     if not text:
-        return 0
+        return {"added": 0, "refreshed": 0}
     try:
         data = json.loads(text)
     except Exception:
         handles = [ln.strip() for ln in text.splitlines() if ln.strip()]
-        return _add_ig_handles([(h, "") for h in handles], owner=owner)
+        return _add_ig_handles([(h, "") for h in handles], owner=owner, stage=stage)
     found = []
     def walk(o):
         if isinstance(o, dict):
@@ -487,7 +635,7 @@ def import_instagram(text, owner=None):
             for v in o:
                 walk(v)
     walk(data)
-    return _add_ig_handles(found, owner=owner)
+    return _add_ig_handles(found, owner=owner, stage=stage)
 
 # ---------- your profile ----------
 PROFILE_FIELDS = ["name","headline","bio","services","interests","location","instagram","website"]
@@ -687,8 +835,11 @@ def carddav_sync(owner, icloud_email, app_password):
     # loopback-only service behind the auth gate).
     save_sync_cred(owner, icloud_email, app_password, len(vcards))
     if not vcards:
-        return {"added": 0, "updated": 0}
-    return import_vcards("\n".join(vcards), owner=owner)
+        return {"staged": 0, "refreshed": 0}
+    # Synced people go to the REVIEW INBOX, not straight into contacts. You pick
+    # who to actually add (and which fields + a follow-up) from the Review tab.
+    recs = parse_vcards("\n".join(vcards))
+    return stage_records(recs, "icloud", owner=owner)
 
 # ---------- the social feed ----------
 def _author(c, owner):
@@ -857,6 +1008,9 @@ class H(BaseHTTPRequestHandler):
             self._send(200, stats(owner=owner)); return
         if p == "/api/sync/status":
             self._send(200, sync_status(owner)); return
+        if p == "/api/staged":
+            self._send(200, {"staged": list_staged(owner, qs.get("status", ["new"])[0], qs.get("q", [""])[0]),
+                             "counts": staged_counts(owner)}); return
         if p == "/api/profile":
             self._send(200, get_profile(owner)); return
         if p == "/api/directory":
@@ -924,8 +1078,8 @@ class H(BaseHTTPRequestHandler):
                 res = import_vcards(self._body().decode("utf-8", "ignore"), owner=owner)
                 self._send(200, {"ok": True, **res}); return
             if p == "/api/import/instagram":
-                added = import_instagram(self._body().decode("utf-8", "ignore"), owner=owner)
-                self._send(200, {"ok": True, "added": added}); return
+                res = import_instagram(self._body().decode("utf-8", "ignore"), owner=owner)
+                self._send(200, {"ok": True, **res}); return
             if p == "/api/import/carddav":
                 d = json.loads(self._body() or b"{}")
                 res = carddav_sync(owner, (d.get("email") or "").strip(), d.get("password") or "")
@@ -938,6 +1092,24 @@ class H(BaseHTTPRequestHandler):
                 self._send(200, {"ok": True, **res}); return
             if p == "/api/sync/disconnect":
                 disconnect_sync(owner); self._send(200, {"ok": True}); return
+            if p == "/api/staged/import":
+                d = json.loads(self._body() or b"{}")
+                cid = import_staged(int(d.get("id") or 0), owner=owner,
+                                    fields=d.get("fields"),
+                                    follow_up_note=d.get("follow_up_note", ""),
+                                    follow_up_date=d.get("follow_up_date", ""),
+                                    priority=d.get("priority", 0))
+                if not cid:
+                    self._send(404, {"error": "Not found in review inbox."}); return
+                self._send(200, {"ok": True, "id": cid}); return
+            if p == "/api/staged/dismiss":
+                d = json.loads(self._body() or b"{}")
+                dismiss_staged(int(d.get("id") or 0), owner=owner)
+                self._send(200, {"ok": True}); return
+            if p == "/api/staged/clear":
+                d = json.loads(self._body() or b"{}")
+                clear_staged(owner=owner, status=(d.get("status") or "dismissed"))
+                self._send(200, {"ok": True}); return
             if p == "/api/profile":
                 self._send(200, save_profile(owner, json.loads(self._body() or b"{}"))); return
             if p == "/api/connect":
@@ -1011,6 +1183,15 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
 .modal.on{display:flex}
 .sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px;max-width:640px;width:100%;max-height:90vh;overflow:auto}
+.revbadge{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#06240f;font-size:11px;font-weight:800;text-align:center;vertical-align:middle}
+.rev-row{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rev-row:last-child{border-bottom:0}
+.rev-src{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:2px 6px;border-radius:6px}
+.rev-src.icloud{background:#1e2b45;color:#7db4ff}
+.rev-src.instagram{background:#3a1c33;color:#ef7ea8}
+.fieldchk{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;font-size:13px}
+.fieldchk input{width:auto;margin:0}
+.fieldchk .fv{color:#9aa4b8;font-size:12px;margin-left:auto;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ---- Lumen-style inline line-icons (currentColor) ---- */
 .i{width:18px;height:18px;flex:0 0 auto;vertical-align:-3px}
 .tab .i{width:17px;height:17px;display:block;margin:0 auto 3px}
@@ -1053,6 +1234,7 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
     <div class="tab" data-t="connect" onclick="tab('connect')" data-ic="link">Connect</div>
     <div class="tab" data-t="you" onclick="tab('you')" data-ic="user">You</div>
     <div class="tab" data-t="viz" onclick="tab('viz')" data-ic="chart">Insights</div>
+    <div class="tab" data-t="review" onclick="tab('review')" data-ic="inbox">Review <span id="revBadge" class="revbadge" style="display:none"></span></div>
     <div class="tab" data-t="add" onclick="tab('add')" data-ic="plus">Add</div>
   </div>
 
@@ -1126,7 +1308,7 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
     </div>
     <div class="card">
       <div style="font-weight:800;margin-bottom:4px">Sync from Apple Contacts</div>
-      <div class="small muted" style="margin-bottom:8px">Live sync pulls your iCloud contacts over CardDAV. Use an Apple <b>app-specific password</b> (appleid.apple.com → Sign-In &amp; Security → App-Specific Passwords) — not your Apple ID password. Nothing is stored; it's used once to pull and import.</div>
+      <div class="small muted" style="margin-bottom:8px">Live sync pulls your iCloud contacts over CardDAV into the <b>Review</b> tab — nobody is added to your list until you approve them. Use an Apple <b>app-specific password</b> (appleid.apple.com → Sign-In &amp; Security → App-Specific Passwords), not your Apple ID password. The connection is saved (password stored obfuscated, local-only) so you can re-sync in one tap.</div>
       <div id="cdConnected" class="small" style="display:none;margin-bottom:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(99,102,241,.08)"></div>
       <div class="grid2"><div><label class="f">iCloud email</label><input id="cd_email" placeholder="you@icloud.com" autocomplete="off"></div>
         <div><label class="f">App-specific password</label><input id="cd_pw" type="password" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off"></div></div>
@@ -1143,8 +1325,18 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
       <div class="row" style="margin-top:8px"><button class="primary" onclick="importIg()">Import Instagram</button><span id="igMsg" class="small muted"></span></div>
     </div>
   </div>
-</main>
 
+  <div id="review" class="hidden">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div><div style="font-weight:800">Review inbox</div>
+          <div class="small muted">People pulled from iCloud + Instagram. Add the ones you want — pick which details to keep and set a follow-up.</div></div>
+        <input id="revQ" placeholder="Search…" oninput="loadReview()" style="max-width:180px">
+      </div>
+      <div id="revList" style="margin-top:12px"></div>
+    </div>
+  </div>
+</main>
 <div class="modal" id="modal" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
 
 <script>
@@ -1180,7 +1372,8 @@ const SVGP={
   trash:'<path d="M5 7h14M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M7 7l1 12.5A1.5 1.5 0 0 0 9.5 21h5a1.5 1.5 0 0 0 1.5-1.4L17 7"/>',
   hourglass:'<path d="M7 4h10M7 20h10M8 4c0 4 8 4 8 8s-8 4-8 8M16 4c0 4-8 4-8 8s8 4 8 8"/>',
   sparkle:'<path d="M12 3c.7 5 3 7.3 8 8-5 .7-7.3 3-8 8-.7-5-3-7.3-8-8 5-.7 7.3-3 8-8Z" fill="currentColor" stroke="none"/>',
-  search:'<circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/>'
+  search:'<circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/>',
+  inbox:'<path d="M3.5 13.5 6 5.5a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 5.5l2.5 8"/><path d="M3.5 13.5h4l1.2 2.3h6.6l1.2-2.3h4V18a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2Z"/>'
 };
 function ic(name,cls){return '<svg class="i '+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(SVGP[name]||'')+'</svg>';}
 function renderTabIcons(){
@@ -1237,20 +1430,39 @@ async function addComment(id){const el=$('cm_'+id);const text=el?el.value:'';if(
 async function delPost(id){if(!confirm('Delete this post?'))return;await api('api/posts/'+id+'/delete',{method:'POST'});loadFeed();}
 
 function tab(t){for(const el of document.querySelectorAll('.tab'))el.classList.toggle('on',el.dataset.t===t);
-  for(const id of['feed','home','net','reach','connect','you','viz','add'])$(id).classList.toggle('hidden',id!==t);
+  for(const id of['feed','home','net','reach','connect','you','viz','add','review'])$(id).classList.toggle('hidden',id!==t);
   if(t==='feed')loadFeed();if(t==='home')loadOverview();if(t==='reach')loadReach();if(t==='viz')loadViz();if(t==='net')load();
-  if(t==='connect')loadConnect();if(t==='you')loadProfile();if(t==='add')loadSyncStatus();}
+  if(t==='connect')loadConnect();if(t==='you')loadProfile();if(t==='add')loadSyncStatus();if(t==='review')loadReview();}
 
 async function loadOverview(){
   const rec=await api('api/contacts?filter=recent');
   const ro=await api('api/contacts?filter=reachout');
+  let me=null;try{me=await api('api/profile');}catch(_){}
   $('home').innerHTML=
+    meCard(me)+
     `<div class="shead">${ic('sparkle')}Recently added <span class="muted small">· ${rec.contacts.length}</span></div>`+
     (rec.contacts.length?rec.contacts.map(contactCard).join(''):`<div class="empty">No contacts yet — add your first from the Add tab, or paste a vCard export.</div>`)+
     `<div class="shead" style="margin-top:18px">${ic('pin')}Reach out to… <span class="muted small">· ${ro.contacts.length}</span></div>`+
     (ro.contacts.length?ro.contacts.map(contactCard).join(''):'<div class="card small muted">Your reach-out list is empty. Tap 📌 on anyone, or tell me to add someone.</div>');
 }
 
+function meCard(m){
+  if(!m)return '';
+  const name=m.name||m.owner||'You';const col=catColor(name);
+  const bits=[];
+  if(m.headline)bits.push(`<div class="small" style="color:#cdd5e4">${esc(m.headline)}</div>`);
+  const links=[];
+  if(m.location)links.push(`<span>${ic('pin')} ${esc(m.location)}</span>`);
+  if(m.instagram)links.push(`<a class="chip" target="_blank" rel="noopener" href="https://instagram.com/${esc((m.instagram||'').replace(/^@/,''))}">${ic('camera')} ${esc(m.instagram)}</a>`);
+  if(m.website)links.push(`<a class="chip" target="_blank" rel="noopener" href="${esc(m.website)}">${ic('globe')} Site</a>`);
+  return `<div class="shead">${ic('user')}You</div>
+    <div class="card" style="border-color:var(--accent)"><div class="row" style="gap:11px;min-width:0">
+      <div class="avatar" style="width:48px;height:48px;background:${col}">${esc(initials(name))}</div>
+      <div style="min-width:0;flex:1"><div class="name" style="font-size:17px">${esc(name)}</div>${bits.join('')}
+        ${links.length?`<div class="row wrap small muted" style="gap:8px;margin-top:6px">${links.join('')}</div>`:''}</div>
+      <button class="sm" onclick="tab('you')">${ic('user')} Edit</button></div>
+      ${(!m.name)?`<div class="small muted" style="margin-top:8px">Finish your card in the You tab — add your name, headline and links.</div>`:''}</div>`;
+}
 async function api(path,opts){const r=await fetch(path,opts);return r.json();}
 
 function initials(n){return (n||'?').split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();}
@@ -1365,8 +1577,9 @@ function uploadVcf(ev){const f=ev.target.files[0];if(!f)return;const rd=new File
   rd.onload=async()=>{$('impMsg').textContent='Importing '+f.name+'…';
     const r=await api('api/import',{method:'POST',body:rd.result});$('impMsg').textContent=syncResultText(r).replace('from iCloud','from '+f.name);load();};
   rd.readAsText(f);ev.target.value='';}
-function syncResultText(j){const a=j.added||0,u=j.updated||0;
-  let t='Synced '+a+' new contact'+(a===1?'':'s');if(u)t+=', updated '+u;return t+' from iCloud.';}
+function syncResultText(j){const a=j.staged||0,r=j.refreshed||0;
+  let t=a+' new '+(a===1?'person':'people')+' sent to Review';if(r)t+=', '+r+' refreshed';
+  return t+'. Open the Review tab to pick who to add.';}
 async function loadSyncStatus(){let s;try{s=await api('api/sync/status');}catch(_){return;}
   const box=$('cdConnected');
   if(s&&s.connected){
@@ -1381,12 +1594,12 @@ async function syncCardDav(){const email=$('cd_email').value.trim(),pw=$('cd_pw'
   $('cdMsg').textContent='Connecting to iCloud…';
   let r;try{r=await fetch('api/import/carddav',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});}catch(_){$('cdMsg').textContent='Network error.';return;}
   const j=await r.json();
-  if(r.ok){$('cd_pw').value='';$('cdMsg').textContent=syncResultText(j);load();loadSyncStatus();}
+  if(r.ok){$('cd_pw').value='';$('cdMsg').textContent=syncResultText(j);loadSyncStatus();refreshRevBadge();}
   else{$('cdMsg').textContent=j.error||'Sync failed.';}}
 async function resyncCardDav(){$('cdMsg').textContent='Re-syncing from iCloud…';
   let r;try{r=await fetch('api/sync/resync',{method:'POST'});}catch(_){$('cdMsg').textContent='Network error.';return;}
   const j=await r.json();
-  if(r.ok){$('cdMsg').textContent=syncResultText(j);load();loadSyncStatus();}
+  if(r.ok){$('cdMsg').textContent=syncResultText(j);loadSyncStatus();refreshRevBadge();}
   else{$('cdMsg').textContent=j.error||'Re-sync failed.';}}
 async function disconnectCardDav(){await fetch('api/sync/disconnect',{method:'POST'});$('cd_pw').value='';$('cdMsg').textContent='Disconnected.';loadSyncStatus();}
 
@@ -1451,8 +1664,65 @@ async function renderDir(){
 async function connectTo(target){await api('api/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target})});loadConnect();}
 async function respond(requester,accept){await api('api/connect/respond',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requester,accept})});loadConnect();}
 async function importIg(){const t=$('ig').value;if(!t.trim())return;$('igMsg').textContent='Importing…';
-  const r=await api('api/import/instagram',{method:'POST',body:t});$('igMsg').textContent='Added '+(r.added||0)+' from Instagram';$('ig').value='';load();}
+  const r=await api('api/import/instagram',{method:'POST',body:t});
+  const a=r.staged||0,rf=r.refreshed||0;
+  $('igMsg').textContent=a+' new '+(a===1?'handle':'handles')+' sent to Review'+(rf?', '+rf+' refreshed':'')+'. Open Review to add them.';
+  $('ig').value='';refreshRevBadge();}
 function closeSheet(){$('modal').classList.remove('on');}
+
+// ---- Review inbox: selective import from iCloud + Instagram ----
+const REV_FIELDS=[['name','Name'],['company','Company'],['title','Title'],['category','Category'],['phone','Phone'],['email','Email'],['location','Location'],['instagram','Instagram'],['notes','Notes']];
+let STAGED=[];
+async function refreshRevBadge(){try{const d=await api('api/staged');const n=(d.counts&&d.counts.new)||0;
+  const b=$('revBadge');if(!b)return;if(n>0){b.textContent=n;b.style.display='';}else{b.style.display='none';}}catch(_){}}
+function revAvatar(p){const col=catColor(p.name||p.instagram||'?');return '<div class="avatar" style="width:38px;height:38px;flex:none;background:'+col+'">'+esc(initials(p.name||p.instagram||'?'))+'</div>';}
+async function loadReview(){
+  const q=($('revQ')&&$('revQ').value)||'';
+  const d=await api('api/staged?q='+encodeURIComponent(q));
+  STAGED=d.staged||[];
+  const n=(d.counts&&d.counts.new)||0;
+  const b=$('revBadge');if(b){if(n>0){b.textContent=n;b.style.display='';}else{b.style.display='none';}}
+  const box=$('revList');if(!box)return;
+  if(!STAGED.length){box.innerHTML='<div class="card small muted">Nothing to review'+(q?' for “'+esc(q)+'”':'')+'. Sync iCloud or import Instagram from the Add tab and new people will land here first.</div>';
+    const cb=$('revClear');if(cb)cb.remove();return;}
+  let head='<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button id="revClear" class="sm" onclick="clearReview()">Clear all</button></div>';
+  box.innerHTML=head+STAGED.map(revRow).join('');
+}
+function revRow(p){
+  const sub=[];if(p.company)sub.push(esc(p.company));if(p.title)sub.push(esc(p.title));if(p.email)sub.push(esc(p.email));if(p.phone)sub.push(esc(p.phone));if(p.instagram)sub.push('@'+esc((p.instagram||'').replace(/^@/,'')));
+  return '<div class="rev-row">'+revAvatar(p)+
+    '<div style="min-width:0;flex:1"><div class="name">'+esc(p.name||('@'+(p.instagram||'').replace(/^@/,''))||'Unknown')+' <span class="rev-src '+esc(p.source||'')+'">'+esc(p.source||'')+'</span></div>'+
+    (sub.length?'<div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+sub.join(' · ')+'</div>':'')+'</div>'+
+    '<button class="sm primary" onclick="openImport('+p.id+')">'+ic('plus')+' Add</button>'+
+    '<button class="sm" title="Dismiss" onclick="dismissReview('+p.id+')">'+ic('close')+'</button></div>';
+}
+function openImport(id){
+  const p=STAGED.find(x=>x.id===id);if(!p)return;
+  const rows=REV_FIELDS.map(f=>{const k=f[0],lab=f[1],v=p[k];if(!v)return '';
+    return '<label class="fieldchk"><input type="checkbox" id="imf_'+k+'" checked><span>'+lab+'</span><span class="fv">'+esc(k==='instagram'?'@'+String(v).replace(/^@/,''):v)+'</span></label>';}).join('');
+  const s='<div class="row" style="justify-content:space-between;align-items:center"><div style="font-weight:800;font-size:17px">Add '+esc(p.name||('@'+(p.instagram||'').replace(/^@/,'')))+'</div>'+
+    '<button class="sm" onclick="closeSheet()">'+ic('close')+'</button></div>'+
+    '<div class="small muted" style="margin:4px 0 12px">Pick which details to bring in, and add a follow-up if there\'s something to track.</div>'+
+    '<div style="font-weight:700;margin-bottom:6px">Fields to import</div>'+(rows||'<div class="small muted">No details on this record — only a name/handle will be added.</div>')+
+    '<div style="font-weight:700;margin:14px 0 6px">Follow-up (optional)</div>'+
+    '<input id="imf_fnote" placeholder="e.g. Intro her to Sam about the gallery show">'+
+    '<div class="row" style="gap:8px;margin-top:8px"><input id="imf_fdate" type="date" style="max-width:170px">'+
+    '<select id="imf_prio" style="max-width:140px"><option value="">Priority…</option><option value="high">High</option><option value="normal" selected>Normal</option><option value="low">Low</option></select></div>'+
+    '<div class="small muted" style="margin-top:4px">A follow-up adds them to your Reach-out list.</div>'+
+    '<div class="row" style="margin-top:16px;gap:8px"><button class="primary" onclick="doImport('+p.id+')">'+ic('check')+' Add to Contacts</button>'+
+    '<button class="sm" onclick="closeSheet()">Cancel</button><span id="imMsg" class="small muted"></span></div>';
+  $('sheet').innerHTML=s;$('modal').classList.add('on');
+}
+async function doImport(id){
+  const fields=REV_FIELDS.map(f=>f[0]).filter(k=>{const el=$('imf_'+k);return el&&el.checked;});
+  const body={id,fields,follow_up_note:($('imf_fnote').value||'').trim(),follow_up_date:$('imf_fdate').value||'',priority:$('imf_prio').value||''};
+  $('imMsg').textContent='Adding…';
+  const r=await api('api/staged/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r&&r.error){$('imMsg').textContent=r.error;return;}
+  closeSheet();loadReview();refreshRevBadge();load&&load();
+}
+async function dismissReview(id){await api('api/staged/dismiss',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});loadReview();refreshRevBadge();}
+async function clearReview(){if(!confirm('Dismiss everyone in the review inbox?'))return;await api('api/staged/clear',{method:'POST'});loadReview();refreshRevBadge();}
 
 // ---- your own posts, shown under your profile ----
 async function loadMyPosts(){
@@ -1466,6 +1736,7 @@ async function loadMyPosts(){
 renderTabIcons();
 loadFeed();
 loadSyncStatus();
+refreshRevBadge();
 </script></body></html>"""
 
 if __name__ == "__main__":
