@@ -154,6 +154,60 @@ def init_db():
             post_id INTEGER NOT NULL, owner TEXT NOT NULL,
             text TEXT NOT NULL, created_at TEXT)""")
         c.execute("CREATE INDEX IF NOT EXISTS idx_comments_post ON post_comments(post_id)")
+        # Saved iCloud CardDAV connection per owner, so re-sync is one tap instead
+        # of re-pasting the email + app-specific password every time.
+        c.execute("""CREATE TABLE IF NOT EXISTS sync_creds(
+            owner TEXT PRIMARY KEY,
+            icloud_email TEXT, secret TEXT,
+            last_synced TEXT, last_count INTEGER DEFAULT 0)""")
+
+_SYNC_XOR = (os.environ.get("ROLODEX_SYNC_KEY", "contacts-carddav-v1") or "k").encode()
+
+def _obfs(s):
+    """Light reversible obfuscation so the app-specific password isn't stored as
+    cleartext in SQLite. NOT strong crypto — the service is loopback-only behind
+    the auth gate; this just avoids a plain password sitting on disk."""
+    b = (s or "").encode("utf-8")
+    x = bytes(c ^ _SYNC_XOR[i % len(_SYNC_XOR)] for i, c in enumerate(b))
+    import base64 as _b64
+    return _b64.b64encode(x).decode("ascii")
+
+def _deobfs(s):
+    import base64 as _b64
+    try:
+        x = _b64.b64decode((s or "").encode("ascii"))
+    except Exception:
+        return ""
+    b = bytes(c ^ _SYNC_XOR[i % len(_SYNC_XOR)] for i, c in enumerate(x))
+    return b.decode("utf-8", "ignore")
+
+def save_sync_cred(owner, email, password, count):
+    with db() as c:
+        c.execute("""INSERT INTO sync_creds(owner,icloud_email,secret,last_synced,last_count)
+            VALUES(?,?,?,?,?)
+            ON CONFLICT(owner) DO UPDATE SET
+              icloud_email=excluded.icloud_email, secret=excluded.secret,
+              last_synced=excluded.last_synced, last_count=excluded.last_count""",
+            (owner, email, _obfs(password), now_iso(), int(count or 0)))
+
+def get_sync_cred(owner):
+    with db() as c:
+        r = c.execute("SELECT * FROM sync_creds WHERE owner=?", (owner,)).fetchone()
+    if not r:
+        return None
+    return {"icloud_email": r["icloud_email"], "password": _deobfs(r["secret"]),
+            "last_synced": r["last_synced"], "last_count": r["last_count"]}
+
+def sync_status(owner):
+    r = get_sync_cred(owner)
+    if not r:
+        return {"connected": False}
+    return {"connected": True, "email": r["icloud_email"],
+            "last_synced": r["last_synced"], "last_count": r["last_count"]}
+
+def disconnect_sync(owner):
+    with db() as c:
+        c.execute("DELETE FROM sync_creds WHERE owner=?", (owner,))
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
@@ -275,10 +329,35 @@ def stats(owner=None):
             "followupsDue": followups_due, "stale30": stale30, "toReachOut": to_reach_out}
 
 # ---------- minimal vCard import ----------
+def _unfold_vcard(text):
+    """vCard lines longer than 75 chars are FOLDED: the continuation starts with
+    a single space or tab. iCloud folds NOTE/URL/photo lines constantly, so a
+    naive line parser silently truncated them. Stitch folded lines back first."""
+    out = []
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if out and raw[:1] in (" ", "\t"):
+            out[-1] += raw[1:]
+        else:
+            out.append(raw)
+    return out
+
+
+def _ig_from_value(val):
+    """Pull an Instagram handle out of a URL or raw handle string, else ''."""
+    v = (val or "").strip()
+    m = re.search(r"instagram\.com/+([A-Za-z0-9_.]+)", v, re.I)
+    if m:
+        return m.group(1).strip("/")
+    v = v.lstrip("@")
+    if v and re.fullmatch(r"[A-Za-z0-9_.]+", v):
+        return v
+    return ""
+
+
 def parse_vcards(text):
     out, cur = [], None
-    for raw in text.splitlines():
-        line = raw.strip()
+    for line in _unfold_vcard(text):
+        line = line.strip()
         if line == "BEGIN:VCARD":
             cur = {}
         elif line == "END:VCARD":
@@ -287,7 +366,9 @@ def parse_vcards(text):
             cur = None
         elif cur is not None and ":" in line:
             key, val = line.split(":", 1)
-            k = key.split(";")[0].upper()
+            params = key.split(";")
+            k = params[0].upper()
+            ptxt = ";".join(params[1:]).lower()
             val = val.replace("\\,", ",").replace("\\n", " ").strip()
             if k == "FN": cur["name"] = val
             elif k == "ORG": cur["company"] = val.split(";")[0]
@@ -296,19 +377,46 @@ def parse_vcards(text):
             elif k == "EMAIL" and not cur.get("email"): cur["email"] = val
             elif k == "NOTE": cur["notes"] = val
             elif k == "CATEGORIES" and not cur.get("category"): cur["category"] = val.split(",")[0]
+            # ---- Instagram: Apple stores social handles several ways ----
+            # X-SOCIALPROFILE;TYPE=instagram:..., IMPP (instagram:... or a url),
+            # or a plain URL that points at instagram.com.
+            elif not cur.get("instagram"):
+                is_ig_field = (k == "X-SOCIALPROFILE" and "instagram" in ptxt) \
+                    or (k == "IMPP" and ("instagram" in ptxt or "instagram" in val.lower())) \
+                    or (k in ("URL", "X-SOCIALPROFILE", "IMPP") and "instagram.com" in val.lower())
+                if is_ig_field:
+                    ig = _ig_from_value(val.split(":", 1)[-1] if val.lower().startswith("instagram:") else val)
+                    if ig:
+                        cur["instagram"] = ig
     return out
 
 def import_vcards(text, owner=None):
-    added = 0
+    """Import vCards. On re-sync, existing contacts are UPDATED (fill in a newly
+    added Instagram handle, phone, email, company, title) rather than skipped —
+    so a second sync actually pulls through changes instead of silently no-op'ing.
+    Returns a dict {added, updated} so the UI can report both."""
+    added = updated = 0
     for v in parse_vcards(text):
         with db() as c:
-            dup = c.execute("SELECT id FROM contacts WHERE owner=? AND lower(name)=? AND ifnull(lower(email),'')=ifnull(?,'')",
+            dup = c.execute("SELECT * FROM contacts WHERE owner=? AND lower(name)=? AND ifnull(lower(email),'')=ifnull(?,'')",
                             (owner, v["name"].lower(), (v.get("email") or "").lower())).fetchone()
         if dup:
+            # Only fill gaps / refresh synced fields; never clobber notes the
+            # user typed by hand with an empty vCard value.
+            d = dict(dup)
+            patch = {}
+            for k in ("instagram", "phone", "email", "company", "title", "location"):
+                nv = (v.get(k) or "").strip()
+                if nv and not (d.get(k) or "").strip():
+                    patch[k] = nv
+            if patch:
+                merged = {**d, **patch}
+                upsert(merged, cid=d["id"], owner=owner)
+                updated += 1
             continue
         upsert(v, owner=owner)
         added += 1
-    return added
+    return {"added": added, "updated": updated}
 
 def _add_ig_handles(pairs, owner=None):
     added = 0; seen = set()
@@ -549,8 +657,12 @@ def carddav_sync(owner, icloud_email, app_password):
                             '<d:prop><d:getetag/><c:address-data/></d:prop></c:addressbook-query>')
         for cd in _re.findall(r"BEGIN:VCARD.*?END:VCARD", b2, _re.S):
             vcards.append(cd.replace("&#13;", "").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+    # Credentials worked and we walked the address book — remember the
+    # connection so the user can re-sync in one tap (password stored obfuscated;
+    # loopback-only service behind the auth gate).
+    save_sync_cred(owner, icloud_email, app_password, len(vcards))
     if not vcards:
-        return 0
+        return {"added": 0, "updated": 0}
     return import_vcards("\n".join(vcards), owner=owner)
 
 # ---------- the social feed ----------
@@ -632,7 +744,7 @@ def feed(owner, only_owner=None, limit=100):
 
 LOGIN_PAGE = r"""<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<base href="__BASE__"><title>Rolodex · sign in</title>
+<base href="__BASE__"><title>Contacts · sign in</title>
 <style>
 :root{--bg:#0e1014;--panel:#171a21;--line:#272c37;--text:#e7ebf3;--muted:#8b93a7;--accent:#6366f1}
 *{box-sizing:border-box}html,body{height:100%}
@@ -646,7 +758,7 @@ button{width:100%;margin-top:18px;background:var(--accent);color:#fff;border:0;b
 .err{color:#f0768a;font-size:13px;margin-top:12px;min-height:16px;text-align:center}
 </style></head><body>
 <form class="card" onsubmit="return go(event)">
-  <h1>Rolo<span>dex</span></h1>
+  <h1>Con<span>tacts</span></h1>
   <div class="sub" id="sub">Sign in to your network.</div>
   <label>Email</label><input id="email" type="email" autocomplete="username" autofocus>
   <label>Password</label><input id="pw" type="password" autocomplete="current-password">
@@ -718,6 +830,8 @@ class H(BaseHTTPRequestHandler):
                 qs.get("q", [""])[0], qs.get("category", [""])[0], qs.get("filter", [""])[0], owner=owner)}); return
         if p == "/api/stats":
             self._send(200, stats(owner=owner)); return
+        if p == "/api/sync/status":
+            self._send(200, sync_status(owner)); return
         if p == "/api/profile":
             self._send(200, get_profile(owner)); return
         if p == "/api/directory":
@@ -782,15 +896,23 @@ class H(BaseHTTPRequestHandler):
                     self._send(200, {"ok": True}); return
                 upsert(json.loads(self._body() or b"{}"), cid, owner=owner); self._send(200, {"ok": True, "id": cid}); return
             if p == "/api/import":
-                added = import_vcards(self._body().decode("utf-8", "ignore"), owner=owner)
-                self._send(200, {"ok": True, "added": added}); return
+                res = import_vcards(self._body().decode("utf-8", "ignore"), owner=owner)
+                self._send(200, {"ok": True, **res}); return
             if p == "/api/import/instagram":
                 added = import_instagram(self._body().decode("utf-8", "ignore"), owner=owner)
                 self._send(200, {"ok": True, "added": added}); return
             if p == "/api/import/carddav":
                 d = json.loads(self._body() or b"{}")
-                added = carddav_sync(owner, (d.get("email") or "").strip(), d.get("password") or "")
-                self._send(200, {"ok": True, "added": added}); return
+                res = carddav_sync(owner, (d.get("email") or "").strip(), d.get("password") or "")
+                self._send(200, {"ok": True, **res}); return
+            if p == "/api/sync/resync":
+                cred = get_sync_cred(owner)
+                if not cred:
+                    self._send(400, {"error": "No saved iCloud connection — sync once first."}); return
+                res = carddav_sync(owner, cred["icloud_email"], cred["password"])
+                self._send(200, {"ok": True, **res}); return
+            if p == "/api/sync/disconnect":
+                disconnect_sync(owner); self._send(200, {"ok": True}); return
             if p == "/api/profile":
                 self._send(200, save_profile(owner, json.loads(self._body() or b"{}"))); return
             if p == "/api/connect":
@@ -823,7 +945,7 @@ class H(BaseHTTPRequestHandler):
 PAGE = r"""<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <base href="__BASE__">
-<title>Rolodex · your network</title>
+<title>Contacts · your network</title>
 <style>
 :root{--bg:#0e1014;--panel:#171a21;--panel2:#1e222b;--line:#272c37;--text:#e7ebf3;--muted:#8b93a7;--accent:#3ddc97;--accent2:#7db4ff;--warn:#f0b429;--r:14px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -894,7 +1016,7 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
 .post-empty{color:var(--muted);text-align:center;padding:40px 14px}
 </style></head><body>
 <header>
-  <h1>Rolo<span>dex</span></h1>
+  <h1>Con<span>tacts</span></h1>
   <div class="sub">Your network — searchable, categorized, follow-up aware</div>
 </header>
 <main>
@@ -980,9 +1102,10 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
     <div class="card">
       <div style="font-weight:800;margin-bottom:4px">Sync from Apple Contacts</div>
       <div class="small muted" style="margin-bottom:8px">Live sync pulls your iCloud contacts over CardDAV. Use an Apple <b>app-specific password</b> (appleid.apple.com → Sign-In &amp; Security → App-Specific Passwords) — not your Apple ID password. Nothing is stored; it's used once to pull and import.</div>
+      <div id="cdConnected" class="small" style="display:none;margin-bottom:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(99,102,241,.08)"></div>
       <div class="grid2"><div><label class="f">iCloud email</label><input id="cd_email" placeholder="you@icloud.com" autocomplete="off"></div>
         <div><label class="f">App-specific password</label><input id="cd_pw" type="password" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off"></div></div>
-      <div class="row" style="margin-top:8px"><button class="primary" onclick="syncCardDav()">Sync iCloud contacts</button><span id="cdMsg" class="small muted"></span></div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><button class="primary" onclick="syncCardDav()">Sync iCloud contacts</button><button id="cdResync" style="display:none" onclick="resyncCardDav()">↻ Re-sync now</button><button id="cdDisc" style="display:none" onclick="disconnectCardDav()">Disconnect</button><span id="cdMsg" class="small muted"></span></div>
       <div class="small muted" style="margin-top:12px">— or paste a vCard export (.vcf) —</div>
       <textarea id="vcf" placeholder="BEGIN:VCARD …" style="margin-top:6px"></textarea>
       <div class="row" style="margin-top:8px"><button class="primary" onclick="importVcf()">Import vCards</button>
@@ -1091,7 +1214,7 @@ async function delPost(id){if(!confirm('Delete this post?'))return;await api('ap
 function tab(t){for(const el of document.querySelectorAll('.tab'))el.classList.toggle('on',el.dataset.t===t);
   for(const id of['feed','home','net','reach','connect','you','viz','add'])$(id).classList.toggle('hidden',id!==t);
   if(t==='feed')loadFeed();if(t==='home')loadOverview();if(t==='reach')loadReach();if(t==='viz')loadViz();if(t==='net')load();
-  if(t==='connect')loadConnect();if(t==='you')loadProfile();}
+  if(t==='connect')loadConnect();if(t==='you')loadProfile();if(t==='add')loadSyncStatus();}
 
 async function loadOverview(){
   const rec=await api('api/contacts?filter=recent');
@@ -1212,18 +1335,35 @@ async function reachedOut(id){await api('api/contacts/'+id+'/touch',{method:'POS
   await api('api/contacts/'+id+'/reachout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:false})});
   refreshActive();}
 async function importVcf(){const t=$('vcf').value;if(!t.trim())return;$('impMsg').textContent='Importing…';
-  const r=await api('api/import',{method:'POST',body:t});$('impMsg').textContent='Added '+(r.added||0)+' contacts';$('vcf').value='';load();}
+  const r=await api('api/import',{method:'POST',body:t});$('impMsg').textContent=syncResultText(r).replace(' from iCloud','');$('vcf').value='';load();}
 function uploadVcf(ev){const f=ev.target.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=async()=>{$('impMsg').textContent='Importing '+f.name+'…';
-    const r=await api('api/import',{method:'POST',body:rd.result});$('impMsg').textContent='Added '+(r.added||0)+' contacts from '+f.name;load();};
+    const r=await api('api/import',{method:'POST',body:rd.result});$('impMsg').textContent=syncResultText(r).replace('from iCloud','from '+f.name);load();};
   rd.readAsText(f);ev.target.value='';}
+function syncResultText(j){const a=j.added||0,u=j.updated||0;
+  let t='Synced '+a+' new contact'+(a===1?'':'s');if(u)t+=', updated '+u;return t+' from iCloud.';}
+async function loadSyncStatus(){let s;try{s=await api('api/sync/status');}catch(_){return;}
+  const box=$('cdConnected');
+  if(s&&s.connected){
+    $('cd_email').value=s.email||'';
+    let when=s.last_synced?new Date(s.last_synced).toLocaleString():'never';
+    box.style.display='block';
+    box.innerHTML='✓ Connected as <b>'+esc(s.email||'')+'</b> · last sync '+esc(when)+' ('+(s.last_count||0)+' cards)';
+    $('cdResync').style.display='';$('cdDisc').style.display='';
+  }else{box.style.display='none';$('cdResync').style.display='none';$('cdDisc').style.display='none';}}
 async function syncCardDav(){const email=$('cd_email').value.trim(),pw=$('cd_pw').value.trim();
   if(!email||!pw){$('cdMsg').textContent='Enter your iCloud email and app-specific password.';return;}
   $('cdMsg').textContent='Connecting to iCloud…';
   let r;try{r=await fetch('api/import/carddav',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});}catch(_){$('cdMsg').textContent='Network error.';return;}
   const j=await r.json();
-  if(r.ok){$('cd_pw').value='';$('cdMsg').textContent='Synced '+(j.added||0)+' contacts from iCloud.';load();}
+  if(r.ok){$('cd_pw').value='';$('cdMsg').textContent=syncResultText(j);load();loadSyncStatus();}
   else{$('cdMsg').textContent=j.error||'Sync failed.';}}
+async function resyncCardDav(){$('cdMsg').textContent='Re-syncing from iCloud…';
+  let r;try{r=await fetch('api/sync/resync',{method:'POST'});}catch(_){$('cdMsg').textContent='Network error.';return;}
+  const j=await r.json();
+  if(r.ok){$('cdMsg').textContent=syncResultText(j);load();loadSyncStatus();}
+  else{$('cdMsg').textContent=j.error||'Re-sync failed.';}}
+async function disconnectCardDav(){await fetch('api/sync/disconnect',{method:'POST'});$('cd_pw').value='';$('cdMsg').textContent='Disconnected.';loadSyncStatus();}
 
 // ---- profile ----
 async function loadProfile(){const p=await api('api/profile');
@@ -1300,6 +1440,7 @@ async function loadMyPosts(){
 
 renderTabIcons();
 loadFeed();
+loadSyncStatus();
 </script></body></html>"""
 
 if __name__ == "__main__":

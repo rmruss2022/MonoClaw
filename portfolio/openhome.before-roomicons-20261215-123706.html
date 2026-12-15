@@ -1,0 +1,1273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>dash · open home</title>
+<style>
+  :root{
+    --bg:#06070d; --card:rgba(255,255,255,.035); --line:rgba(255,255,255,.08);
+    --ink:#eef2fb; --dim:#8793ad; --faint:#5a6278;
+    --hr:#ff4d6d; --ox:#39d0ff; --hrv:#a97bff; --step:#45e0a0; --warn:#ffc53d; --sky:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden}
+  body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       -webkit-font-smoothing:antialiased;position:relative;min-height:100vh}
+  body::before{content:"";position:fixed;inset:-30%;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(40% 36% at 16% 18%,rgba(255,77,109,.22),transparent 60%),
+      radial-gradient(36% 32% at 84% 26%,rgba(57,208,255,.18),transparent 62%),
+      radial-gradient(42% 38% at 52% 94%,rgba(169,123,255,.17),transparent 64%);
+    filter:blur(40px);opacity:.85;animation:drift 26s ease-in-out infinite alternate}
+  @keyframes drift{to{transform:translate3d(3%,-3%,0) scale(1.1)}}
+
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:26px 22px 60px}
+  h1{margin:0;font-size:30px;letter-spacing:-.025em;font-weight:800}
+  .kick{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);font-weight:800}
+  .sub{color:var(--dim);font-size:13px;margin-top:3px}
+  .xnav{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 22px}
+  .xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;
+    color:#9aa0c0;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}
+  .xnav a:hover,.xnav a.on{color:#8be4ff;border-color:#8be4ff}
+
+  .glass{background:var(--card);border:1px solid var(--line);border-radius:18px;
+    backdrop-filter:blur(16px);position:relative;overflow:hidden}
+  .glass::after{content:"";position:absolute;inset:0 0 auto;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent)}
+  .pad{padding:18px 20px}
+  .k{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);font-weight:800}
+  .row{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g2{grid-template-columns:1.25fr .75fr}
+  @media(max-width:880px){.g2{grid-template-columns:1fr}}
+
+  .big{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1;
+    font-variant-numeric:tabular-nums;margin-top:9px}
+  .big small{font-size:13px;color:var(--dim);font-weight:700;margin-left:3px}
+  .note{font-size:11.5px;color:var(--faint);margin-top:7px}
+  .warn{color:var(--warn)}
+
+  /* hero ECG */
+  .hero{padding:20px 22px 8px}
+  .bpm{display:flex;align-items:baseline;gap:9px}
+  .bpm{position:relative}
+  .bpm::before{content:"";position:absolute;left:-18px;top:-14px;width:96px;height:96px;
+    border-radius:50%;background:radial-gradient(circle,rgba(255,77,109,.55),transparent 68%);
+    opacity:calc(var(--beat,0) * .9);transform:scale(calc(.85 + var(--beat,0)*.35));
+    pointer-events:none;transition:none;filter:blur(6px)}
+  .bpm .n{position:relative;font-size:66px;font-weight:800;line-height:.9;letter-spacing:-.04em;
+    font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff,#ff8da3);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 20px rgba(255,77,109,.33))}
+  #ecg{display:block;width:100%;height:112px}
+  .chip{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;
+    padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#4a4458;flex:none}
+  .dot.live{background:var(--step);animation:ping 2.4s ease-in-out infinite}
+  .dot.down{background:var(--hr)}
+  @keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(69,224,160,.5)}50%{box-shadow:0 0 0 8px rgba(69,224,160,0)}}
+
+  /* ---- isometric house ---- */
+  #housecard{padding:0;overflow:hidden}
+  #houseIso{position:relative;width:100%;height:420px}
+  #houseIso canvas{display:block;width:100%!important;height:100%!important}
+  #houseHud{position:absolute;left:16px;top:14px;pointer-events:none}
+  #houseHud b{display:block;font-size:13px;letter-spacing:-.01em}
+  #houseHud span{font-size:11px;color:var(--faint)}
+  #houseLegend{position:absolute;right:14px;bottom:12px;display:flex;gap:12px;
+    flex-wrap:wrap;justify-content:flex-end;pointer-events:none}
+  .hleg{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--dim)}
+  .hleg i{width:8px;height:8px;border-radius:50%;display:block}
+  #houseNote{padding:0 18px 14px;font-size:11px;color:var(--faint);line-height:1.5}
+  @media(max-width:700px){#houseIso{height:320px}}
+
+  /* rooms */
+  .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
+  .room{border:1px solid var(--line);border-radius:14px;padding:13px 14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
+  .room.here{border-color:#4f8cff;box-shadow:0 0 0 1px rgba(79,140,255,.33),0 10px 34px rgba(79,140,255,.12)}
+  .rn{font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pill{font-size:9.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+    padding:2px 7px;border-radius:999px;border:1px solid currentColor;color:#6ea8ff}
+  .dev{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;
+    padding:5px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:6px;color:var(--dim)}
+
+  /* rings + charts */
+  .oxwrap{position:relative;width:100%;height:170px;margin-top:8px;border-radius:12px;
+    overflow:hidden;background:#05040c}
+  #orbOx{width:100%;height:100%;display:block}
+  #orbOx canvas{display:block;width:100%!important;height:100%!important}
+  .oxmid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+    pointer-events:none}
+  .oxmid b{font-size:46px;font-weight:200;letter-spacing:-.045em;line-height:1;
+    font-family:"SF Pro Display",-apple-system,"Helvetica Neue",Inter,system-ui,sans-serif;
+    font-variant-numeric:tabular-nums lining-nums;
+    color:#eafaff;text-shadow:0 0 26px rgba(63,232,255,.6),0 0 60px rgba(63,232,255,.25)}
+  .oxmid b sup{font-size:17px;font-weight:400;margin-left:2px;top:-.75em;position:relative;
+    color:#8fd9ea;text-shadow:none}
+  .oxmid .k{color:#d4f3fb;letter-spacing:.2em;font-size:10px;font-weight:800;margin-top:7px;text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 14px rgba(63,232,255,.45)}
+  .ringwrap{position:relative;width:108px;height:108px;margin:8px auto 0}
+  .ringwrap svg{transform:rotate(-90deg)}
+  .ringwrap circle{fill:none;stroke-width:9;stroke-linecap:round}
+  .ringwrap .bg{stroke:rgba(255,255,255,.07)}
+  .ringwrap .fg{transition:stroke-dashoffset 1.4s cubic-bezier(.22,.9,.26,1)}
+  .ringwrap::after{content:"";position:absolute;inset:8px;border-radius:50%;
+    background:radial-gradient(circle,rgba(57,208,255,.18),transparent 70%);
+    animation:breathe 4.2s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.35;transform:scale(.94)}50%{opacity:.75;transform:scale(1.04)}}
+  .ringwrap .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ringwrap .mid b{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
+  svg.spark{display:block;width:100%;height:56px;margin-top:10px}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:11px}
+  .bar i{display:block;height:100%;border-radius:99px;transition:width 1s cubic-bezier(.22,.9,.26,1);
+    background:linear-gradient(90deg,var(--step),#9ef7c9);box-shadow:0 0 12px rgba(69,224,160,.4)}
+  .tabs{display:flex;gap:6px;margin-left:auto}
+  .tab{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--line);color:var(--dim);background:transparent}
+  .tab.on{color:#0a0912;background:var(--sky);border-color:var(--sky)}
+  .ch{display:flex;align-items:center;gap:10px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--dim)}
+  th{color:var(--faint);font-size:10px;letter-spacing:.09em;text-transform:uppercase}
+  td b{color:var(--ink);font-variant-numeric:tabular-nums}
+  #orbcard{position:relative;overflow:hidden}
+  #orb{width:100%;height:560px;display:block;position:relative}
+  #orbcard::before{content:"";position:absolute;left:50%;top:46%;width:560px;height:560px;
+    transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:0;
+    background:radial-gradient(circle,rgba(80,220,255,.10),transparent 66%);
+    opacity:calc(.45 + var(--beat,0)*.55)}
+  #orb canvas{display:block;width:100%!important;height:100%!important}
+  #orbhud{position:absolute;left:24px;bottom:18px;pointer-events:none;z-index:2}
+  .bpmrow{display:flex;align-items:flex-end;gap:18px}
+  .bu{font-size:13px;color:var(--dim);font-weight:700}
+  /* The number pulses with the SAME beat the heart does -- --beat is published
+     by the one phase clock, so it cannot drift against the geometry. */
+  #orbhud .bpm .n{display:inline-block;transform:scale(calc(1 + var(--beat,0)*0.075));
+    transform-origin:left bottom}
+  .mini{opacity:.92}
+  .mini svg{display:block;width:150px;height:44px}
+  .mini .k{margin-top:2px;letter-spacing:.14em}
+  #orbhud .bpm .n{font-size:58px}
+  @media(max-width:700px){#orb{height:400px}}
+  @media (prefers-reduced-motion:reduce){body::before,.dot.live{animation:none}}
+</style>
+</head>
+<body><div class="wrap">
+  <div class="kick">dash · open home</div>
+  <h1>Open Home</h1>
+  <div class="sub" id="sub">loading…</div>
+  <nav class="xnav">
+    <a href="/v2">v2</a><a href="/openhome" class="on">open home</a><a href="/">dash v1</a>
+    <a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a>
+    <a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a>
+  </nav>
+
+  <section class="glass" id="orbcard" style="margin-bottom:16px;padding:0">
+    <div id="orb"></div>
+    <div id="orbhud">
+      <div class="k">Live vitals</div>
+      <div class="bpmrow">
+        <div class="bpm"><span class="n" id="hr3">—</span><span class="bu">bpm</span></div>
+        <div class="mini"><svg id="ohMini" viewBox="0 0 150 44" preserveAspectRatio="none"></svg>
+          <div class="k" id="ohMiniLbl">last hour</div></div>
+      </div>
+      <div class="note" id="orbnote">—</div>
+    </div>
+  </section>
+
+  <section class="glass hero" style="margin-bottom:16px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div><div class="k">Heart rate</div>
+        <div class="bpm"><span class="n" id="hr">—</span><span style="font-size:13px;color:var(--dim);font-weight:700">bpm</span></div></div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <span class="chip"><span class="dot" id="dot"></span><span id="link">—</span></span>
+        <span class="chip" id="rangechip" style="display:none"></span>
+        <span class="chip" id="agechip">—</span>
+      </div>
+    </div>
+    <canvas id="ecg"></canvas>
+    <div class="note" id="hrsub" style="padding-bottom:12px">waiting…</div>
+  </section>
+
+  <section class="glass" id="housecard" style="margin-bottom:16px">
+    <div id="houseIso">
+      <div id="houseHud"><b>The house</b><span id="houseSub">schematic</span></div>
+      <div id="houseLegend">
+        <span class="hleg"><i style="background:#5ddfa0"></i>node up</span>
+        <span class="hleg"><i style="background:#ff4d6d"></i>node down</span>
+        <span class="hleg"><i style="background:#4f8cff"></i>you are here</span>
+      </div>
+    </div>
+    <div id="houseNote"></div>
+  </section>
+
+  <section class="glass pad" style="margin-bottom:16px">
+    <div class="ch"><div class="k">Rooms &amp; nodes</div></div>
+    <div id="rooms" class="rooms"></div>
+    <div class="note" id="presrc">—</div>
+  </section>
+
+  <section class="row g4" style="margin-bottom:16px">
+    <div class="glass pad">
+      <div class="k">Blood oxygen</div>
+      <div class="oxwrap">
+        <div id="orbOx"></div>
+        <div class="oxmid"><div><b id="spo2">—</b><div class="k">SpO₂</div></div></div>
+      </div>
+      <div class="note" style="text-align:center">lit cells are carrying oxygen</div>
+      <div class="note" id="spo2sub" style="text-align:center">no reading</div>
+    </div>
+    <div class="glass pad"><div class="k">HRV</div><div class="big" id="hrv">—<small>ms</small></div>
+      <svg class="spark" id="hrvspark" viewBox="0 0 220 56" preserveAspectRatio="none"></svg></div>
+    <div class="glass pad"><div class="k">Steps today</div><div class="big" id="steps">—</div>
+      <div class="bar"><i id="stepbar" style="width:0%"></i></div>
+      <div class="note" id="stepsub">goal 8,000</div></div>
+    <div class="glass pad"><div class="k">Ring battery</div><div class="big" id="batt">—<small>%</small></div>
+      <div class="bar"><i id="battbar" style="width:0%"></i></div>
+      <div class="note" id="ringsub">—</div></div>
+  </section>
+
+  <section class="glass pad" style="margin-bottom:16px">
+    <div class="ch"><div class="k">History</div>
+      <div class="tabs" id="htabs">
+        <button class="tab on" data-h="6">6h</button>
+        <button class="tab" data-h="24">24h</button>
+        <button class="tab" data-h="72">72h</button>
+      </div></div>
+    <svg class="spark" id="histHr" style="height:150px" viewBox="0 0 1100 150" preserveAspectRatio="none"></svg>
+    <div class="note" id="histsub">—</div>
+    <div class="row g4" style="margin-top:14px">
+      <div><div class="k">SpO₂</div><svg class="spark" id="histOx" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+      <div><div class="k">HRV</div><svg class="spark" id="histHrv" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+      <div><div class="k">Ring battery</div><svg class="spark" id="histBatt" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+      <div><div class="k">Sample rate</div><svg class="spark" id="histHz" viewBox="0 0 260 56" preserveAspectRatio="none"></svg></div>
+    </div>
+  </section>
+
+  <section class="row g2">
+    <div class="glass pad">
+      <div class="k">Ring link</div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:10px">
+        <div><div class="big" style="font-size:24px" id="hz">—</div><div class="k">sample rate</div></div>
+        <div><div class="big" style="font-size:24px" id="rssi">—</div><div class="k">signal</div></div>
+        <div><div class="big" style="font-size:24px" id="wakes">—</div><div class="k">wakes</div></div>
+      </div>
+      <div class="note" id="gsub">—</div>
+    </div>
+    <div class="glass pad">
+      <div class="k">Archive</div>
+      <table><thead><tr><th>metric</th><th>rows</th><th>window</th></tr></thead>
+        <tbody id="arch"><tr><td colspan="3" class="note">loading…</td></tr></tbody></table>
+      <div class="note">Every push is appended to a daily JSONL on the droplet, so a hub
+        restart cannot lose the record.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const esc=(t)=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago=(ms)=>{if(!ms)return"never";const s=Math.round((Date.now()-ms)/1000);
+  return s<60?s+"s ago":s<3600?Math.round(s/60)+"m ago":Math.round(s/3600)+"h ago";};
+
+/* ---- ECG: one PQRST complex per beat at 60/bpm, flatline when not live ---- */
+const ecg=$("ecg"), g=ecg.getContext("2d");
+let W=0,H=0,trace=[],phase=0,bpm=null,liveHR=false;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=ecg.clientWidth;H=ecg.clientHeight;
+  ecg.width=W*d;ecg.height=H*d;g.setTransform(d,0,0,d,0,0);}
+addEventListener("resize",size);
+function wave(t){const G=(c,w,a)=>a*Math.exp(-((t-c)*(t-c))/(2*w*w));
+  return G(.18,.022,.11)+G(.375,.007,-.16)+G(.40,.0075,1)+G(.425,.009,-.28)+G(.62,.034,.30);}
+let gridX=0, lastPhase=0, beatFlash=0, replay=false;
+function frame(){requestAnimationFrame(frame);if(!W)size();
+  const SP=2.0,cols=Math.ceil(W/SP);
+  /* REPLAY, not flatline. A trace that stops dead is the most alarming thing
+     a health UI can draw and it reads as "broken", not "stale" — so with no
+     live reading we keep tracing the LAST KNOWN rate, dimmed, behind an
+     explicit badge. Honest because it is labelled, useful because you can
+     still see the page is alive. */
+  const haveRate = typeof bpm === "number";
+  replay = haveRate && !liveHR;
+  const beat = haveRate ? 60/Math.max(30,Math.min(210,bpm)) : 1;
+  const prev = phase;
+  phase = (phase + 1/(beat*60)) % 1;
+  if(prev > 0.38 && phase <= 0.42 || (prev > phase && 0.40 < 1)) {}
+  // R peak crossing drives the glow, so the pulse behind the number is the
+  // same event as the spike in the trace rather than a separate timer.
+  if(prev < 0.40 && phase >= 0.40) beatFlash = 1;
+  beatFlash = Math.max(0, beatFlash - 0.045);
+  { const LAG_MS = 110;                       // tuned by eye against the mesh
+    if(!window.__beatLag) window.__beatLag = [];
+    const q = window.__beatLag;
+    q.push({ t: performance.now(), v: beatFlash });
+    while (q.length > 240) q.shift();
+    const want = performance.now() - LAG_MS;
+    let v = beatFlash;
+    for (let i = q.length - 1; i >= 0; i--) { if (q[i].t <= want) { v = q[i].v; break; } }
+    document.documentElement.style.setProperty("--beat", v.toFixed(3)); }
+  // The orb reads these rather than keeping its own timer: two clocks for one
+  // heartbeat look identical for a minute and then drift apart.
+  window.__ohBeat = beatFlash; window.__ohLive = liveHR; window.__ohBpm = bpm;
+  // Continuous 0..1 cardiac phase. The heart animates from THIS, not from
+  // the decaying flash: a flash resets once per beat and that reset IS the
+  // snap. Phase only ever wraps.
+  window.__ohPhase = phase;   // publisher
+
+  trace.push(haveRate ? wave(phase) : 0);
+  while(trace.length>cols)trace.shift();
+
+  g.clearRect(0,0,W,H);
+
+  // scrolling monitor grid, moving at the trace speed so the paper appears
+  // to run underneath the pen
+  gridX = (gridX + SP) % 26;
+  g.strokeStyle = "rgba(255,255,255,.035)"; g.lineWidth = 1;
+  g.beginPath();
+  for(let x=-gridX; x<W; x+=26){ g.moveTo(x,0); g.lineTo(x,H); }
+  for(let y=H%26; y<H; y+=26){ g.moveTo(0,y); g.lineTo(W,y); }
+  g.stroke();
+
+  g.strokeStyle="rgba(255,255,255,.07)";g.lineWidth=1;
+  g.beginPath();g.moveTo(0,H*.62);g.lineTo(W,H*.62);g.stroke();
+  if(trace.length<2)return;
+
+  const mid=H*.62,amp=H*.42,p=new Path2D();
+  trace.forEach((v,i)=>{const x=i*SP,y=mid-v*amp;i?p.lineTo(x,y):p.moveTo(x,y);});
+  const col = replay ? "255,197,61" : "255,77,109";   // amber when replaying
+  const a   = replay ? .55 : .95;
+  g.save();
+  g.shadowColor=`rgba(${col},${replay?.5:.85})`; g.shadowBlur=replay?9:16;
+  g.strokeStyle=`rgba(${col},${a})`; g.lineWidth=replay?1.5:2.1;
+  g.lineJoin="round";g.lineCap="round";
+  g.stroke(p); g.restore();
+
+  const lx=(trace.length-1)*SP, ly=mid-trace[trace.length-1]*amp;
+  g.fillStyle="#fff"; g.shadowColor=`rgba(${col},1)`; g.shadowBlur=10+14*beatFlash;
+  g.beginPath(); g.arc(lx,ly,2.4+2.2*beatFlash,0,7); g.fill(); g.shadowBlur=0;}
+size();frame();
+
+/* ---- charts ---- */
+function curve(pts,w,h,pad){
+  if(pts.length<2)return null;
+  let xs=pts.map(p=>p.t),ys=pts.map(p=>p.v);
+  let x0=Math.min(...xs),x1=Math.max(...xs);
+  // Readings that all arrived at once would otherwise collapse to one column
+  // and draw a cliff that is not in the data.
+  if(x1-x0<30000){pts=pts.map((p,i)=>({t:i,v:p.v}));x0=0;x1=pts.length-1;}
+  let y0=Math.min(...ys),y1=Math.max(...ys);
+  // A series with no variation is a real state, but filling it to the baseline
+  // draws a solid slab that reads as a chart rendering bug. Centre it as a
+  // thin line instead and let the caption carry the number.
+  const flat = (y1-y0) < 1e-6;
+  if(flat){y0-=1;y1+=1;}
+  const sx=t=>((t-x0)/(x1-x0||1))*w, sy=v=>h-pad-((v-y0)/(y1-y0))*(h-pad*2);
+  let d="";pts.forEach((p,i)=>{d+=(i?"L":"M")+sx(p.t).toFixed(1)+","+sy(p.v).toFixed(1);});
+  return {line:d, area: flat ? null : d+`L${w},${h}L0,${h}Z`,
+          min:Math.min(...ys), max:Math.max(...ys), flat};
+}
+function spark(el,pts,colour,id){
+  const vb=el.viewBox.baseVal,c=curve(pts||[],vb.width,vb.height,5);
+  if(!c){el.innerHTML="";return null;}
+  el.innerHTML=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${colour}" stop-opacity=".38"/>
+      <stop offset="1" stop-color="${colour}" stop-opacity="0"/></linearGradient></defs>
+    ${c.area?`<path d="${c.area}" fill="url(#${id})"></path>`:""}
+    <path d="${c.line}" fill="none" stroke="${colour}" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round"
+      style="filter:drop-shadow(0 0 6px ${colour}55)"></path>`;
+  return c;
+}
+function countTo(el,to,dp,suffix){
+  const from=parseFloat(el.dataset.v||"0"),t0=performance.now();
+  el.dataset.v=to;
+  (function s(now){const k=Math.min(1,(now-t0)/650),e=1-Math.pow(1-k,3);
+    el.innerHTML=(from+(to-from)*e).toFixed(dp||0)+(suffix||"");
+    if(k<1)requestAnimationFrame(s);})(t0);
+}
+
+/* ---- live snapshot ---- */
+async function live(){
+  let d; try{const r=await fetch("/api/openhome",{credentials:"same-origin"});
+    if(!r.ok)throw 0; d=await r.json();}catch(e){$("sub").textContent="could not reach /api/openhome";return;}
+  if(d.seen===false||!d.nodes){$("sub").textContent="no snapshot yet — the Pi pushes one every 30s";return;}
+
+  $("sub").innerHTML = (d.stale?'<span class="warn">snapshot stale · ':'<span>last push ')+ago(Date.now()-d.ageS*1000)+"</span>";
+  $("agechip").textContent = (d.stale?"stale · ":"")+ago(Date.now()-d.ageS*1000);
+  $("agechip").className = "chip"+(d.stale?" warn":"");
+
+  const L=(d.health&&d.health.latest)||{}, U=(d.health&&d.health.updated)||{}, ring=d.ring||{};
+  const hrAge=U.hr?Date.now()-U.hr:Infinity;
+  /* The app measures every 15 min (HEALTH_EVERY_MS); PPG is the most
+     expensive thing the ring does, so the cadence is deliberate. A 10 min
+     window therefore called a healthy ring stale for a third of every
+     cycle. "Live" means the cadence is being met: 15 min + one slot. */
+  const HR_LIVE_MS = 20*60*1000;
+  liveHR = hrAge<HR_LIVE_MS && typeof L.hr==="number";
+  if(typeof L.hr==="number"){bpm=L.hr;countTo($("hr"),L.hr,0);
+    $("hrsub").innerHTML = liveHR?("updated "+ago(U.hr))
+      :'<span class="warn">replaying last known rate · reading '+ago(U.hr)+"</span>";}
+  else {bpm=null;$("hrsub").textContent="no reading yet";}
+
+  $("dot").className="dot"+(ring.connected?" live":" down");
+  $("link").textContent=ring.connected?"ring connected":"ring not connected";
+  const sum=(d.health&&d.health.summary||{}).hr;
+  if(sum){$("rangechip").style.display="";$("rangechip").textContent=`${sum.min}–${sum.max} bpm · med ${sum.median}`;}
+
+  window.__ohSpo2 = (typeof L.spo2==="number") ? L.spo2 : null;
+  if(typeof L.hr==="number"){ const e=$("hr3"); if(e) countTo(e,L.hr,0); }
+  { const n=$("orbnote"); if(n) n.innerHTML = liveHR
+      ? '<span style="color:var(--step)">live</span> · SpO₂ '+(L.spo2??"—")+'%'
+      : (ring.connected
+          ? '<span class="warn">no PPG measurement running</span> · ring linked, '
+            + (ring.hz?ring.hz.toFixed(0)+' Hz accel':'streaming')
+            + ' · last HR '+ago(U.hr)
+          : '<span class="warn">ring not connected</span> · last HR '+ago(U.hr)); }
+  if(typeof L.spo2==="number"){ $("spo2").innerHTML = Math.round(L.spo2)+"<sup>%</sup>"; }
+  if(typeof L.spo2==="number"){
+    // the arc was replaced by the haemoglobin swarm; the number stays
+    $("spo2sub").textContent=ago(U.spo2);}
+  if(typeof L.hrv==="number")countTo($("hrv"),L.hrv,0,"<small>ms</small>");
+  if(typeof L.steps==="number"){countTo($("steps"),L.steps,0);
+    $("stepbar").style.width=Math.min(100,(L.steps/8000)*100)+"%";$("stepsub").textContent="goal 8,000 · "+ago(U.steps);}
+  if(typeof ring.battery==="number"){countTo($("batt"),ring.battery,0,"<small>%</small>");
+    $("battbar").style.width=ring.battery+"%";$("ringsub").textContent=ring.charging?"charging":"on battery";}
+
+  $("hz").textContent=ring.hz?ring.hz.toFixed(1)+" Hz":"—";
+  $("rssi").textContent=ring.rssi?ring.rssi+" dBm":"—";
+  $("wakes").textContent=ring.wakesFired??"—";
+  const gl=Object.entries(ring.gestures||{}).map(([k,v])=>k.replace("_"," ")+" "+v);
+  $("gsub").textContent=gl.length?gl.join(" · "):"no gestures recorded";
+
+  // rooms — presence must be FRESH, and we name who claimed it
+  const fresh=(d.presence||[]).filter(p=>p.room&&(Date.now()-p.at)/1000<120).sort((a,b)=>b.at-a.at);
+  const here=fresh[0]||null;
+  let html="";
+  for(const r of (d.rooms||[])){
+    const devs=(d.nodes||[]).filter(n=>n.room===r), isHere=here&&here.room===r;
+    html+='<div class="room'+(isHere?" here":"")+'"><div class="rn">'+esc(r)+(isHere?' <span class="pill">you are here</span>':"")+"</div>";
+    for(const n of devs){
+      const st=n.up===true?"online":n.up===false?"offline":"beacon";
+      const col=n.up===true?"var(--step)":n.up===false?"var(--hr)":"#5b6479";
+      html+='<div class="dev"><span><span class="dot" style="background:'+col+'"></span> '+esc(n.name||n.id)+"</span><span>"+st+(n.ip?" · "+esc(n.ip):"")+"</span></div>";
+    }
+    if(!devs.length)html+='<div class="note">no devices</div>';
+    html+="</div>";
+  }
+  $("rooms").innerHTML=html||'<div class="note">no rooms registered</div>';
+  $("presrc").innerHTML = here
+    ? "presence from <b>"+esc(here.client)+"</b> · "+ago(here.at)
+    : "no device is reporting presence — rooms shown, location unknown.";
+}
+
+/* ---- history ---- */
+let hours=6;
+async function history(){
+  let d; try{const r=await fetch("/api/openhome/history?hours="+hours,{credentials:"same-origin"});
+    if(!r.ok)throw 0; d=await r.json();}catch(e){$("histsub").textContent="history unavailable";return;}
+  const rows=d.rows||[];
+  /* The archive stores t in SECONDS (it is written from python time.time()),
+     while every chart helper here works in milliseconds. Reading it raw made
+     a 66-minute span look like 3,972 ms, which tripped the clustered-sample
+     guard and reported a window of "0 min". Normalise once, at the boundary,
+     rather than leaving two units loose in the same file. */
+  const ms=(t)=> t>1e12 ? t : t*1000;
+  const pick=(k)=>rows.filter(r=>typeof r[k]==="number").map(r=>({t:ms(r.t),v:r[k]}));
+  const hr=pick("hr");
+  window.__ohHist = hr;
+  // ohMiniDraw: the hero's small trend graph. Drawn from the ARCHIVE, not the
+  // hub's in-memory series, because a hub restart wipes that and the mini
+  // graph would go blank for an hour exactly when you most want context.
+  { const m=document.getElementById("ohMini");
+    if(m){ const ok=spark(m, hr, "#ff6b86", "gmini");
+           const lb=document.getElementById("ohMiniLbl");
+           if(lb) lb.textContent = ok ? (hr.length+" readings · "+hours+"h") : "no history"; } }
+  const c=spark($("histHr"),hr,"#ff4d6d","ghh");
+  spark($("histOx"),pick("spo2"),"#39d0ff","gho");
+  spark($("histHrv"),pick("hrv"),"#a97bff","ghv");
+  spark($("histBatt"),pick("batt"),"#45e0a0","ghb");
+  spark($("histHz"),pick("hz"),"#ffc53d","ghz");
+  $("histsub").textContent = c
+    ? `${hr.length} heart-rate rows over ${hours}h · ${c.min.toFixed(0)}–${c.max.toFixed(0)} bpm · ${rows.length} snapshots archived`
+    : `${rows.length} snapshots archived, no heart-rate rows in this window`;
+
+  const win=(k)=>{const p=pick(k);return p.length?Math.round((p[p.length-1].t-p[0].t)/60000)+" min":"—";};
+  $("arch").innerHTML=[["heart rate","hr"],["SpO₂","spo2"],["HRV","hrv"],
+      ["ring battery","batt"],["sample rate","hz"],["wakes","wakes"]]
+    .map(([lab,k])=>`<tr><td>${lab}</td><td><b>${pick(k).length}</b></td><td>${win(k)}</td></tr>`).join("");
+}
+$("htabs").addEventListener("click",e=>{
+  const b=e.target.closest(".tab"); if(!b)return;
+  [...$("htabs").children].forEach(x=>x.classList.toggle("on",x===b));
+  hours=Number(b.dataset.h); history();
+});
+
+live(); history();
+setInterval(live,5000); setInterval(history,60000);
+</script>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+/* ============================================================================
+   Vitals heart — holographic anatomical surface.
+
+   WHY A MESH AND NOT A POINT CLOUD. The previous version was 44k additive
+   sprites and it read as a jellyfish, which is what a glowing point cloud
+   always reads as: no surface, no silhouette, no sense of a solid object.
+   The SDF is now polygonised with marching cubes into a real surface, shaded
+   with a fresnel-driven holographic material. A thin sparkle layer of points
+   rides on top for the holo texture, but the SILHOUETTE comes from geometry.
+
+   The SDF itself is the same assembly as before: two ventricles with the apex
+   drawn down-left, atria behind and above, and the great vessels off the top.
+   ========================================================================= */
+import * as THREE from "three";
+import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
+
+const host = document.getElementById("orb");
+if (host) {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+  catch (e) { host.style.display = "none"; }
+
+  if (renderer) {
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    cam.position.set(0, 0, 6.4);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setClearColor(0x05040c, 1);
+    host.appendChild(renderer.domElement);
+
+    // ---- the signed-distance field --------------------------------------
+    const smin = (a,b,k) => { const h=Math.max(0,Math.min(1,0.5+0.5*(b-a)/k));
+      return b*(1-h)+a*h-k*h*(1-h); };
+    const sdEll = (x,y,z,cx,cy,cz,rx,ry,rz) => {
+      const px=(x-cx)/rx, py=(y-cy)/ry, pz=(z-cz)/rz;
+      const k0=Math.hypot(px,py,pz), k1=Math.hypot(px/rx,py/ry,pz/rz);
+      return k1===0 ? -Math.min(rx,ry,rz) : k0*(k0-1)/k1;
+    };
+    const sdCap = (x,y,z,ax,ay,az,bx,by,bz,r) => {
+      const px=x-ax, py=y-ay, pz=z-az, bax=bx-ax, bay=by-ay, baz=bz-az;
+      const h=Math.max(0,Math.min(1,(px*bax+py*bay+pz*baz)/(bax*bax+bay*bay+baz*baz)));
+      return Math.hypot(px-bax*h, py-bay*h, pz-baz*h) - r;
+    };
+
+    /* iq is round cone: a capsule whose radius tapers from ra to rb. The apex
+       needs a real taper - a constant-radius capsule gives a finger, and two
+       stacked ellipsoids gave the bulb that made this read as a pear. */
+    const sdCone = (x,y,z, ax,ay,az, bx,by,bz, ra, rb) => {
+      const bax=bx-ax, bay=by-ay, baz=bz-az;
+      const l2 = bax*bax + bay*bay + baz*baz;
+      const rr = ra - rb, a2 = l2 - rr*rr, il2 = 1/l2;
+      const pax=x-ax, pay=y-ay, paz=z-az;
+      const yy = pax*bax + pay*bay + paz*baz;
+      const zz = yy - l2;
+      const qx = pax*l2 - bax*yy, qy = pay*l2 - bay*yy, qz = paz*l2 - baz*yy;
+      const x2 = qx*qx + qy*qy + qz*qz;
+      const y2 = yy*yy*l2, z2 = zz*zz*l2;
+      const sg = (v) => (v < 0 ? -1 : v > 0 ? 1 : 0);
+      const k = sg(rr)*rr*rr*x2;
+      if (sg(zz)*a2*z2 > k) return Math.sqrt(x2 + z2)*il2 - rb;
+      if (sg(yy)*a2*y2 < k) return Math.sqrt(x2 + y2)*il2 - ra;
+      return (Math.sqrt(x2*a2*il2) + yy*rr)*il2 - ra;
+    };
+
+    /* UPRIGHT pose, matched to the reference: the long axis is vertical, the
+       apex points straight down a little left of centre, and the great vessels
+       rise off the top rather than sweeping sideways. The field used to bake in
+       a 0.30 rad oblique tilt - which is how a heart actually sits in a chest,
+       and which in a 400px column read as a leaning pear. Anatomy loses to
+       legibility here; 0.07 rad is enough to keep it from looking like a logo.
+       YOFF drops the whole field so the apex and the aortic arch share a frame
+       instead of the vessels running out of the top of the box. */
+    const TILT = 0.07, ct = Math.cos(-TILT), st = Math.sin(-TILT);
+    const YOFF = 0.24;
+    function sdf(X, Y, Z){
+      const x = X*ct - (Y+YOFF)*st, y = X*st + (Y+YOFF)*ct, z = Z;
+
+      // ---- ventricular mass: two lobes, widest at the base ----
+      let d = sdEll(x,y,z,  0.26, 0.08, 0.00, 0.62,0.80,0.62);          // LV
+      d = smin(d, sdEll(x,y,z, -0.31, 0.13, 0.06, 0.58,0.74,0.58), 0.34); // RV
+      // ---- and the taper to the apex, straight down ----
+      d = smin(d, sdCone(x,y,z, 0.02,0.12,0.00, -0.06,-0.92,-0.03, 0.72, 0.085), 0.32);
+
+      // ---- atria: the two shoulders either side of the vessel root ----
+      d = smin(d, sdEll(x,y,z,  0.46, 0.72,-0.10, 0.36,0.30,0.34), 0.24); // LA
+      d = smin(d, sdEll(x,y,z, -0.48, 0.68, 0.06, 0.34,0.30,0.32), 0.24); // RA
+
+      // ---- aorta: up, arch over to the left, then descending ----
+      d = smin(d, sdCap(x,y,z,  0.06,0.58,-0.04,  0.11,1.30,-0.06, 0.185), 0.12);
+      d = smin(d, sdCap(x,y,z,  0.11,1.30,-0.06, -0.30,1.56,-0.10, 0.158), 0.10);
+      d = smin(d, sdCap(x,y,z, -0.30,1.56,-0.10, -0.44,1.00,-0.12, 0.124), 0.09);
+      // the three arch branches, thin and vertical
+      d = smin(d, sdCap(x,y,z,  0.00,1.48,-0.07,  0.05,1.92,-0.08, 0.064), 0.07);
+      d = smin(d, sdCap(x,y,z, -0.14,1.54,-0.09, -0.14,1.94,-0.10, 0.056), 0.07);
+      d = smin(d, sdCap(x,y,z, -0.28,1.56,-0.10, -0.36,1.86,-0.12, 0.052), 0.07);
+
+      // ---- pulmonary trunk and its two branches ----
+      d = smin(d, sdCap(x,y,z, -0.26,0.62,0.16, -0.34,1.20,0.12, 0.165), 0.10);
+      d = smin(d, sdCap(x,y,z, -0.34,1.20,0.12, -0.72,1.32,0.08, 0.108), 0.08);
+      d = smin(d, sdCap(x,y,z, -0.34,1.20,0.12,  0.10,1.12,0.14, 0.094), 0.08);
+
+      // ---- venae cavae: SVC up on the right, IVC a short stub below ----
+      d = smin(d, sdCap(x,y,z,  0.50,0.74,0.08,  0.58,1.48,0.06, 0.125), 0.09);
+      d = smin(d, sdCap(x,y,z,  0.40,0.34,0.10,  0.46,-0.16,0.12, 0.092), 0.12);
+
+      // shallow coronary grooves, so the surface is not a smooth bean
+      const groove = 0.018*Math.sin(x*7.0 + y*3.0) * Math.sin(y*5.5 - z*4.0);
+      return d + groove;
+    }
+
+    // ---- polygonise ------------------------------------------------------
+    const holoMat = new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      blending: THREE.NormalBlending,
+      uniforms: {
+        uTime:{value:0}, uSqueeze:{value:0}, uLive:{value:0}, uOpacity:{value:1},
+      },
+      vertexShader: `
+        varying vec3 vN, vP;
+        void main(){
+          vN = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * vec4(position,1.0);
+          vP = mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform float uTime, uSqueeze, uLive, uOpacity;
+        varying vec3 vN, vP;
+        void main(){
+          vec3 V = normalize(-vP);
+          float fres = pow(1.0 - max(dot(normalize(vN), V), 0.0), 2.1);
+          // deep crimson body, hot rose rim: a lit organ, not a neon outline
+          vec3 deep = vec3(0.38, 0.030, 0.075);
+          vec3 rim  = vec3(1.00, 0.26, 0.42);
+          vec3 col  = mix(deep, rim, fres);
+          col *= 0.80 + 0.55*uSqueeze;
+          // holographic scanlines, and interference banding across the surface
+          float scan = 0.88 + 0.12*sin(gl_FragCoord.y*0.7 - uTime*6.0);
+          float band = 0.94 + 0.06*sin(vP.y*26.0 + uTime*2.0);
+          float a = (0.30 + fres*0.68) * scan * band * uOpacity;
+          a *= 0.72 + 0.28*uLive;          // replay reads cooler
+          gl_FragColor = vec4(col * scan * band, a);
+        }`,
+    });
+
+    const RES = 56;
+    const mc = new MarchingCubes(RES, holoMat, true, false, 220000);
+    mc.isolation = 0;
+    {
+      const f = mc.field, s2 = RES*RES, B = 1.75;   // field box half-extent
+      for (let k = 0; k < RES; k++) {
+        const z = (k/(RES-1)*2 - 1) * B;
+        for (let j = 0; j < RES; j++) {
+          const y = (j/(RES-1)*2 - 1) * B;
+          for (let i = 0; i < RES; i++) {
+            const x = (i/(RES-1)*2 - 1) * B;
+            // MarchingCubes treats field > isolation as INSIDE, so negate
+            f[k*s2 + j*RES + i] = -sdf(x, y, z);
+          }
+        }
+      }
+      mc.update();
+    }
+    mc.scale.setScalar(1.78);
+    scene.add(mc);
+
+    /* MarchingCubes has no generator method in this version: it extends Mesh
+       and writes straight into positionArray / normalArray, exposing the live
+       vertex count via .count and a draw range on its own geometry. So the
+       derived layers take a SNAPSHOT of those arrays after update() rather
+       than asking for a geometry that does not exist. */
+    function snapshotGeometry(){
+      const n = mc.count;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(mc.positionArray.slice(0, n*3), 3));
+      if (mc.normalArray) {
+        g.setAttribute("normal", new THREE.BufferAttribute(mc.normalArray.slice(0, n*3), 3));
+      } else {
+        g.computeVertexNormals();
+      }
+      return g;
+    }
+    const snap = snapshotGeometry();
+
+    // a second, slightly larger shell for depth — the holographic "ghost"
+    const shellMat = holoMat.clone();
+    shellMat.uniforms = THREE.UniformsUtils.clone(holoMat.uniforms);
+    shellMat.uniforms.uTime = holoMat.uniforms.uTime;
+    shellMat.uniforms.uSqueeze = holoMat.uniforms.uSqueeze;
+    shellMat.uniforms.uLive = holoMat.uniforms.uLive;
+    shellMat.uniforms.uOpacity = { value: 0.30 };
+    const shell = new THREE.Mesh(snap, shellMat);
+    shell.scale.setScalar(1.78 * 1.045);
+    scene.add(shell);
+
+    // ---- sparkle layer ----------------------------------------------------
+    // Points are now TEXTURE, not structure: surface shimmer, where 44k of
+    // them used to BE the object.
+    const sparkGeo = snap;
+    const sparkMat = new THREE.PointsMaterial({
+      color: 0xff7f9a, size: 0.012, transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+    const spark = new THREE.Points(sparkGeo, sparkMat);
+    spark.scale.setScalar(1.78); scene.add(spark);
+
+    // ---- background: a cardiac monitor, not an orbit diagram --------------
+    /* The blue rings were sci-fi set dressing with nothing to do with a heart.
+       These are sonar-style pulse rings that EMANATE on each beat and fade, so
+       the background is itself a readout of the rhythm. */
+    const RINGS = 4;
+    const pulses = [];
+    for (let i = 0; i < RINGS; i++) {
+      const g = new THREE.RingGeometry(1, 1.012, 128);
+      const m = new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true,
+        opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const r = new THREE.Mesh(g, m); r.position.z = -0.9; scene.add(r);
+      pulses.push({ mesh: r, t: i / RINGS });
+    }
+    // faint polar grid, the way a monitor graticule sits behind a trace
+    const grat = new THREE.Group();
+    for (let i = 1; i <= 4; i++) {
+      const g = new THREE.RingGeometry(i*0.62, i*0.62+0.004, 96);
+      const m = new THREE.MeshBasicMaterial({ color: 0x5a1324, transparent: true,
+        opacity: 0.5, side: THREE.DoubleSide });
+      const r = new THREE.Mesh(g, m); r.position.z = -1.4; grat.add(r);
+    }
+    for (let i = 0; i < 12; i++) {
+      const g = new THREE.PlaneGeometry(0.003, 5.2);
+      const m = new THREE.MeshBasicMaterial({ color: 0x4a1020, transparent: true, opacity: 0.45 });
+      const s = new THREE.Mesh(g, m); s.position.z = -1.4; s.rotation.z = i*Math.PI/6; grat.add(s);
+    }
+    scene.add(grat);
+
+    function resize(){
+      const w = host.clientWidth, h = host.clientHeight;
+      if(!w||!h) return;
+      cam.aspect = w/h; cam.updateProjectionMatrix(); renderer.setSize(w,h);
+    }
+    new ResizeObserver(resize).observe(host); resize();
+
+    let mx=0,my=0;
+    addEventListener("pointermove",(e)=>{
+      mx=(e.clientX/innerWidth-0.5); my=(e.clientY/innerHeight-0.5);
+    },{passive:true});
+
+    const gauss=(x,mu,s)=>Math.exp(-((x-mu)*(x-mu))/(2*s*s));
+    let t0=performance.now(), lastT=t0, localPhase=0;
+
+    function tick(){
+      requestAnimationFrame(tick);
+      const now=performance.now(), dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+      const t=(now-t0)/1000;
+      holoMat.uniforms.uTime.value = t;
+
+      const bpm = window.__ohBpm;
+      const period = typeof bpm==="number" ? 60/Math.max(30,Math.min(210,bpm)) : 1;
+      if (typeof window.__ohPhase === "number") localPhase = window.__ohPhase;
+      else localPhase = (localPhase + dt/period) % 1;
+
+      // cardiac envelope: sharp systole at R, softer refill at T, continuous
+      const sq = 0.90*gauss(localPhase,0.40,0.055) + 0.32*gauss(localPhase,0.63,0.085);
+      holoMat.uniforms.uSqueeze.value += (sq - holoMat.uniforms.uSqueeze.value)*Math.min(1,dt*18);
+      const live = window.__ohLive ? 1 : 0;
+      holoMat.uniforms.uLive.value += (live - holoMat.uniforms.uLive.value)*Math.min(1,dt*1.5);
+
+      const S = holoMat.uniforms.uSqueeze.value;
+      const k = 1.78 * (1 - S*0.075);        // the whole organ contracts
+      mc.scale.setScalar(k);
+      shell.scale.setScalar(k*1.045);
+      spark.scale.setScalar(k);
+      sparkMat.opacity = 0.32 + 0.4*S;
+
+      // pulse rings ride phase so they emanate once per beat and never jump
+      for (const p of pulses) {
+        p.t += dt / Math.max(0.45, period);
+        if (p.t > 1) p.t -= 1;
+        const s = 0.55 + p.t*2.9;
+        p.mesh.scale.setScalar(s);
+        p.mesh.material.opacity = 0.34 * Math.pow(1-p.t, 1.8) * (0.5 + 0.5*S);
+      }
+      grat.rotation.z += dt*0.015;
+      grat.children.forEach(c=>{ c.material.opacity = 0.30 + 0.25*S; });
+
+      mc.rotation.y += dt*0.20; shell.rotation.y = mc.rotation.y; spark.rotation.y = mc.rotation.y;
+      mc.rotation.x = Math.sin(t*0.11)*0.07; shell.rotation.x = mc.rotation.x; spark.rotation.x = mc.rotation.x;
+
+      cam.position.x += (mx*0.7 - cam.position.x)*0.04;
+      cam.position.y += (-my*0.45 - cam.position.y)*0.04;
+      cam.lookAt(0,0,0);
+      renderer.render(scene, cam);
+    }
+    tick();
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script type="module">
+/* ============================================================================
+   SpO2 — a haemoglobin swarm.
+
+   SpO2 is not an abstract score: it is the PERCENTAGE OF HAEMOGLOBIN CARRYING
+   OXYGEN. So the picture is literally that. 600 cells orbit in a shell and
+   exactly round(SpO2)% of them are lit cyan and carrying a bound O2 pair; the
+   remainder drift dark red, empty. At 97% you can see the three-in-a-hundred
+   that are not loaded.
+
+   That makes the visual falsifiable — you can count it — which is the whole
+   reason to prefer it to a bar that moves by an amount nobody can check.
+
+   Breathing motion runs at 14/min, a resting respiratory rate, and is the one
+   thing here NOT measured: it is explicitly a constant, not a reading, because
+   the ring does not report respiration.
+   ========================================================================= */
+import * as THREE from "three";
+
+const oxHost = document.getElementById("orbOx");
+if (oxHost) {
+  let r2;
+  try { r2 = new THREE.WebGLRenderer({ antialias: true }); }
+  catch (e) { oxHost.style.display = "none"; }
+
+  if (r2) {
+    const sc = new THREE.Scene();
+    const cm = new THREE.PerspectiveCamera(46, 1, 0.1, 60);
+    cm.position.set(0, 0, 4.4);
+    r2.setPixelRatio(Math.min(devicePixelRatio, 2));
+    r2.setClearColor(0x05040c, 1);
+    oxHost.appendChild(r2.domElement);
+
+    const CELLS = 600;
+    const base = new Float32Array(CELLS * 3);
+    const spin = new Float32Array(CELLS);
+    for (let i = 0; i < CELLS; i++) {
+      const k = i + 0.5;
+      const phi = Math.acos(1 - 2*k/CELLS);
+      const th  = Math.PI * (1 + Math.sqrt(5)) * k;
+      const rad = 1.25 + Math.random()*0.22;
+      base[i*3]   = rad*Math.sin(phi)*Math.cos(th);
+      base[i*3+1] = rad*Math.cos(phi)*0.78;
+      base[i*3+2] = rad*Math.sin(phi)*Math.sin(th);
+      spin[i] = 0.4 + Math.random();
+    }
+
+    // Two clouds so the lit and unlit populations are literally separate
+    // objects: the split is in the DATA, not in a shader threshold that could
+    // quietly drift away from the number printed beside it.
+    const mk = (colour, size, alpha) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(CELLS*3), 3));
+      const m = new THREE.PointsMaterial({
+        color: colour, size, transparent: true, opacity: alpha,
+        blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+      });
+      const pts = new THREE.Points(g, m);
+      pts.frustumCulled = false;
+      sc.add(pts);
+      return pts;
+    };
+    const lit   = mk(0x3fe8ff, 0.085, 0.95);
+    const unlit = mk(0xff3b5c, 0.055, 0.5);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.75, 0.004, 6, 140),
+      new THREE.MeshBasicMaterial({ color: 0x3fe8ff, transparent: true,
+        opacity: 0.18, blending: THREE.AdditiveBlending }));
+    ring.rotation.x = Math.PI*0.5; sc.add(ring);
+
+    function rs2(){
+      const w = oxHost.clientWidth, h = oxHost.clientHeight;
+      if(!w||!h) return;
+      cm.aspect = w/h; cm.updateProjectionMatrix(); r2.setSize(w,h);
+    }
+    new ResizeObserver(rs2).observe(oxHost); rs2();
+
+    let t0 = performance.now();
+    function loop(){
+      requestAnimationFrame(loop);
+      const t = (performance.now()-t0)/1000;
+
+      const spo2 = window.__ohSpo2;
+      const pct  = typeof spo2 === "number" ? Math.max(0, Math.min(100, spo2)) : 0;
+      const nLit = Math.round(CELLS * pct/100);
+
+      // 14 breaths/min — a CONSTANT, not a reading. The ring reports no
+      // respiratory rate and this must not be mistaken for one.
+      const breath = 1 + 0.045*Math.sin(t * (14/60) * Math.PI*2);
+
+      const lp = lit.geometry.attributes.position.array;
+      const up = unlit.geometry.attributes.position.array;
+      let li = 0, ui = 0;
+      for (let i = 0; i < CELLS; i++) {
+        const a = t*0.22*spin[i];
+        const x = base[i*3], y = base[i*3+1], z = base[i*3+2];
+        const cx = x*Math.cos(a) - z*Math.sin(a);
+        const cz = x*Math.sin(a) + z*Math.cos(a);
+        const cy = y + Math.sin(t*0.8 + spin[i]*6.0)*0.05;
+        if (i < nLit) { lp[li++]=cx*breath; lp[li++]=cy*breath; lp[li++]=cz*breath; }
+        else          { up[ui++]=cx*breath; up[ui++]=cy*breath; up[ui++]=cz*breath; }
+      }
+      // Park the unused tail of each buffer far off-camera. Leaving it at the
+      // origin would draw a bright clot in the middle that belongs to neither
+      // population and would be read as data.
+      for (let i = li; i < lp.length; i++) lp[i] = 999;
+      for (let i = ui; i < up.length; i++) up[i] = 999;
+      lit.geometry.attributes.position.needsUpdate = true;
+      unlit.geometry.attributes.position.needsUpdate = true;
+
+      sc.rotation.y = Math.sin(t*0.1)*0.3;
+      ring.rotation.z += 0.0035;
+      r2.render(sc, cm);
+    }
+    loop();
+  }
+}
+</script>
+
+
+<script type="module">
+/* ============================================================================
+   THE HOUSE, ISOMETRIC.
+
+   WHAT IS REAL HERE AND WHAT IS NOT - because this component is mostly
+   drawing, and drawing is the easiest place in the system to tell a lie.
+
+   REAL, straight off the hub:
+     * which rooms exist          - hub /rooms
+     * which nodes are in them    - the beacon registry
+     * whether each node is up    - the pusher pings its LAN address
+     * which room you are in      - presence, when the phone reports
+
+   NOT REAL, and marked so on screen:
+     * THE FLOORPLAN. Nobody has ever told this system the shape of the house.
+       The boxes below are a guess at a layout, scaled to look plausible. It is
+       a schematic, the caption says schematic, and HOUSE is a plain object at
+       the top so correcting it is editing six numbers rather than rewriting
+       geometry.
+     * THE GARAGE. The hub knows two rooms, Bedroom and Living Room. There is
+       no garage in the registry, so it is drawn in outline and labelled as
+       not instrumented - it is a room we know exists because Matthew said so,
+       not one the system can see into.
+     * THE CAR. There is no car telemetry anywhere in this project; "Car AI -
+       OBD dashboard" is still a backlog idea. So the car is drawn as a
+       wireframe ghost, not a solid object, and says "no telemetry". The whole
+       week's lesson was that a cached value rendered as a live one is the
+       worst bug on the board; a car that looks parked because it is always
+       drawn parked would be exactly that, in 3D.
+   ========================================================================= */
+import * as THREE from "three";
+
+/* ---- FROM THE ACTUAL FLOORPLAN, not a guess any more.
+   Matthew sent the plan on 2026-12-13. Dimensions are the printed ones,
+   converted from feet-inches; positions are read off the drawing. Metres,
+   origin at the north-west corner, x east, z south.
+
+     LIVING AREA  11'-10" x 10'-6"   KITCHEN  11'-4" x 12'-5"
+     BEDROOM      11'-4"  x  9'-3"   BEDROOM  12'-0" x  9'-7"
+
+   AND IT KILLED THE GARAGE. The earlier version drew one because it was
+   asked for; the plan shows a ~635 sq ft two-bedroom apartment with no
+   garage in it at all. A car parked in a room that does not exist is a
+   prettier lie than a car with no telemetry, so both are gone. If the
+   building has a garage it is not part of this unit and belongs on a
+   different drawing.
+
+   Hall and bathroom sizes are the one remaining estimate - the plan labels
+   only the four main rooms - so they are marked estimated below. ---- */
+const HOUSE = {
+  rooms: [
+    // `hub` is the room string the hub uses. Null means the hub has no
+    // concept of this room, so it can never light up, and it is drawn in
+    // outline to say so.
+    { name: "Living Area", hub: "Living Room", x: 0,    z: 0,    w: 3.61, d: 3.20, h: 2.6 },
+    { name: "Kitchen",     hub: null,          x: 3.75, z: 0,    w: 3.45, d: 3.79, h: 2.6 },
+    { name: "Bath",        hub: null,          x: 0,    z: 3.35, w: 2.13, d: 2.44, h: 2.6,
+      estimated: true },
+    { name: "Hall",        hub: null,          x: 2.25, z: 3.95, w: 1.45, d: 2.10, h: 2.6,
+      estimated: true },
+    { name: "Bedroom",     hub: "Bedroom",     x: 0,    z: 5.95, w: 3.45, d: 2.82, h: 2.6 },
+    { name: "Bedroom 2",   hub: null,          x: 3.60, z: 5.95, w: 3.66, d: 2.92, h: 2.6 },
+  ],
+};
+
+const host = document.getElementById("houseIso");
+if (host) {
+  let r3 = null;
+  try { r3 = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+  catch (e) { r3 = null; }
+
+  if (r3) {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scene = new THREE.Scene();
+
+    /* ORTHOGRAPHIC, not perspective. That is what makes it isometric rather
+       than "a 3D house photographed from a corner": parallel lines stay
+       parallel, so two rooms of equal size read as equal wherever they sit. */
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    const ISO = Math.atan(Math.SQRT1_2);          // the true isometric angle
+    r3.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    r3.setClearColor(0x000000, 0);
+    host.appendChild(r3.domElement);
+
+    const W = HOUSE.rooms.reduce((m, r) => Math.max(m, r.x + r.w), 0);
+    const D = HOUSE.rooms.reduce((m, r) => Math.max(m, r.z + r.d), 0);
+    const cx = W / 2, cz = D / 2;
+
+    scene.add(new THREE.AmbientLight(0x8fa8d0, 1.5));
+    const key = new THREE.DirectionalLight(0xffffff, 2.0);
+    key.position.set(8, 14, 6);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x4f8cff, 0.8);
+    fill.position.set(-8, 5, -6);
+    scene.add(fill);
+
+    // ground slab
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(W + 1.6, 0.25, D + 1.6),
+      new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.95 }),
+    );
+    slab.position.set(cx, -0.13, cz);
+    scene.add(slab);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    const rooms = [];
+    for (const r of HOUSE.rooms) {
+      const solid = !!r.hub;        // only a hub-known room can ever be live
+      const g = new THREE.BoxGeometry(r.w, r.h, r.d);
+      const mat = new THREE.MeshStandardMaterial({
+        color: solid ? 0x16202f : 0x0d1420,
+        roughness: 0.85, metalness: 0.05,
+        transparent: true, opacity: solid ? 0.92 : 0.45,
+      });
+      const m = new THREE.Mesh(g, mat);
+      m.position.set(r.x + r.w / 2, r.h / 2, r.z + r.d / 2);
+      group.add(m);
+
+      /* An uninstrumented room gets an outline instead of a filled body: it
+         exists, but nothing in it can be measured, and those should not look
+         the same. */
+      const edge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(g),
+        new THREE.LineBasicMaterial({
+          color: solid ? 0x3c5a7a : 0x6a7c99,
+          transparent: true, opacity: solid ? 0.8 : 0.95,
+        }),
+      );
+      edge.position.copy(m.position);
+      group.add(edge);
+
+      // floor glow, used for "you are here"
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(r.w * 0.92, r.d * 0.92),
+        new THREE.MeshBasicMaterial({
+          color: 0x4f8cff, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }),
+      );
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(m.position.x, 0.06, m.position.z);
+      group.add(glow);
+
+      /* A name floating over each room. Canvas sprites rather than HTML
+         overlays because they have to sit in the scene and rotate with it -
+         an HTML label would stay pinned while the house turned underneath
+         it. */
+      const cv = document.createElement("canvas");
+      cv.width = 256; cv.height = 64;
+      const g2 = cv.getContext("2d");
+      g2.font = "600 26px -apple-system,system-ui,sans-serif";
+      g2.textAlign = "center"; g2.textBaseline = "middle";
+      g2.fillStyle = r.hub ? "rgba(224,238,255,.95)" : "rgba(150,168,196,.75)";
+      g2.fillText(r.name, 128, 32);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = 4;
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, depthTest: false,
+      }));
+      label.scale.set(2.3, 0.58, 1);
+      label.position.set(r.x + r.w / 2, r.h + 0.75, r.z + r.d / 2);
+      group.add(label);
+
+      rooms.push({ def: r, mesh: m, edge, glow, dots: [] });
+    }
+
+    /* The car is gone with the garage. Kept as a stub so the frame loop
+       below still reads cleanly if one is ever added back against a real
+       drawing. */
+    let car = null;
+    const garage = null;
+    if (garage) {
+      const c = { w: 1.9, l: 4.4, h: 1.4 };
+      const body = new THREE.Group();
+      const lower = new THREE.Mesh(
+        new THREE.BoxGeometry(c.l, c.h * 0.55, c.w),
+        new THREE.MeshBasicMaterial({ color: 0x7fe9ff, wireframe: true,
+          transparent: true, opacity: 0.55 }),
+      );
+      lower.position.y = c.h * 0.275;
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(c.l * 0.5, c.h * 0.45, c.w * 0.88),
+        new THREE.MeshBasicMaterial({ color: 0x7fe9ff, wireframe: true,
+          transparent: true, opacity: 0.55 }),
+      );
+      cabin.position.set(-c.l * 0.05, c.h * 0.72, 0);
+      body.add(lower, cabin);
+      body.position.set(
+        garage.def.x + garage.def.w / 2,
+        0.06,
+        garage.def.z + garage.def.d / 2,
+      );
+      body.rotation.y = Math.PI / 2;
+      group.add(body);
+      car = body;
+    }
+
+    function fit() {
+      const b = host.getBoundingClientRect();
+      const w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
+      r3.setSize(w, h, false);
+      // Frame the whole footprint whatever the aspect ratio, with headroom
+      // for the roofline.
+      // Tuned against a render, not guessed: at 0.78 + 2.2 the house occupied
+      // about a third of the canvas and the rest was empty slab.
+      const span = Math.max(W, D) * 0.62 + 0.8;
+      const aspect = w / h;
+      cam.left = -span * aspect; cam.right = span * aspect;
+      cam.top = span; cam.bottom = -span;
+      cam.updateProjectionMatrix();
+    }
+    fit();
+    addEventListener("resize", fit);
+
+    const dist = 60;
+    function place(yaw) {
+      cam.position.set(
+        cx + Math.cos(yaw) * dist * Math.cos(ISO),
+        Math.sin(ISO) * dist,
+        cz + Math.sin(yaw) * dist * Math.cos(ISO),
+      );
+      cam.lookAt(cx, 1.1, cz);
+    }
+    let yaw = Math.PI * 0.25;
+    place(yaw);
+
+    // Drag to spin, because an isometric view of a house is useless if the
+    // room you care about is behind another one.
+    let dragging = false, lastX = 0;
+    host.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
+    addEventListener("pointerup", () => { dragging = false; });
+    addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.006;
+      lastX = e.clientX;
+    });
+
+    // ---- live data ------------------------------------------------------
+    function paint(d) {
+      const nodes = d.nodes || [];
+      const pres = (d.presence || [])[0] || null;
+      const here = pres && pres.room;
+
+      for (const r of rooms) {
+        for (const dot of r.dots) group.remove(dot);
+        r.dots = [];
+        const mine = r.def.hub ? nodes.filter((n) => n.room === r.def.hub) : [];
+        mine.forEach((n, i) => {
+          // up===null means a third-party beacon we cannot ping. Amber, not
+          // red: "cannot ask" is not "answered no".
+          const col = n.up === true ? 0x5ddfa0 : n.up === false ? 0xff4d6d : 0xffc247;
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.17, 14, 12),
+            new THREE.MeshBasicMaterial({ color: col }),
+          );
+          dot.position.set(
+            r.def.x + 0.7 + i * 0.6,
+            r.def.h + 0.45,
+            r.def.z + r.def.d - 0.7,
+          );
+          group.add(dot);
+          r.dots.push(dot);
+        });
+        r.targetGlow = here && r.def.hub && here === r.def.hub ? 0.62 : 0.0;
+      }
+
+      const sub = document.getElementById("houseSub");
+      if (sub) sub.textContent = here ? ("you are in the " + here) : "schematic · no position reported";
+
+      const note = document.getElementById("houseNote");
+      if (note) {
+        const uninst = HOUSE.rooms.filter((x) => x.instrumented === false).map((x) => x.name);
+        const est = HOUSE.rooms.filter((x) => x.estimated).map((x) => x.name);
+        const dark = HOUSE.rooms.filter((x) => !x.hub).map((x) => x.name);
+        note.innerHTML =
+          "Drawn from the real floorplan \u2014 "
+          + "<b>Living 11\u203210\u2033\u00d710\u20326\u2033, Kitchen 11\u20324\u2033\u00d712\u20325\u2033, "
+          + "Bedrooms 11\u20324\u2033\u00d79\u20323\u2033 and 12\u2032\u00d79\u20327\u2033</b>. "
+          + (est.length ? est.join(" and ") + " are estimated; the plan only labels the four main rooms. " : "")
+          + "Rooms, nodes and position are live from the hub. "
+          + (dark.length
+              ? "<b>" + dark.join(", ") + "</b> are drawn in outline because the hub has no "
+                + "node in them \u2014 they can never light up, which is different from being empty."
+              : "");
+      }
+    }
+
+    async function pull() {
+      try {
+        const r = await fetch("/api/openhome", { credentials: "same-origin", cache: "no-store" });
+        if (r.ok) paint(await r.json());
+      } catch {}
+    }
+    pull();
+    setInterval(pull, 15000);
+
+    let visible = true;
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((es) => { visible = es[0].isIntersecting; },
+        { threshold: 0.01 }).observe(host);
+    }
+
+    (function frame(now) {
+      requestAnimationFrame(frame);
+      if (!visible || document.hidden) return;
+      if (!dragging && !reduce) yaw += 0.0012;      // slow idle turn
+      place(yaw);
+      for (const r of rooms) {
+        const t = r.targetGlow || 0;
+        r.glow.material.opacity += (t - r.glow.material.opacity) * 0.06;
+        // the room you are in also lifts its edges
+        r.edge.material.opacity += ((t > 0.1 ? 1.0 : (!r.def.hub ? 0.95 : 0.8))
+          - r.edge.material.opacity) * 0.06;
+        // The occupied room also warms its walls. A floor glow alone is easy to
+        // miss on a dark render from across the desk, which is the only
+        // distance this is ever looked at from.
+        if (r.def.hub) {
+          r.mesh.material.color.lerp(new THREE.Color(t > 0.1 ? 0x1d3a5c : 0x16202f), 0.06);
+        }
+      }
+      if (car) car.position.y = 0.06 + Math.sin(now / 1400) * 0.015;
+      r3.render(scene, cam);
+    })(performance.now());
+  }
+}
+</script>
+
+</body></html>
