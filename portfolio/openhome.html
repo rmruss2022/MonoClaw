@@ -93,6 +93,43 @@
   .dev{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;
     padding:5px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:6px;color:var(--dim)}
 
+  /* room + device glyphs — one cohesive line language */
+  .rico{width:22px;height:22px;flex:none;display:grid;place-items:center;color:#8fb4ff;
+    border:1px solid rgba(143,180,255,.28);border-radius:8px;background:rgba(79,140,255,.08)}
+  .rico svg{width:14px;height:14px;display:block}
+  .dev .dico{width:15px;height:15px;flex:none;color:currentColor;opacity:.85}
+  .dev .dico svg{width:100%;height:100%;display:block}
+  .dev .dlabel{display:flex;align-items:center;gap:7px}
+
+  /* spotlight / focus rotation */
+  .roomhead{display:flex;align-items:center;gap:10px}
+  .roomctl{display:flex;align-items:center;gap:6px;margin-left:auto}
+  .arrow{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--dim);cursor:pointer;display:grid;
+    place-items:center;transition:.18s;font:inherit;padding:0}
+  .arrow:hover{color:#8be4ff;border-color:#8be4ff;background:rgba(139,228,255,.08)}
+  .arrow svg{width:14px;height:14px;display:block}
+  .modebtn{font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:800;
+    padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--dim);
+    cursor:pointer;background:transparent;transition:.18s}
+  .modebtn.on{color:#0a0912;background:var(--sky);border-color:var(--sky)}
+  .dots{display:flex;gap:6px;align-items:center}
+  .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.18);
+    transition:.3s;cursor:pointer;display:block}
+  .dots i.on{background:var(--sky);box-shadow:0 0 8px rgba(56,189,248,.7);transform:scale(1.25)}
+  /* when focused, rooms grid shows ONE room, cross-faded */
+  .rooms.focus{display:block;position:relative;min-height:150px}
+  .rooms.focus .room{position:absolute;inset:0;opacity:0;transform:translateY(10px) scale(.985);
+    transition:opacity .55s ease,transform .55s cubic-bezier(.22,.9,.26,1);pointer-events:none}
+  .rooms.focus .room.show{position:relative;opacity:1;transform:none;pointer-events:auto}
+  .rooms.focus .room .rn{font-size:18px}
+  .spotbar{height:3px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;
+    margin-top:12px;display:none}
+  .rooms.focus ~ .spotbar{display:block}
+  .spotbar i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,var(--sky),#9ef7c9);box-shadow:0 0 10px rgba(56,189,248,.5)}
+  @media(prefers-reduced-motion:reduce){.rooms.focus .room{transition:opacity .2s}}
+
   /* rings + charts */
   .oxwrap{position:relative;width:100%;height:170px;margin-top:8px;border-radius:12px;
     overflow:hidden;background:#05040c}
@@ -203,8 +240,18 @@
   </section>
 
   <section class="glass pad" style="margin-bottom:16px">
-    <div class="ch"><div class="k">Rooms &amp; nodes</div></div>
+    <div class="ch roomhead"><div class="k">Rooms &amp; nodes</div>
+      <div class="roomctl">
+        <div class="dots" id="roomdots"></div>
+        <button class="arrow" id="rprev" title="previous room" aria-label="previous room">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="arrow" id="rnext" title="next room" aria-label="next room">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="modebtn" id="rmode" title="auto-rotate rooms every 30s">Spotlight</button>
+      </div>
+    </div>
     <div id="rooms" class="rooms"></div>
+    <div class="spotbar"><i id="spotfill"></i></div>
     <div class="note" id="presrc">—</div>
   </section>
 
@@ -270,6 +317,60 @@ const $=(id)=>document.getElementById(id);
 const esc=(t)=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ago=(ms)=>{if(!ms)return"never";const s=Math.round((Date.now()-ms)/1000);
   return s<60?s+"s ago":s<3600?Math.round(s/60)+"m ago":Math.round(s/3600)+"h ago";};
+
+/* ---- glyph language: cohesive 24x24 line icons, stroke=currentColor ----
+   Rooms are matched by keyword so new rooms the Pi registers still get an
+   icon; devices match on name/type. Everything falls back to a generic dot
+   so the UI never shows a blank where a glyph should be. */
+const _SVG=(p)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+const ROOM_GLYPH={
+  bed:_SVG('<path d="M3 18V8m0 10h18m0 0v-5a3 3 0 0 0-3-3H8m-5 0V5m0 3h3m0 0a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2"/>'),
+  living:_SVG('<path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3m-14 0a2 2 0 0 0-2 2v3h18v-3a2 2 0 0 0-2-2m-14 0h14M5 17v2m14-2v2"/>'),
+  kitchen:_SVG('<path d="M9 3v8a2 2 0 0 1-2 2 2 2 0 0 1-2-2V3M7 13v8m8-18c-1.7 0-3 2-3 5s1.3 4 3 4v6"/>'),
+  dining:_SVG('<path d="M12 3c-3 0-5 2-5 5h10c0-3-2-5-5-5Zm-5 5v2h10V8M12 10v11"/>'),
+  bath:_SVG('<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-3Zm2 0V6a2 2 0 0 1 2-2 2 2 0 0 1 2 2m-2 0v1"/>'),
+  office:_SVG('<path d="M4 20V9l8-5 8 5v11M4 20h16M9 20v-5h6v5M8 11h.01M16 11h.01"/>'),
+  garage:_SVG('<path d="M3 20V9l9-5 9 5v11M6 20v-7h12v7M6 16h12M6 13h12"/>'),
+  hall:_SVG('<path d="M4 20V4h16v16M9 4v16m6-16v16M12 12h.01"/>'),
+  laundry:_SVG('<circle cx="12" cy="13" r="5"/><circle cx="12" cy="13" r="2"/><path d="M4 4h16v16H4zM7 7h.01M10 7h.01"/>'),
+  outdoor:_SVG('<path d="M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2m0-12-2 2M8 16l-2 2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/>'),
+  kids:_SVG('<path d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-4 7 4-2 4 2M12 9v6m-3 5 3-5 3 5"/>'),
+  _:_SVG('<path d="M4 11 12 4l8 7v9H4zM9 20v-6h6v6"/>')
+};
+function roomIcon(name){
+  const n=String(name||"").toLowerCase();
+  if(/bed|master|guest/.test(n))return ROOM_GLYPH.bed;
+  if(/living|lounge|family|den/.test(n))return ROOM_GLYPH.living;
+  if(/kitchen|pantry/.test(n))return ROOM_GLYPH.kitchen;
+  if(/dining|dinner/.test(n))return ROOM_GLYPH.dining;
+  if(/bath|shower|rest ?room|wc|toilet/.test(n))return ROOM_GLYPH.bath;
+  if(/office|study|desk|work/.test(n))return ROOM_GLYPH.office;
+  if(/garage|shop/.test(n))return ROOM_GLYPH.garage;
+  if(/hall|entry|foyer|stair/.test(n))return ROOM_GLYPH.hall;
+  if(/laundry|utility|mud/.test(n))return ROOM_GLYPH.laundry;
+  if(/kid|nursery|play/.test(n))return ROOM_GLYPH.kids;
+  if(/yard|patio|deck|garden|outdoor|porch|balcon/.test(n))return ROOM_GLYPH.outdoor;
+  return ROOM_GLYPH._;
+}
+const DEV_GLYPH={
+  light:_SVG('<path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.3 1 2.5h6c0-1.2.3-1.8 1-2.5A6 6 0 0 0 12 3Z"/>'),
+  plug:_SVG('<path d="M9 3v5m6-5v5M6 8h12v2a6 6 0 0 1-12 0V8ZM12 16v5"/>'),
+  sensor:_SVG('<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8m12.8 0a9 9 0 0 0 0-12.8M8.5 8.5a5 5 0 0 0 0 7m7 0a5 5 0 0 0 0-7"/>'),
+  camera:_SVG('<path d="M4 8h3l2-2h6l2 2h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/>'),
+  speaker:_SVG('<rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="15" r="3"/><circle cx="12" cy="7" r="1"/>'),
+  hub:_SVG('<rect x="4" y="9" width="16" height="7" rx="2"/><path d="M8 9V6m8 3V6M9 12.5h.01M12 12.5h6"/>'),
+  node:_SVG('<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>')
+};
+function devIcon(n){
+  const s=((n&&(n.name||n.id||""))+" "+(n&&n.type||"")).toLowerCase();
+  if(/light|lamp|bulb|x10/.test(s))return DEV_GLYPH.light;
+  if(/plug|outlet|switch|socket/.test(s))return DEV_GLYPH.plug;
+  if(/sensor|motion|temp|humid|air|presence/.test(s))return DEV_GLYPH.sensor;
+  if(/cam|camera/.test(s))return DEV_GLYPH.camera;
+  if(/speaker|sonos|audio|music/.test(s))return DEV_GLYPH.speaker;
+  if(/hub|bridge|gateway/.test(s))return DEV_GLYPH.hub;
+  return DEV_GLYPH.node;
+}
 
 /* ---- ECG: one PQRST complex per beat at 60/bpm, flatline when not live ---- */
 const ecg=$("ecg"), g=ecg.getContext("2d");
@@ -443,18 +544,20 @@ async function live(){
   const fresh=(d.presence||[]).filter(p=>p.room&&(Date.now()-p.at)/1000<120).sort((a,b)=>b.at-a.at);
   const here=fresh[0]||null;
   let html="";
-  for(const r of (d.rooms||[])){
+  const roomList=(d.rooms||[]);
+  roomList.forEach((r,idx)=>{
     const devs=(d.nodes||[]).filter(n=>n.room===r), isHere=here&&here.room===r;
-    html+='<div class="room'+(isHere?" here":"")+'"><div class="rn">'+esc(r)+(isHere?' <span class="pill">you are here</span>':"")+"</div>";
+    html+='<div class="room'+(isHere?" here":"")+'" data-idx="'+idx+'"><div class="rn"><span class="rico">'+roomIcon(r)+'</span>'+esc(r)+(isHere?' <span class="pill">you are here</span>':"")+"</div>";
     for(const n of devs){
       const st=n.up===true?"online":n.up===false?"offline":"beacon";
       const col=n.up===true?"var(--step)":n.up===false?"var(--hr)":"#5b6479";
-      html+='<div class="dev"><span><span class="dot" style="background:'+col+'"></span> '+esc(n.name||n.id)+"</span><span>"+st+(n.ip?" · "+esc(n.ip):"")+"</span></div>";
+      html+='<div class="dev"><span class="dlabel"><span class="dot" style="background:'+col+'"></span><span class="dico">'+devIcon(n)+'</span> '+esc(n.name||n.id)+"</span><span>"+st+(n.ip?" · "+esc(n.ip):"")+"</span></div>";
     }
     if(!devs.length)html+='<div class="note">no devices</div>';
     html+="</div>";
-  }
+  });
   $("rooms").innerHTML=html||'<div class="note">no rooms registered</div>';
+  Spotlight.sync(roomList.length);
   $("presrc").innerHTML = here
     ? "presence from <b>"+esc(here.client)+"</b> · "+ago(here.at)
     : "no device is reporting presence — rooms shown, location unknown.";
@@ -501,6 +604,53 @@ $("htabs").addEventListener("click",e=>{
   [...$("htabs").children].forEach(x=>x.classList.toggle("on",x===b));
   hours=Number(b.dataset.h); history();
 });
+
+/* ---- Spotlight: auto-rotate rooms one at a time every 30s, with a
+   cross-fade, plus manual prev/next arrows and clickable dots. The DOM is
+   re-rendered every 5s by live(); Spotlight owns the indices and re-applies
+   the focused room + dots after each render so rotation survives refreshes. */
+const Spotlight = (()=> {
+  const PERIOD = 30000, TICK = 100;
+  let on = false, idx = 0, count = 0, elapsed = 0, timer = null;
+  const roomsEl = ()=>$("rooms"), fill = ()=>$("spotfill");
+  function apply(){
+    const el = roomsEl(); if(!el) return;
+    const cards = [...el.querySelectorAll(".room")];
+    el.classList.toggle("focus", on && cards.length>1);
+    if(on && cards.length){ idx = ((idx % cards.length)+cards.length)%cards.length;
+      cards.forEach((c,i)=>c.classList.toggle("show", i===idx)); }
+    else cards.forEach(c=>c.classList.remove("show"));
+    renderDots(cards.length);
+    const b=$("rmode"); if(b) b.classList.toggle("on", on);
+  }
+  function renderDots(n){
+    const d=$("roomdots"); if(!d) return;
+    if(!on || n<2){ d.innerHTML=""; return; }
+    let h=""; for(let i=0;i<n;i++) h+='<i class="'+(i===idx?"on":"")+'" data-d="'+i+'"></i>';
+    d.innerHTML=h;
+  }
+  function resetBar(){ elapsed=0; const f=fill(); if(f) f.style.width="0%"; }
+  function go(n){ idx=n; resetBar(); apply(); }
+  function step(dir){ if(!count)return; go(((idx+dir)%count+count)%count); }
+  function tick(){ if(!on||count<2)return; elapsed+=TICK;
+    const f=fill(); if(f) f.style.width=Math.min(100,(elapsed/PERIOD)*100)+"%";
+    if(elapsed>=PERIOD) go((idx+1)%count); }
+  function start(){ if(timer) return; timer=setInterval(tick,TICK); }
+  function stop(){ clearInterval(timer); timer=null; }
+  return {
+    sync(n){ count=n; if(idx>=n) idx=0; apply();
+      if(on && n>1) start(); else { stop(); resetBar(); } },
+    toggle(){ on=!on; resetBar(); apply(); if(on&&count>1) start(); else stop(); },
+    next(){ if(!on){on=true;apply();} step(1); if(on&&count>1)start(); },
+    prev(){ if(!on){on=true;apply();} step(-1); if(on&&count>1)start(); },
+    jump(n){ if(!on){on=true;} go(n); if(on&&count>1)start(); }
+  };
+})();
+$("rmode").addEventListener("click", ()=>Spotlight.toggle());
+$("rnext").addEventListener("click", ()=>Spotlight.next());
+$("rprev").addEventListener("click", ()=>Spotlight.prev());
+$("roomdots").addEventListener("click", e=>{ const i=e.target.closest("i[data-d]");
+  if(i) Spotlight.jump(Number(i.dataset.d)); });
 
 live(); history();
 setInterval(live,5000); setInterval(history,60000);
