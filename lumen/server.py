@@ -7903,9 +7903,59 @@ async function _makeWolfPupGLB(THREE){
     // shaded side have real tonal range, and cut emissive to a faint spirit fill so
     // shadows stay readable instead of self-illuminating flat. roughness high = soft
     // matte plaster-like falloff; no metalness (software WebGL clips metal specular).
-    const mat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x6a7388),
-      emissive:new THREE.Color(0x20283c), emissiveIntensity:0.07,
-      roughness:0.9, metalness:0.0, transparent:true, opacity:1,
+    //
+    // FUR PASS (2026-12-15, Matthew: "It's bright white right now... fix it such that
+    // it's not as white... keep the arch's same lighting, but the dog has better
+    // textures and isn't as bright of a white... make the material more like fur").
+    // Root cause of the blow-out: the scene has an intensity-21 "sun" DirectionalLight
+    // (which the arch needs and we must NOT touch). Even a mid-grey albedo x21 clips to
+    // flat white after tone-mapping. Fix is entirely on the PUP MATERIAL:
+    //   1) darker dove/slate albedo (0x3d4556) so albedo*sun still lands in a visible
+    //      tonal range instead of saturating -> real lit/shadow separation (verified
+    //      live before baking).
+    //   2) near-max roughness so no bright plaster specular highlight.
+    //   3) a procedural greyscale FUR texture used as both map (albedo mottling) and
+    //      roughnessMap (fiber shimmer): fine vertical fiber streaks + large soft
+    //      mottling, sampled on the GLB's own intact UVs (913 verts). Turns the smooth
+    //      plaster surface into a soft furred read without any geometry change.
+    let _furTex=null;
+    try{
+      const _fc=document.createElement('canvas'); _fc.width=512; _fc.height=512;
+      const _fg=_fc.getContext('2d');
+      // base mid grey
+      _fg.fillStyle='#808895'; _fg.fillRect(0,0,512,512);
+      // large soft mottling (clumps of fur) via scattered translucent blobs
+      for(let i=0;i<260;i++){
+        const x=Math.random()*512, y=Math.random()*512, r=18+Math.random()*60;
+        const v=118+Math.floor(Math.random()*70); // 118..188 grey
+        const rg=_fg.createRadialGradient(x,y,0,x,y,r);
+        rg.addColorStop(0,'rgba('+v+','+v+','+v+',0.5)');
+        rg.addColorStop(1,'rgba('+v+','+v+','+v+',0)');
+        _fg.fillStyle=rg; _fg.beginPath(); _fg.arc(x,y,r,0,7); _fg.fill();
+      }
+      // fine directional fiber streaks (vertical-ish, slight jitter) = the fur grain
+      _fg.lineWidth=1;
+      for(let i=0;i<2600;i++){
+        const x=Math.random()*512, y=Math.random()*512;
+        const len=6+Math.random()*16, dx=(Math.random()-0.5)*4;
+        const dark=Math.random()<0.5;
+        const a=0.10+Math.random()*0.18;
+        _fg.strokeStyle=dark? 'rgba(40,46,58,'+a+')' : 'rgba(210,218,230,'+a+')';
+        _fg.beginPath(); _fg.moveTo(x,y); _fg.lineTo(x+dx,y+len); _fg.stroke();
+      }
+      _furTex=new THREE.CanvasTexture(_fc);
+      _furTex.wrapS=THREE.RepeatWrapping; _furTex.wrapT=THREE.RepeatWrapping;
+      _furTex.repeat.set(3,3); // tile a few times so fibers stay fine across the body
+      _furTex.colorSpace=THREE.SRGBColorSpace;
+      _furTex.flipY=false;
+      _furTex.anisotropy=4;
+      _furTex.needsUpdate=true;
+    }catch(_e){ _furTex=null; }
+    const mat=new THREE.MeshStandardMaterial({ color:new THREE.Color(0x3d4556),
+      map:_furTex,
+      roughnessMap:_furTex,
+      emissive:new THREE.Color(0x161c2a), emissiveIntensity:0.05,
+      roughness:0.99, metalness:0.0, transparent:true, opacity:1,
       depthWrite:true, fog:false });
     const mesh=new THREE.Mesh(geo,mat); mesh.frustumCulled=false;
     mesh.scale.setScalar(s);
@@ -8412,7 +8462,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-14z-eyes-blue';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-15a-fur-body';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
