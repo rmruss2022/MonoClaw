@@ -342,15 +342,40 @@ def _unfold_vcard(text):
     return out
 
 
+# Instagram reserves these first-path segments for site features, not usernames.
+_IG_RESERVED = {
+    "p", "explore", "stories", "reel", "reels", "tv", "accounts", "direct",
+    "about", "legal", "developer", "developers", "api", "web", "help",
+    "privacy", "terms", "session", "challenge", "emails", "ads", "business",
+}
+# Instagram usernames: 1-30 chars, letters/digits/._, cannot be only dots.
+_IG_NAME = re.compile(r"^(?!\.*$)[A-Za-z0-9_.]{1,30}$")
+
 def _ig_from_value(val):
-    """Pull an Instagram handle out of a URL or raw handle string, else ''."""
+    """Pull an Instagram handle out of a URL, `instagram:<handle>`, IMPP value,
+    or a raw handle, else ''. Rejects IG reserved paths (p/explore/stories/…),
+    non-Instagram URLs, and anything that isn't a valid username."""
     v = (val or "").strip()
+    # `instagram:handle` (how Apple IMPP sometimes stores it)
+    low = v.lower()
+    if low.startswith("instagram:"):
+        v = v.split(":", 1)[1].strip()
+        low = v.lower()
+    # Any instagram.com URL — take the FIRST path segment only.
     m = re.search(r"instagram\.com/+([A-Za-z0-9_.]+)", v, re.I)
     if m:
-        return m.group(1).strip("/")
-    v = v.lstrip("@")
-    if v and re.fullmatch(r"[A-Za-z0-9_.]+", v):
-        return v
+        h = m.group(1).strip("/").strip(".")
+        if h.lower() in _IG_RESERVED or not _IG_NAME.match(h):
+            return ""
+        return h
+    # A URL that is NOT instagram.com is never an IG handle.
+    if "://" in v or "." in v.split("/")[0] and "/" in v:
+        if "instagram.com" not in low:
+            return ""
+    # Bare handle (optionally @-prefixed).
+    h = v.lstrip("@").strip("/")
+    if h and h.lower() not in _IG_RESERVED and _IG_NAME.match(h):
+        return h
     return ""
 
 
@@ -385,7 +410,7 @@ def parse_vcards(text):
                     or (k == "IMPP" and ("instagram" in ptxt or "instagram" in val.lower())) \
                     or (k in ("URL", "X-SOCIALPROFILE", "IMPP") and "instagram.com" in val.lower())
                 if is_ig_field:
-                    ig = _ig_from_value(val.split(":", 1)[-1] if val.lower().startswith("instagram:") else val)
+                    ig = _ig_from_value(val)
                     if ig:
                         cur["instagram"] = ig
     return out
