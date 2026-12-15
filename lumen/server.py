@@ -8338,7 +8338,8 @@ async function _playArchPassage(done){
   const fire=new THREE.Group();
   // float it ABOVE the crown: arch apex ~y 6.1, so base at y~6.95 leaves a clear
   // gap so the flame visibly hovers over the gate (star crowns above it at y~8.1).
-  fire.position.set(0.02,6.95,-2.6);world.add(fire);
+  // [FLAME-RAISE-1] (2026-12-15) Matthew: "raise the flame above the arch more so it is sitting atop it with a gap." apex ~y6.1
+  fire.position.set(0.02,7.8,-2.6);world.add(fire);
   const FIRE_WHITE=new THREE.Color(0xffffff), FIRE_TIP=new THREE.Color(0xcfe4ff);
   const flameMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending});
   // three nested teardrop cones: wide soft base, mid, sharp bright core
@@ -8364,7 +8365,7 @@ async function _playArchPassage(done){
   const embers=new THREE.Points(emberGeo,new THREE.PointsMaterial({color:0xeaf3ff,size:0.055,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));
   fire.add(embers);
   // warm-white point light that blooms up from the flame as it lights
-  const fireLight=new THREE.PointLight(0xf2f6ff,0.0,9,2.0);fireLight.position.set(0.02,7.5,-2.4);world.add(fireLight);
+  const fireLight=new THREE.PointLight(0xf2f6ff,0.0,9,2.0);fireLight.position.set(0.02,8.35,-2.4);world.add(fireLight);
   let ignite=0; // 0 unlit -> 1 fully lit
   fire.scale.setScalar(0.0001);
   // [REFSHAPE14]
@@ -8384,6 +8385,12 @@ async function _playArchPassage(done){
   // Start it back near z=2.5 (roughly 2/3 of the way to the arch) so it reads as a
   // small pup approaching, not a close-up. walkFrom below matches this.
   dog.group.position.set(DOG_X0,DOG_Y0,2.5);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
+  // [NODOG-1] (2026-12-15) Matthew: "remove the dog for now and just do the steps."
+  // Keep the arch/flame/portal reveal + Continue, but no pup walk. The dog is still
+  // constructed (keeps the GLB/fallback path + inspector hooks intact) but hidden and
+  // never animated; the flame now ignites on a timeline instead of on the pup's z.
+  const SHOWDOG=false;
+  if(!SHOWDOG){ dog.group.visible=false; }
   // [PUPDIAG] ?pupdiag=1 exposes a projected-screen-bbox probe for the pup so headless
   // verification can measure its real on-screen size/position without relying on the
   // blown-out glow. No effect on normal users.
@@ -8469,7 +8476,7 @@ async function _playArchPassage(done){
       renderer.render(scene,cam);
     }
     clock.start(); raf=requestAnimationFrame(iframe);
-    try{window.__INSPECTBUILD='inspect-2026-12-15c-pupturn';}catch(_){}
+    try{window.__INSPECTBUILD='inspect-2026-12-15e-nodog-flame';}catch(_){}
     return; // skip the whole walk cinematic
   }
   // ===========================================================================
@@ -8525,7 +8532,7 @@ async function _playArchPassage(done){
   // walkFrom bumped 2.5->4.0 (2026-12-14): Matthew wanted the pup to start further
   // DOWN the path (further from the arch, nearer the bottom of frame) so there's a
   // longer approach before it reaches the gate.
-  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:pupturn-2026-12-15d*/
+  const DUR=5.0, walkFrom=4.0, walkTo=-7.0, GATE=-2.6; /*build:nodog-flame-2026-12-15e*/
   // [PUP-TURN-1] (2026-12-15) Matthew: "add a spin animation so the dog looks at us
   // and naturally turns towards the arch and then walks." Before the walk, the pup
   // stands at the start spot FACING THE CAMERA (looks at us), holds a beat, then
@@ -8571,6 +8578,7 @@ async function _playArchPassage(done){
     const wtm=Math.max(0,tm-TURN_END);
     let p=Math.min(1,wtm/DUR);if(PUPFREEZE!==null)p=PUPFREEZE;const e=_pupEase(p);
     const z=walkFrom+(walkTo-walkFrom)*e;
+    if(SHOWDOG){
     dog.group.position.z=z;
     // [PUP-TURN-1] yaw: hold FACE_YAW (looking at us), then smooth-ease to WALK_YAW,
     // then keep WALK_YAW through the walk for a natural turn.
@@ -8631,6 +8639,7 @@ async function _playArchPassage(done){
     // leave a footprint roughly every 0.5 units of travel, alternating sides
     // (only up to the gate — none beyond, where it's dissolving into light)
     if(walking&&z>GATE-0.2&&(lastPrintZ-z)>=0.5){dropPrint(z+0.18,printSide,dog.group.position.x);printSide*=-1;lastPrintZ=z;}
+    } // end if(SHOWDOG)
     // fade footprints up when fresh, then let them slowly breathe (fade in/out) on a
     // gentle ~5s cycle, each with its own phase so they don't pulse in unison.
     prints.forEach(m=>{m._born+=dt;
@@ -8638,15 +8647,21 @@ async function _playArchPassage(done){
       const breathe=0.5+0.5*Math.sin(m._born*1.25+m._phase); // 0..1, ~5s period
       m.material.opacity=fadeIn*(0.18+0.42*breathe);});
     // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
-    if(z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
-    // once it's crossing the threshold, reveal Continue and start fading the prints
-    if(z<=GATE+0.1){
+    if(SHOWDOG&&z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
+    // reveal Continue + start fading the prints. With the dog present this triggers as
+    // it crosses the threshold; with the dog removed ([NODOG-1]) it's on a timeline so
+    // the steps still reveal Continue once the flame is lit.
+    const ctaReady = SHOWDOG ? (z<=GATE+0.1) : (tm>=3.6);
+    if(ctaReady){
       if(!ctaShown){ctaShown=true;cta.classList.add('on');}
       prints.forEach(m=>{m.material.opacity*=0.99;});
     }
-    // --- [WHITEFLAME-1] ignite the flame as the dog passes UNDER the gate ---
-    // light begins the moment it reaches the gate, fully lit ~1.4 units later.
-    const wantLit=z<=GATE?Math.min(1,(GATE-z)/1.4+0.08):0;
+    // --- [WHITEFLAME-1 / NODOG-1] ignite the flame atop the arch. With the dog it
+    // lights as the pup crosses under the gate; with the dog removed it lights on a
+    // timeline (starts ~1.4s, fully lit ~1.3s later) so the steps still play out.
+    const wantLit=SHOWDOG
+      ? (z<=GATE?Math.min(1,(GATE-z)/1.4+0.08):0)
+      : Math.max(0,Math.min(1,(tm-1.4)/1.3));
     ignite+=(wantLit-ignite)*Math.min(1,dt*3.2); // smooth ramp
     if(ignite>0.002){
       fire.visible=true;
