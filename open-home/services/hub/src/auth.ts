@@ -124,10 +124,68 @@ export function clientIp(req: IncomingMessage): string {
   return req.socket.remoteAddress ?? "";
 }
 
-/** Exact match, or prefix match for an entry ending in "*". */
+/**
+ * Parse an address into bytes, or null if it isn't one.
+ *
+ * IPv4-mapped IPv6 ("::ffff:192.168.0.5") comes back as the 4-byte IPv4 it
+ * really is, because that is how it arrives from a dual-stack socket and
+ * nobody writing an allow-list thinks of it as a v6 address.
+ */
+function ipBytes(ip: string): Uint8Array | null {
+  const s = ip.trim().replace(/^\[|\]$/g, "").split("%")[0];
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(s);
+  const v4 = mapped ? mapped[1] : s;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(v4)) {
+    const parts = v4.split(".").map(Number);
+    if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    return Uint8Array.from(parts);
+  }
+  if (!s.includes(":")) return null;
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const expand = (part: string) => (part ? part.split(":") : []);
+  const head = expand(halves[0]);
+  const tail = halves.length === 2 ? expand(halves[1]) : [];
+  const groups =
+    halves.length === 2
+      ? [...head, ...Array(8 - head.length - tail.length).fill("0"), ...tail]
+      : head;
+  if (groups.length !== 8) return null;
+  const out = new Uint8Array(16);
+  for (let i = 0; i < 8; i++) {
+    if (!/^[0-9a-f]{1,4}$/i.test(groups[i])) return null;
+    const n = parseInt(groups[i], 16);
+    out[i * 2] = n >> 8;
+    out[i * 2 + 1] = n & 0xff;
+  }
+  return out;
+}
+
+/** Does this address fall inside "network/bits"? */
+function inCidr(ip: string, entry: string): boolean {
+  const slash = entry.lastIndexOf("/");
+  const bits = Number(entry.slice(slash + 1));
+  const net = ipBytes(entry.slice(0, slash));
+  const addr = ipBytes(ip);
+  if (!net || !addr) return false;
+  // Comparing a v4 address against a v6 range (or the reverse) is not a
+  // near miss, it is a category error. Refuse rather than guess.
+  if (net.length !== addr.length) return false;
+  if (!Number.isInteger(bits) || bits < 0 || bits > net.length * 8) return false;
+  const whole = bits >> 3;
+  for (let i = 0; i < whole; i++) if (net[i] !== addr[i]) return false;
+  const rem = bits & 7;
+  if (rem === 0) return true;
+  const mask = 0xff << (8 - rem);
+  return (net[whole] & mask) === (addr[whole] & mask);
+}
+
+/** CIDR range, exact match, or prefix match for an entry ending in "*". */
 function ipAllowed(ip: string): boolean {
   for (const entry of ALLOW_IPS) {
-    if (entry.endsWith("*")) {
+    if (entry.includes("/")) {
+      if (inCidr(ip, entry)) return true;
+    } else if (entry.endsWith("*")) {
       if (ip.startsWith(entry.slice(0, -1))) return true;
     } else if (entry === ip) return true;
   }
