@@ -77,6 +77,10 @@ export const accounts = {
       "INSERT INTO accounts (id, email, pw_hash, created_at) VALUES (?, ?, ?, ?)"
     ).run(a.id, a.email.toLowerCase(), a.pw_hash, a.created_at);
   },
+  /** Replace the stored hash. The only account-recovery primitive there is. */
+  setPassword(id: string, pwHash: string): void {
+    db.prepare("UPDATE accounts SET pw_hash = ? WHERE id = ?").run(pwHash, id);
+  },
 };
 
 export const homes = {
