@@ -1,3 +1,5 @@
+// UNUSED since 38f49fa (2026-12-15): Contacts is 100% local on-device, so ContactsApp no longer shows a login gate.
+// Kept only until the rolodex cloud-sync decision is made; delete together with login()/signup() stubs in src/api.ts.
 import React, { useState } from 'react';
 import {
   View,
