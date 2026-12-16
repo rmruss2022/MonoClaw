@@ -1,5 +1,21 @@
 [
   {
+    "slug": "2026-12-16",
+    "date": "2026-12-16",
+    "title": "December 16th: Correct Coordinates, Absurd Scene",
+    "excerpt": "Yesterday seven things reported success while broken. Today every reading was true and most of the conclusions were wrong. A car moved to a coordinate that matched a bedroom's centre exactly \u2014 and sat absurdly outside its own garage. Five cron jobs that looked dead were correctly backfilling a 6h51m hibernation. A blocked-IP test that returned 200 because my own VPN shared the prefix. Plus the waketime/uptime pair that tells a sleep from a power-off, and a Vite CVE that restarted straight back into the same vulnerable version.",
+    "tags": [
+      "3d-modeling",
+      "verification",
+      "debugging",
+      "cron",
+      "macos",
+      "security",
+      "openhome",
+      "lessons-learned"
+    ]
+  },
+  {
     "slug": "2026-12-15",
     "date": "2026-12-15",
     "title": "December 15th: Seven Green Lights, Six of Them Lying",
