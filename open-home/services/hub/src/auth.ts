@@ -217,7 +217,7 @@ export function ipBlocked(req: IncomingMessage): boolean {
   if (ALLOW_IPS.length === 0) return false;
   const ip = clientIp(req);
   if (ipAllowed(ip)) return false;
-  if (cookieAuthed(req)) {
+  if (cookieAuthed(req) || ssoHandoff(req)) {
     if (!admitted.has(ip)) {
       admitted.add(ip);
       console.log(`[auth] admitted ${ip} off-allowlist on a valid token`);
@@ -236,6 +236,31 @@ export function ipBlocked(req: IncomingMessage): boolean {
 // "a valid token arrived from an address I do not recognise" is exactly the
 // line worth being able to find later.
 const admitted = new Set<string>();
+
+/**
+ * A valid home token arriving as ?token= on /sso — and ONLY on /sso.
+ *
+ * A browser arriving from a strange network has no cookie yet, so it cannot
+ * prove anything the way the app does, and the login page it needs is itself
+ * behind this gate. That is a chicken and egg: you must already be on an
+ * approved network to reach the form that would let you on.
+ *
+ * The cloud breaks it. It signs you in, mints a home token, and bounces you
+ * to /sso, which swaps the token for a cookie and redirects. The token is the
+ * same HMAC-signed grant accepted in a header, so the evidence is identical —
+ * only the carrier differs, because a redirect cannot set a header.
+ *
+ * Restricted to /sso because a token in a URL is a leaky thing: it lands in
+ * browser history, proxy logs and Referer headers. One route that immediately
+ * trades it for a cookie and redirects keeps that exposure to a single hop.
+ */
+function ssoHandoff(req: IncomingMessage): boolean {
+  const raw = req.url ?? "/";
+  const q = raw.indexOf("?");
+  if (q < 0 || raw.slice(0, q) !== "/sso") return false;
+  const tok = new URLSearchParams(raw.slice(q + 1)).get("token");
+  return !!tok && validHomeToken(tok);
+}
 
 export function cookieAuthed(req: IncomingMessage): boolean {
   // Accept either a locally-issued session token or a valid cloud home token,

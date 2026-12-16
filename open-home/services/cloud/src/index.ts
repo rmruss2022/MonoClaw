@@ -214,6 +214,47 @@ const handler = async (req: IncomingMessage, res: ServerResponse) => {
     return;
   }
 
+  // One link that gets a browser into the hub from ANY network.
+  //
+  // The hub only answers strangers from approved networks, which is right for
+  // its anonymous surface but meant a laptop on a VPN could not even load the
+  // login form - the page you need in order to stop being a stranger was
+  // itself behind the gate. Chasing VPN exit addresses into the allow-list is
+  // unwinnable: they are shared, they rotate, and one provider's range covers
+  // thousands of unrelated people.
+  //
+  // So: prove who you are HERE, where the internet can reach, and carry the
+  // proof over. /go mints the same short-lived grant the app uses and bounces
+  // to the hub's /sso, which swaps it for a cookie. No IP involved.
+  if (url === "/go") {
+    const acct = currentAccount(req);
+    if (!acct) {
+      // Come back here once signed in, rather than dead-ending on the form.
+      res.statusCode = 302;
+      res.setHeader("Location", "/login?next=/go");
+      res.end();
+      return;
+    }
+    const home = homes.forAccount(acct.id)[0];
+    if (!home) {
+      json(res, { ok: false, error: "no_home", hint: "Pair a hub to this account first." }, 404);
+      return;
+    }
+    if (!auth.homeTokenConfigured()) {
+      json(res, { ok: false, error: "home_tokens_unconfigured" }, 503);
+      return;
+    }
+    const endpoint = String(home.endpoint).replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    const token = auth.issueHomeToken(acct.id, home.id);
+    res.statusCode = 302;
+    res.setHeader("Location", `https://${endpoint}/sso?token=${encodeURIComponent(token)}`);
+    // The token is in a URL for exactly one hop; keep it out of caches.
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.end();
+    return;
+  }
+
   // The routing resolution: given a signed-in account, hand back where its home
   // is and a short-lived token to authenticate directly to that hub.
   if (url === "/api/home") {
