@@ -108,6 +108,11 @@ def init_db():
     -- feeds the next season's retrospective.
     CREATE TABLE IF NOT EXISTS season_doc(
       user_id INTEGER PRIMARY KEY, data TEXT, started TEXT, updated TEXT);
+    -- Mottos: the user's personal mottos / guiding ideas and the "why" behind how
+    -- they are living and doing what they do. One JSON doc per user ({items:[{id,
+    -- text, why, created}], updated}).
+    CREATE TABLE IF NOT EXISTS motto_doc(
+      user_id INTEGER PRIMARY KEY, data TEXT, started TEXT, updated TEXT);
     CREATE TABLE IF NOT EXISTS season_archive(
       id INTEGER PRIMARY KEY, user_id INTEGER, data TEXT, started TEXT, ended TEXT);
     CREATE INDEX IF NOT EXISTS ix_season_archive ON season_archive(user_id);
@@ -3555,6 +3560,19 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .lo-btn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:#171717;border:1px solid #333333;color:var(--purple);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
 .back-btn{flex:none;width:34px;height:34px;border-radius:50%;background:#171717;border:1px solid #333333;color:var(--purple);font-size:22px;line-height:1;font-weight:700;cursor:pointer;display:grid;place-items:center;padding:0 0 3px 0}
 .back-btn:active{transform:scale(.94)}
+.mt-card{padding:14px 15px}
+.mt-text{display:flex;gap:9px;align-items:flex-start;font-size:16px;font-weight:600;line-height:1.35;color:#efefef}
+.mt-text .i{flex:none;margin-top:2px;color:var(--gold)}
+.mt-why{margin:9px 0 0 28px;font-size:13.5px;line-height:1.5;color:#b9b9c2}
+.mt-whylbl{display:inline-block;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--gold);opacity:.85;margin-right:5px}
+.mt-acts{display:flex;gap:9px;margin:12px 0 0 28px}
+.mt-mini{background:#15151a;border:1px solid var(--line);color:#cfcfd6;border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.mt-mini .i{width:14px;height:14px}
+.mt-mini:active{transform:scale(.95)}
+.mt-del{color:#d98a8a;border-color:#3a2626}
+.mt-lbl{display:block;font-size:12.5px;letter-spacing:.04em;color:var(--gold);opacity:.9;margin-bottom:7px}
+.mt-ta{width:100%;box-sizing:border-box;background:#0d0d11;border:1px solid var(--line);border-radius:12px;color:#efefef;font:inherit;font-size:15px;line-height:1.45;padding:11px 12px;resize:vertical}
+.mt-ta:focus{outline:none;border-color:var(--purple)}
 .lo-btn .i{width:14px;height:14px}
 /* ---- journal: three modes, weekly ring, pillar grid ---- */
 .jweekbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 12px;flex-wrap:wrap}
@@ -5881,7 +5899,7 @@ function go(tab){try{_jnyClearFocus();}catch(e){}
   // The spirit guide follows you across every tab: show its corner presence on
   // ordinary tabs and give it a little trot when you move.
   try{Guide&&Guide.show&&Guide.show();Guide&&Guide._resumeCorner&&Guide._resumeCorner();Guide&&Guide.emit&&Guide.emit('tab',{tab});}catch(e){}
-  ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons}[tab])();}
+  ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons,mottos:renderMottos}[tab])();}
 
 /* ---- auth ---- */
 function renderAuth(){
@@ -10842,6 +10860,79 @@ async function seasonBeginToStage(){
 }
 // ===================== SEASON: a structured season-of-life you fill out =====================
 let seasonDoc=null, seasonPrior=false, seasonStageKey=null, seasonReturn='map';
+// ===================== MOTTOS: your guiding ideas + the "why" behind your life =====================
+// build:mottos-2026-12-16a
+// One JSON doc per user: {items:[{id,text,why,created}], updated}. Modeled on Season.
+let mottoDoc=null, mottoEditId=null;
+function _mottoId(){ return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+async function mottoLoad(){
+  try{const r=await api('motto');mottoDoc=r.motto;}catch(e){mottoDoc=null;}
+  if(!mottoDoc||!Array.isArray(mottoDoc.items)){mottoDoc={started:new Date().toISOString(),items:[]};}
+}
+async function mottoSave(){
+  if(!mottoDoc)return;
+  mottoDoc.updated=new Date().toISOString();
+  try{await api('motto','POST',{motto:mottoDoc});}catch(e){toast('Couldn’t save just now.');}
+}
+async function renderMottos(){
+  $('#nav').classList.remove('hidden');
+  $('#app').innerHTML=`<div class="brand"><button class="back-btn" id="mtback" title="Back">‹</button><span class="mark">${lumenMark('mark')}</span><b>Mottos</b></div>
+    <div class="card center muted">${ic('live','g')} Loading your mottos…</div>`;
+  $('#mtback').onclick=()=>go('profile');
+  if(!mottoDoc){await mottoLoad();}
+  mottoView();
+}
+function mottoView(){
+  const items=(mottoDoc&&mottoDoc.items)||[];
+  const rows=items.map(it=>`
+    <div class="card mt-card" data-id="${esc(it.id)}">
+      <div class="mt-text">${ic('flame','g')}<span>${esc(it.text||'')}</span></div>
+      ${it.why?`<div class="mt-why"><span class="mt-whylbl">Why</span> ${esc(it.why)}</div>`:''}
+      <div class="mt-acts">
+        <button class="mt-mini" data-edit="${esc(it.id)}">${ic('book')} Edit</button>
+        <button class="mt-mini mt-del" data-del="${esc(it.id)}">Remove</button>
+      </div>
+    </div>`).join('');
+  $('#app').innerHTML=`<div class="brand"><button class="back-btn" id="mtback" title="Back">‹</button><span class="mark">${lumenMark('mark')}</span><b>Mottos</b></div>
+    <div class="onb-hero" style="padding:10px 6px 2px">
+      <div style="color:var(--gold);filter:drop-shadow(0 0 22px var(--gold))">${ic('flame','lg')}</div>
+      <h1 class="onb-h" style="font-size:24px">Your mottos</h1>
+      <p class="onb-p">The ideas you want to live by — and the <i>why</i> behind what you are doing. Keep them close so you remember who you are becoming.</p>
+    </div>
+    ${items.length?rows:`<div class="card center muted" style="padding:26px 16px">No mottos yet.<br>Add the first idea you want to carry.</div>`}
+    <button class="btn gold" id="mtAdd" style="margin-top:12px">${ic('spark')} Add a motto</button>`;
+  $('#mtback').onclick=()=>go('profile');
+  $('#mtAdd').onclick=()=>{mottoEditId=null;mottoEdit(null);};
+  $('#app').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const id=b.getAttribute('data-edit');mottoEditId=id;mottoEdit(items.find(x=>x.id===id)||null);});
+  $('#app').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    const id=b.getAttribute('data-del');
+    mottoDoc.items=(mottoDoc.items||[]).filter(x=>x.id!==id);
+    await mottoSave();toast('Removed.');mottoView();
+  });
+}
+function mottoEdit(it){
+  const editing=!!it;
+  $('#app').innerHTML=`<div class="brand"><button class="back-btn" id="mteback" title="Back">‹</button><span class="mark">${lumenMark('mark')}</span><b>${editing?'Edit motto':'New motto'}</b></div>
+    <div class="card">
+      <label class="mt-lbl">The motto or idea</label>
+      <textarea id="mtText" class="mt-ta" rows="2" maxlength="240" placeholder="e.g. Do the hard thing first.">${editing?esc(it.text||''):''}</textarea>
+      <label class="mt-lbl" style="margin-top:14px">Why — why am I living / doing this?</label>
+      <textarea id="mtWhy" class="mt-ta" rows="4" maxlength="1200" placeholder="What it means to you, and why it matters right now.">${editing?esc(it.why||''):''}</textarea>
+      <button class="btn gold" id="mtSave" style="margin-top:16px">${ic('check')} ${editing?'Save':'Add motto'}</button>
+      <button class="btn ghost" id="mtCancel" style="margin-top:9px">Cancel</button>
+    </div>`;
+  const back=()=>mottoView();
+  $('#mteback').onclick=back; $('#mtCancel').onclick=back;
+  $('#mtSave').onclick=async()=>{
+    const text=($('#mtText').value||'').trim();
+    const why=($('#mtWhy').value||'').trim();
+    if(!text){toast('Add the motto first.');return;}
+    if(editing){it.text=text;it.why=why;}
+    else{mottoDoc.items=mottoDoc.items||[];mottoDoc.items.unshift({id:_mottoId(),text,why,created:new Date().toISOString()});}
+    const b=$('#mtSave');b.disabled=true;b.innerHTML=ic('live','g')+' Saving…';
+    await mottoSave();toast('Saved.');mottoView();
+  };
+}
 let _pathStageFromTree=null; // 'season'|'becoming' when a stage was opened from the skill tree; routes Done/back to the tree
 const SEASON_DAYS=60;
 const SEASON_STAGES=[
@@ -12939,6 +13030,8 @@ async function renderProfile(){
   +`<div class="you-stats">${[['Light',fmt(p.light)],['Streak',p.streak],['Sessions',p.total_sessions],['Minutes',p.total_minutes],['Best streak',p.best_streak],['This week',fmt(p.weekly_light)]].map(st=>`<div class="you-stat"><div class="n">${st[1]}</div><div class="l">${st[0]}</div></div>`).join('')}</div>`
   +`<div class="nh-sec-h" style="margin-top:18px"><h2>Your League</h2></div>`
   +leagueSectionHTML(lgd)
+  +`<div class="nh-sec-h" style="margin-top:18px"><h2>Your Mottos</h2></div>`
+  +`<button class="card" id="mottoCard" style="width:100%;text-align:left;border:1px solid #3b3b3b;background:linear-gradient(160deg,#151515,#131313);display:flex;align-items:center;gap:13px;cursor:pointer"><span style="flex:0 0 auto;color:var(--gold);filter:drop-shadow(0 0 16px var(--gold))">${ic('flame','lg')}</span><span style="flex:1;min-width:0"><span style="display:block;color:#f2f2f2;font-weight:700;font-size:15px">Your mottos &amp; your why</span><span class="muted" style="display:block;font-size:13px;line-height:1.5;margin-top:2px">The ideas you want to live by — and why you’re doing what you’re doing.</span></span><span style="flex:0 0 auto;color:#8a8a8a;font-size:22px">›</span></button>`
   +((p.tier!=='premium')?`<div class="card" id="procard" style="border:1px solid #3b3b3b;background:linear-gradient(160deg,#151515,#131313);margin-top:14px">
     <div class="row" style="align-items:center;gap:12px"><span style="flex:0 0 auto">${lumenMark('pro')}</span><div style="flex:1"><div class="pill" style="border-color:#e9e9e9;color:#e9e9e9;font-size:11px">LUMEN PREMIUM</div><h3 style="margin:8px 0 2px;color:#f2f2f2">Go deeper with Premium</h3><p class="muted" style="font-size:13px;margin:0;line-height:1.55">${_canBuy()?`The full library of journeys, deeper Vedic readings, and more ways to grow your mandala — <b style="color:#e9e9e9">${_premPrice()} a month</b>.`:`The full library of journeys, deeper Vedic readings, and more ways to grow your mandala — <b style="color:#e9e9e9">coming soon</b>.`}</p></div></div>
     <button class="btn" id="pro" style="margin-top:12px;background:linear-gradient(135deg,#e9e9e9,#797979);color:#1c1c1c;font-weight:700;border:0">${_canBuy()?(ic('spark')+' Subscribe · '+_premPrice()+'/month'):(ic('spark')+' Get founding-member access')}</button>
@@ -13022,6 +13115,7 @@ async function renderProfile(){
       toast(ic('spark','g')+' You’re on the Premium list');
     }catch(e){toast(e);pb.disabled=false;pb.innerHTML=old;}
   };}
+  {const mc=$('#mottoCard');if(mc)mc.onclick=()=>go('mottos');}
   $('#out').onclick=async()=>{await api('logout','POST',{});ME=null;renderAuth();};
   $('#del').onclick=async()=>{const b=$('#del');
     if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to permanently delete';b.style.background='#2f2f2f';b.style.color='#fff';
@@ -14111,6 +14205,19 @@ class H(BaseHTTPRequestHandler):
                     prior_out = None
             self._send(200, {"season": doc, "has_prior": bool(prior_out), "prior": prior_out}); return
 
+        if p == "/api/motto":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            row = c.execute("SELECT data FROM motto_doc WHERE user_id=?", (u["id"],)).fetchone()
+            doc = None
+            if row and row["data"]:
+                try:
+                    doc = json.loads(row["data"])
+                except Exception:
+                    doc = None
+            self._send(200, {"motto": doc}); return
+
         if p == "/api/becoming":
             u = self._me(c)
             if not u:
@@ -14431,6 +14538,21 @@ class H(BaseHTTPRequestHandler):
             started = (doc.get("started") or now_iso())[:40]
             blob = json.dumps(doc)[:200000]
             c.execute("INSERT INTO season_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
+                      "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
+                      (u["id"], blob, started, now_iso())); c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/motto":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            doc = d.get("motto")
+            if not isinstance(doc, dict):
+                self._send(400, {"error": "bad motto"}); return
+            started = (doc.get("started") or now_iso())[:40]
+            blob = json.dumps(doc)[:200000]
+            c.execute("INSERT INTO motto_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
                       "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
                       (u["id"], blob, started, now_iso())); c.commit()
             self._send(200, {"ok": True}); return
