@@ -794,8 +794,14 @@ const HOUSE = {
        side. Moving the car without the structure it belongs to was the error.
 
        At x 0 the garage runs 0..6.20 inside the flat's 0..7.11, shares its
-       west edge with Bedroom 1, and nothing overhangs either end. */
-    { name: "Garage", hub: null, x: 0.00, z: 9.60, w: 6.20, d: 3.60, h: 2.6,
+       west edge with Bedroom 1, and nothing overhangs either end.
+
+       Moved to the LIVING ROOM side - the north end. It sat south, below the
+       bedrooms, at z 9.60..13.20 with a 0.63 m gap to Bedroom 2's back wall.
+       That gap is kept exactly, mirrored: Living + Kitchen starts at z 0.00,
+       so the garage ends at -0.63 and runs back to -4.23. Same standoff, same
+       west-facing door, other end of the building. */
+    { name: "Garage", hub: null, x: 0.00, z: -4.23, w: 6.20, d: 3.60, h: 2.6,
       /* Was -2.5, which threw the caption clear of the garage entirely and
          printed "Garage" across Bedroom 2. The car fills the middle of a
          3.60 m bay (z 10.38..12.42), so the caption goes to the open corner
