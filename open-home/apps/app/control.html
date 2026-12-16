@@ -792,7 +792,13 @@ const HOUSE = {
          sides face the camera, which still left the west wall at full height
          across the bay. Rather than add another angle rule for one structure,
          this one is simply a low perimeter from every angle. */
-      lowWalls: 0.22 },
+      lowWalls: 0.22,
+      /* The car is parked OUT of the garage, squared up with Bedroom 1, so it
+         needs something to stand on - rooms are the only things in this scene
+         with a floor, and without this the BMW hangs in open navy. Local
+         coords: runs from world x -1.0 to the threshold at 4.00, 3.10 m across
+         and centred on the 2.80 m door it leads out of. */
+      apron: { x: -5.00, z: 0.25, w: 5.00, d: 3.10 } },
   ],
   /* Walls that are not room boundaries. */
   /* EMPTY, and that is the finding.
@@ -1524,6 +1530,31 @@ if (host) {
       floor.receiveShadow = true;
       group.add(floor);
 
+      /* An outdoor slab attached to a room, in ROOM-LOCAL coordinates.
+
+         This has to be built HERE and not as furniture. When the baked
+         whole-house GLB arrives it removes every furniture primitive in one
+         sweep - not just the ones it replaces - so a driveway added that way
+         is created, looks right for a moment, and silently disappears the
+         instant the model loads. Floors are not primitives, so they survive.
+
+         Same material and the same real-world texture scale as the room's
+         own floor, so the slab reads as a continuation of it rather than a
+         differently-sized patch of the same concrete. */
+      if (r.apron) {
+        const a = r.apron;
+        const ag = new THREE.BoxGeometry(a.w, 0.06, a.d);
+        const au = ag.attributes.uv;
+        for (let i = 0; i < au.count; i++) {
+          au.setXY(i, au.getX(i) * (a.w / tiling), au.getY(i) * (a.d / tiling));
+        }
+        au.needsUpdate = true;
+        const ap = new THREE.Mesh(ag, floor.material);
+        ap.position.set(r.x + a.x + a.w / 2, 0.03, r.z + a.z + a.d / 2);
+        ap.receiveShadow = true;
+        group.add(ap);
+      }
+
       /* Opaque for every room, instrumented or not. Dimming four of six rooms
          to signal "no sensor here" was fighting the whole look, and it was
          saying it twice: the caption and the absence of dots already carry
@@ -1690,7 +1721,26 @@ if (host) {
         }
       }
 
-      for (const f of (FURNITURE[r.name] || [])) {
+      /* Move a whole tagged group without editing its parts.
+
+         The BMW is ~25 primitives plus a fitted GLB, and they have to agree:
+         the primitives are the fallback AND they define the bounding box the
+         GLB is fitted into, so nudging one without the other silently puts the
+         model somewhere the box is not. Shifting at placement time keeps them
+         in lockstep and makes the position one number to change.
+
+         The car is parked out of the garage: yaw is PI, so it faces WEST, and
+         "forward" is -x. Garage local x 0.82..5.35 sits at world 4.82..9.35,
+         centre 7.085; Bedroom 1 spans world x 0..3.45, centre 1.725. So it
+         rolls 5.36 m forward out through its own west door and comes to rest
+         square with the bedroom. Local x goes negative, which is correct and
+         intended - it is no longer inside the garage, and the garage is a
+         detached structure the car is allowed to leave. */
+      const GROUP_SHIFT = { car: [-5.36, 0] };
+
+      for (const f0 of (FURNITURE[r.name] || [])) {
+        const _sh = GROUP_SHIFT[f0.grp];
+        const f = _sh ? { ...f0, x: f0.x + _sh[0], z: f0.z + _sh[1] } : f0;
         // tracked so the baked GLB can replace them once it arrives
         /* "tor" exists for one object - the coffee table's leg bracing. A
            ring is the difference between wrought metal and a bundle of
