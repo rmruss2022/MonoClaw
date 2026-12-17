@@ -367,8 +367,8 @@ CLAW_APPS = [
      "Daily NYC news digest &amp; archive — morning briefings with inline mp3 voice notes.", "public"),
     ("adminhub", "Admin Hub", "https://admin.bedrock.casa/",
      "Every app&rsquo;s real admin dashboard, tools &amp; docs in one place — Ora, Recilia, plus the OpenClaw ops dashboards.", "public"),
-    ("marquee", "Marquee", "https://marquee.bedrock.casa/",
-     "What&rsquo;s on in NYC — a live calendar of concerts, shows, nightlife, art, sports &amp; festivals, refreshed daily. Browse by day or category and tap through for tickets.", "public"),
+    ("calendar", "Calendar", "https://dash.bedrock.casa/calendar",
+     "What&rsquo;s on in NYC — a live calendar of concerts, shows, nightlife, art, sports &amp; festivals near Bushwick, plus your own plans. Now part of Dash v2 (formerly Marquee).", "public"),
     ("clawmap", "Architecture", "https://map.bedrock.casa/",
      "Live map of the whole Claw estate — agents, edge, apps, hosts &amp; external services, layered top-down. The app roster auto-updates from Foreman.", "public"),
 ]
@@ -950,7 +950,7 @@ PAGE = r'''<!DOCTYPE html>
     <div class="v2nav">
       <a class="v2cta" href="/v2">Open Dash v2 &rarr;</a>
       <a href="/city">City</a><a href="/atlas">Atlas</a><a href="/library">Library</a>
-      <a href="/voice">Voice</a><a href="/history">History</a><a href="/recent">Recent</a><a href="/backlog">Backlog</a>
+      <a href="/voice">Voice</a><a href="/history">History</a><a href="/recent">Recent</a><a href="/backlog">Backlog</a><a href="/jobs">Jobs</a>
     </div>
   </div>
 </header>
@@ -1235,10 +1235,10 @@ PAGE = r'''<!DOCTYPE html>
 </div>
 
 <section class="wrap" style="margin-bottom:8px">
-  <a class="mqw" id="mqWidget" href="https://marquee.bedrock.casa/" target="_blank" rel="noopener" hidden>
+  <a class="mqw" id="mqWidget" href="/calendar" rel="noopener" hidden>
     <div class="mqw-head">
       <span class="mqw-mk"></span>
-      <div><div class="mqw-eyebrow">What&rsquo;s on in NYC</div><h2 class="mqw-title">Marquee</h2></div>
+      <div><div class="mqw-eyebrow">What&rsquo;s on in NYC</div><h2 class="mqw-title">Calendar</h2></div>
       <span class="mqw-all">Open calendar →</span>
     </div>
     <div class="mqw-list" id="mqList"></div>
@@ -1959,6 +1959,25 @@ def _dash_token():
             return f.read().strip()
     except Exception:
         return os.environ.get("DASH_API_TOKEN", "")
+
+
+# ---- Marquee (NYC events) internal proxy -----------------------------------
+# Marquee is deprecated as a public app; its engine still runs on loopback and
+# Dash v2's Calendar page is now its front door via /api/cal/*.
+MARQUEE_BASE = os.environ.get("MARQUEE_BASE", "http://127.0.0.1:18852")
+
+def _marquee_get(path, timeout=12):
+    req = urllib.request.Request(MARQUEE_BASE + path,
+                                 headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+def _marquee_post(path, raw, timeout=20):
+    req = urllib.request.Request(MARQUEE_BASE + path, data=raw or b"{}",
+                                 headers={"Content-Type": "application/json"},
+                                 method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
 
 
 # ---- BTC spot price proxy (keyless, short-cached) --------------------------
@@ -4354,6 +4373,140 @@ def recent_work(hours=12, limit=80):
             "commits": commits[:limit], "total_commits": len(commits)}
 
 
+# ---- Scheduled jobs board (v2) ----------------------------------------
+# Merges OpenClaw automations (via the `openclaw cron list` CLI, which talks
+# to the running Gateway) with host crontab entries, so one page shows every
+# recurring job that keeps this machine's dashboards fresh.
+_JOBS_CACHE = {"at": 0.0, "data": None}
+_JOBS_TTL = 20.0
+_JOBS_LOCK = threading.Lock()
+
+
+def _parse_crontab():
+    """Return host crontab lines as structured jobs (best-effort)."""
+    import subprocess
+    jobs = []
+    try:
+        out = subprocess.run(['crontab', '-l'], capture_output=True,
+                             text=True, timeout=8)
+        if out.returncode != 0:
+            return jobs
+        last_comment = None
+        for raw in out.stdout.splitlines():
+            line = raw.strip()
+            if not line:
+                last_comment = None
+                continue
+            if line.startswith('#'):
+                last_comment = line.lstrip('#').strip()
+                continue
+            parts = line.split(None, 5)
+            if len(parts) < 6:
+                last_comment = None
+                continue
+            expr = ' '.join(parts[:5])
+            cmd = parts[5]
+            name = last_comment or (cmd.split('/')[-1].split()[0] if cmd else 'cron job')
+            jobs.append({
+                'source': 'crontab',
+                'name': name,
+                'schedule': expr,
+                'command': cmd,
+                'enabled': True,
+            })
+            last_comment = None
+    except Exception as e:  # pragma: no cover - defensive
+        print('[jobs] crontab unavailable:', e, flush=True)
+    return jobs
+
+
+def _fmt_every(ms):
+    try:
+        s = int(ms) // 1000
+    except Exception:
+        return '?'
+    if s % 86400 == 0 and s >= 86400:
+        return 'every %dd' % (s // 86400)
+    if s % 3600 == 0 and s >= 3600:
+        return 'every %dh' % (s // 3600)
+    if s % 60 == 0 and s >= 60:
+        return 'every %dm' % (s // 60)
+    return 'every %ds' % s
+
+
+def _automation_schedule_str(sch):
+    if not isinstance(sch, dict):
+        return '?'
+    k = sch.get('kind')
+    if k == 'every':
+        return _fmt_every(sch.get('everyMs'))
+    if k == 'cron':
+        tz = sch.get('tz')
+        return 'cron %s%s' % (sch.get('expr', '?'), (' ' + tz) if tz else '')
+    if k == 'at':
+        return 'at %s' % sch.get('at', '?')
+    if k == 'stream':
+        return 'stream'
+    if k == 'event':
+        return 'event %s' % sch.get('source', '?')
+    return k or '?'
+
+
+def _parse_automations():
+    """Return OpenClaw automations via the CLI (talks to the Gateway)."""
+    import subprocess
+    jobs = []
+    try:
+        out = subprocess.run(['openclaw', 'cron', 'list', '--all', '--json'],
+                             capture_output=True, text=True, timeout=25)
+        if out.returncode != 0 or not out.stdout.strip():
+            return jobs
+        data = json.loads(out.stdout)
+        for j in data.get('jobs', []):
+            st = j.get('state') or {}
+            payload = j.get('payload') or {}
+            jobs.append({
+                'source': 'openclaw',
+                'id': j.get('id'),
+                'name': j.get('name') or '(unnamed)',
+                'agent': j.get('agentId'),
+                'enabled': bool(j.get('enabled')),
+                'schedule': _automation_schedule_str(j.get('schedule')),
+                'kind': payload.get('kind'),
+                'nextRunAtMs': st.get('nextRunAtMs'),
+                'lastRunAtMs': st.get('lastRunAtMs'),
+                'lastStatus': st.get('lastRunStatus') or st.get('lastStatus'),
+                'lastDurationMs': st.get('lastDurationMs'),
+                'consecutiveErrors': st.get('consecutiveErrors', 0),
+            })
+    except Exception as e:  # pragma: no cover - defensive
+        print('[jobs] automations unavailable:', e, flush=True)
+    return jobs
+
+
+def jobs_payload():
+    now = time.time()
+    with _JOBS_LOCK:
+        if _JOBS_CACHE['data'] is not None and (now - _JOBS_CACHE['at']) < _JOBS_TTL:
+            return _JOBS_CACHE['data']
+    automations = _parse_automations()
+    crontab = _parse_crontab()
+    data = json.dumps({
+        'generated': int(now),
+        'automations': automations,
+        'crontab': crontab,
+        'counts': {
+            'automations': len(automations),
+            'automations_enabled': sum(1 for a in automations if a['enabled']),
+            'crontab': len(crontab),
+        },
+    })
+    with _JOBS_LOCK:
+        _JOBS_CACHE['at'] = now
+        _JOBS_CACHE['data'] = data
+    return data
+
+
 RECENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Recent work</title><style>
@@ -4399,7 +4552,7 @@ h2{font-size:17px;margin:0 0 10px}
 <div class="card">
   <div class="eyebrow">Recently worked on</div>
   <h1>What has been moving</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
   <div class="rowbtns" id="ranges"></div>
   <div id="projects"><p class="muted">Loading&hellip;</p></div>
 </div>
@@ -4475,6 +4628,143 @@ h2{font-size:17px;margin:0 0 10px}
 </body></html>"""
 
 
+JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scheduled jobs · dash</title><style>
+/* Lifted from /v2 rather than re-invented: same tokens, same card, same
+   caption treatment. This page used to be the only light-themed surface on
+   dash, which made it read as a different product bolted on the side. */
+:root{--bg:#06080e;--card:#0b1018;--ink:#e9eefc;--dim:#78849f;--faint:#4a5570;
+ --line:rgba(255,255,255,.09);--hot:#2fd4e8;--mint:#48e39b;--iris:#6366f1;--rose:#ff8da3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;
+ font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ -webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px 64px}
+header{display:flex;align-items:baseline;justify-content:space-between;padding:22px 0 10px}
+a{color:inherit;text-decoration:none}
+.sub{color:var(--faint);font-size:12px}
+.card{position:relative;overflow:hidden;
+ background:linear-gradient(150deg,#0d1b2a,#0b1018 62%);
+ border:1px solid var(--line);border-radius:14px;padding:16px 17px;margin-bottom:14px}
+/* The hairline of light along the top edge that every v2 card carries. It is
+   what stops a flat dark panel from looking like a hole in the page. */
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
+ background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent)}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+ background:linear-gradient(90deg,var(--hot),var(--mint));-webkit-background-clip:text;
+ background-clip:text;-webkit-text-fill-color:transparent}
+h1{font-size:23px;margin:3px 0 12px;letter-spacing:-.01em}
+/* v2 captions are small, wide-tracked and dim - a label, not a headline.
+   margin-left:auto on .count pushes the tally to the right edge like v2's
+   card-header links do. */
+h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);
+ font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:9px}
+.job{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.055)}
+.job:last-child{border-bottom:none}
+.jtop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.jname{font-weight:700;font-size:14px;color:var(--ink)}
+.jsched{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+ color:var(--hot);background:rgba(47,212,232,.10);border:1px solid rgba(47,212,232,.22);
+ border-radius:8px;padding:2px 8px;white-space:nowrap}
+.jmeta{font-size:11.5px;color:var(--faint);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.cmd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--faint);
+ margin-top:4px;word-break:break-all}
+/* Status reads at a glance by HUE, so the gradients are not decoration:
+   cyan-mint = fine, rose = broken, indigo = armed, flat grey = switched off. */
+.pill{font-size:10px;font-weight:800;letter-spacing:.06em;border-radius:20px;
+ padding:2px 9px;text-transform:uppercase;border:1px solid transparent}
+.pill.ok{color:#04121a;background:linear-gradient(90deg,var(--hot),var(--mint))}
+.pill.err{color:#1a0409;background:linear-gradient(90deg,var(--rose),#ff5f7e)}
+.pill.off{color:var(--dim);background:rgba(255,255,255,.05);border-color:var(--line)}
+.pill.on{color:#060a16;background:linear-gradient(90deg,var(--iris),#06b6d4)}
+.count{font-size:10px;font-weight:800;color:#04121a;margin-left:auto;
+ background:linear-gradient(90deg,var(--hot),var(--mint));
+ border-radius:20px;padding:3px 9px;white-space:nowrap}
+.muted{color:var(--faint);font-size:12.5px}
+.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}
+.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;
+ color:var(--faint);border-bottom:1px solid transparent;padding-bottom:2px}
+.xnav a:hover{color:var(--hot);border-color:var(--hot)}</style></head><body><div class="wrap">
+<header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
+<span class="sub" id="gen"></span></header>
+
+<div class="card">
+  <div class="eyebrow">v2 · scheduled jobs</div>
+  <h1>Every recurring job on this box</h1>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+</div>
+
+<div class="card">
+  <h2>OpenClaw automations <span class="count" id="ac"></span></h2>
+  <div id="automations"><p class="muted">Loading&hellip;</p></div>
+</div>
+
+<div class="card">
+  <h2>Host crontab <span class="count" id="cc"></span></h2>
+  <div id="crontab"><p class="muted">Loading&hellip;</p></div>
+</div>
+</div>
+<script>
+(function(){
+  function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;')
+    .split('>').join('&gt;').split('"').join('&quot;');}
+  function when(ms){
+    if(!ms) return '-';
+    var d = ms - Date.now();
+    var a = Math.abs(d), s = Math.floor(a/1000);
+    var t = s<60?s+'s':s<3600?Math.floor(s/60)+'m':s<86400?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d';
+    return d>=0 ? 'in '+t : t+' ago';
+  }
+  function statusPill(j){
+    if(!j.enabled) return '<span class="pill off">disabled</span>';
+    if(j.lastStatus==='error'||(j.consecutiveErrors||0)>0)
+      return '<span class="pill err">error'+((j.consecutiveErrors||0)>1?' x'+j.consecutiveErrors:'')+'</span>';
+    if(j.lastStatus==='ok') return '<span class="pill ok">ok</span>';
+    return '<span class="pill on">active</span>';
+  }
+  function load(){
+    fetch('/api/jobs',{cache:'no-store'}).then(function(r){
+      if(r.status===401) throw new Error('locked');
+      return r.json();
+    }).then(function(d){
+      document.getElementById('gen').textContent =
+        (d.counts.automations_enabled)+' active \\u00b7 '+(d.counts.crontab)+' cron';
+      document.getElementById('ac').textContent = d.counts.automations;
+      document.getElementById('cc').textContent = d.counts.crontab;
+      var A = d.automations||[];
+      document.getElementById('automations').innerHTML = A.length ? A.map(function(j){
+        return '<div class="job"><div class="jtop"><span class="jname">'+esc(j.name)+'</span>'
+          +'<span class="jsched">'+esc(j.schedule)+'</span></div>'
+          +'<div class="jmeta">'+statusPill(j)
+          +'<span>agent: '+esc(j.agent||'-')+'</span>'
+          +'<span>'+esc(j.kind||'')+'</span>'
+          +'<span>next '+when(j.nextRunAtMs)+'</span>'
+          +'<span>last '+when(j.lastRunAtMs)
+          +(j.lastDurationMs!=null?' ('+Math.round(j.lastDurationMs/1000)+'s)':'')+'</span>'
+          +'</div></div>';
+      }).join('') : '<p class="muted">No automations.</p>';
+      var C = d.crontab||[];
+      document.getElementById('crontab').innerHTML = C.length ? C.map(function(j){
+        return '<div class="job"><div class="jtop"><span class="jname">'+esc(j.name)+'</span>'
+          +'<span class="jsched">'+esc(j.schedule)+'</span></div>'
+          +'<div class="cmd">'+esc(j.command)+'</div></div>';
+      }).join('') : '<p class="muted">No crontab entries (or crontab unavailable).</p>';
+    }).catch(function(e){
+      var msg = (e&&e.message==='locked')
+        ? 'Locked. <a href="/unlock?next=/jobs">Unlock this device</a> to see scheduled jobs.'
+        : 'Could not load jobs.';
+      document.getElementById('automations').innerHTML = '<p class="muted">'+msg+'</p>';
+      document.getElementById('crontab').innerHTML = '';
+    });
+  }
+  load();
+  setInterval(load, 30000);
+})();
+</script>
+</body></html>"""
+
+
 BACKLOG_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Backlog</title><style>
@@ -4532,7 +4822,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 <div class="card">
   <div class="eyebrow">Backlog</div>
   <h1>Ideas you have not gotten to yet</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
   <p class="lede">Parking something here costs nothing. Tap an idea to add detail,
   or promote it when it becomes real work.</p>
   <div class="row">
@@ -4667,6 +4957,15 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def do_GET(self):
         p = self._route()
+        # Marquee is deprecated -> its hostname now redirects into Dash v2's
+        # Calendar page (the events engine still runs internally on loopback).
+        host = (self.headers.get('Host') or '').split(':')[0].lower()
+        if host == 'marquee.bedrock.casa':
+            self.send_response(302)
+            self.send_header('Location', 'https://dash.bedrock.casa/calendar')
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            return
         if p == '/api/sms':
             if not _authorised(self):
                 return _deny(self)
@@ -4851,6 +5150,12 @@ class H(BaseHTTPRequestHandler):
                 hrs = 12
             self._send(json.dumps(recent_work(hrs)),
                        'application/json; charset=utf-8')
+        elif p == '/api/jobs':
+            # Job commands/ids are internal infra context -- gated like
+            # /api/recent (2026-12-04 audit).
+            if not _authorised(self):
+                return _deny(self)
+            self._send(jobs_payload(), 'application/json; charset=utf-8')
         elif p == '/api/backlog/imgmap':
             # id -> 'ready'|'pending' so the page can render thumbnails/spinners.
             m = _idea_img_load()
@@ -5042,6 +5347,26 @@ class H(BaseHTTPRequestHandler):
             except OSError:
                 self.send_response(404); self.end_headers()
                 self.wfile.write(b'not found')
+        elif p == '/calendar':
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                       'calendar.html'), 'rb') as f:
+                    self._send(f.read(), 'text/html; charset=utf-8')
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found')
+        elif p.startswith('/api/cal/'):
+            # Dash v2 Calendar proxies the Marquee engine (now internal-only).
+            sub = p[len('/api/cal/'):]
+            qs = ('?' + self.path.split('?', 1)[1]) if '?' in self.path else ''
+            ctype = ('text/calendar; charset=utf-8' if sub.endswith('.ics')
+                     else 'application/json; charset=utf-8')
+            try:
+                body = _marquee_get('/api/' + sub + qs)
+                self._send(body, ctype)
+            except Exception as e:
+                self._send(json.dumps({'error': str(e)[:200]}),
+                           'application/json; charset=utf-8')
         elif p == '/library':
             try:
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -5146,6 +5471,8 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(b'not found')
         elif p == '/backlog':
             self._send(BACKLOG_PAGE.encode(), 'text/html; charset=utf-8')
+        elif p == '/jobs':
+            self._send(JOBS_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/recent':
             self._send(RECENT_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/api/authcheck':
@@ -5224,6 +5551,21 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlparse(self.path).path
+        if p.startswith('/api/cal/'):
+            # Dash v2 Calendar write-through to the internal Marquee engine.
+            sub = p[len('/api/cal/'):]
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                raw = self.rfile.read(n) if n else b'{}'
+            except Exception:
+                raw = b'{}'
+            try:
+                body = _marquee_post('/api/' + sub, raw)
+                self._send(body, 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(json.dumps({'ok': False, 'error': str(e)[:200]}),
+                           'application/json; charset=utf-8')
+            return
         if p == '/api/openhome':
             # Device-key gated, like /api/memo. Writes are atomic via rename so
             # the dashboard can never read a half-written snapshot.
