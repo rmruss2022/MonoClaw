@@ -14551,7 +14551,9 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(doc, dict):
                 self._send(400, {"error": "bad motto"}); return
             started = (doc.get("started") or now_iso())[:40]
-            blob = json.dumps(doc)[:200000]
+            blob = json.dumps(doc)
+            if len(blob) > 200000:
+                self._send(413, {"error": "mottos too large"}); return
             c.execute("INSERT INTO motto_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
                       "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
                       (u["id"], blob, started, now_iso())); c.commit()

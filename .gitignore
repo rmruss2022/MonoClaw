@@ -98,3 +98,7 @@ portal/digest-cron.log
 
 # Local git worktree of ora-health -- never commit as a gitlink
 /ora-health-realized-meditations/
+
+# Local QA screenshots and editor/agent backups (never commit)
+/atlas-*.png
+*.bak.[0-9]*
