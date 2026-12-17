@@ -1318,7 +1318,13 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   }
 
   // ---- Lights service ----
-  if (url === "/lights/state") { json(res, { ...lights.state(), capabilities: await lights.capabilities() }); return; }
+  /* `party` rides along with the light state because it IS light state, and
+     because nothing else can tell you whether it is running. A client that
+     tracks its own party flag is wrong within seconds: see the handler below,
+     where ANY other light command stops the party. The toggle would then sit
+     there lit, describing a party that was cancelled by someone turning on a
+     lamp. One source of truth, read from the thing actually doing it. */
+  if (url === "/lights/state") { json(res, { ...lights.state(), party: party.isOn(), capabilities: await lights.capabilities() }); return; }
   if (url.startsWith("/lights/discover")) {
     const backend = (new URL(req.url ?? "/", "http://x").searchParams.get("backend") ?? "esphome") as "esphome" | "matter";
     if (backend === "matter") {

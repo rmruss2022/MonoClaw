@@ -111,6 +111,37 @@ img { -webkit-user-drag: none; user-drag: none; }
 .app-nav a:hover { color: var(--text); background: var(--panel-2); border-color: var(--line); }
 .app-nav a.active { color: var(--accent); background: var(--accent-glow); border-color: var(--accent-line); }
 
+/* A nav entry that DOES something instead of going somewhere (Party).
+   Inherits the link geometry exactly so it cannot drift out of alignment with
+   its neighbours, and resets the button defaults a browser would otherwise
+   impose - font, background and the native focus ring - which is what makes a
+   <button> look pasted-on next to <a>s. */
+.app-nav .nav-action {
+  color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;
+  padding: 7px 12px; border-radius: var(--r-pill);
+  border: 1px solid transparent; background: none; cursor: pointer;
+  display: inline-flex; align-items: center;
+  transition: color var(--dur), background var(--dur), border-color var(--dur);
+}
+.app-nav .nav-action:hover { color: var(--text); background: var(--panel-2); border-color: var(--line); }
+.app-nav .nav-action:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+/* Pressed state is driven by aria-pressed, not a class, so the thing a screen
+   reader announces and the thing you can see are the same single source. */
+.app-nav .nav-action[aria-pressed="true"] {
+  color: var(--accent); background: var(--accent-glow); border-color: var(--accent-line);
+}
+.app-nav .nav-action[aria-pressed="true"] .i { animation: nav-party 1.1s linear infinite; }
+@keyframes nav-party {
+  0%   { transform: rotate(0deg)   scale(1); }
+  50%  { transform: rotate(-9deg)  scale(1.12); }
+  100% { transform: rotate(0deg)   scale(1); }
+}
+/* Someone who has asked not to see motion still gets the colour change. */
+@media (prefers-reduced-motion: reduce) {
+  .app-nav .nav-action[aria-pressed="true"] .i { animation: none; }
+}
+.app-nav .nav-action[disabled] { opacity: .45; cursor: default; }
+
 /* ---------- status pill ---------- */
 .status-pill {
   display: inline-flex; align-items: center; gap: 8px;
