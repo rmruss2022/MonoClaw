@@ -125,6 +125,36 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .chip.out{opacity:.34}
 .chip.out .dot{background:transparent!important;
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)!important}
+.chip .caret{opacity:.5;font-size:9px;width:10px;flex:0 0 auto;text-align:center;
+  transition:transform .18s ease,opacity .15s ease}
+.chip.open .caret{transform:rotate(90deg);opacity:.95}
+.chip:hover .caret{opacity:.95}
+.chip.hasfeat .nm{cursor:pointer}
+/* a project's feature-cluster rows, revealed when the chip is expanded */
+.subs{display:none;flex-direction:column;gap:2px;margin:1px 0 5px 20px;
+  padding-left:9px;border-left:1px solid var(--line)}
+.subs.show{display:flex}
+.sub{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;
+  cursor:pointer;font-size:11.5px;font-weight:500;color:var(--dim);
+  border:1px solid transparent;transition:background .13s ease,color .13s ease}
+.sub:hover{background:rgba(255,255,255,.06);color:var(--ink);border-color:var(--line)}
+.sub .sdot{width:6px;height:6px;border-radius:50%;flex:0 0 auto;opacity:.85}
+.sub .snm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub .sct{font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
+/* hover flyout listing a project's cluster names */
+#flyout{position:fixed;z-index:60;display:none;pointer-events:none;
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:9px 11px;max-width:230px;backdrop-filter:blur(14px);
+  box-shadow:0 10px 30px -8px rgba(0,0,0,.6)}
+#flyout.show{display:block}
+#flyout .ft{font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;
+  color:var(--dim);margin-bottom:6px}
+#flyout .fr{display:flex;align-items:center;gap:7px;font-size:12px;
+  color:var(--ink);padding:2px 0}
+#flyout .fr .fdot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+#flyout .fr .fct{margin-left:auto;font-size:10px;color:var(--dim);
+  font-variant-numeric:tabular-nums}
+#flyout .fnone{font-size:11px;color:var(--dim);font-style:italic}
 
 #find{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);
   border-radius:8px;color:var(--ink);font:inherit;font-size:12px;padding:8px 10px}
@@ -474,6 +504,7 @@ body.cloudHalf #cloudFoot{right:0;left:auto;width:54vw}
   <div id="railhead"><span>Projects</span><button id="brec3" title="3 most recently worked on">3</button><button id="brec5" title="5 most recently worked on">5</button><button id="brec10" title="10 most recently worked on">10</button><button id="ball">all</button><button id="bnone">none</button></div>
   <div id="chips"></div>
 </div>
+<div id="flyout"></div>
 
 <div class="hud" id="right">
   <div style="text-align:right"><div id="count">—</div><div id="countl">pieces</div></div>
@@ -610,7 +641,7 @@ const PALETTE = ["#2fd4e8","#7c8cff","#48e39b","#ffd166","#ff6b9d","#b388ff",
 const S = {
   items: [], projects: [], ideas: [], byId: new Map(),
   groupBy: "feature",
-  sel: new Set(), hidden: new Set(), days: 75, q: "",
+  sel: new Set(), hidden: new Set(), expanded: new Set(), days: 75, q: "",
   tx: 0, ty: 0, k: 1, bounds: null
 };
 
@@ -1210,7 +1241,8 @@ function closeWC() { $("#wc").classList.remove("on"); }
 /* ---------- helpers ------------------------------------------------------ */
 function visibleItems() {
   const cut = Date.now() / 1000 - S.days * 86400;
-  return S.items.filter((it) => it.mtime >= cut && !S.hidden.has(it.project) &&
+  return S.items.filter((it) => it.mtime >= cut &&
+                        !S.hidden.has(it.group || it.project) &&
                         (!S.q || it.hay.indexOf(S.q) >= 0));
 }
 /* Zoom state is remembered so a second click is an exit, not a re-zoom. */
@@ -1625,8 +1657,62 @@ for (const b of document.querySelectorAll("#bottom .tbtn[data-d]")) {
   };
 }
 
+/* The feature/idea clusters WITHIN a project, from the LLM pass (it.feature).
+   One top-level project splits into these sub-clusters so a whole batch can be
+   grabbed at once. Images with no feature yet fall under "Unsorted". */
+function clustersOf(projName) {
+  const byFeat = new Map();
+  for (const it of S.items) {
+    const proj = it.group || it.project || "other";
+    if (proj !== projName) continue;
+    const f = (it.feature && it.feature !== proj) ? it.feature : "Unsorted";
+    if (!byFeat.has(f)) byFeat.set(f, []);
+    byFeat.get(f).push(it);
+  }
+  const out = [];
+  for (const [name, list] of byFeat) {
+    list.sort((a, b) => b.mtime - a.mtime);
+    out.push({ name, list, n: list.length, last: list[0].mtime });
+  }
+  // Many clusters = real split; a lone "Unsorted" just means not swept yet.
+  out.sort((a, b) => b.last - a.last);
+  return out;
+}
+
+/* Grab a whole feature cluster as a selection and frame it. */
+function selectCluster(cl, add) {
+  if (!cl || !cl.list.length) return;
+  setSel(cl.list.map((it) => it.id), !!add);
+  const xs = cl.list.map((it) => it.x), ys = cl.list.map((it) => it.y);
+  const x2 = cl.list.map((it) => it.x + it.tw), y2 = cl.list.map((it) => it.y + it.th);
+  const bx = Math.min(...xs), by = Math.min(...ys);
+  flyTo({ x: bx, y: by, w: Math.max(...x2) - bx, h: Math.max(...y2) - by }, 90, 460);
+}
+
+/* Hover flyout: list a project's cluster names without diving in. */
+function showFlyout(p, anchor) {
+  const fo = $("#flyout");
+  const cls = clustersOf(p.name).filter((c) => c.name !== "Unsorted");
+  let body = '<div class="ft">' + esc(p.name) + ' · clusters</div>';
+  if (!cls.length) {
+    body += '<div class="fnone">not clustered yet — click to dive</div>';
+  } else {
+    for (const c of cls.slice(0, 10))
+      body += '<div class="fr"><span class="fdot" style="background:' + p.color +
+        '"></span>' + esc(c.name) + '<span class="fct">' + c.n + '</span></div>';
+    if (cls.length > 10) body += '<div class="fnone">+' + (cls.length - 10) + ' more</div>';
+  }
+  fo.innerHTML = body;
+  fo.classList.add("show");
+  const r = anchor.getBoundingClientRect();
+  fo.style.top = Math.min(innerHeight - fo.offsetHeight - 12, r.top) + "px";
+  fo.style.left = (r.right + 10) + "px";
+}
+function hideFlyout() { $("#flyout").classList.remove("show"); }
+
 function renderChips() {
   const c = $("#chips"); c.innerHTML = "";
+  if (!S.expanded) S.expanded = new Set();
   // Ranked by most recently added to. S.projects is already built that way,
   // but stating it here means the sidebar cannot silently drift if that
   // changes.
@@ -1634,25 +1720,65 @@ function renderChips() {
   for (const p of ordered) {
     const d = document.createElement("div");
     const off = S.hidden.has(p.name);
-    d.className = "chip" + (off ? " out" : "");
+    const cls = clustersOf(p.name).filter((x) => x.name !== "Unsorted");
+    const hasFeat = cls.length > 0;
+    const open = S.expanded.has(p.name) && hasFeat;
+    d.className = "chip" + (off ? " out" : "") + (hasFeat ? " hasfeat" : "") +
+                  (open ? " open" : "");
     d.style.setProperty("--c", p.color);
-    d.title = p.name + " · " + p.n + " pieces · last added " + ago(p.last);
-    d.innerHTML = '<span class="dot" style="background:' + p.color + '"></span>' +
+    d.title = p.name + " · " + p.n + " pieces" +
+      (hasFeat ? " · " + cls.length + " clusters" : "") + " · last added " + ago(p.last);
+    d.innerHTML =
+      '<span class="caret">' + (hasFeat ? "▸" : "") + '</span>' +
+      '<span class="dot" style="background:' + p.color + '"></span>' +
       '<span class="nm">' + esc(p.name) + '</span>' +
       '<span class="ag">' + ago(p.last) + '</span>' +
       '<span class="ct">' + p.n + '</span><span class="go">→</span>';
     d.onclick = (e) => {
-      if (e.target.classList.contains("go")) {
-        S.hidden.delete(p.name); renderChips(); toggleCluster(p); scheduleVis(); return;
+      if (e.target.classList.contains("go")) {    // → always dives into the project
+        S.hidden.delete(p.name); S.expanded.delete(p.name);
+        renderChips(); toggleCluster(p); scheduleVis(); return;
       }
-      if (e.altKey) {                        // alt-click solos a project
+      if (e.target.classList.contains("caret") || e.target.classList.contains("nm")) {
+        if (hasFeat) {                            // caret/name toggles the cluster list
+          if (S.expanded.has(p.name)) S.expanded.delete(p.name);
+          else S.expanded.add(p.name);
+          hideFlyout(); renderChips(); return;
+        }
+      }
+      if (e.altKey) {                             // alt-click solos a project
         S.projects.forEach((q) => S.hidden.add(q.name));
         S.hidden.delete(p.name);
       } else if (off) S.hidden.delete(p.name);
       else S.hidden.add(p.name);
       renderChips(); scheduleVis();
     };
+    // Hover shows the cluster names in a flyout (only while collapsed).
+    d.onmouseenter = () => { if (hasFeat && !open) showFlyout(p, d); };
+    d.onmouseleave = hideFlyout;
     c.appendChild(d);
+
+    if (open) {
+      const sub = document.createElement("div");
+      sub.className = "subs show";
+      for (const cl of cls) {
+        const sr = document.createElement("div");
+        sr.className = "sub";
+        sr.innerHTML =
+          '<span class="sdot" style="background:' + p.color + '"></span>' +
+          '<span class="snm">' + esc(cl.name) + '</span>' +
+          '<span class="sct">' + cl.n + '</span>';
+        sr.title = "Select the '" + cl.name + "' cluster (" + cl.n + " images)";
+        sr.onclick = (e) => {
+          e.stopPropagation();
+          S.hidden.delete(p.name);
+          selectCluster(cl, e.shiftKey);
+          scheduleVis();
+        };
+        sub.appendChild(sr);
+      }
+      c.appendChild(sub);
+    }
   }
 }
 

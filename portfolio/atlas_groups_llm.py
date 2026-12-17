@@ -57,10 +57,39 @@ def _img_label(it):
     return (t or "untitled")[:80]
 
 
+def _day_bucket(mt):
+    """Round a unix mtime to a day string the model can reason over. Timestamps
+    are a SIGNAL (images worked on the same day often belong to the same
+    feature push), not a hard axis."""
+    try:
+        mt = int(mt)
+    except Exception:
+        return ""
+    if mt <= 0:
+        return ""
+    return time.strftime("%Y-%m-%d", time.gmtime(mt))
+
+
+def _img_line(it):
+    """A rich, single-line descriptor for the model: title, a path hint, and a
+    date. The date lets same-session work cluster together."""
+    label = _img_label(it)
+    p = (it.get("path") or "")
+    tail = os.path.basename(os.path.dirname(p)) if p else ""
+    day = _day_bucket(it.get("mtime"))
+    bits = [label]
+    if tail and tail.lower() not in label.lower():
+        bits.append("[%s]" % tail[:24])
+    if day:
+        bits.append("(%s)" % day)
+    return " ".join(bits)[:120]
+
+
 def signature(items):
     h = hashlib.sha1()
     for it in items:
-        h.update((str(it.get("id")) + "|" + _img_label(it)).encode("utf-8", "replace"))
+        h.update((str(it.get("id")) + "|" + _img_label(it)
+                  + "|" + _day_bucket(it.get("mtime"))).encode("utf-8", "replace"))
     h.update(("n=%d" % len(items)).encode())
     return h.hexdigest()
 
@@ -81,19 +110,40 @@ def save_store(store, path=STORE_PATH):
     os.replace(tmp, path)
 
 
-def build_prompt(labels):
-    lines = "\n".join("%d. %s" % (i, l) for i, l in enumerate(labels))
+def _target_groups(n):
+    """How many feature clusters to aim for inside a project, scaled to volume.
+    Only split into smaller clusters when there are enough images to justify
+    it. ~6 images per cluster, floor 1, capped at MAX_GROUPS."""
+    if n <= 6:
+        return 1
+    t = max(2, round(n / 6.0))
+    return int(min(MAX_GROUPS, t))
+
+
+def build_prompt(lines_list, project=None):
+    lines = "\n".join("%d. %s" % (i, l) for i, l in enumerate(lines_list))
+    n = len(lines_list)
+    tgt = _target_groups(n)
+    proj = ("the '%s' project" % project) if project else "one project"
     return (
-        "You are organizing screenshots and images of software work into the "
-        "FEATURES or IDEAS they depict (not the folder they came from).\n"
-        "Below is a numbered list of image titles. Group the indices into "
-        "coherent features/areas. Name each group as the thing being built "
-        "(e.g. 'Todos & shared tasks', 'Signup & accounts', 'Backlog', "
-        "'Atlas canvas', 'Brand & icons').\n"
-        "Rules: use at most %d groups; EVERY index 0..%d must appear in exactly "
-        "one group; return STRICT JSON only, no prose, shape:\n"
+        "You are organizing screenshots and images of software work that all "
+        "belong to %s into the FEATURES or IDEAS they depict "
+        "(not the folder they came from).\n"
+        "Each line is: a title, an optional [folder] hint, and an optional "
+        "(YYYY-MM-DD) capture date. Images captured on or near the same date "
+        "are often the same feature push -- use the date as ONE signal, but "
+        "let the actual subject matter decide the cluster.\n"
+        "Group the indices into coherent feature/idea clusters WITHIN this "
+        "project. Name each cluster as the specific thing being built "
+        "(e.g. 'Todos & shared tasks', 'Signup & accounts', 'Onboarding flow', "
+        "'Atlas canvas', 'Brand & icons'). Prefer finer, more specific clusters "
+        "over a few broad ones when the images clearly differ -- aim for about "
+        "%d clusters, but make as many as the content genuinely needs (up to %d). "
+        "Do not force unrelated images together just to hit a count.\n"
+        "Rules: use at most %d clusters; EVERY index 0..%d must appear in "
+        "exactly one cluster; return STRICT JSON only, no prose, shape:\n"
         '{"groups":[{"name":"Todos & shared tasks","idx":[0,3,7]}]}\n\nIMAGES:\n%s'
-        % (MAX_GROUPS, len(labels) - 1, lines))
+        % (proj, tgt, MAX_GROUPS, MAX_GROUPS, n - 1, lines))
 
 
 def validate(data, n):
@@ -143,9 +193,9 @@ def _parse(resp):
 CHUNK = 55   # images per LLM call: small enough for a reliable exact partition
 
 
-def _group_chunk(chunk, call):
-    labels = [_img_label(it) for it in chunk]
-    resp = call(build_prompt(labels))
+def _group_chunk(chunk, call, project=None):
+    lines = [_img_line(it) for it in chunk]
+    resp = call(build_prompt(lines, project=project))
     if not resp:
         return None, "no response"
     data = _parse(resp)
@@ -176,9 +226,12 @@ def index_items(items, call, checkpoint=None):
             for it in lst:
                 mapping[str(it.get("id"))] = {"project": top, "feature": top}
             continue
+        # sort each project's images by capture time so the model reads them
+        # in chronological order -- same-session work sits adjacent.
+        lst = sorted(lst, key=lambda it: (int(it.get("mtime") or 0)))
         for i in range(0, len(lst), CHUNK):
             chunk = lst[i:i + CHUNK]
-            part, err = _group_chunk(chunk, call)
+            part, err = _group_chunk(chunk, call, project=top)
             if part:
                 for iid, feat in part.items():
                     mapping[iid] = {"project": top, "feature": feat}
