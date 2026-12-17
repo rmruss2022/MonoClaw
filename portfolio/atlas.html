@@ -120,8 +120,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   box-shadow:0 0 9px -1px var(--c)}
 .chip .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .ct{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
-.chip .go{opacity:0;font-size:12px;color:var(--dim);transition:opacity .15s ease}
-.chip:hover .go{opacity:1}
+.chip .go{opacity:0;font-size:12px;color:var(--dim);transition:opacity .15s ease,color .15s ease}
+.chip:hover .go{opacity:.75}
+/* the eye (hide/show toggle) is always at least faintly visible so it reads
+   as a control, and brightens on hover */
+.chip .go.eye{font-size:13px;opacity:.32}
+.chip:hover .go.eye{opacity:.8}
+.chip .go.eye:hover{color:var(--ink);opacity:1}
+/* a hidden project keeps its eye clearly visible so you can turn it back on */
+.chip.out .go.eye{opacity:.7}
+.chip.out:hover .go.eye{opacity:1}
 .chip.out{opacity:.34}
 .chip.out .dot{background:transparent!important;
   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)!important}
@@ -1733,25 +1741,29 @@ function renderChips() {
       '<span class="dot" style="background:' + p.color + '"></span>' +
       '<span class="nm">' + esc(p.name) + '</span>' +
       '<span class="ag">' + ago(p.last) + '</span>' +
-      '<span class="ct">' + p.n + '</span><span class="go">→</span>';
+      '<span class="ct">' + p.n + '</span>' +
+      '<span class="go eye" title="' + (off ? "Show" : "Hide") + ' this project">' +
+        (off ? "⊘" : "◉") + '</span>';
     d.onclick = (e) => {
-      if (e.target.classList.contains("go")) {    // → always dives into the project
-        S.hidden.delete(p.name); S.expanded.delete(p.name);
-        renderChips(); toggleCluster(p); scheduleVis(); return;
+      if (e.target.classList.contains("go")) {    // eye toggles hide/show
+        if (e.altKey) {                           // alt-click eye solos this project
+          S.projects.forEach((q) => S.hidden.add(q.name));
+          S.hidden.delete(p.name);
+        } else if (off) S.hidden.delete(p.name);
+        else S.hidden.add(p.name);
+        renderChips(); scheduleVis(); return;
       }
-      if (e.target.classList.contains("caret") || e.target.classList.contains("nm")) {
-        if (hasFeat) {                            // caret/name toggles the cluster list
+      if (e.target.classList.contains("caret")) {  // caret toggles the cluster list
+        if (hasFeat) {
           if (S.expanded.has(p.name)) S.expanded.delete(p.name);
           else S.expanded.add(p.name);
-          hideFlyout(); renderChips(); return;
+          hideFlyout(); renderChips();
         }
+        return;
       }
-      if (e.altKey) {                             // alt-click solos a project
-        S.projects.forEach((q) => S.hidden.add(q.name));
-        S.hidden.delete(p.name);
-      } else if (off) S.hidden.delete(p.name);
-      else S.hidden.add(p.name);
-      renderChips(); scheduleVis();
+      // clicking the project (name / body) dives to it and its items
+      S.hidden.delete(p.name);
+      hideFlyout(); renderChips(); toggleCluster(p); scheduleVis();
     };
     // Hover shows the cluster names in a flyout (only while collapsed).
     d.onmouseenter = () => { if (hasFeat && !open) showFlyout(p, d); };
