@@ -199,7 +199,7 @@ def _group_chunk(chunk, call, project=None):
     if not resp:
         return None, "no response"
     data = _parse(resp)
-    groups = validate(data, len(labels)) if data else None
+    groups = validate(data, len(chunk)) if data else None
     if not groups:
         return None, "invalid partition"
     out = {}
@@ -312,8 +312,11 @@ class Worker(object):
                                     "built": int(time.time()),
                                     "n": len(mapping)}
                 save_store(store, self.path)
-                print("[atlas-groups] regrouped %d images into features"
-                      % len(set(mapping.values())), flush=True)
+                _feats = set()
+                for _v in mapping.values():
+                    _feats.add(_v.get("feature") if isinstance(_v, dict) else _v)
+                print("[atlas-groups] regrouped %d images into %d features"
+                      % (len(mapping), len(_feats)), flush=True)
             else:
                 print("[atlas-groups] skipped:", err, flush=True)
         finally:
