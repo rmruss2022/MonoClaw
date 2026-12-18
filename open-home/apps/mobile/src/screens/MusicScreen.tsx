@@ -263,9 +263,18 @@ export default function MusicScreen() {
             onChangeText={setQuery}
             onSubmitEditing={search}
             returnKeyType="search"
-            placeholder="Search songs and artists"
+            /* Not "Search songs and artists". That phrasing invited a TITLE,
+               which is exactly the mismatch that made a described vibe get
+               matched against song names. Asking what he wants to LISTEN TO
+               invites the sentence the curator is actually good at. */
+            placeholder="Hey Matthew, tell me what you want to listen to"
             placeholderTextColor={colors.muted}
-            style={styles.searchInput}
+            /* The prompt is far longer than the old two-word label, in a row
+               that also carries a search icon, a clear button and the mic. At
+               the field's normal size it clipped mid-word, so the placeholder
+               renders a step smaller - the value the user types keeps full
+               size, since that is the text they actually have to read back. */
+            style={[styles.searchInput, !query && styles.searchInputHint]}
             autoCorrect={false}
           />
           {searching
@@ -519,6 +528,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.accent,
   },
   jarvisLive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  searchInputHint: { fontSize: 13 },
   voiceHint: { color: colors.accent, fontSize: 12, marginTop: 8, marginLeft: 2 },
   voiceHeard: { color: colors.muted, fontSize: 12, marginTop: 4, marginLeft: 2, fontStyle: "italic" },
   queueAll: {
