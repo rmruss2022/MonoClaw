@@ -5193,6 +5193,15 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .guide-hint.fade{opacity:0}
 .guide-card{pointer-events:auto;position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0) + 22px);transform:translateX(-50%) translateY(14px);width:min(360px,88vw);background:rgba(13,16,22,.82);border:1px solid rgba(236,233,226,.14);border-radius:18px;padding:16px 18px 18px;backdrop-filter:blur(14px);box-shadow:0 18px 50px -12px rgba(0,0,0,.7);opacity:0;transition:opacity .25s,transform .25s}
 .guide-card.on{opacity:1;transform:translateX(-50%) translateY(0)}
+/* gate-crossing celebration: +XP + star that pops over the dog */
+.guide-xp{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:88}
+.guide-xp.play .gx-star{animation:gxStar 1.9s cubic-bezier(.2,1.4,.3,1) both}
+.guide-xp.play .gx-amt{animation:gxAmt 1.9s ease-out both}
+.guide-xp .gx-star{color:#f4edda;filter:drop-shadow(0 0 14px rgba(244,237,218,.85)) drop-shadow(0 0 30px rgba(244,237,218,.5))}
+.guide-xp .gx-star .i{width:58px;height:58px}
+.guide-xp .gx-amt{font-size:22px;font-weight:800;letter-spacing:.02em;color:#f6f2e8;text-shadow:0 0 16px rgba(244,237,218,.7),0 2px 10px rgba(0,0,0,.6)}
+@keyframes gxStar{0%{transform:scale(2.4) rotate(-16deg);opacity:0}30%{transform:scale(.82) rotate(6deg);opacity:1}48%{transform:scale(1) rotate(0)}72%{transform:scale(1) translateY(0);opacity:1}100%{transform:scale(.92) translateY(-46px);opacity:0}}
+@keyframes gxAmt{0%{transform:translateY(10px) scale(.6);opacity:0}34%{transform:translateY(0) scale(1);opacity:1}72%{transform:translateY(-6px);opacity:1}100%{transform:translateY(-54px);opacity:0}}
 .guide-card-eye{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,233,226,.5);margin-bottom:6px}
 .guide-card-ttl{font-size:18px;color:#f2efe9;font-weight:600}
 .guide-card-sub{font-size:13.5px;color:rgba(236,233,226,.62);margin-top:3px;margin-bottom:14px}
@@ -7078,6 +7087,7 @@ async function renderGuideWalk(key){
         <button class="guide-card-go" id="gcGo">Open lesson</button>
       </div>
       <div class="guide-hint" id="guideHint">Drag to look around · pinch to zoom · tap an arch to open · tap your guide to pet</div>
+      <div class="guide-xp" id="guideXp" hidden><span class="gx-star">${ic('starf')}</span><span class="gx-amt" id="guideXpAmt">+10 XP</span></div>
     </div>
     <div class="guide-fallback" id="guideFallback" hidden></div>
   </div>`;
@@ -7155,7 +7165,7 @@ function _buildGuideScene(THREE,cfg){
   const targetZ=-nextIdx*SPACING+2.4;   // stop a touch ahead of the next lesson
   let dogZ=startZ;const walkFrom=startZ;const walkTo=targetZ;
   let walkT=0;const walkDur=reduce?0.0001:Math.max(1.6,Math.min(4.5,nextIdx*0.6+1.2));
-  let arrived=false, celebrateT=-1;
+  let arrived=false, celebrateT=-1;_guideXpShown=false;
   // ---- camera: third-person chase, orbitable by drag ----
   let orbit=0, orbitTarget=0, pitch=0.16, camDist=7.2;
   const camFollow=()=>{
@@ -7211,7 +7221,7 @@ function _buildGuideScene(THREE,cfg){
   function frame(){
     const dt=Math.min(0.05,clock.getDelta());const tm=clock.elapsedTime;
     // walk
-    if(!arrived){walkT+=dt/walkDur;if(walkT>=1){walkT=1;arrived=true;celebrateT=0;}
+    if(!arrived){walkT+=dt/walkDur;if(walkT>=1){walkT=1;arrived=true;celebrateT=0;_guideXpBurst(nodes[nextIdx]);}
       const e=_easeInOut(walkT);dogZ=walkFrom+(walkTo-walkFrom)*e;_dogWalk(dog,tm,walkT<1&&!reduce);}
     else{_dogIdle(dog,tm,reduce);}
     dog.group.position.z=dogZ;
@@ -7319,6 +7329,22 @@ function _petDog(dog){
   const anim=()=>{const e=(performance.now()-start)/600;if(e>=1){dog.group.scale.setScalar(0.85);dog.headG.rotation.x=0;return;}
     const w=Math.sin(e*Math.PI);dog.group.scale.setScalar(0.85+0.06*w);dog.tailG.rotation.z=Math.sin(e*30)*0.9;dog.headG.rotation.x=-0.2*w;requestAnimationFrame(anim);};
   requestAnimationFrame(anim);
+}
+// One-shot celebration when the dog crosses under the next gate: a star + "+XP"
+// pops over the dog, floats up and fades. Fires once per walk arrival.
+let _guideXpShown=false; // build:gate-xp-star-2026-12-18a
+function _guideXpBurst(node){
+  if(_guideXpShown)return;_guideXpShown=true;
+  const el=$('#guideXp');if(!el)return;
+  // Symbolic reward for advancing the journey — a small, earned-feeling burst.
+  const amt=(node&&node.done)?25:10;
+  const amtEl=$('#guideXpAmt');if(amtEl)amtEl.textContent='+'+amt+' XP';
+  el.hidden=false;
+  // restart the CSS animation cleanly
+  el.classList.remove('play');void el.offsetWidth;el.classList.add('play');
+  try{Sound&&Sound.chime&&Sound.chime();}catch(e){}
+  try{Haptics&&Haptics.success&&Haptics.success();}catch(e){}
+  setTimeout(()=>{if(el){el.classList.remove('play');el.hidden=true;}},2000);
 }
 function _guideShowCard(node){
   const card=$('#guideCard');if(!card)return;card.hidden=false;card.classList.add('on');
