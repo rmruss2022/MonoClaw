@@ -1205,6 +1205,9 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   if (url === "/audio/outputs") { json(res, await pwRouter.status()); return; }
   if (url === "/audio/spotify/search") {
     const q = new URL(req.url ?? "/", "http://x").searchParams.get("q") ?? "";
+    // Searching for something IS asking for it, and it is the only record of
+    // taste that is current - Spotify's top tracks run six months deep.
+    curator.noteRequest(q);
     if (spotify.connected()) { try { json(res, { tracks: await spotify.search(q, 20) }); return; } catch (e) { console.log("[spotify] search error:", (e as Error).message); } }
     json(res, { tracks: audio.spotifySearch(q) }); return;
   }

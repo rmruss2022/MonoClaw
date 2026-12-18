@@ -721,6 +721,9 @@ async function doMusic(a: any): Promise<string> {
     }
   }
   // op play/resume (optionally with a query to start something)
+  // Spoken asks are the strongest taste signal there is - he said it out loud,
+  // unprompted, in his own words - and until now nothing kept them.
+  if (query) curator.noteRequest(query);
   if (!query) return commandReply("soloist", ["ctl", "play"], "playing");
   if (!connected) return commandReply("soloist", ["ctl", "play"], "playing Spotify");
   try {

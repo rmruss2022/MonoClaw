@@ -33,6 +33,58 @@ interface Pick { label: string; vibe: string; query: string; }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/* ---- What he has actually been asking for ---------------------------------
+ *
+ * Spotify's /me/top/tracks is medium_term - roughly six months - so it
+ * describes a listening HABIT, not a mood. Someone who has played indie all
+ * year but spent this week asking for dark techno was being curated for the
+ * year. Nothing in the hub remembered the asking itself, so the one signal
+ * that is actually current was the one signal nobody kept.
+ *
+ * This is a deliberately small, boring file: the last few things he searched
+ * for or asked to play, newest first, de-duplicated. No listening counts, no
+ * scores, no profile - just the words he used, which is what a language model
+ * can actually make use of.
+ */
+const REQ_FILE = new URL("../.data/curator-requests.json", import.meta.url);
+const REQ_KEEP = 40;
+interface Req { q: string; at: number }
+
+function loadRequests(): Req[] {
+  try {
+    const v = JSON.parse(readFileSync(REQ_FILE, "utf8"));
+    return Array.isArray(v) ? v.filter((r) => r && typeof r.q === "string") : [];
+  } catch { return []; }
+}
+
+/** Record a music request. Safe to call from anywhere; never throws. */
+export function noteRequest(q: string): void {
+  const text = String(q || "").trim().slice(0, 120);
+  // One or two characters is a keystroke from a search-as-you-type box, not a
+  // request. Recording those would bury the real asks in prefixes.
+  if (text.length < 3) return;
+  try {
+    const list = loadRequests();
+    const key = text.toLowerCase();
+    const next: Req[] = [{ q: text, at: Date.now() }];
+    for (const r of list) {
+      if (r.q.toLowerCase() === key) continue;          // keep only the newest
+      // Drop a request that is merely a prefix of this one: typing "dark",
+      // "dark te", "dark techno" is one intention, not three.
+      if (key.startsWith(r.q.toLowerCase()) && Date.now() - r.at < 120000) continue;
+      next.push(r);
+      if (next.length >= REQ_KEEP) break;
+    }
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(REQ_FILE, JSON.stringify(next));
+  } catch { /* a dropped request must never break playback */ }
+}
+
+/** The last few things he asked for, newest first. */
+export function recentRequests(n = 12): string[] {
+  return loadRequests().slice(0, n).map((r) => r.q);
+}
+
 function fallback(): Pick[] {
   return [
     { label: "Focus Flow", vibe: "calm instrumentals to lock in", query: "focus instrumental beats" },
@@ -46,9 +98,16 @@ async function propose(mood: string): Promise<Pick[]> {
   const k = key();
   let seed = "";
   try { if (spotify.connected()) { const top = await spotify.topTracks(); seed = top.slice(0, 12).map((t: any) => `${t.title} — ${t.artist}`).join("; "); } } catch {}
+  const asked = recentRequests(12);
   if (!k) return fallback();
+  /* Two different signals, labelled as two different things so the model does
+     not average them into mush. Top tracks are a six-month habit; the recent
+     asks are this week. When they disagree, what he has been ASKING for is
+     the better guide to what he wants now - the habit is why he might like
+     the result, not what he is in the mood for. */
   const prompt = `You are openhome's music curator. Suggest exactly 4 distinct listening options ${mood ? `for this vibe: "${mood}"` : "for right now"}.
-${seed ? `The listener's recent favourites: ${seed}` : ""}
+${seed ? `Long-term listening habit (last ~6 months of top tracks): ${seed}` : ""}
+${asked.length ? `What he has actually been asking for lately, newest first: ${asked.join("; ")}. Lean on these - they are current, the habit above is not.` : ""}
 Make the 4 genuinely varied (different energy/genre). Return ONLY JSON:
 {"picks":[{"label":"<3-5 word name>","vibe":"<one short line why>","query":"<a Spotify search query that finds this vibe>"}]}`;
   try {
@@ -90,7 +149,16 @@ async function generate(mood: string) {
 /** Return curated mixes. Cached on disk per mood; regenerated only every ~6h
  *  (or immediately when `force` is set, e.g. the user hits Refresh). */
 export async function curate(mood = "", force = false) {
-  const cacheKey = mood.trim().toLowerCase() || "__default";
+  /* The cache key has to include what he has been asking for, or the feature
+     is invisible: mixes are kept for six hours, so a mood that is "the same
+     string as last time" would keep serving a set generated before this
+     week's requests existed. A short fingerprint of the recent asks means new
+     requests produce a new key, and therefore a fresh mix, while repeated
+     identical state still hits the cache. */
+  const fp = recentRequests(12).join("|").toLowerCase();
+  let h = 0;
+  for (let i = 0; i < fp.length; i++) h = (Math.imul(31, h) + fp.charCodeAt(i)) | 0;
+  const cacheKey = `${mood.trim().toLowerCase() || "__default"}#${(h >>> 0).toString(36)}`;
   const cache = loadCache();
   const hit = cache[cacheKey];
   if (!force && hit && (Date.now() - hit.at) < TTL_MS && hit.picks?.length) {
