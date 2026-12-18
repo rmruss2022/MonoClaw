@@ -380,7 +380,21 @@ function trackRow(t){const img=t.image?`<img src="${t.image}">`:"";
   return `<div class="item"><span class="tr">${img}<span class="t">${esc(t.title)} <span class="muted small">— ${esc(t.artist)}</span></span></span>
     <button class="small primary" onclick='playTrack(${JSON.stringify(t).replace(/'/g,"&#39;")})'>play</button></div>`;}
 function playCtx(uri){ warmTab(); api('spotify-play',{contextUri:uri,zoneId:currentZone(),room:targetRoom()}); }
-function playTrack(t){ warmTab(); api('spotify-play',{uri:t.uri,meta:{title:t.title,artist:t.artist,album:t.album,image:t.image,durationMs:t.durationMs},zoneId:currentZone(),room:targetRoom()}); }
+// Last search results, kept so tapping one can queue the REST behind it.
+let lastResults=[];
+/* Tapping a search result used to send that single uri, which replaces the
+   queue with exactly one song - so the music stopped dead when it ended. A
+   track tapped inside a playlist already plays in context at its position
+   (see playInCtx below); search had no equivalent because a result list is
+   not a Spotify context. Sending the whole list with an offset gives the same
+   behaviour: start here, and the other results are the queue. */
+function playTrack(t){ warmTab();
+  const uris=lastResults.map(x=>x&&x.uri).filter(Boolean);
+  const idx=uris.indexOf(t.uri);
+  const meta={title:t.title,artist:t.artist,album:t.album,image:t.image,durationMs:t.durationMs};
+  if(uris.length>1&&idx>=0){ api('spotify-play',{uris:uris,offset:idx,meta:meta,zoneId:currentZone(),room:targetRoom()}); }
+  else { api('spotify-play',{uri:t.uri,meta:meta,zoneId:currentZone(),room:targetRoom()}); }
+}
 // A song tapped inside a playlist plays the playlist *in context* at that
 // track's position, so next/prev walk the playlist instead of replaying it.
 function plTrackRow(t,ctx,pos){const img=t.image?`<img src="${t.image}">`:"";
@@ -389,6 +403,7 @@ function plTrackRow(t,ctx,pos){const img=t.image?`<img src="${t.image}">`:"";
 function playInCtx(ctx,pos,meta){ warmTab();
   toast("▶ "+meta.title); api('spotify-play',{contextUri:ctx,offset:pos,meta:meta,zoneId:currentZone(),room:targetRoom()}); closePl(); }
 async function search(){const q=$("q").value;const r=await (await fetch("/audio/spotify/search?q="+encodeURIComponent(q))).json();
+  lastResults=(r.tracks||[]).filter(t=>t&&t.uri);
   $("results").innerHTML=(r.tracks||[]).map(t=>t.uri?trackRow(t):`<div class="item"><span>${esc(t.title)} <span class="muted small">— ${esc(t.artist)}</span></span><button class="small primary" onclick="api('spotify-play',{trackId:'${t.id}',room:targetRoom()})">play</button></div>`).join("")||'<div class="note">No results.</div>';}
 
 // ---- controls ----

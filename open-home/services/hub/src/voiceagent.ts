@@ -14,6 +14,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import * as home from "./home.ts";
 import * as lights from "./lights.ts";
 import * as spotify from "./spotify.ts";
+import * as curator from "./curator.ts";
 import * as sceneConfig from "./sceneConfig.ts";
 import * as personal from "./personal.ts";
 import * as presence from "./presence.ts";
@@ -755,6 +756,48 @@ async function doMusic(a: any): Promise<string> {
     } catch (e) { console.log("[agent] artist search failed:", (e as Error)?.message); }
     // Specific song / artist → track search
     const tracks = await spotify.search(query, 25);
+
+    /* Is this a TITLE or a TASTE?
+
+       "play bohemian rhapsody" and "something moody for a late night" both
+       arrive here as a few words of text, and Spotify search answers both
+       literally - so a description of a mood gets matched against song TITLES
+       and comes back with whatever single oddly-named track happens to
+       contain those words. That is how asking for a vibe ends up playing one
+       wrong song.
+
+       The test is measured, not guessed, and deliberately not another
+       hand-maintained keyword list like wantsPlaylist above: if the best
+       result's own name is essentially what was asked for, it was a title.
+       If nothing in the catalogue is actually called this, it was a taste. */
+    const top: any = tracks[0];
+    const qn = normName(query);
+    const asked =
+      !!top && (normName(`${top.title} ${top.artist}`).includes(qn) || qn.includes(normName(top.title)));
+
+    if (!asked && curator.enabled()) {
+      try {
+        // The curator proposes several distinct mixes for the vibe and resolves
+        // each to real playable tracks. Queue ALL of them as one long set -
+        // that is the "curated playlist" rather than a single lucky match.
+        const picks = await curator.curate(query);
+        const seen = new Set<string>();
+        const mix: string[] = [];
+        for (const p of picks) for (const u of (p?.uris || [])) {
+          if (u && !seen.has(u)) { seen.add(u); mix.push(String(u)); }
+        }
+        // Spotify rejects more than 100 uris in one play call, and four mixes
+        // of 25 lands exactly on that limit - one extra track from any future
+        // tuning would turn a working queue into a 400.
+        const queue = mix.slice(0, 100);
+        if (queue.length) {
+          await spotify.play({ uris: queue, deviceId });
+          const names = picks.map((p: any) => p?.label).filter(Boolean).slice(0, 3).join(", ");
+          return `NOWPLAYING::${queue.length} tracks for ${query}${names ? ` — ${names}` : ""}`;
+        }
+      } catch (e) { console.log("[agent] curator mix failed:", (e as Error)?.message); }
+    }
+
     const uris = tracks.map((t: any) => t.uri).filter(Boolean).slice(0, 30);
     if (uris.length) {
       await spotify.play({ uris, deviceId });
