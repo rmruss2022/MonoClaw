@@ -14536,7 +14536,9 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(doc, dict):
                 self._send(400, {"error": "bad season"}); return
             started = (doc.get("started") or now_iso())[:40]
-            blob = json.dumps(doc)[:200000]
+            blob = json.dumps(doc)
+            if len(blob) > 200000:
+                self._send(413, {"error": "season too large"}); return
             c.execute("INSERT INTO season_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
                       "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
                       (u["id"], blob, started, now_iso())); c.commit()
@@ -14550,6 +14552,16 @@ class H(BaseHTTPRequestHandler):
             doc = d.get("motto")
             if not isinstance(doc, dict):
                 self._send(400, {"error": "bad motto"}); return
+            items = doc.get("items")
+            if items is not None and not isinstance(items, list):
+                self._send(400, {"error": "bad motto"}); return
+            if items is not None and len(items) > 200:
+                self._send(400, {"error": "too many mottos"}); return
+            for item in items or []:
+                if not isinstance(item, dict):
+                    self._send(400, {"error": "bad motto"}); return
+                if len(str(item.get("text") or "")) > 240 or len(str(item.get("why") or "")) > 1200:
+                    self._send(400, {"error": "motto too long"}); return
             started = (doc.get("started") or now_iso())[:40]
             blob = json.dumps(doc)
             if len(blob) > 200000:
@@ -14579,7 +14591,9 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(doc, dict):
                 self._send(400, {"error": "bad becoming"}); return
             started = (doc.get("started") or now_iso())[:40]
-            blob = json.dumps(doc)[:200000]
+            blob = json.dumps(doc)
+            if len(blob) > 200000:
+                self._send(413, {"error": "becoming too large"}); return
             c.execute("INSERT INTO becoming_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
                       "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
                       (u["id"], blob, started, now_iso())); c.commit()
