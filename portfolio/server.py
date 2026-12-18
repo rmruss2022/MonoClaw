@@ -4631,41 +4631,61 @@ h2{font-size:17px;margin:0 0 10px}
 JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Scheduled jobs · dash</title><style>
-:root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
- --g1:#0284c7;--g2:#06b6d4;--g3:#10b981;--acc:#0e7490;--chip:#d8f3f8;--soft:#f8fdfe}
+/* Lifted from /v2 rather than re-invented: same tokens, same card, same
+   caption treatment. This page used to be the only light-themed surface on
+   dash, which made it read as a different product bolted on the side. */
+:root{--bg:#06080e;--card:#0b1018;--ink:#e9eefc;--dim:#78849f;--faint:#4a5570;
+ --line:rgba(255,255,255,.09);--hot:#2fd4e8;--mint:#48e39b;--iris:#6366f1;--rose:#ff8da3}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;
  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
  -webkit-font-smoothing:antialiased}
-.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px 64px}
 header{display:flex;align-items:baseline;justify-content:space-between;padding:22px 0 10px}
-a{color:inherit}
-.sub{color:var(--muted);font-size:13.5px}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px;
- box-shadow:0 1px 2px rgba(20,23,30,.04),0 14px 36px -18px rgba(2,132,199,.35)}
+a{color:inherit;text-decoration:none}
+.sub{color:var(--faint);font-size:12px}
+.card{position:relative;overflow:hidden;
+ background:linear-gradient(150deg,#0d1b2a,#0b1018 62%);
+ border:1px solid var(--line);border-radius:14px;padding:16px 17px;margin-bottom:14px}
+/* The hairline of light along the top edge that every v2 card carries. It is
+   what stops a flat dark panel from looking like a hole in the page. */
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
+ background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent)}
 .eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
- background:linear-gradient(90deg,var(--g1),var(--g3));-webkit-background-clip:text;
+ background:linear-gradient(90deg,var(--hot),var(--mint));-webkit-background-clip:text;
  background-clip:text;-webkit-text-fill-color:transparent}
-h1{font-size:23px;margin:3px 0 12px}
-h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
-.job{padding:12px 0;border-bottom:1px solid #f0eef6}
+h1{font-size:23px;margin:3px 0 12px;letter-spacing:-.01em}
+/* v2 captions are small, wide-tracked and dim - a label, not a headline.
+   margin-left:auto on .count pushes the tally to the right edge like v2's
+   card-header links do. */
+h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);
+ font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:9px}
+.job{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.055)}
 .job:last-child{border-bottom:none}
 .jtop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.jname{font-weight:800;font-size:14.5px}
-.jsched{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--acc);
- background:var(--chip);border-radius:8px;padding:2px 8px;white-space:nowrap}
-.jmeta{font-size:12px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px}
-.cmd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#475569;
+.jname{font-weight:700;font-size:14px;color:var(--ink)}
+.jsched{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+ color:var(--hot);background:rgba(47,212,232,.10);border:1px solid rgba(47,212,232,.22);
+ border-radius:8px;padding:2px 8px;white-space:nowrap}
+.jmeta{font-size:11.5px;color:var(--faint);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.cmd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--faint);
  margin-top:4px;word-break:break-all}
-.pill{font-size:10.5px;font-weight:800;letter-spacing:.04em;border-radius:20px;padding:2px 8px;text-transform:uppercase}
-.pill.ok{color:#047857;background:#d1fae5}
-.pill.err{color:#b91c1c;background:#fee2e2}
-.pill.off{color:#6b7280;background:#eceaf2}
-.pill.on{color:#0369a1;background:#e0f2fe}
-.count{font-size:11px;font-weight:800;color:var(--acc);background:var(--chip);
+/* Status reads at a glance by HUE, so the gradients are not decoration:
+   cyan-mint = fine, rose = broken, indigo = armed, flat grey = switched off. */
+.pill{font-size:10px;font-weight:800;letter-spacing:.06em;border-radius:20px;
+ padding:2px 9px;text-transform:uppercase;border:1px solid transparent}
+.pill.ok{color:#04121a;background:linear-gradient(90deg,var(--hot),var(--mint))}
+.pill.err{color:#1a0409;background:linear-gradient(90deg,var(--rose),#ff5f7e)}
+.pill.off{color:var(--dim);background:rgba(255,255,255,.05);border-color:var(--line)}
+.pill.on{color:#060a16;background:linear-gradient(90deg,var(--iris),#06b6d4)}
+.count{font-size:10px;font-weight:800;color:#04121a;margin-left:auto;
+ background:linear-gradient(90deg,var(--hot),var(--mint));
  border-radius:20px;padding:3px 9px;white-space:nowrap}
-.muted{color:var(--muted);font-size:13.5px}
-.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#475569;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:#38bdf8;border-color:#38bdf8}</style></head><body><div class="wrap">
+.muted{color:var(--faint);font-size:12.5px}
+.xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}
+.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;
+ color:var(--faint);border-bottom:1px solid transparent;padding-bottom:2px}
+.xnav a:hover{color:var(--hot);border-color:var(--hot)}</style></head><body><div class="wrap">
 <header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
 <span class="sub" id="gen"></span></header>
 

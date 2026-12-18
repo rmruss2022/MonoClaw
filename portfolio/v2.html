@@ -375,7 +375,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
   </div>
   <nav id="nav">
     <button type="button" id="mirrorBtn" class="mirrorbtn" title="Mirror multiple tabs">▦ Mirror</button>
-    <a href="/">dash v1</a><a href="/openhome">open home</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a>
+    <a href="/">dash v1</a><a href="/openhome">open home</a><a href="/city">city</a><a href="/atlas">atlas</a>
     <a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a>
     <a href="/recent">recent</a><a href="/backlog">backlog</a>
   </nav>
@@ -399,22 +399,11 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
       </div>
     </section>
 
-    <!-- ECG strip. Same card as /openhome. It consumes the phase clock the
-         heart already publishes rather than starting a second timer: two
-         clocks for one heartbeat look identical for a minute, then drift. -->
-    <section class="card ohx" id="ohEcgCard">
-      <div class="ch"><b>Heart rate</b>
-        <span id="ohEcgAge" class="muted" style="margin-left:auto"></span></div>
-      <div id="ohEcgTop">
-        <div id="ohEcgBpm">—<span>bpm</span></div>
-        <div id="ohEcgChips">
-          <span class="ohchip"><span class="ohdot" id="ohEcgDot"></span><span id="ohEcgLink">—</span></span>
-          <span class="ohchip" id="ohEcgRange" style="display:none"></span>
-        </div>
-      </div>
-      <canvas id="ohEcg"></canvas>
-      <div id="ohEcgSub" class="muted">waiting…</div>
-    </section>
+    <!-- The ECG strip used to sit here, under the orb. It now lives in the
+         right-hand column where the radar was: a waveform is the one reading
+         on this page that is about SHAPE rather than a number, and the narrow
+         column was giving it roughly a second and a half of trace. Wider is
+         not decoration for this card, it is more heartbeat on screen. -->
 
     <section class="card ohx" id="ohOxCard">
       <div class="ch"><b>Blood oxygen</b><span id="ohOxAge" class="muted"></span></div>
@@ -469,14 +458,25 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
       <a id="heroGo" href="/city">Open city</a>
     </div>
 
-    <section class="card ohx" id="ohRadarCard">
-      <div class="ch"><b>Room radar</b><span id="ohRadarAge" class="muted"></span>
-        <a href="/openhome" style="margin-left:auto">open home →</a></div>
-      <div id="ohRadarWrap">
-        <div id="ohRadarSide"></div>
-        <canvas id="ohRadarCv"></canvas>
+    <!-- ECG strip, moved up from the left column into the radar's old slot.
+         Same card as /openhome. It consumes the phase clock the heart already
+         publishes rather than starting a second timer: two clocks for one
+         heartbeat look identical for a minute, then drift.
+
+         The canvas is width:100% and re-measures on resize, so it simply
+         fills the wider column - nothing here needed changing for the move. -->
+    <section class="card ohx" id="ohEcgCard">
+      <div class="ch"><b>Heart rate</b>
+        <span id="ohEcgAge" class="muted" style="margin-left:auto"></span></div>
+      <div id="ohEcgTop">
+        <div id="ohEcgBpm">—<span>bpm</span></div>
+        <div id="ohEcgChips">
+          <span class="ohchip"><span class="ohdot" id="ohEcgDot"></span><span id="ohEcgLink">—</span></span>
+          <span class="ohchip" id="ohEcgRange" style="display:none"></span>
+        </div>
       </div>
-      <div id="ohRadarNote"></div>
+      <canvas id="ohEcg"></canvas>
+      <div id="ohEcgSub" class="muted">waiting…</div>
     </section>
 
     <section class="card ohx" id="ohTrendCard">
@@ -488,6 +488,20 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
           <button type="button" data-h="72">72h</button>
         </span></div>
       <div id="ohTrends"></div>
+    </section>
+
+    <!-- Radar moved to the bottom of the column. It is the card most often
+         saying "not heard" - it only has anything to show while a phone is
+         actively reporting what it hears - so it was holding prime position
+         directly under the hero to display nothing most of the time. -->
+    <section class="card ohx" id="ohRadarCard">
+      <div class="ch"><b>Room radar</b><span id="ohRadarAge" class="muted"></span>
+        <a href="/openhome" style="margin-left:auto">open home →</a></div>
+      <div id="ohRadarWrap">
+        <div id="ohRadarSide"></div>
+        <canvas id="ohRadarCv"></canvas>
+      </div>
+      <div id="ohRadarNote"></div>
     </section>
   </div>
 </div>
