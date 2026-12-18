@@ -88,7 +88,7 @@ export default function MusicScreen() {
   /** Play a set of track URIs, or a playlist context, into the chosen room. */
   const play = useCallback(async (
     key: string,
-    body: { uris?: string[]; contextUri?: string },
+    body: { uris?: string[]; contextUri?: string; offset?: number },
     label: string,
   ) => {
     if (!room) { flash("Pick a room first"); return; }
@@ -204,20 +204,54 @@ export default function MusicScreen() {
             )}
         </View>
 
-        {results !== null && (
-          <>
-            <SectionTitle>Results</SectionTitle>
-            {results.length === 0 && <Empty text="Nothing matched that." />}
-            {results.map((t, i) => (
-              <TrackRow
-                key={(t.id ?? "") + i}
-                track={t}
-                busy={busy === `s${i}`}
-                onPlay={() => play(`s${i}`, { uris: [t.uri!] }, t.title ?? "track")}
-              />
-            ))}
-          </>
-        )}
+        {results !== null && (() => {
+          /* Every playable result, in the order shown. Tapping one used to send
+             a single-element array, and a one-uri play REPLACES the Spotify
+             queue - so the music stopped dead the moment that track ended.
+             Sending the whole list with an offset starts at the tapped song
+             and leaves the rest queued behind it, which is what tapping a
+             track in any music app does. */
+          const queue = results.map((x) => x.uri).filter(Boolean) as string[];
+          return (
+            <>
+              <SectionTitle>Results</SectionTitle>
+              {results.length === 0 && <Empty text="Nothing matched that." />}
+
+              {queue.length > 1 && (
+                <Pressable
+                  onPress={() => play("sall", { uris: queue }, `${queue.length} tracks`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Queue all ${queue.length} results`}
+                  style={({ pressed }) => [styles.queueAll, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.queueAllText}>
+                    {busy === "sall" ? "Queueing…" : `Play all ${queue.length}`}
+                  </Text>
+                </Pressable>
+              )}
+
+              {results.map((t, i) => {
+                const at = t.uri ? queue.indexOf(t.uri) : -1;
+                return (
+                  <TrackRow
+                    key={(t.id ?? "") + i}
+                    track={t}
+                    busy={busy === `s${i}`}
+                    onPlay={() =>
+                      play(
+                        `s${i}`,
+                        at >= 0 && queue.length > 1
+                          ? { uris: queue, offset: at }
+                          : { uris: [t.uri!] },
+                        t.title ?? "track",
+                      )
+                    }
+                  />
+                );
+              })}
+            </>
+          );
+        })()}
 
         {/* AI mixes */}
         {picks && picks.length > 0 && (
@@ -368,6 +402,12 @@ function PlaylistCard({ playlist, onPlay, busy }: { playlist: Playlist; onPlay: 
 }
 
 const styles = StyleSheet.create({
+  queueAll: {
+    alignSelf: "flex-start", marginBottom: 8,
+    paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999,
+    borderWidth: 1, borderColor: colors.accent,
+  },
+  queueAllText: { color: colors.accent, fontSize: 13, fontWeight: "700" },
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space(5), paddingBottom: space(10) },
   title: { color: colors.text, fontSize: font.h1, fontWeight: "700", marginBottom: space(3) },
