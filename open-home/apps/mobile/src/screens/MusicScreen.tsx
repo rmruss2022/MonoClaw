@@ -10,7 +10,11 @@
  * piece of state the whole screen shares, because "play this" is meaningless
  * without "where".
  */
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useAudioRecorder, RecordingPresets,
+  requestRecordingPermissionsAsync, setAudioModeAsync,
+} from "expo-audio";
 import {
   View, Text, ScrollView, StyleSheet, Pressable, Image,
   TextInput, ActivityIndicator, RefreshControl,
@@ -84,6 +88,75 @@ export default function MusicScreen() {
     catch { setResults([]); }
     finally { setSearching(false); }
   }, [query]);
+
+  /* ---- Jarvis dictation -------------------------------------------------
+     Deliberately the SAME recorder, permissions dance and /agent/audio call
+     the radial screen uses. A second voice implementation would be a second
+     thing to keep working, and they would drift the first time one was fixed.
+
+     The agent acts on what it hears, so describing a vibe out loud runs the
+     whole taste path - title-vs-taste test, curator, queue - and the music
+     starts. The transcript is also dropped into the search box, because being
+     able to SEE what was heard is the difference between "it ignored me" and
+     "it misheard me", and the second one you can fix by editing a word. */
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [voice, setVoice] = useState<"idle" | "recording" | "thinking">("idle");
+  const [heard, setHeard] = useState("");
+  const voiceRef = useRef<"idle" | "recording" | "thinking">("idle");
+
+  const startVoice = useCallback(async () => {
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) { flash("Microphone is off — enable it for openhome in iOS Settings"); return; }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      voiceRef.current = "recording";
+      setHeard("");
+      setVoice("recording");
+    } catch (e) {
+      flash((e as Error).message || "Couldn't start listening");
+      voiceRef.current = "idle";
+      setVoice("idle");
+    }
+  }, [recorder]);
+
+  const stopVoice = useCallback(async () => {
+    if (voiceRef.current !== "recording") return;
+    voiceRef.current = "thinking";
+    setVoice("thinking");
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      if (!uri) throw new Error("no recording produced");
+      const blob = await (await fetch(uri)).blob();
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onerror = () => reject(new Error("couldn't read the recording"));
+        fr.onload = () => resolve(String(fr.result).split(",")[1] ?? "");
+        fr.readAsDataURL(blob);
+      });
+      const r: any = await api("/agent/audio", {
+        method: "POST", body: { audio: b64, mime: "audio/m4a" }, timeoutMs: 60000,
+      });
+      const transcript = String(r?.transcript ?? "").trim();
+      if (transcript) { setHeard(transcript); setQuery(transcript); }
+      const acts: string[] = (r?.actions ?? []).filter(Boolean);
+      flash(
+        acts.length ? acts.join(" · ")
+          : r?.ok === false ? (r?.reply || "Couldn't process that")
+          : transcript ? "On it" : "Didn't catch that",
+      );
+      // The agent has just changed what is playing; pull the now-playing card
+      // rather than waiting out the 6s poll.
+      refreshState();
+    } catch (e) {
+      flash((e as Error).message || "Voice failed");
+    } finally {
+      voiceRef.current = "idle";
+      setVoice("idle");
+    }
+  }, [recorder, refreshState]);
 
   /** Play a set of track URIs, or a playlist context, into the chosen room. */
   const play = useCallback(async (
@@ -202,7 +275,43 @@ export default function MusicScreen() {
                 <Ionicons name="close-circle" size={18} color={colors.muted} />
               </Pressable>
             )}
+
+          {/* Jarvis. Typing a vibe into a search box is the wrong shape for
+              describing one - "something moody but not sad, like driving at
+              3am" is a sentence, not a query. Same recorder and same
+              /agent/audio endpoint the radial screen uses, so there is one
+              voice path in the app rather than two that drift. */}
+          <Pressable
+            onPress={voice === "recording" ? stopVoice : startVoice}
+            disabled={voice === "thinking"}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={voice === "recording" ? "Stop dictating" : "Ask Jarvis for a playlist"}
+            accessibilityState={{ busy: voice === "thinking" }}
+            style={({ pressed }) => [
+              styles.jarvis,
+              voice === "recording" && styles.jarvisLive,
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            {voice === "thinking"
+              ? <ActivityIndicator size="small" color={colors.accent} />
+              : <Ionicons
+                  name={voice === "recording" ? "stop" : "mic"}
+                  size={16}
+                  color={voice === "recording" ? colors.bg : colors.accent}
+                />}
+          </Pressable>
         </View>
+
+        {voice !== "idle" && (
+          <Text style={styles.voiceHint}>
+            {voice === "recording"
+              ? "Listening — describe the vibe, then tap stop"
+              : "Building your set…"}
+          </Text>
+        )}
+        {heard ? <Text style={styles.voiceHeard}>“{heard}”</Text> : null}
 
         {results !== null && (() => {
           /* Every playable result, in the order shown. Tapping one used to send
@@ -402,6 +511,16 @@ function PlaylistCard({ playlist, onPlay, busy }: { playlist: Playlist; onPlay: 
 }
 
 const styles = StyleSheet.create({
+  /* Sits inside the search row, so it reads as part of the field rather than
+     a button parked beside it. */
+  jarvis: {
+    width: 30, height: 30, borderRadius: 15, marginLeft: 8,
+    alignItems: "center", justifyContent: "center",
+    borderWidth: 1, borderColor: colors.accent,
+  },
+  jarvisLive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  voiceHint: { color: colors.accent, fontSize: 12, marginTop: 8, marginLeft: 2 },
+  voiceHeard: { color: colors.muted, fontSize: 12, marginTop: 4, marginLeft: 2, fontStyle: "italic" },
   queueAll: {
     alignSelf: "flex-start", marginBottom: 8,
     paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999,
