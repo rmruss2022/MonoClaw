@@ -5202,6 +5202,7 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .guide-xp .gx-amt{font-size:22px;font-weight:800;letter-spacing:.02em;color:#f6f2e8;text-shadow:0 0 16px rgba(244,237,218,.7),0 2px 10px rgba(0,0,0,.6)}
 @keyframes gxStar{0%{transform:scale(2.4) rotate(-16deg);opacity:0}30%{transform:scale(.82) rotate(6deg);opacity:1}48%{transform:scale(1) rotate(0)}72%{transform:scale(1) translateY(0);opacity:1}100%{transform:scale(.92) translateY(-46px);opacity:0}}
 @keyframes gxAmt{0%{transform:translateY(10px) scale(.6);opacity:0}34%{transform:translateY(0) scale(1);opacity:1}72%{transform:translateY(-6px);opacity:1}100%{transform:translateY(-54px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.guide-xp.play .gx-star,.guide-xp.play .gx-amt{animation:none;opacity:1;transform:none}}
 .guide-card-eye{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,233,226,.5);margin-bottom:6px}
 .guide-card-ttl{font-size:18px;color:#f2efe9;font-weight:600}
 .guide-card-sub{font-size:13.5px;color:rgba(236,233,226,.62);margin-top:3px;margin-bottom:14px}
@@ -14464,8 +14465,10 @@ class H(BaseHTTPRequestHandler):
                 nps = int(d.get("nps")) if d.get("nps") not in (None, "") else None
             except Exception:
                 nps = None
+            payload = json.dumps(answers)
+            if len(payload) > 60000:
+                self._send(413, {"error": "Survey too large."}); return
             try:
-                payload = json.dumps(answers)[:60000]
                 c.execute("INSERT INTO survey(user_id,email,nps,data,created) VALUES(?,?,?,?,?)",
                           ((me["id"] if me else None), email or None, nps, payload, now_iso()))
                 c.commit()
