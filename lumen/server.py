@@ -8450,10 +8450,11 @@ async function _playArchPassage(done){
   // small pup approaching, not a close-up. walkFrom below matches this.
   dog.group.position.set(DOG_X0,DOG_Y0,2.5);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
   // [NODOG-1] (2026-12-15) Matthew: "remove the dog for now and just do the steps."
-  // Keep the arch/flame/portal reveal + Continue, but no pup walk. The dog is still
-  // constructed (keeps the GLB/fallback path + inspector hooks intact) but hidden and
-  // never animated; the flame now ignites on a timeline instead of on the pup's z.
-  const SHOWDOG=false;
+  // [DOGBACK-1] (2026-12-21) Matthew wanted the pup + its glowing paw-print trail back
+  // walking through the gate (pairs with the new gate-crossing +XP/star celebration).
+  // Re-enabled: the pup walks the path, drops paw prints, dissolves through the arch,
+  // and the flame ignites on the pup's crossing again.
+  const SHOWDOG=true; /*build:dogback-2026-12-21b*/
   if(!SHOWDOG){ dog.group.visible=false; }
   // [PUPDIAG] ?pupdiag=1 exposes a projected-screen-bbox probe for the pup so headless
   // verification can measure its real on-screen size/position without relying on the
@@ -8578,7 +8579,8 @@ async function _playArchPassage(done){
     geo.computeVertexNormals();
     return geo;
   })();
-  const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  // [DOGBACK-1] brighter, near-white glow so the paw trail clearly reads on device
+  const printMat=()=>new THREE.MeshBasicMaterial({color:0xcfe8ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
   const prints=[];
   // drop a paw print under the dog's ACTUAL ground position. The paw shape points
   // in the travel direction (-z, i.e. toward the arch) and alternates left/right of
@@ -8586,7 +8588,7 @@ async function _playArchPassage(done){
   const dropPrint=(z,side,baseX)=>{const m=new THREE.Mesh(_pawGeo,printMat());
     m.rotation.x=-Math.PI/2; // lay flat on ground
     m.rotation.z=Math.PI;    // paw toes point toward the arch (travel dir)
-    m.scale.setScalar(0.9);
+    m.scale.setScalar(1.45); // [DOGBACK-1] larger so the paw trail is clearly visible
     m.position.set(baseX+side*0.16,0.03,z);world.add(m);
     m._born=0;m._phase=Math.random()*Math.PI*2;prints.push(m);};
   let lastPrintZ=99, printSide=1;
@@ -8709,7 +8711,8 @@ async function _playArchPassage(done){
     prints.forEach(m=>{m._born+=dt;
       const fadeIn=Math.min(1,m._born*2.2);
       const breathe=0.5+0.5*Math.sin(m._born*1.25+m._phase); // 0..1, ~5s period
-      m.material.opacity=fadeIn*(0.18+0.42*breathe);});
+      // [DOGBACK-1] lifted base/peak so the glowing paw trail reads clearly on device
+      m.material.opacity=fadeIn*(0.55+0.4*breathe);});
     // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
     if(SHOWDOG&&z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
     // reveal Continue + start fading the prints. With the dog present this triggers as
