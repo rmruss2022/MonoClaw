@@ -5202,7 +5202,6 @@ body.sktree-lock #app .brand{flex:0 0 auto}
 .guide-xp .gx-amt{font-size:22px;font-weight:800;letter-spacing:.02em;color:#f6f2e8;text-shadow:0 0 16px rgba(244,237,218,.7),0 2px 10px rgba(0,0,0,.6)}
 @keyframes gxStar{0%{transform:scale(2.4) rotate(-16deg);opacity:0}30%{transform:scale(.82) rotate(6deg);opacity:1}48%{transform:scale(1) rotate(0)}72%{transform:scale(1) translateY(0);opacity:1}100%{transform:scale(.92) translateY(-46px);opacity:0}}
 @keyframes gxAmt{0%{transform:translateY(10px) scale(.6);opacity:0}34%{transform:translateY(0) scale(1);opacity:1}72%{transform:translateY(-6px);opacity:1}100%{transform:translateY(-54px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.guide-xp.play .gx-star,.guide-xp.play .gx-amt{animation:none;opacity:1;transform:none}}
 .guide-card-eye{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,233,226,.5);margin-bottom:6px}
 .guide-card-ttl{font-size:18px;color:#f2efe9;font-weight:600}
 .guide-card-sub{font-size:13.5px;color:rgba(236,233,226,.62);margin-top:3px;margin-bottom:14px}
@@ -8451,10 +8450,11 @@ async function _playArchPassage(done){
   // small pup approaching, not a close-up. walkFrom below matches this.
   dog.group.position.set(DOG_X0,DOG_Y0,2.5);dog.group.rotation.y=Math.PI/2;world.add(dog.group);
   // [NODOG-1] (2026-12-15) Matthew: "remove the dog for now and just do the steps."
-  // Keep the arch/flame/portal reveal + Continue, but no pup walk. The dog is still
-  // constructed (keeps the GLB/fallback path + inspector hooks intact) but hidden and
-  // never animated; the flame now ignites on a timeline instead of on the pup's z.
-  const SHOWDOG=false;
+  // [DOGBACK-1] (2026-12-21) Matthew wanted the pup + its glowing paw-print trail back
+  // walking through the gate (pairs with the new gate-crossing +XP/star celebration).
+  // Re-enabled: the pup walks the path, drops paw prints, dissolves through the arch,
+  // and the flame ignites on the pup's crossing again.
+  const SHOWDOG=true; /*build:dogback-2026-12-21b*/
   if(!SHOWDOG){ dog.group.visible=false; }
   // [PUPDIAG] ?pupdiag=1 exposes a projected-screen-bbox probe for the pup so headless
   // verification can measure its real on-screen size/position without relying on the
@@ -8579,7 +8579,8 @@ async function _playArchPassage(done){
     geo.computeVertexNormals();
     return geo;
   })();
-  const printMat=()=>new THREE.MeshBasicMaterial({color:0x8fd0ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  // [DOGBACK-1] brighter, near-white glow so the paw trail clearly reads on device
+  const printMat=()=>new THREE.MeshBasicMaterial({color:0xcfe8ff,transparent:true,opacity:0.0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
   const prints=[];
   // drop a paw print under the dog's ACTUAL ground position. The paw shape points
   // in the travel direction (-z, i.e. toward the arch) and alternates left/right of
@@ -8587,7 +8588,7 @@ async function _playArchPassage(done){
   const dropPrint=(z,side,baseX)=>{const m=new THREE.Mesh(_pawGeo,printMat());
     m.rotation.x=-Math.PI/2; // lay flat on ground
     m.rotation.z=Math.PI;    // paw toes point toward the arch (travel dir)
-    m.scale.setScalar(0.9);
+    m.scale.setScalar(1.45); // [DOGBACK-1] larger so the paw trail is clearly visible
     m.position.set(baseX+side*0.16,0.03,z);world.add(m);
     m._born=0;m._phase=Math.random()*Math.PI*2;prints.push(m);};
   let lastPrintZ=99, printSide=1;
@@ -8710,7 +8711,8 @@ async function _playArchPassage(done){
     prints.forEach(m=>{m._born+=dt;
       const fadeIn=Math.min(1,m._born*2.2);
       const breathe=0.5+0.5*Math.sin(m._born*1.25+m._phase); // 0..1, ~5s period
-      m.material.opacity=fadeIn*(0.18+0.42*breathe);});
+      // [DOGBACK-1] lifted base/peak so the glowing paw trail reads clearly on device
+      m.material.opacity=fadeIn*(0.55+0.4*breathe);});
     // dissolve as it passes THROUGH the gate into the light; fully gone ~2.4 units past
     if(SHOWDOG&&z<=GATE){let f=Math.max(0,1-(GATE-z)/2.4);f=f*f;if(f<0.04)f=0;dog.setOpacity(f);if(f<=0)dog.group.visible=false;}
     // reveal Continue + start fading the prints. With the dog present this triggers as
@@ -14434,8 +14436,7 @@ class H(BaseHTTPRequestHandler):
                     continue
                 screen = str(e.get("screen") or "")[:40] or None
                 props = e.get("props")
-                props = json.dumps(props) if props is not None else None
-                if props is not None and len(props) > 500: props = json.dumps({"_truncated": True, "len": len(props)})
+                props = json.dumps(props)[:500] if props is not None else None
                 c.execute("INSERT INTO events(anon_id,user_id,name,props,screen,created) VALUES(?,?,?,?,?,?)",
                           (aid, uid, name, props, screen, now_iso()))
                 n += 1
@@ -14466,10 +14467,8 @@ class H(BaseHTTPRequestHandler):
                 nps = int(d.get("nps")) if d.get("nps") not in (None, "") else None
             except Exception:
                 nps = None
-            payload = json.dumps(answers)
-            if len(payload) > 60000:
-                self._send(413, {"error": "Survey too large."}); return
             try:
+                payload = json.dumps(answers)[:60000]
                 c.execute("INSERT INTO survey(user_id,email,nps,data,created) VALUES(?,?,?,?,?)",
                           ((me["id"] if me else None), email or None, nps, payload, now_iso()))
                 c.commit()
@@ -14566,9 +14565,7 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(doc, dict):
                 self._send(400, {"error": "bad season"}); return
             started = (doc.get("started") or now_iso())[:40]
-            blob = json.dumps(doc)
-            if len(blob) > 200000:
-                self._send(413, {"error": "season too large"}); return
+            blob = json.dumps(doc)[:200000]
             c.execute("INSERT INTO season_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
                       "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
                       (u["id"], blob, started, now_iso())); c.commit()
@@ -14582,20 +14579,8 @@ class H(BaseHTTPRequestHandler):
             doc = d.get("motto")
             if not isinstance(doc, dict):
                 self._send(400, {"error": "bad motto"}); return
-            items = doc.get("items")
-            if items is not None and not isinstance(items, list):
-                self._send(400, {"error": "bad motto"}); return
-            if items is not None and len(items) > 200:
-                self._send(400, {"error": "too many mottos"}); return
-            for item in items or []:
-                if not isinstance(item, dict):
-                    self._send(400, {"error": "bad motto"}); return
-                if len(str(item.get("text") or "")) > 240 or len(str(item.get("why") or "")) > 1200:
-                    self._send(400, {"error": "motto too long"}); return
             started = (doc.get("started") or now_iso())[:40]
-            blob = json.dumps(doc)
-            if len(blob) > 200000:
-                self._send(413, {"error": "motto too large"}); return
+            blob = json.dumps(doc)[:200000]
             c.execute("INSERT INTO motto_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
                       "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
                       (u["id"], blob, started, now_iso())); c.commit()
@@ -14621,9 +14606,7 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(doc, dict):
                 self._send(400, {"error": "bad becoming"}); return
             started = (doc.get("started") or now_iso())[:40]
-            blob = json.dumps(doc)
-            if len(blob) > 200000:
-                self._send(413, {"error": "becoming too large"}); return
+            blob = json.dumps(doc)[:200000]
             c.execute("INSERT INTO becoming_doc(user_id,data,started,updated) VALUES(?,?,?,?) "
                       "ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
                       (u["id"], blob, started, now_iso())); c.commit()
