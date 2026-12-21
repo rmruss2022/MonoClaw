@@ -1,4 +1,16 @@
 {
+ "banklamp": {
+  "author": "metagrundierung",
+  "authorUrl": "https://sketchfab.com/metagrundierung",
+  "bytes": 209052,
+  "faces": 8122,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/banker-lamp-9c97e41b7e4345ecb3796500e036eae7",
+  "name": "Banker Lamp",
+  "slot": "banklamp"
+ },
  "bed": {
   "author": "hectopod",
   "authorUrl": "https://sketchfab.com/hectopod",
@@ -12,6 +24,18 @@
   "note": "decimated and textures recompressed for web",
   "slot": "bed"
  },
+ "bookshelf": {
+  "author": "Tigrotto",
+  "authorUrl": "https://sketchfab.com/Tigrotto",
+  "bytes": 1717044,
+  "faces": 6954,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/bookshelf-dark-wood-w-books-38e1654d4ec5464da1734dd315c61867",
+  "name": "Bookshelf, Dark Wood w/ books",
+  "slot": "bookshelf"
+ },
  "car": {
   "author": "Nieve5677",
   "authorUrl": "https://sketchfab.com/niev",
@@ -24,6 +48,18 @@
   "name": "BMW M4 F33 Convertible 2015",
   "note": "decimated 1252939->258227 faces, textures 1024, for web",
   "slot": "car"
+ },
+ "chester": {
+  "author": "Mark Peters",
+  "authorUrl": "https://sketchfab.com/mark-peters",
+  "bytes": 2790244,
+  "faces": 37380,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/chesterfield-sofa-gameready-pbr-4096px2-cfeec5fb0a694919aa3f40b64373bc6b",
+  "name": "Chesterfield Sofa (GameReady PBR) - 4096px\u00b2",
+  "slot": "chester"
  },
  "coffeetable": {
   "author": "ZeeRkad",
