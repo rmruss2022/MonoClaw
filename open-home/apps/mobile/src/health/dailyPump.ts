@@ -15,7 +15,7 @@ import { AppState } from "react-native";
 
 import { api } from "@/api/client";
 
-import { available, readDaily, requestPermissions } from "./healthkit";
+import { available, diagnostics, readDaily, requestPermissions } from "./healthkit";
 
 const EVERY_MS = 5 * 60_000;
 
@@ -23,6 +23,26 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let granted = false;
 let asked = false;
 let lastSentKey = "";
+
+/* Every exit from pushOnce used to be a bare `return`, so "HealthKit is not
+ * linked", "you declined", "the phone was locked so every read came back
+ * undefined" and "the POST 401'd" were one indistinguishable silence. That is
+ * why nobody could answer "is the fitness data wired up?" for two weeks. */
+export type PumpStage =
+  | "idle" | "unavailable" | "declined" | "no-read" | "empty" | "sending" | "sent" | "send-failed";
+
+let status: { stage: PumpStage; at: number; detail: string; lastSentAt: number } = {
+  stage: "idle", at: 0, detail: "not run yet", lastSentAt: 0,
+};
+
+function mark(stage: PumpStage, detail: string): void {
+  status = { ...status, stage, detail, at: Date.now() };
+}
+
+/** Read by the Settings screen. Never throws. */
+export function pumpStatus() {
+  return { ...status, hk: diagnostics() };
+}
 
 /** Compact enough to compare: if nothing about the day changed, do not spend
  *  a request saying so. The hub merges, so a repeat is harmless - it is just
@@ -32,24 +52,53 @@ function fingerprint(d: unknown): string {
 }
 
 async function pushOnce(force = false): Promise<void> {
-  if (!available()) return;
+  if (!available()) {
+    mark("unavailable", diagnostics().error || "HealthKit unavailable");
+    return;
+  }
   if (!granted) {
-    if (asked) return;          // declined once; do not nag on every tick
+    if (asked && !force) { mark("declined", "permission not granted"); return; }
     asked = true;
     granted = await requestPermissions();
-    if (!granted) return;
+    if (!granted) {
+      mark("declined", diagnostics().error || "permission not granted");
+      return;
+    }
   }
   const daily = await readDaily();
-  if (!daily) return;
+  if (!daily) { mark("no-read", "readDaily returned null"); return; }
+
+  /* A day with no metrics is what the hub received on 2026-12-13 and it is
+   * NOT nothing-to-report: on a locked phone HealthKit is encrypted and every
+   * sum() comes back undefined. Post it anyway when it carries `denied`, so
+   * the hub can tell a refusal from a locked phone - but never let it
+   * overwrite a good day with a blank one. */
+  const { day: _d, ...metrics } = daily as unknown as Record<string, unknown>;
+  if (Object.keys(metrics).length === 0) {
+    mark("empty", "HealthKit returned no values (phone locked, or no permission)");
+    return;
+  }
+
   const fp = fingerprint(daily);
   if (!force && fp === lastSentKey) return;
   try {
+    mark("sending", `${Object.keys(metrics).length} field(s)`);
     await api("/health/daily", { method: "POST", body: daily });
     lastSentKey = fp;
-  } catch {
+    status = { stage: "sent", at: Date.now(), lastSentAt: Date.now(),
+               detail: `${Object.keys(metrics).join(", ")}` };
+  } catch (e) {
     // Leave lastSentKey alone so the next tick retries this exact day rather
     // than treating a failed send as delivered.
+    mark("send-failed", `${(e as Error)?.message || String(e)}`.slice(0, 160));
   }
+}
+
+/** Settings' "Connect Apple Health" button. Forces the sheet and a send. */
+export async function connectAppleHealth(): Promise<void> {
+  asked = false;
+  granted = false;
+  await pushOnce(true);
 }
 
 export function startDailyHealthPump(): () => void {

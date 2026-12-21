@@ -69,27 +69,77 @@ const OTHER = ["HKActivitySummaryType"] as const;
 export const HEALTH_READ_TYPES = [...QUANTITY, ...CATEGORY, ...OTHER];
 
 let HK: any = null;
+/* WHY THIS RECORDS ITS OWN FAILURE (2026-12-21).
+
+   The app shipped with HealthKit for two weeks and never once prompted, and
+   from the outside that is indistinguishable from "Matthew declined". Every
+   branch in here used to return false silently, and the library itself has a
+   silent degradation of its own: when the Nitro native module is not
+   registered, @kingstinct/react-native-healthkit resolves to stubs built by
+   UnavailableFnFromModule, so isHealthDataAvailable() RETURNS FALSE rather
+   than throwing. A missing pod and a declined permission looked identical.
+
+   So the reason is captured rather than discarded. It costs one string. */
+let hkError: string | null = null;
+
 function mod(): any {
   if (HK) return HK;
   try {
     // Required lazily: on Android the native module does not exist and a
     // top-level import would take the whole bundle down on launch.
     HK = require("@kingstinct/react-native-healthkit");
-  } catch {
+    if (!HK) hkError = "module resolved to null";
+  } catch (e) {
+    hkError = `require failed: ${(e as Error)?.message || String(e)}`.slice(0, 200);
     HK = null;
   }
   return HK;
 }
 
 export function available(): boolean {
-  if (Platform.OS !== "ios") return false;
+  if (Platform.OS !== "ios") {
+    hkError = `platform is ${Platform.OS}, not ios`;
+    return false;
+  }
   const m = mod();
   if (!m) return false;
   try {
-    return m.isHealthDataAvailable ? !!m.isHealthDataAvailable() : true;
-  } catch {
+    if (!m.isHealthDataAvailable) return true;
+    const ok = !!m.isHealthDataAvailable();
+    if (!ok) {
+      // The stub returns false too, so name both possibilities rather than
+      // asserting the one that happens to be likelier.
+      hkError = "isHealthDataAvailable() returned false "
+        + "(device has no Health data, or the native module is not linked)";
+    }
+    return ok;
+  } catch (e) {
+    hkError = `isHealthDataAvailable threw: ${(e as Error)?.message || String(e)}`.slice(0, 200);
     return false;
   }
+}
+
+/** What the Settings screen shows, and the only way to tell a missing pod
+ *  from a refused permission without a debugger attached to the phone. */
+export function diagnostics(): {
+  platform: string;
+  moduleLoaded: boolean;
+  dataAvailable: boolean;
+  fnCount: number;
+  error: string | null;
+} {
+  const m = mod();
+  return {
+    platform: Platform.OS,
+    moduleLoaded: !!m,
+    dataAvailable: available(),
+    // A loaded module whose functions are all stubs is the exact signature of
+    // the unavailable fallback, so count what we got.
+    fnCount: m ? ["requestAuthorization", "queryQuantitySamples", "queryActivitySummary",
+                  "isHealthDataAvailable", "authorizationStatusFor"]
+      .filter((k) => typeof m[k] === "function").length : 0,
+    error: hkError,
+  };
 }
 
 /** Ask once. Returns false when HealthKit is unavailable or the user declined
@@ -99,15 +149,28 @@ export function available(): boolean {
 export async function requestPermissions(): Promise<boolean> {
   if (!available()) return false;
   const m = mod();
+  if (typeof m.requestAuthorization !== "function") {
+    hkError = "requestAuthorization is not a function on the loaded module";
+    return false;
+  }
   try {
-    return await m.requestAuthorization({ toShare: [], toRead: HEALTH_READ_TYPES });
-  } catch {
+    const ok = await m.requestAuthorization({ toShare: [], toRead: HEALTH_READ_TYPES });
+    // v16's AuthDataTypes is {toShare?, toRead?}, so this shape is correct --
+    // but the unavailable stub ALSO accepts it and resolves false without a
+    // sheet ever appearing. Say so instead of reporting a refusal.
+    if (!ok) hkError = "requestAuthorization resolved false (no sheet shown "
+      + "means the native module is a stub; a sheet means it was declined)";
+    else hkError = null;
+    return ok;
+  } catch (e1) {
     try {
       // Older/newer signatures have differed on whether the argument is the
       // object or the array. Try the other shape before giving up rather than
       // reporting a permission failure that is really an API mismatch.
       return await m.requestAuthorization(HEALTH_READ_TYPES);
-    } catch {
+    } catch (e2) {
+      hkError = `requestAuthorization threw both shapes: `
+        + `${(e1 as Error)?.message || e1} | ${(e2 as Error)?.message || e2}`.slice(0, 200);
       return false;
     }
   }

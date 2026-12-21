@@ -5,7 +5,32 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { usePoll } from "@/api/hooks";
 import { Card, SectionTitle, PrimaryButton } from "@/components/ui";
+import { connectAppleHealth, pumpStatus } from "@/health/dailyPump";
 import { colors, radius, font } from "@/theme";
+
+type Hk = ReturnType<typeof pumpStatus>;
+
+/* Green only for a send that actually landed. "Permission granted" is not
+   success here - the 2026-12-13 record proved a day can arrive carrying
+   nothing at all. */
+function hkDotColor(h: Hk): string {
+  if (h.stage === "sent") return colors.accent;
+  if (h.stage === "sending" || h.stage === "idle") return colors.warn;
+  return colors.danger;
+}
+
+function hkHeadline(h: Hk): string {
+  switch (h.stage) {
+    case "sent": return "Syncing to the hub";
+    case "sending": return "Sending…";
+    case "unavailable": return "HealthKit unavailable on this build";
+    case "declined": return "Not connected - permission needed";
+    case "no-read": return "Could not read Apple Health";
+    case "empty": return "Apple Health returned no values";
+    case "send-failed": return "Could not reach the hub";
+    default: return "Not started";
+  }
+}
 
 /** Marketing version, and the build number TestFlight shows next to it. */
 const version = Constants.expoConfig?.version ?? "?";
@@ -20,6 +45,25 @@ export default function SettingsScreen() {
   const health = usePoll<{ status?: string; model?: string; devices?: number }>("/health", 10000);
   const [cp, setCp] = useState(controlPlane);
   const [saved, setSaved] = useState(false);
+  const [hk, setHk] = useState(pumpStatus);
+  const [busy, setBusy] = useState(false);
+
+  // Poll the pump's own state. Cheap (no HealthKit query, just a read of the
+  // last outcome) and it updates while the permission sheet is on screen.
+  React.useEffect(() => {
+    const t = setInterval(() => setHk(pumpStatus()), 1500);
+    return () => clearInterval(t);
+  }, []);
+
+  const connect = async () => {
+    setBusy(true);
+    try {
+      await connectAppleHealth();
+    } finally {
+      setBusy(false);
+      setHk(pumpStatus());
+    }
+  };
 
   const save = async () => {
     await setControlPlane(cp);
@@ -42,6 +86,37 @@ export default function SettingsScreen() {
                 : "Not reachable"}
             </Text>
           </View>
+        </Card>
+
+        {/* Apple Health. This exists because "is the fitness data wired up?"
+            had no answer on the device: the pump failed silently at four
+            different points and the library degrades to stubs that return
+            false instead of throwing, so a missing native module and a
+            declined permission looked the same from here and from the hub. */}
+        <View style={{ height: 24 }} />
+        <SectionTitle>Apple Health</SectionTitle>
+        <Card>
+          <View style={styles.statusRow}>
+            <View style={[styles.dot, { backgroundColor: hkDotColor(hk) }]} />
+            <Text style={styles.statusText}>{hkHeadline(hk)}</Text>
+          </View>
+          <View style={{ height: 10 }} />
+          <Text style={styles.body}>{hk.detail}</Text>
+          {hk.lastSentAt > 0 && (
+            <Text style={styles.body}>
+              Last sent {new Date(hk.lastSentAt).toLocaleTimeString()}
+            </Text>
+          )}
+          <Text style={styles.note}>
+            module {hk.hk.moduleLoaded ? `loaded (${hk.hk.fnCount}/5 fns)` : "NOT loaded"}
+            {" · "}data {hk.hk.dataAvailable ? "available" : "unavailable"}
+          </Text>
+          {!!hk.hk.error && <Text style={styles.note}>{hk.hk.error}</Text>}
+          <View style={{ height: 14 }} />
+          <PrimaryButton
+            label={busy ? "Asking…" : "Connect Apple Health"}
+            onPress={connect}
+          />
         </Card>
 
         <View style={{ height: 24 }} />
@@ -100,4 +175,7 @@ const styles = StyleSheet.create({
   statusText: { color: colors.muted, fontSize: font.small },
   body: { color: colors.muted, fontSize: font.small, lineHeight: 20 },
   tag: { color: colors.muted, fontSize: font.tiny, textAlign: "center", marginTop: 30 },
+  // Same small type as `tag` but left-aligned and inside a card, so the
+  // diagnostic lines do not inherit tag's 30px top margin and centring.
+  note: { color: colors.muted, fontSize: font.tiny, lineHeight: 16, marginTop: 4 },
 });
