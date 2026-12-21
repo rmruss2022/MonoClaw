@@ -13,16 +13,16 @@
   "slot": "bed"
  },
  "car": {
-  "author": "Ddiaz Design",
-  "authorUrl": "https://sketchfab.com/ddiaz-design",
-  "bytes": 3630300,
-  "faces": 262813,
-  "license": "CC Attribution-NonCommercial-ShareAlike",
-  "licenseSlug": "by-nc-sa",
-  "licenseUrl": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
-  "modelUrl": "https://sketchfab.com/3d-models/2021-bmw-m4-g82-coupe-m-performance-9ee2e82650614df6affaf69806973342",
-  "name": "2021 BMW M4 G82 Coup\u00e9 M Performance",
-  "note": "decimated and textures recompressed for web",
+  "author": "Nieve5677",
+  "authorUrl": "https://sketchfab.com/niev",
+  "bytes": 7270472,
+  "faces": 258227,
+  "license": "CC Attribution",
+  "licenseSlug": "by",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "modelUrl": "https://sketchfab.com/3d-models/bmw-m4-f33-convertible-2015-9261cc39e6fe473593539176ace48f73",
+  "name": "BMW M4 F33 Convertible 2015",
+  "note": "decimated 1252939->258227 faces, textures 1024, for web",
   "slot": "car"
  },
  "coffeetable": {

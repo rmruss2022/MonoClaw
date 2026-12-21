@@ -2059,6 +2059,36 @@ if (host) {
        ("wood", "table"), so the fronts can be addressed on their own.
        Substring match, case-insensitive. */
     const SLOT_MAT = {
+      /* The F33 convertible arrives as a CLAY model: 17 materials, zero
+         textures, every one of them sharing the same grey baseColor 0.588.
+         Verified in the ORIGINAL download before blaming the decimation pass,
+         which strips nothing - the car ships unpainted.
+
+         That is recoverable only because the materials are named by PART
+         rather than by colour, so each can be told what it is. Order matters:
+         rules.find returns the FIRST match and "black" is a substring of
+         "black_m", so the exact names come first. One "glass" substring rule
+         deliberately covers d_glass, r_glass, o_glass and glass together. */
+      car: {
+        "=body": 0xf2f2ef,      // white, as the M4 it replaces was
+        "=black_m": 0x121214,   // matte black trim
+        "=black": 0x1b1b1d,
+        "=carbon": 0x17181b,
+        "=chrome": 0xc7ccd3,
+        "=silver": 0xb9bec4,
+        "=mpower_m": 0x0b63b0,  // the M badge blue
+        "=gold_m": 0xb98f3c,    // brake callipers
+        "=bmw_logo": 0x9aa3ad,
+        glass: 0x2a3138,        // all four glazing materials at once
+        /* The cabin is "material", the generic catch-all, NOT int1/2/3.
+           Counted rather than guessed: material carries 46,183 vertices - more
+           than any other on the car, body included - while int1, int2 and int3
+           hold 6, 55 and 9. Naming suggested the opposite and naming was
+           wrong. This matters here more than on a coupe: the roof is down, so
+           the interior is permanently on show. */
+        "=material": 0x33353b,
+        int: 0x2a2b2e,          // the three slivers that ARE called int
+      },
       /* The cut ends and the missing carcass back are closed with plain
          panels added in Blender. They carry their own material name so they
          can be taken darker than the drawer fronts: the fronts have a dark
