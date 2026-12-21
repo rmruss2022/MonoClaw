@@ -14434,7 +14434,8 @@ class H(BaseHTTPRequestHandler):
                     continue
                 screen = str(e.get("screen") or "")[:40] or None
                 props = e.get("props")
-                props = json.dumps(props)[:500] if props is not None else None
+                props = json.dumps(props) if props is not None else None
+                if props is not None and len(props) > 500: props = json.dumps({"_truncated": True, "len": len(props)})
                 c.execute("INSERT INTO events(anon_id,user_id,name,props,screen,created) VALUES(?,?,?,?,?,?)",
                           (aid, uid, name, props, screen, now_iso()))
                 n += 1
