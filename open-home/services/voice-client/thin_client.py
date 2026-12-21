@@ -85,6 +85,9 @@ BARGE_WARMUP_FRAMES = int(os.environ.get("BARGE_WARMUP_FRAMES", "25"))
 # over a 300-500 threshold) each cost a model round-trip and got answered with
 # "Sorry, I didn't get that" out loud. Real words cover several frames.
 MIN_SPEECH_FRAMES = int(os.environ.get("MIN_SPEECH_FRAMES", "4"))
+# How far over the threshold a burst must peak to count as speech on
+# fewer than MIN_SPEECH_FRAMES frames. See the guard below.
+LOUD_SPEECH_RATIO = float(os.environ.get("LOUD_SPEECH_RATIO", "5.0"))
 # A second way in, for things that are not a wake word: the ring's double tap,
 # or a push-to-talk button in the app. The hub sends a UDP datagram here.
 #
@@ -107,6 +110,13 @@ WAKE_PORT = int(os.environ.get("OPEN_HOME_WAKE_PORT", "4799"))
 # reopening alone is clearly not working. Set MIC_RESET_CMD to a command that
 # re-enumerates the device at the USB level; empty disables the escalation.
 MIC_STALL_S = float(os.environ.get("MIC_STALL_S", "6"))
+# How long a *flowing* stream may stay digitally silent before we treat the
+# device as broken. A working mic always has a noise floor -- this room
+# measured 147 RMS with nobody in it -- so frames of exact zero are a fault,
+# never a quiet room. On 2026-12-02 the AIRHUG delivered pure zeros for two
+# minutes across eleven ring wakes; the stall watchdog below never fired
+# because frames were arriving normally, just empty.
+MIC_SILENT_S = float(os.environ.get("MIC_SILENT_S", "20"))
 # Silence played ahead of every cue, to cover Bluetooth A2DP transport
 # acquisition. See play_raw() for the measurement behind this.
 PREROLL_S = float(os.environ.get("SPEAK_PREROLL_S", "0.6"))
@@ -373,6 +383,10 @@ def open_mic() -> subprocess.Popen:
     return proc
 
 
+# Last time the mic produced a frame with any sound in it. See MIC_SILENT_S.
+_mic_sound = [time.time()]
+
+
 def read_frame(mic: subprocess.Popen) -> np.ndarray | None:
     raw = mic.stdout.read(FRAME * 2)  # type: ignore[union-attr]
     # Stamped after the read, so a read that is still blocked leaves the clock
@@ -381,7 +395,12 @@ def read_frame(mic: subprocess.Popen) -> np.ndarray | None:
     _mic_clock[0] = time.time()
     if not raw or len(raw) < FRAME * 2:
         return None
-    return np.frombuffer(raw, dtype=np.int16)
+    buf = np.frombuffer(raw, dtype=np.int16)
+    # Any non-zero sample means the capture path is alive. Checked here because
+    # this is the one place every frame passes through.
+    if buf.any():
+        _mic_sound[0] = time.time()
+    return buf
 
 
 def reset_mic_device(why: str) -> None:
@@ -404,29 +423,79 @@ def mic_watchdog() -> None:
     The loop's own reopen path only runs when a read *returns*. A device that
     blocks forever never gets there, which is why this has to be a separate
     thread rather than a check inside read_frame.
+
+    TWO counters, not one (fixed 2026-12-21). They cover different faults and
+    must be cleared by different evidence:
+
+      * idle_stalls  -- no frame arrived at all. Cleared by any frame.
+      * silent_stalls -- frames arrive but carry pure zeros. Cleared ONLY by a
+        frame with sound in it, arriving after the most recent kill.
+
+    Sharing one counter is what made MIC_RESET_CMD unreachable: the idle branch
+    ran `stalls = 0` every second a frame arrived, and in the digital-silence
+    fault frames arrive normally. The counter was wiped ~20x between the
+    20-second silence detections, so the logs only ever read "(stall 1)" and
+    the USB re-enumeration never ran once -- through an entire morning of a
+    dead mic. Proven both ways in scripts/test_mic_watchdog_counter.py.
+
+    The watchdog also must not advance _mic_sound itself. Only a frame with
+    `buf.any()` may move it; otherwise the watchdog manufactures its own proof
+    of life and the next check starts from a clean slate. The post-kill grace
+    window is tracked separately in last_silence_kill.
     """
-    stalls = 0
+    silent_stalls = 0
+    idle_stalls = 0
+    last_silence_kill = 0.0
     while True:
         time.sleep(1.0)
         proc = _mic_proc[0]
         if proc is None or proc.poll() is not None:
             continue
-        idle = time.time() - _mic_clock[0]
-        if idle < MIC_STALL_S:
-            stalls = 0
+        now = time.time()
+
+        # Real audio since the last kill is the only thing that clears the
+        # silence counter.
+        if _mic_sound[0] > last_silence_kill:
+            silent_stalls = 0
+
+        # A stream that flows but carries nothing is just as dead as one that
+        # stopped, and it is the failure the stall check cannot see.
+        mute = now - max(_mic_sound[0], last_silence_kill)
+        if mute >= MIC_SILENT_S:
+            silent_stalls += 1
+            log(f"mic delivering digital silence for {mute:.0f}s "
+                f"(silent stall {silent_stalls}/{MIC_RESET_AFTER}) "
+                f"— killing arecord")
+            last_silence_kill = now
+            _mic_clock[0] = now
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            if silent_stalls >= MIC_RESET_AFTER:
+                reset_mic_device(
+                    f"mic silent {silent_stalls} times in a row")
+                silent_stalls = 0
+                last_silence_kill = time.time()
             continue
-        stalls += 1
-        log(f"mic stalled {idle:.0f}s with no frame (stall {stalls}) — killing arecord")
+
+        idle = now - _mic_clock[0]
+        if idle < MIC_STALL_S:
+            idle_stalls = 0
+            continue
+        idle_stalls += 1
+        log(f"mic stalled {idle:.0f}s with no frame "
+            f"(idle stall {idle_stalls}/{MIC_RESET_AFTER}) — killing arecord")
         # Pushed forward so the next second does not re-fire before the loop's
         # reopen has had a chance to land.
-        _mic_clock[0] = time.time()
+        _mic_clock[0] = now
         try:
             proc.kill()
         except Exception:
             pass
-        if stalls >= MIC_RESET_AFTER:
-            reset_mic_device(f"mic stalled {stalls} times in a row")
-            stalls = 0
+        if idle_stalls >= MIC_RESET_AFTER:
+            reset_mic_device(f"mic stalled {idle_stalls} times in a row")
+            idle_stalls = 0
 
 
 class NoiseFloor:
@@ -621,7 +690,15 @@ def main() -> int:
             # latency, so doing this afterwards left the music at full volume
             # for most of a second after the beep — which is the lag you hear.
             threading.Thread(target=hub.wake_actions, daemon=True).start()
-            beep()
+            # The cue must not block the capture either. play_raw() runs aplay
+            # synchronously and measured a steady ~1075 ms (0.6 s Bluetooth
+            # preroll + a 0.27 s blip + transport latency). Until 2026-12-02 the
+            # mic only opened after that, so anyone who squeezed the ring and
+            # spoke straight away lost the first second of the sentence and the
+            # tail fell under MIN_SPEECH_FRAMES -- logged as "nothing said" with
+            # a peak RMS of 2000+. Wake-word users never saw it because saying
+            # "hey jarvis" is itself the pause.
+            threading.Thread(target=beep, daemon=True).start()
             log(f"  +{(time.time()-t_wake)*1000:.0f}ms cue done (duck fired in parallel)")
 
             # A conversation, not a command. The house decides when to keep the
@@ -638,7 +715,14 @@ def main() -> int:
 
                 peak = max((rms(f) for f in frames), default=0.0)
                 loud = sum(1 for f in frames if rms(f) > thresh)
-                if peak <= thresh or loud < MIN_SPEECH_FRAMES:
+                # A short burst is noise at conversational level and speech
+                # when it is loud. Measured on this mic: "Oh"/"you" and room
+                # noise peak under 4.5x the threshold, while real speech runs
+                # 6-7x. So a loud enough burst may clear the frame count, which
+                # keeps the original "one loud frame is not speech" intent
+                # without discarding a genuine short question.
+                shout = peak >= thresh * LOUD_SPEECH_RATIO and loud >= 2
+                if peak <= thresh or (loud < MIN_SPEECH_FRAMES and not shout):
                     log(f"nothing said (peak RMS {peak:.0f}, {loud} frame(s) over "
                         f"threshold {thresh:.0f}, need {MIN_SPEECH_FRAMES})")
                     break
