@@ -32,6 +32,15 @@ const CCUT_TOKEN = process.env.CCUT_CLAUDE_TOKEN || "";
 // for deployments that have it. Either one satisfies enabled().
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || "";
 const VOICE_MODEL_ID = process.env.VOICE_MODEL_ID || "claude-haiku-4-5-20251001";
+// Fallback brain. The house should not go dumb because one vendor's balance
+// hit zero, which is exactly what happened on 2026-12-21: Anthropic returned
+// HTTP 400 "credit balance is too low" on every turn while a funded
+// GEMINI_API_KEY sat in the same process doing transcription.
+const GEMINI_KEY = process.env.GEMINI_API_KEY || "";
+const GEMINI_VOICE_MODEL = process.env.GEMINI_VOICE_MODEL || "gemini-flash-latest";
+// Remembered across turns so a dead primary costs one failed call, not one per
+// turn. Reset when the process restarts, so topping up only needs a restart.
+let anthropicDown = "";
 const FIRECRAWL_KEY = process.env.FIRECRAWL_API_KEY || "";
 const BRAVE_KEY = process.env.BRAVE_API_KEY || process.env.BRAVE_SEARCH_API_KEY || "";
 // Where the house is. Used for "near me" searches and for the default weather
@@ -63,7 +72,7 @@ function requestSignal(timeoutMs: number): AbortSignal {
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
-export function enabled(): boolean { return !!ANTHROPIC_KEY || !!(CCUT_URL && CCUT_TOKEN); }
+export function enabled(): boolean { return !!ANTHROPIC_KEY || !!GEMINI_KEY || !!(CCUT_URL && CCUT_TOKEN); }
 
 // Same contract as ccut(): prompt in, model's text out. Keeping the signature
 // identical means the two call sites and all the JSON parsing stay untouched.
@@ -85,7 +94,13 @@ async function anthropic(prompt: string, timeoutMs = 45000): Promise<string> {
       }),
       signal: ctrl.signal,
     });
-    if (!r.ok) throw new Error(`anthropic HTTP ${r.status}`);
+    if (!r.ok) {
+      // Carry the body. The status alone sent me hunting a timeout that never
+      // happened; the body said "credit balance is too low" in plain words.
+      let detail = "";
+      try { detail = (await r.text()).slice(0, 300); } catch {}
+      throw new Error(`anthropic HTTP ${r.status}${detail ? ": " + detail : ""}`);
+    }
     const j: any = await r.json();
     const out = String(j?.content?.[0]?.text || "").trim();
     if (!out) throw new Error("anthropic: empty result");
@@ -95,7 +110,51 @@ async function anthropic(prompt: string, timeoutMs = 45000): Promise<string> {
   }
 }
 
+// Text in, text out -- the same contract as anthropic() and ccut(), so every
+// call site and all the JSON parsing stay untouched. jsonMode is off because
+// callers here hand back fenced or bare JSON and parseJson() already copes.
+async function geminiText(prompt: string, timeoutMs = 45000): Promise<string> {
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_VOICE_MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": GEMINI_KEY },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
+      }),
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), requestSignal(timeoutMs)]),
+    },
+  );
+  if (!r.ok) {
+    let detail = "";
+    try { detail = (await r.text()).slice(0, 300); } catch {}
+    throw new Error(`gemini HTTP ${r.status}${detail ? ": " + detail : ""}`);
+  }
+  const j: any = await r.json();
+  const out = String(
+    (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p?.text).filter(Boolean).join(""),
+  ).trim();
+  if (!out) throw new Error("gemini: empty result");
+  return out;
+}
+
 async function ccut(prompt: string, timeoutMs = 45000): Promise<string> {
+  if (ANTHROPIC_KEY && !anthropicDown) {
+    try {
+      return await anthropic(prompt, timeoutMs);
+    } catch (e) {
+      const msg = (e as Error).message || "";
+      // A budget abort is this turn running out of time, not a broken vendor:
+      // failing over would spend a second call on a turn already past its
+      // deadline. Only latch on a refusal that the next turn will also hit.
+      const aborted = /aborted|timed out|AbortError/i.test(msg);
+      if (!GEMINI_KEY || aborted) throw e;
+      anthropicDown = msg.slice(0, 160);
+      console.log("[agent] anthropic unusable, falling back to gemini:", anthropicDown);
+    }
+  }
+  if (GEMINI_KEY) return geminiText(prompt, timeoutMs);
   if (ANTHROPIC_KEY) return anthropic(prompt, timeoutMs);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -1506,8 +1565,19 @@ export async function runAgent(text: string): Promise<{ reply: string; actions: 
     return await Promise.race([expired, turnBudget.run({ deadline: Date.now() + 10500, signal: ctrl.signal },
       () => spotify.withRequestSignal(ctrl.signal, () => runAgentWithinBudget(text)))]);
   } catch (e) {
-    console.log("[agent] failed:", (e as Error).message);
-    return { reply: "Sorry, I couldn't complete that request in time. Please try again.", actions: [], understood: false };
+    const msg = (e as Error).message || "";
+    console.log("[agent] failed:", msg);
+    // Do not announce a timeout that did not happen. For a whole day every
+    // failure here claimed "in time", and the actual cause -- a vendor balance
+    // at zero -- was the one thing a person could have fixed in two minutes.
+    const timedOut = /timed out|aborted|AbortError/i.test(msg);
+    const billing = /credit balance|quota|insufficient|billing|exceeded/i.test(msg);
+    const reply = timedOut
+      ? "Sorry, I couldn't complete that request in time. Please try again."
+      : billing
+        ? "I can't reach my language model - the API account is out of credit."
+        : "Something went wrong reaching my language model. I've logged the details.";
+    return { reply, actions: [], understood: false };
   } finally {
     clearTimeout(timer);
   }
