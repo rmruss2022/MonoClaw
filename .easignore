@@ -24,13 +24,20 @@
 # (node_modules needs no rule here: eas-cli always ignores it when copying the
 # working directory. The earlier "node_modules/" lines below are harmless but
 # were not what was inflating the upload.)
+# Both forms, deliberately. Build 59's archive was 473 MB with only ~150 MB of
+# non-excluded worktree content, so roughly 330 MB was the clone's own pack --
+# i.e. the bare `.git` line had stopped matching. A directory rule needs the
+# trailing slash to match reliably, and `**/.git` covers submodule-style nests.
 .git
+.git/
+**/.git/
 
 # ---- sibling projects in this monorepo (not part of the iOS app) ----
 /ActivityClaw/
 /ContextClaw/
 /MonoClaw/
 /PayMe/
+/_preview/
 /activity-hub/
 /activity-hub-test/
 /admin-hub/
