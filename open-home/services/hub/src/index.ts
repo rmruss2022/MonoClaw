@@ -874,6 +874,28 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     let p: any = {};
     try { p = JSON.parse(body || "{}"); } catch {}
     const saved = daily.record(p);
+    // Say what arrived vs what stuck. An empty log here used to be
+    // indistinguishable from "the phone never called".
+    {
+      const arrived = Object.keys(p ?? {}).filter((k) => (p as any)[k] !== undefined);
+      const stored = saved ? Object.keys(saved).filter((k) => k !== "day" && k !== "at") : [];
+      const dropped = arrived.filter((k) => k !== "day" && !stored.includes(k));
+      const nested = ["macros", "rings", "sleep"]
+        .filter((k) => p?.[k] && typeof p[k] === "object")
+        .map((k) => `${k}{${Object.keys(p[k]).filter((kk) => p[k][kk] !== undefined).length}}`)
+        .join(" ");
+      console.log(
+        `[health/daily] ${saved ? "stored" : "REJECTED"} day=${p?.day ?? "?"} ` +
+        `source=${p?.source ?? "-"} arrived=[${arrived.join(",")}] ` +
+        `stored=[${stored.join(",")}]` +
+        (dropped.length ? ` DROPPED=[${dropped.join(",")}]` : "") +
+        (nested ? ` ${nested}` : "") +
+        (Array.isArray(p?.denied) && p.denied.length ? ` DENIED=[${p.denied.join(",")}]` : "") +
+        (arrived.filter((k) => k !== "day" && k !== "source").length === 0
+          ? "  <-- NO METRICS: phone sent a bare day"
+          : ""),
+      );
+    }
     if (!saved) { json(res, { error: "day_required" }, 400); return; }
     // Echo what was STORED, not what arrived. Values outside plausible bounds
     // are dropped silently by design (a unit bug upstream sends 9000 g of
