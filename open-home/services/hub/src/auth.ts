@@ -220,7 +220,11 @@ export function ipBlocked(req: IncomingMessage): boolean {
   if (cookieAuthed(req) || ssoHandoff(req)) {
     if (!admitted.has(ip)) {
       admitted.add(ip);
-      console.log(`[auth] admitted ${ip} off-allowlist on a valid token`);
+      // UA carries the iOS app name and BUILD NUMBER. Logged once per IP
+      // because "which build is actually on the phone" decided a whole
+      // afternoon of HealthKit debugging and nothing else reports it.
+      const ua = String(req.headers["user-agent"] || "").slice(0, 120);
+      console.log(`[auth] admitted ${ip} off-allowlist on a valid token ua="${ua}"`);
     }
     return false;
   }
