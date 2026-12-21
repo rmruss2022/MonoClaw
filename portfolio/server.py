@@ -626,6 +626,27 @@ PAGE = r'''<!DOCTYPE html>
   .todo-item.is-new .txt::after{content:"";display:inline-block;width:6px;
     height:6px;border-radius:50%;margin-left:8px;vertical-align:middle;
     background:#7c4dff;box-shadow:0 0 0 2px rgba(124,77,255,.20)}
+  /* Tier-1 badge + report button. Light card: #fff panel, --muted #656f7d. */
+  .sh-p1{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;
+    font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#fff;
+    background:linear-gradient(90deg,#e0245e,#f2545b);vertical-align:1px}
+  .sh-late{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;
+    font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#8a3a00;background:#ffe2c2}
+  .sh-report{margin-left:8px;border:1px solid rgba(21,23,28,.14);background:#fff;
+    color:#15171c;height:34px;padding:0 14px;border-radius:10px;font-size:12.5px;
+    font-weight:700;cursor:pointer;white-space:nowrap}
+  .sh-report:hover{border-color:rgba(21,23,28,.3)}
+  .rp-stat{display:flex;gap:18px;margin:14px 0 6px;flex-wrap:wrap}
+  .rp-stat div{min-width:72px}
+  .rp-stat b{display:block;font-size:24px;line-height:1.1}
+  .rp-stat span{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .rp-sec{margin:18px 0 0}
+  .rp-sec h4{margin:0 0 8px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);font-weight:800}
+  .rp-li{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid rgba(21,23,28,.06);font-size:13.5px}
+  .rp-li:last-child{border-bottom:none}
+  .rp-li .rp-w{margin-left:auto;color:var(--muted);font-size:11.5px;white-space:nowrap}
+  .rp-none{color:var(--muted);font-size:13px;margin:2px 0 0}
   /* Shared · coordination — horizontal rail + draggable stick scroller.
      Every colour below comes from the --sh* variables, so retheming the
      card is a one-block change rather than thirty scattered hex edits. */
@@ -1009,6 +1030,7 @@ PAGE = r'''<!DOCTYPE html>
         <label class="sh-opt"><input type="radio" name="shmode" value="project" checked><span>By project</span></label>
         <label class="sh-opt"><input type="radio" name="shmode" value="person"><span>By person</span></label>
       </div>
+      <button type="button" class="sh-report" id="shReport" title="What is going on across the shared list">Report</button>
       <button type="button" class="sh-plus" id="shPlus" aria-label="Add a shared item" title="Add a shared item">+</button>
     </div>
 
@@ -1067,10 +1089,38 @@ PAGE = r'''<!DOCTYPE html>
       var items=(src[k]||[]).filter(function(i){return !i.done});
       if(items.length) out.push({key:k, items:items});
     });
+    // Tier 1 first, then what is late, then the biggest pile. Sorting INSIDE
+    // a group is safe here because the shared card has never preserved a
+    // per-item order - unlike the daily list, where re-sorting would undo a
+    // drag.
+    out.forEach(function(g){ g.items.sort(function(a,b){
+      return rank(a)-rank(b) || (daysOver(b)-daysOver(a));
+    }); });
     out.sort(function(a,b){
-      return (b.items.length-a.items.length) || String(a.key).localeCompare(String(b.key));
+      var ap=a.items.filter(isP1).length, bp=b.items.filter(isP1).length;
+      var ao=a.items.filter(function(i){return daysOver(i)>0;}).length;
+      var bo=b.items.filter(function(i){return daysOver(i)>0;}).length;
+      return (bp-ap) || (bo-ao)
+          || (b.items.length-a.items.length) || String(a.key).localeCompare(String(b.key));
     });
     return out;
+  }
+  // Shared ranking helpers, used by both the rail and the report so the two
+  // can never disagree about what "tier 1" or "late" means.
+  function isP1(i){ return Number(i && i.priority)===1; }
+  function daysOver(i){
+    if(!i||!i.due) return 0;
+    var d=new Date(String(i.due).slice(0,10)+'T00:00:00');
+    if(isNaN(d)) return 0;
+    var n=new Date(); n.setHours(0,0,0,0);
+    var k=Math.round((n-d)/86400000);
+    return k>0?k:0;
+  }
+  function rank(i){
+    if(isP1(i)) return 0;
+    if(daysOver(i)>0) return 1;
+    var p=Number(i&&i.priority)||0;
+    return p===2?2:p===3?3:4;
   }
 
   var _projImgKicked=false;
@@ -1102,9 +1152,12 @@ PAGE = r'''<!DOCTYPE html>
           if(pp.length) meta.push('@'+pp.map(esc).join(' @'));
         }
         if(i.bucket) meta.push(esc(i.bucket));
+        var ov=daysOver(i);
+        var badge=(isP1(i)?'<span class="sh-p1">TIER 1</span>':'')
+                 +(ov>0?'<span class="sh-late">'+ov+'d late</span>':'');
         return '<li class="sh-it">'
           +'<button class="sh-box" type="button" data-id="'+esc(i.id)+'" aria-label="Mark done"></button>'
-          +'<span class="sh-tx">'+esc(i.text)
+          +'<span class="sh-tx">'+esc(i.text)+badge
           +(meta.length?'<span class="sh-meta">'+meta.join(' &middot; ')+'</span>':'')
           +'</span></li>';
       }).join('');
@@ -1204,6 +1257,74 @@ PAGE = r'''<!DOCTYPE html>
   }
   function closeSheet(){ sheet.hidden=true; }
 
+  // ---- Report -------------------------------------------------------------
+  // Built from D, the payload the card already has: no extra request, and it
+  // cannot disagree with the rail it sits above.
+  function rpList(items, label){
+    if(!items.length) return '';
+    return '<div class="rp-sec"><h4>'+label+' · '+items.length+'</h4>'
+      + items.map(function(i){
+          var who=(i.people&&i.people.length)?('@'+i.people.join(' @')):(i.project||'');
+          var ov=daysOver(i);
+          var right=ov>0?(ov+'d late'):(i.due?('due '+String(i.due).slice(5)):'');
+          return '<div class="rp-li"><span>'+esc(i.text)+'</span>'
+               + (who?'<span class="rp-w">'+esc(who)+'</span>':'')
+               + (right?'<span class="rp-w">'+esc(right)+'</span>':'')
+               + '</div>';
+        }).join('')
+      + '</div>';
+  }
+  function buildReport(){
+    var body=document.getElementById('rpBody');
+    if(!D){ body.innerHTML='<p class="rp-none">Nothing loaded yet.</p>'; return; }
+    var open=(D.items||[]).filter(function(i){return !i.done;});
+    var p1=open.filter(isP1).sort(function(a,b){return daysOver(b)-daysOver(a);});
+    var late=open.filter(function(i){return daysOver(i)>0 && !isP1(i);})
+                 .sort(function(a,b){return daysOver(b)-daysOver(a);});
+    var waiting=open.filter(function(i){return /waiting/i.test(i.bucket||'');});
+    var owe=open.filter(function(i){return /owe/i.test(i.bucket||'');});
+    var byProj={};
+    open.forEach(function(i){ var k=i.project||'unassigned'; byProj[k]=(byProj[k]||0)+1; });
+    var projRows=Object.keys(byProj).sort(function(a,b){return byProj[b]-byProj[a];})
+      .map(function(k){ return '<div class="rp-li"><span>'+esc(k)+'</span><span class="rp-w">'+byProj[k]+' open</span></div>'; }).join('');
+
+    if(!open.length){ body.innerHTML='<p class="rp-none">Nothing open. The shared list is clear.</p>'; return; }
+
+    var head='<div class="rp-stat">'
+      +'<div><b>'+open.length+'</b><span>Open</span></div>'
+      +'<div><b>'+p1.length+'</b><span>Tier 1</span></div>'
+      +'<div><b>'+open.filter(function(i){return daysOver(i)>0;}).length+'</b><span>Late</span></div>'
+      +'<div><b>'+waiting.length+'</b><span>On others</span></div>'
+      +'<div><b>'+owe.length+'</b><span>On you</span></div>'
+      +'</div>';
+    // Deliberately ordered as a human would ask: what is urgent, what has
+    // slipped, who is blocking me, what am I blocking.
+    var out=head
+      + (p1.length?rpList(p1,'Tier 1 — do these first'):'<div class="rp-sec"><h4>Tier 1</h4><p class="rp-none">Nothing flagged tier 1.</p></div>')
+      + rpList(late,'Late')
+      + rpList(waiting,'Waiting on other people')
+      + rpList(owe,'Owed by you')
+      + '<div class="rp-sec"><h4>By project</h4>'+projRows+'</div>';
+    body.innerHTML=out;
+  }
+  /* Looked up LAZILY, not at parse time. This IIFE runs where it sits in the
+     document, and #rpModal is markup further down the page, so grabbing it
+     up front returned null and the first click threw
+     "Cannot set properties of null". Resolving on demand also survives the
+     modal being moved later. */
+  function rpEl(){ return document.getElementById('rpModal'); }
+  document.getElementById('shReport').addEventListener('click', function(){
+    var m=rpEl(); if(!m) return;
+    buildReport(); m.hidden=false;
+  });
+  document.addEventListener('click', function(e){
+    var m=rpEl(); if(!m||m.hidden) return;
+    if(e.target===m || (e.target.id==='rpClose')) m.hidden=true;
+  });
+  document.addEventListener('keydown', function(e){
+    var m=rpEl(); if(e.key==='Escape' && m && !m.hidden) m.hidden=true;
+  });
+
   document.getElementById('shPlus').addEventListener('click', openSheet);
   document.getElementById('shClose').addEventListener('click', closeSheet);
   sheet.addEventListener('click', function(e){ if(e.target===sheet) closeSheet(); });
@@ -1244,6 +1365,16 @@ PAGE = r'''<!DOCTYPE html>
     .then(function(d){ D=d; render(false); }).catch(function(){});
 })();
 </script>
+
+<div id="rpModal" class="rs-backdrop" hidden>
+  <div class="rs-modal">
+    <div class="rs-top">
+      <div><div class="rs-eyebrow">Shared &middot; coordination</div><h2 class="rs-h">What's going on</h2></div>
+      <button class="rs-x" id="rpClose" aria-label="Close">&#10005;</button>
+    </div>
+    <div id="rpBody"></div>
+  </div>
+</div>
 
 <div id="histModal" class="rs-backdrop" hidden>
   <div class="rs-modal">
