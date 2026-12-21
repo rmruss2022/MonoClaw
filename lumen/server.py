@@ -3083,6 +3083,17 @@ nav button.on{color:#e9e9e9;background:#1e1e1e}
 .seal-stamp{display:flex;justify-content:center;color:var(--gold);margin-bottom:4px}
 .seal-stamp .i{width:68px;height:68px;filter:drop-shadow(0 0 22px #e9e9e9cc);animation:stampin .6s cubic-bezier(.2,1.5,.3,1) both}
 @keyframes stampin{0%{transform:scale(2.6) rotate(-14deg);opacity:0}55%{transform:scale(.88) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+/* [ENDPUP-1] end-of-session reward: glowing dog face + star + XP */
+.rw-pup{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:2px auto 10px;width:150px;height:150px;animation:rwPupIn .7s cubic-bezier(.2,1.5,.3,1) both}
+.rw-pup-glow{position:absolute;top:34%;left:50%;width:150px;height:150px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(207,232,255,.55),rgba(207,232,255,0) 68%);filter:blur(4px);animation:rwGlow 2.6s ease-in-out infinite}
+.rw-pup-face{position:relative;z-index:2;filter:drop-shadow(0 0 16px rgba(207,232,255,.75))}
+.rw-pup-star{position:absolute;z-index:3;top:-6px;right:14px;color:#f6f2e8;filter:drop-shadow(0 0 12px rgba(246,242,232,.9));animation:rwStar 1.6s cubic-bezier(.2,1.4,.3,1) both .15s}
+.rw-pup-star .i{width:34px;height:34px}
+.rw-pup-xp{position:relative;z-index:3;margin-top:-6px;font-size:20px;font-weight:800;color:#f6f2e8;text-shadow:0 0 14px rgba(207,232,255,.7);animation:rwXp 1.6s ease-out both .25s}
+@keyframes rwPupIn{0%{transform:scale(.4) translateY(14px);opacity:0}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1) translateY(0)}}
+@keyframes rwGlow{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(1)}50%{opacity:.85;transform:translate(-50%,-50%) scale(1.12)}}
+@keyframes rwStar{0%{transform:scale(2.2) rotate(-18deg);opacity:0}55%{transform:scale(.9) rotate(5deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes rwXp{0%{transform:translateY(10px) scale(.6);opacity:0}100%{transform:translateY(0) scale(1);opacity:1}}
 /* dark popups */
 .leaflet-popup-content-wrapper{background:#0b0b0e;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 40px -10px #000}
 .leaflet-popup-tip{background:#0b0b0e;border:1px solid var(--line)}
@@ -5497,7 +5508,7 @@ const Sound=(function(){
   let ac=null,nodes=[],master=null;
   function ctx(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();}return ac;}
   function noiseBuf(a){const b=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
-  function stopAll(){nodes.forEach(n=>{try{n.stop&&n.stop();n.disconnect&&n.disconnect();}catch(e){}});nodes=[];}
+  function stopAll(){nodes.forEach(n=>{try{n.stop&&n.stop();n.disconnect&&n.disconnect();}catch(e){}});nodes=[];master=null;}
   function start(kind,vol){
     const a=ctx();if(a.state==='suspended')a.resume();
     stopAll();
@@ -5719,7 +5730,59 @@ const Sound=(function(){
       o.start(strikeAt); o.stop(strikeAt+dec+0.1);
     });
   }catch(e){} }
-  return {start,stop,bell,omBell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,pageturn,ambient,ambientStop,ambientActive,loadSfx};
+  // ---- [SCREENMUSIC-1] per-screen ambient music bed -----------------------
+  // A soft, always-on background wash that changes with the tab you're on. Built
+  // on the same synthesized soundscapes as meditation (no assets), but at a low
+  // ambient volume and on its OWN gain bus so it never fights a real sit or the
+  // UI droplets. Crossfades when you switch screens. Honors a lumen_music pref
+  // and never plays while a full-volume meditation soundscape is active.
+  let _music=null, _musicKind=null, _musicOn=true;
+  try{_musicOn=(localStorage.getItem('lumen_music')!=='0');}catch(e){}
+  // journal is intentionally omitted: it runs its own nature_spa ambient wash, so
+  // screenMusic stays silent there (returns undefined -> handled below) to avoid layering.
+  const SCREEN_MUSIC={meditate:'rain',map:'ocean',leagues:'space',community:'forest',
+    collect:'space',profile:'space',lessons:'forest',mottos:'space'};
+  const MUSIC_VOL=0.11; // quiet, just-present wash
+  function _musicNodes(kind,a,master){
+    // mirrors start()'s voices but routed to `master` (our quiet music bus)
+    const out=[];
+    if(kind==='rain'||kind==='ocean'){
+      const src=a.createBufferSource();src.buffer=noiseBuf(a);src.loop=true;
+      const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=kind==='rain'?1600:500;
+      const g=a.createGain();g.gain.value=kind==='rain'?0.5:0.6;
+      if(kind==='ocean'){const lfo=a.createOscillator();lfo.frequency.value=0.12;const lg=a.createGain();lg.gain.value=0.35;lfo.connect(lg);lg.connect(g.gain);lfo.start();out.push(lfo);}
+      src.connect(lp);lp.connect(g);g.connect(master);src.start();out.push(src,lp,g);
+    } else if(kind==='forest'){
+      const src=a.createBufferSource();src.buffer=noiseBuf(a);src.loop=true;
+      const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=900;bp.Q.value=0.6;
+      const g=a.createGain();g.gain.value=0.18;src.connect(bp);bp.connect(g);g.connect(master);src.start();out.push(src,bp,g);
+    } else { // space / ambient_spa fallback: layered sine drone
+      [110,110.4,164.8,220].forEach((f,i)=>{const o=a.createOscillator();o.type='sine';o.frequency.value=f;const g=a.createGain();g.gain.value=0.0;g.gain.linearRampToValueAtTime(0.12,a.currentTime+3);
+        const lfo=a.createOscillator();lfo.frequency.value=0.05+i*0.02;const lg=a.createGain();lg.gain.value=0.05;lfo.connect(lg);lg.connect(g.gain);lfo.start();
+        o.connect(g);g.connect(master);o.start();out.push(o,g,lfo);});
+    }
+    return out;
+  }
+  function _musicStopBus(bus){ if(!bus)return; try{bus.master.gain.linearRampToValueAtTime(0,ac.currentTime+0.9);}catch(e){} const b=bus; setTimeout(()=>{b.nodes.forEach(n=>{try{n.stop&&n.stop();n.disconnect&&n.disconnect();}catch(e){}});try{b.master.disconnect();}catch(e){}},1000); }
+  function screenMusic(tab){
+    if(!_musicOn){ _musicStopBus(_music);_music=null;_musicKind=null; return; }
+    // if a real meditation soundscape is running (full volume bed), stay out of its way
+    if(master){ _musicStopBus(_music);_music=null;_musicKind=null; return; }
+    // journal has its own ambient wash -> screenMusic goes silent there
+    if(!SCREEN_MUSIC[tab]){ _musicStopBus(_music);_music=null;_musicKind=null; return; }
+    const kind=SCREEN_MUSIC[tab];
+    if(_musicKind===kind && _music) return; // already playing the right wash
+    const a=ctx();if(a.state==='suspended')a.resume();
+    const old=_music;
+    const m=a.createGain();m.gain.value=0;m.connect(a.destination);
+    m.gain.linearRampToValueAtTime(MUSIC_VOL,a.currentTime+2.2);
+    const nodes=_musicNodes(kind,a,m);
+    _music={master:m,nodes};_musicKind=kind;
+    _musicStopBus(old); // crossfade out the previous screen's wash
+  }
+  function musicStop(){ _musicStopBus(_music);_music=null;_musicKind=null; }
+  function musicOn(v){ if(v===undefined)return _musicOn; _musicOn=!!v; try{localStorage.setItem('lumen_music',_musicOn?'1':'0');}catch(e){} if(!_musicOn)musicStop(); }
+  return {start,stop,bell,omBell,say,active,bed,bedStop,sfxOn,tap,tick,pop,chime,unlock,book,pageturn,ambient,ambientStop,ambientActive,loadSfx,screenMusic,musicStop,musicOn};
 })();
 // Haptics bridge: native expo-haptics via the WebView postMessage bridge
 // (window.__lumenHaptic set by the native shell); falls back to the Vibration
@@ -5908,6 +5971,8 @@ function go(tab){try{_jnyClearFocus();}catch(e){}
   // The spirit guide follows you across every tab: show its corner presence on
   // ordinary tabs and give it a little trot when you move.
   try{Guide&&Guide.show&&Guide.show();Guide&&Guide._resumeCorner&&Guide._resumeCorner();Guide&&Guide.emit&&Guide.emit('tab',{tab});}catch(e){}
+  // [SCREENMUSIC-1] gentle per-screen ambient music that shifts with the tab
+  try{Sound.screenMusic(tab);}catch(e){}
   ({meditate:renderMeditate,community:renderCommunity,map:renderMap,leagues:renderLeagues,journal:renderJournal,collect:renderCollection,profile:renderProfile,lessons:renderLessons,mottos:renderMottos}[tab])();}
 
 /* ---- auth ---- */
@@ -8855,6 +8920,34 @@ function showRewards(res,minutes){
   if(reduce){_showRewardsCard(res,minutes);return;}
   _playArchPassage(()=>_showRewardsCard(res,minutes));
 }
+// [ENDPUP-1] a glowing ghost-dog face for the end-of-session reward: the pup
+// turns and looks at you with the XP, matching the translucent moonlit guide dog.
+// build:endpup-2026-12-21a + screenmusic-2026-12-21a
+function _pupFaceSVG(){
+  return `<svg class="rw-pup-face" viewBox="0 0 120 120" width="110" height="110" aria-hidden="true">
+    <defs>
+      <radialGradient id="pupg" cx="50%" cy="44%" r="60%">
+        <stop offset="0%" stop-color="#f4f8ff" stop-opacity="0.95"/>
+        <stop offset="62%" stop-color="#d7e3f5" stop-opacity="0.78"/>
+        <stop offset="100%" stop-color="#b9c8e0" stop-opacity="0.30"/>
+      </radialGradient>
+    </defs>
+    <!-- ears -->
+    <path d="M30 34 L20 10 L46 30 Z" fill="url(#pupg)"/>
+    <path d="M90 34 L100 10 L74 30 Z" fill="url(#pupg)"/>
+    <!-- head -->
+    <ellipse cx="60" cy="58" rx="34" ry="33" fill="url(#pupg)"/>
+    <!-- snout -->
+    <ellipse cx="60" cy="80" rx="16" ry="13" fill="url(#pupg)"/>
+    <!-- nose -->
+    <ellipse cx="60" cy="76" rx="5" ry="3.6" fill="#2a3346" opacity="0.8"/>
+    <!-- glowing eyes -->
+    <circle cx="48" cy="54" r="5.4" fill="#ffffff"/>
+    <circle cx="72" cy="54" r="5.4" fill="#ffffff"/>
+    <circle cx="48" cy="54" r="2.6" fill="#cfe8ff"/>
+    <circle cx="72" cy="54" r="2.6" fill="#cfe8ff"/>
+  </svg>`;
+}
 function _showRewardsCard(res,minutes){
   $('#nav').classList.remove('hidden');bindNav();
   // Tell the spirit guide you finished a sit so it celebrates (and reacts to a
@@ -8869,7 +8962,12 @@ function _showRewardsCard(res,minutes){
   $('#app').innerHTML=`
   <div class="brand"><span class="mark">${lumenMark('mark')}</span><b>Realized</b></div>
   <div class="card center">
-    <div style="color:var(--gold);filter:drop-shadow(0 0 20px var(--gold))">${ic('spark','lg grad-aur')}</div>
+    <div class="rw-pup" id="rwPup">
+      <div class="rw-pup-glow"></div>
+      ${_pupFaceSVG()}
+      <div class="rw-pup-star">${ic('starf')}</div>
+      <div class="rw-pup-xp">+${res.light_earned} XP</div>
+    </div>
     <div style="font-size:34px;font-weight:800;color:var(--gold)">+${res.light_earned} Light</div>
     <div class="muted" style="font-size:13px;margin-top:2px">${ic('spark','g')} +${res.motes_earned||res.light_earned} Motes collected</div>
     ${res.time_bonus?`<div class="pill" style="margin-top:6px">${res.time_bonus==='night'?ic('moon','p glow')+' night owl +20%':ic('sunrise','g glow')+' dawn +20%'}</div>`:''}
@@ -13067,6 +13165,10 @@ async function renderProfile(){
     <p class="muted" id="prostate" style="font-size:12px;text-align:center;margin:8px 0 0">${_canBuy()?`${_premPrice()} per month, billed through your Apple ID. Renews until cancelled; cancel any time in Settings.`:'First access + a founding price when it opens. No charge yet.'}</p>
     ${_canBuy()?`<button class="btn ghost" id="prorestore" style="margin-top:8px;font-size:13px">Restore purchase</button>`:''}</div>`:'')
   +`<div class="nh-sec-h" style="margin-top:18px"><h2>Settings</h2></div>`
+  +`<details class="acc"><summary>${ic('spark')} Sound</summary><div class="acc-body">`
+    +`<div class="nrow" style="border-top:0;padding-top:0"><div><b>Background music</b><div class="muted" style="font-size:12px">A gentle ambient wash that shifts with each screen.</div></div><label class="switch"><input type="checkbox" id="musen" ${(Sound.musicOn&&Sound.musicOn())?'checked':''}><span class="sl"></span></label></div>`
+    +`<div class="nrow"><div><b>Interface sounds</b><div class="muted" style="font-size:12px">Soft droplets &amp; chimes on taps and rewards.</div></div><label class="switch"><input type="checkbox" id="sfxen" ${(Sound.sfxOn&&Sound.sfxOn())?'checked':''}><span class="sl"></span></label></div>`
+  +`</div></details>`
   +`<details class="acc"><summary>${ic('book')} Notifications</summary><div class="acc-body">`
     +(np?`<div class="nrow" style="border-top:0;padding-top:0"><div><b>Push notifications</b><div class="muted" style="font-size:12px">Gentle nudges to sit, streak saves &amp; celebrations.</div></div><label class="switch"><input type="checkbox" id="nen" ${np.enabled?'checked':''}><span class="sl"></span></label></div>
       <p class="muted" id="nstat" style="font-size:12px;margin:4px 0 0">${np.registered?(ic('spark','g')+' This device is set up for push.'):'To get them on your phone: open Realized on iOS and tap <b>Allow</b> when asked (needs the latest build).'}</p>
@@ -13084,6 +13186,8 @@ async function renderProfile(){
   +`<details class="acc"><summary>${ic('spark')} Account</summary><div class="acc-body">`
     +`<a class="btn ghost" href="survey" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;border-color:rgba(233,233,233,.4);color:var(--gold)">${ic('spark','g')} Share feedback — help shape Realized</a><button class="btn ghost" id="out" style="margin-top:10px">Sign out</button><button class="btn ghost" id="del" style="margin-top:10px;border-color:#2f2f2f;color:#b0b0b0">Delete account</button><p class="muted" style="font-size:11px;text-align:center;margin:8px 10px 0">Deleting your account permanently removes your profile, sessions, journal, and progress. This can’t be undone.</p><p class="muted" style="font-size:11px;text-align:center;margin:12px 10px 0;opacity:.7">Interface sounds: dev_tones by <a href="https://rcptones.com" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none">RCP Tones</a>.</p>`
   +`</div></details>`;
+  {const mu=$('#musen');if(mu)mu.onchange=()=>{try{Sound.musicOn(mu.checked);if(mu.checked)Sound.screenMusic(TAB);}catch(e){}};}
+  {const sx=$('#sfxen');if(sx)sx.onchange=()=>{try{Sound.sfxOn(sx.checked);}catch(e){}};}
   $('#loc').onclick=async()=>{
     const btn=$('#loc'),help=$('#lochelp');help.style.display='none';
     if(!navigator.geolocation){toast('Geolocation isn’t available on this device');return;}
