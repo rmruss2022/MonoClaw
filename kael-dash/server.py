@@ -1001,7 +1001,16 @@ let last=performance.now();
 
  /* ---- SEROTONIN: slow, even, stable breathing + steady baseline glow.
         high=calm smooth; low=unstable flicker ---- */
- const breathe=1+Math.sin(t*0.9)*(0.015+0.05*ser);           // gentle global breath, deeper when content
+ // [ALIVE-1] Slower, deeper, organic breath so the brain reads as a LIVING organism /
+ // heart rather than bouncing. Primary slow swell (~0.5 rad/s => ~12s cycle) with a
+ // gentle secondary wave + a soft "hold" at the top of the inhale (eased sine) so it
+ // expands and contracts like real respiration, not a mechanical throb.
+ const bw=t*0.52; /* build:alive-1-2026-12-21a */                                             // slow breath phase
+ const sine=Math.sin(bw);
+ const eased=Math.sign(sine)*Math.pow(Math.abs(sine),0.72);   // soften + hold near the peaks
+ const sub=Math.sin(t*0.26+0.7)*0.25;                         // slow secondary undulation
+ const breatheAmp=0.02+0.055*ser;                             // deeper swell when content
+ const breathe=1+(eased+sub)*breatheAmp;                      // living global breath
  const instability=(1-ser);                                   // low serotonin -> flicker
 
  /* ---- NOVELTY (norepinephrine/arousal): restless high-frequency scanning jitter.
@@ -1009,9 +1018,10 @@ let last=performance.now();
  const jitterAmp=0.15+nov*1.1;
  const jitterFreq=2.5+nov*6.0;
 
- /* ---- CORTISOL: global contraction + fast tense tremor + red desaturation ---- */
+ /* ---- CORTISOL: global contraction + tense tremor + red desaturation ---- */
+ // [ALIVE-1] gentler, lower-frequency tremor so stress reads as unease, not a strobe
  const contract=1-cor*0.22;
- const tremor=cor*(Math.sin(t*22)*0.06+Math.sin(t*31+1)*0.04);
+ const tremor=cor*(Math.sin(t*13)*0.045+Math.sin(t*19+1)*0.03);
  grp.scale.setScalar(breathe*contract*(1+tremor));
 
  clusters.forEach((c,i)=>{
@@ -1023,7 +1033,7 @@ let last=performance.now();
   c.lm.color.copy(c.col).lerp(RED,cor*0.5);
   c.lm.opacity=0.08+0.14*ser;
   // base size has a soft serotonin-steady pulse; dopamine firing adds brightness separately
-  c.mat.size=c.baseSize*(0.95+0.1*Math.sin(t*1.1+i)*ser);
+  c.mat.size=c.baseSize*(0.96+0.08*Math.sin(t*0.6+i)*ser); // [ALIVE-1] slower, softer cluster shimmer
   // NOVELTY: each cluster scans with its own fast offset; cortisol adds shared tremor
   const jx=Math.sin(t*jitterFreq+i*1.7)*jitterAmp + tremor*4*Math.sin(i);
   const jy=Math.cos(t*(jitterFreq*0.8)+i*2.3)*jitterAmp;
