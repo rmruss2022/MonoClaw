@@ -607,6 +607,25 @@ PAGE = r'''<!DOCTYPE html>
   .todo-wk-n{font-size:10px;font-weight:800;color:#6d28d9}
   .todo-wk-d{font-size:9px;color:#9a97a8;text-transform:uppercase;letter-spacing:.04em}
   .todo-wk.today .todo-wk-d{color:#6d28d9;font-weight:800}
+  /* Divider between what landed today and what was already here.
+     Drawn as a list row rather than a border on the first old item so it can
+     carry a label, and given a class the drag code does not look for. */
+  /* NOTE: this card is LIGHT (--bg #f5f4f1 on a white card). The first
+     version of this rule was written in white-on-white because it was styled
+     against the dark v2 dashboard, and the separator rendered perfectly while
+     being completely invisible - the gap was there, the label was not. Use
+     the page's own tokens, not remembered ones. */
+  .todo-sep{display:flex;align-items:center;gap:10px;margin:16px 2px 10px;
+    padding:0;list-style:none;cursor:default;user-select:none}
+  .todo-sep::before,.todo-sep::after{content:"";height:1px;flex:1;
+    background:linear-gradient(90deg,transparent,rgba(21,23,28,.16),transparent)}
+  .todo-sep span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+    font-weight:700;color:var(--muted);opacity:.85;white-space:nowrap}
+  /* A today-item keeps its mark wherever it is dragged to, so the divider is
+     a convenience rather than the only way to tell them apart. */
+  .todo-item.is-new .txt::after{content:"";display:inline-block;width:6px;
+    height:6px;border-radius:50%;margin-left:8px;vertical-align:middle;
+    background:#7c4dff;box-shadow:0 0 0 2px rgba(124,77,255,.20)}
   /* Shared · coordination — horizontal rail + draggable stick scroller.
      Every colour below comes from the --sh* variables, so retheming the
      card is a one-block change rather than thirty scattered hex edits. */
@@ -1365,11 +1384,31 @@ PAGE = r'''<!DOCTYPE html>
       .then(function(r){return r.json();}).then(function(d){if(d&&d.todos){todos=d.todos;render();loadWeek();}return d;})
       .catch(function(){});
   }
+  // Added today? Compared on local calendar date, not elapsed hours: a task
+  // added at 23:50 should stop being "today" at midnight, not 24h later.
+  function addedToday(t){
+    if(!t||!t.created)return false;
+    var d=new Date(t.created);
+    if(isNaN(d))return false;
+    var n=new Date();
+    return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate();
+  }
   function render(){
     list.innerHTML='';
     if(!todos.length){var e=document.createElement('li');e.className='todo-empty';e.textContent='Nothing yet — add your first task.';list.appendChild(e);}
+    // The divider is placed at the first today -> older transition in the
+    // CURRENT order. The list is not re-sorted: re-grouping on every render
+    // would undo a drag across the line the instant anything refreshed.
+    var seenToday=false,sepDone=false;
     todos.forEach(function(t){
-      var li=document.createElement('li');li.className='todo-item'+(t.done?' done':'');
+      var isNew=addedToday(t);
+      if(isNew){seenToday=true;}
+      else if(seenToday&&!sepDone){
+        var sep=document.createElement('li');sep.className='todo-sep';
+        var sl=document.createElement('span');sl.textContent='Already on the list';
+        sep.appendChild(sl);list.appendChild(sep);sepDone=true;
+      }
+      var li=document.createElement('li');li.className='todo-item'+(t.done?' done':'')+(isNew?' is-new':'');
       li.dataset.id=t.id;
       li.addEventListener('click',function(){ if(didDrag)return; act('/toggle',{id:t.id}); });  // tap row = check / uncheck
       var grip=document.createElement('span');grip.className='grip';grip.textContent='☰';grip.title='Hold & drag to reorder';
