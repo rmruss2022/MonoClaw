@@ -5593,6 +5593,34 @@ class H(BaseHTTPRequestHandler):
             except OSError:
                 self.send_response(404); self.end_headers()
                 self.wfile.write(b'not found')
+        elif p.startswith('/atlas/render/'):
+            # /atlas/render/<name>.(png|jpg|mp4) - stills and turntables shown
+            # in library docs. Same gate and the same strict-name rule as
+            # /atlas/model/ below: unreleased hardware, and a name joined onto
+            # a path is a traversal waiting to happen.
+            if not _authorised(self):
+                return _deny(self)
+            name = p[len('/atlas/render/'):]
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.(png|jpg|mp4)', name):
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            fp = os.path.join(ATLAS_DIR, 'renders', name)
+            try:
+                with open(fp, 'rb') as f:
+                    body = f.read()
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            ctype = {'png': 'image/png', 'jpg': 'image/jpeg',
+                     'mp4': 'video/mp4'}[name.rsplit('.', 1)[1]]
+            self.send_response(200)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'private, max-age=3600')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         elif p.startswith('/atlas/model/'):
             # /atlas/model/<name>.glb - 3D models embedded in library docs.
             #

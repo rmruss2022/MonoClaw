@@ -587,7 +587,7 @@ function md(src){
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,src)=>
       // Only same-origin atlas assets and https. Doc text is trusted, but a
       // renderer that will emit any src is one bad paste from javascript:.
-      (/^\/atlas\/img\/|^https:\/\//.test(src)
+      (/^\/atlas\/(img|render)\/|^https:\/\//.test(src)
         ? '<img class="mdimg" src="'+src+'" alt="'+alt+'" loading="lazy">'
         : m))
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -615,6 +615,29 @@ function md(src){
          validates an src, and again server-side before a byte is read.
 
          Body is one line: <name>.glb [| caption]  */
+      /* ```video — an mp4 from /atlas/render/, for turntables. Same reasoning
+         as the model block: the document names a file, the renderer builds the
+         element. Muted + loop + playsinline so it behaves like a figure rather
+         than something that ambushes you with sound. */
+      if(!inPre && (fence[1]||"").toLowerCase()==="video"){
+        closeLists();
+        let spec="", j=i+1;
+        while(j<lines.length && !/^\s*```\s*$/.test(lines[j])){ spec+=lines[j].trim()+" "; j++; }
+        const bits=spec.split("|");
+        const file=(bits[0]||"").trim();
+        const cap=(bits[1]||"").trim();
+        if(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.mp4$/.test(file)){
+          out+='<figure class="model3d">'+
+               '<video src="/atlas/render/'+file+'" muted loop playsinline controls '+
+               'style="width:100%;display:block;background:#0d1016"></video>'+
+               '<figcaption>'+(cap?esc(cap):'')+'</figcaption></figure>';
+        } else {
+          out+='<div class="callout warning"><span class="ic">⚠</span><div class="cc">'+
+               '<span class="ct">Video not shown</span><p>'+esc(file||"(empty)")+
+               ' is not an allowed .mp4 name.</p></div></div>';
+        }
+        i=j+1;continue;
+      }
       if(!inPre && (fence[1]||"").toLowerCase()==="model"){
         closeLists();
         let spec="", j=i+1;
