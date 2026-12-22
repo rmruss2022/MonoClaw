@@ -1231,6 +1231,15 @@ const FURNITURE = {
        against the north wall at y:0: with the desk gone, its old y:0.83 was a
        board hanging in mid-air. */
     { t:"box", x:1.58, z:2.26, w:0.06, d:0.03, h:0.015, y:0, c:"black", grp:"esp2" },
+    /* The chair stays - "revert it to the actual chair". It had turned into a
+       featureless box, and that was my doing in a way worth recording: the
+       baked GLB contains a box for EVERY furniture primitive, named
+       room#grp_i, and the viewer only deletes a baked box once its real model
+       loads over it. Removing the slot from this file stopped the model
+       loading but left Bedroom#deskchair_5 sitting in the bake, so the box
+       WAS the chair, stripped of the thing that normally hides it.
+       Re-baking is therefore not optional after editing this list. */
+    { t:"box", x:0.97, z:1.18, w:0.62, d:0.62, h:1.10, y:0, c:"black", grp:"deskchair" },
     
     /* The oak cube that stood in for a nightstand is removed - "the two
        boxes in the bedrooms". It was never anything but a placeholder, and a
