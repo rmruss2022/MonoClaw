@@ -2,6 +2,24 @@
 
 _Subtle, natural thumb-to-finger tap detection to control OpenHome, wake Jarvis, and command the AI drones._
 
+> **⚠️ SUPERSEDED (sensing + form factor):** The authoritative engineering
+> document is now **[`ARC_HARDWARE_SPEC.md`](./ARC_HARDWARE_SPEC.md)**. This file
+> remains valid for the **gesture vocabulary → action mapping** (§3) and
+> **competitor positioning** (§7). Its sensing/form-factor sections below are
+> kept for history but are superseded by the locked decisions:
+>
+> 1. **Visible layer = passive, chip-less clear electronic-skin film** on the
+>    **finger pads / volar wrist** — zero active electronics, truly invisible.
+> 2. The **one SoC + battery + BLE radio** live in a **hidden wrist hub under a
+>    watch** (a bare sticker cannot broadcast BLE on its own — RF needs power).
+> 3. **sEMG over the volar-wrist flexor tendons** is the product-grade per-finger
+>    discriminator (Meta Neural Band precedent); **FMG + IMU** is the cheap MVP;
+>    acoustic/capacitive are fusion-confirmation signals.
+>
+> The earlier "2 cm wrist cuff" below is refined to a **hidden under-watch hub +
+> passive clear skin film** — see `ARC_HARDWARE_SPEC.md` for the exact build,
+> BOM, firmware pipeline, ML/training plan, testing, and P0–P4 roadmap.
+
 ## 1. Form factor decision
 
 **Chosen: thin wrist cuff (sensor at the wrist, nothing on the fingers).**
