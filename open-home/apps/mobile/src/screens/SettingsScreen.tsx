@@ -6,7 +6,55 @@ import { useAuth } from "@/context/AuthContext";
 import { usePoll } from "@/api/hooks";
 import { Card, SectionTitle, PrimaryButton } from "@/components/ui";
 import { connectAppleHealth, pumpStatus } from "@/health/dailyPump";
+import { api } from "@/api/client";
 import { colors, radius, font } from "@/theme";
+
+/* ---- periodic check-in reports -------------------------------------------
+   The hub speaks a check-in every few hours. This shows WHAT it said, WHERE
+   it came out, and - the part that matters - every run it decided NOT to
+   speak, with the reason. A list that only showed the times it spoke would
+   look identical whether the job was correctly quiet or had stopped running. */
+type CheckinOutcome =
+  | "spoke" | "skipped-away" | "skipped-quiet" | "skipped-speaking" | "failed";
+
+interface CheckinReport {
+  at: number;
+  outcome: CheckinOutcome;
+  text: string;
+  room?: string;
+  sink?: string;
+  ms?: number;
+}
+
+interface CheckinFeed {
+  everyMs: number;
+  nextRunAtMs: number | null;
+  last: CheckinReport | null;
+  reports: CheckinReport[];
+}
+
+const OUTCOME_LABEL: Record<CheckinOutcome, string> = {
+  spoke: "SPOKE",
+  "skipped-away": "NOBODY HOME",
+  "skipped-quiet": "QUIET HOURS",
+  "skipped-speaking": "BUSY",
+  failed: "FAILED",
+};
+
+function outcomeColor(o: CheckinOutcome): string {
+  if (o === "spoke") return colors.accent;
+  if (o === "failed") return colors.danger;
+  return colors.warn; // deliberately-silent runs are not errors, but not green
+}
+
+function clock(ms: number): string {
+  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function everyLabel(ms: number): string {
+  const h = ms / 3600000;
+  return h >= 1 ? `every ${h % 1 === 0 ? h : h.toFixed(1)}h` : `every ${Math.round(ms / 60000)}m`;
+}
 
 type Hk = ReturnType<typeof pumpStatus>;
 
@@ -47,6 +95,24 @@ export default function SettingsScreen() {
   const [saved, setSaved] = useState(false);
   const [hk, setHk] = useState(pumpStatus);
   const [busy, setBusy] = useState(false);
+  const ci = usePoll<CheckinFeed>("/checkins?limit=15", 20000);
+  const [ciBusy, setCiBusy] = useState(false);
+
+  const runCheckin = async () => {
+    setCiBusy(true);
+    try {
+      // force defaults true on the hub, so this always speaks - that is what
+      // a person pressing "Run now" means. The gates still govern the
+      // scheduled runs.
+      await api("/checkins/run", { method: "POST", body: {}, timeoutMs: 60000 });
+    } catch {
+      // The poll below will show whatever the hub recorded, including a
+      // failure, so swallowing here does not hide the outcome.
+    } finally {
+      setCiBusy(false);
+      ci.refresh();
+    }
+  };
 
   // Poll the pump's own state. Cheap (no HealthKit query, just a read of the
   // last outcome) and it updates while the permission sheet is on screen.
@@ -86,6 +152,63 @@ export default function SettingsScreen() {
                 : "Not reachable"}
             </Text>
           </View>
+        </Card>
+
+        {/* Check-ins: the scheduled job, its next run, and every report. */}
+        <View style={{ height: 24 }} />
+        <SectionTitle>Check-ins</SectionTitle>
+        <Card>
+          {ci.loading && !ci.data ? (
+            <Text style={styles.body}>Loading…</Text>
+          ) : ci.error ? (
+            <Text style={styles.body}>Can't reach the hub: {ci.error}</Text>
+          ) : !ci.data ? (
+            <Text style={styles.body}>No check-in data.</Text>
+          ) : (
+            <>
+              <View style={styles.statusRow}>
+                <View style={[styles.dot, { backgroundColor: ci.data.nextRunAtMs ? colors.accent : colors.danger }]} />
+                <Text style={styles.statusText}>
+                  {ci.data.nextRunAtMs
+                    ? `Scheduled ${everyLabel(ci.data.everyMs)} · next ${clock(ci.data.nextRunAtMs)}`
+                    : "Not scheduled"}
+                </Text>
+              </View>
+
+              <View style={{ height: 12 }} />
+              {ci.data.reports.length === 0 ? (
+                <Text style={styles.body}>No runs recorded yet.</Text>
+              ) : (
+                ci.data.reports.map((r) => (
+                  <View key={`${r.at}-${r.outcome}`} style={styles.ciRow}>
+                    <View style={styles.ciHead}>
+                      <Text style={[styles.ciBadge, { color: outcomeColor(r.outcome) }]}>
+                        {OUTCOME_LABEL[r.outcome] ?? String(r.outcome).toUpperCase()}
+                      </Text>
+                      <Text style={styles.ciTime}>{clock(r.at)}</Text>
+                    </View>
+                    <Text style={styles.body}>{r.text}</Text>
+                    {/* Only a run that SPOKE has a room, and naming it matters:
+                        the X10 drops to the Pi's jack silently, so "spoke" on
+                        its own does not mean he was anywhere near it. */}
+                    {r.outcome === "spoke" && (
+                      <Text style={styles.note}>
+                        {r.room ?? "room unknown"}
+                        {r.ms ? ` · ${(r.ms / 1000).toFixed(1)}s` : ""}
+                        {r.sink ? `\n${r.sink}` : ""}
+                      </Text>
+                    )}
+                  </View>
+                ))
+              )}
+
+              <View style={{ height: 14 }} />
+              <PrimaryButton
+                label={ciBusy ? "Running…" : "Run a check-in now"}
+                onPress={runCheckin}
+              />
+            </>
+          )}
         </Card>
 
         {/* Apple Health. This exists because "is the fitness data wired up?"
@@ -178,4 +301,8 @@ const styles = StyleSheet.create({
   // Same small type as `tag` but left-aligned and inside a card, so the
   // diagnostic lines do not inherit tag's 30px top margin and centring.
   note: { color: colors.muted, fontSize: font.tiny, lineHeight: 16, marginTop: 4 },
+  ciRow: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, marginTop: 10 },
+  ciHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
+  ciBadge: { fontSize: font.tiny, fontWeight: "700", letterSpacing: 0.6 },
+  ciTime: { color: colors.muted, fontSize: font.tiny },
 });
