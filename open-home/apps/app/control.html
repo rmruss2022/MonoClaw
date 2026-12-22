@@ -1212,42 +1212,25 @@ const FURNITURE = {
 
        The pillar stays - it is in HOUSE.partitions, it is full height, and it
        is what divides the kitchen end from the living end. */
-    /* The desk, moved to the south-west end of the open room per the markup. */
-    /* Only the TOP carries grp:"desk". The downloaded model is a work
-       surface with dual monitors on it and no legs at all, so fitting it to a
-       box that started at the floor put the desktop at knee height. Tagging
-       the top slab alone makes the slot mean "the desk surface" - the model
-       lands on that plane and the primitive legs below stay to hold it up. */
-    
-    
-    
-    
-    /* Desk plant, standing ON the desk rather than on the floor - so its slot
-       box starts at desk height instead of zero. The fitter stands a model on
-       the BOTTOM of its box, which is the whole trick for putting one thing
-       on top of another: raise the box and the model follows. */
-    
+    /* The desk and its plant left this room on 2026-12-14 and are now gone
+       from the flat entirely. Their comments outlived them here by eight days,
+       describing slots that no longer exist - which is worse than no comment,
+       because the next person reads them as a description of the room. */
   ],
 
   "Bedroom": [
-    /* BEDROOM 1 IS NOW THE STUDY. The bed moved to Bedroom 2 and the desk
-       came in from the living room, on Matthew's instruction. Desk sits along
-       the north wall, clear of the doorway's swing and of the bedside table.
-       The slot box is the desk SURFACE only - the model is a worktop with
-       monitors and no legs, so the primitive legs below hold it up. */
-    { t:"box", x:0.55, z:1.95, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak", grp:"desk" },
-    { t:"box", x:0.58, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:1.90, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
-    { t:"box", x:1.62, z:2.03, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
-    /* The second ESP32 node, on the desk. y 0.83 is the DOWNLOADED desk's
-       top, not the primitive's 0.77 - the model is taller than the box it
-       replaced, and a board floating 60 mm above a desk looks like a bug. */
-    { t:"box", x:1.58, z:2.26, w:0.06, d:0.03, h:0.015, y:0.83, c:"black", grp:"esp2" },
-    /* Office chair, on the room side of the desk where someone would sit.
-       The slot is taller than it is wide, which is also what tells the fitter
-       this model is meant to stand up rather than be laid flat. */
-    { t:"box", x:0.97, z:1.18, w:0.62, d:0.62, h:1.10, y:0, c:"black", grp:"deskchair" },
-    
+    /* THE STUDY IS GONE - "the office stuff is still there". The desk, its two
+       legs, the desk plant and the office chair are removed. This room was a
+       bedroom until 2026-12-14 and is one again; the bed itself still stands
+       in Bedroom 2, where it was moved at the same time, so this room is
+       deliberately sparse rather than wrong. Moving the bed back is a
+       separate decision and is not assumed here. */
+    /* The second ESP32 node SURVIVES the desk it stood on. It is a real
+       sensor in this room, not decoration, and deleting it would make the
+       house claim a device is somewhere it is not. Re-seated on the floor
+       against the north wall at y:0: with the desk gone, its old y:0.83 was a
+       board hanging in mid-air. */
+    { t:"box", x:1.58, z:2.26, w:0.06, d:0.03, h:0.015, y:0, c:"black", grp:"esp2" },
     
     /* The oak cube that stood in for a nightstand is removed - "the two
        boxes in the bedrooms". It was never anything but a placeholder, and a
@@ -2570,7 +2553,10 @@ if (host) {
     /* The hub's room names are not the floorplan's. "Entry" is the front
        door of the Living + Kitchen, "Hallway" is the Hall, and the hub's
        "Bedroom" is the one with the bed in it, which this plan calls
-       Bedroom 2 - Bedroom became the study. Anything unmapped falls through
+       Bedroom 2. (It was briefly the study; the desk is gone now, but the bed
+       stayed in Bedroom 2, so this mapping is unchanged and still correct -
+       it tracks where the BED is, not what the room is called.)
+       Anything unmapped falls through
        to a name match and then to the main room, so a new device appears
        somewhere sensible rather than vanishing. */
     const DEV_ROOM = {
