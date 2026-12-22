@@ -17,6 +17,22 @@ plan for the Arc stealth gesture wearable.
 > and missing FPU are too tight for real-time EMG DSP + on-device ML + FOTA.
 > Still confirm every figure against the live datasheet before a BOM is committed
 > to purchase or a PCB is taped out.
+>
+> **Architecture rework (2026-12-22):** The sensing modality is no longer split
+> MVP-vs-product. Earlier drafts framed **FMG as the MVP** and **sEMG as the
+> product** — two different physical signals, so the FMG decode work would not
+> transfer. Corrected to **one sEMG modality across two form factors** (bench /
+> early high-channel rig → miniaturized low-channel product); **FMG/FSR + IMU
+> demoted to an optional fusion/confirmation gate**. Feasibility of wrist-only
+> sEMG for per-finger decode was web-verified: **Meta/CTRL-labs (Nature 2024)**
+> ~90% zero-shot / 90–93% taps-pinches-swipes with 16 differential channels @
+> 2 kHz on 6,000+ participants; **academic wrist sEMG** 88–96% within-subject,
+> 78–90% individual-finger, 70–84% zero-shot cross-subject rising to 88–93% with
+> fine-tuning. **Ring/little finger are the weakest** (shared tendons +
+> juncturae tendinum) → gesture vocabulary scoped to a strong core
+> (thumb/index/pinch) + a calibration-gated extended set (§7.1). Wrist-posture
+> shifts cause 20–30% drops → mandatory IMU fusion + multi-posture training
+> (§7.2). Stale `/atlas/img/*.webp` image links replaced with local `renders/`.
 
 ---
 
@@ -43,16 +59,15 @@ Everything in this document anchors to that goal: **high-accuracy per-finger tap
 discrimination with maximum physical invisibility and a tap-to-action latency
 low enough to feel instant (< ~150 ms).**
 
-### Why the architecture is split (honest engineering reasoning)
+### Two kinds of "split" — don't confuse them (honest engineering reasoning)
 
-A single chip-less skin sticker that *broadcasts BLE by itself* is **not
-reality today**. RF transmission requires a power source and an oscillator;
+**Split #1 — physical (passive skin vs. powered hub). This one is real and
+permanent.** A single chip-less skin sticker that *broadcasts BLE by itself* is
+**not reality today**. RF transmission requires a power source and an oscillator;
 a purely passive printed film cannot generate, modulate, and radiate a 2.4 GHz
 BLE carrier on its own. (Battery-free RF *backscatter* exists in research, but it
 needs an external powered interrogator and does not produce standards-compliant
-BLE advertising from a bare sticker.)
-
-Therefore the design is honestly split:
+BLE advertising from a bare sticker.) So:
 
 - **Passive skin layer** = electrodes + traces only. Truly invisible, nothing to
   see, nothing to power.
@@ -61,6 +76,29 @@ Therefore the design is honestly split:
 
 This is the same architectural truth every serious player converged on, and it is
 the correct, non-hand-wavy answer.
+
+**Split #2 — sensing *modality*. This one was a mistake and is now corrected.**
+An earlier draft framed the MVP as **FMG** (force myography via FSRs) and the
+product as **sEMG** — i.e. two *different physical signals*. That is an
+architectural trap: FMG reads mechanical tendon *bulge* (pressure) while sEMG
+reads *electrical* motor-unit activity. **A classifier, feature set, and
+electrode layout trained on FMG do not transfer to sEMG** — you would prove the
+decode on one signal and then throw it away. We do **not** split the modality.
+
+**The product is a single sEMG modality across two form factors:**
+
+- **Form factor 1 — bench / early wristband (high-channel sEMG + IMU).** Many
+  channels, max SNR, USB-tethered or a chunky cuff. Its only job is to
+  *characterize per-finger separability* and lock the gesture set, electrode
+  placement, feature pipeline, and model — all on the **same signal** the
+  product ships.
+- **Form factor 2 — miniaturized product (low-channel sEMG + IMU, hidden hub).**
+  The same signal path shrunk to 2–4 channels in the invisible under-watch hub.
+
+**FMG/FSR is demoted to an *optional fusion* input** — a cheap mechanical
+tap-onset/confirmation channel alongside IMU, *not* the primary per-finger
+decoder. This keeps every hour of training data and every modeling decision
+flowing toward the shipping signal.
 
 ---
 
@@ -110,104 +148,141 @@ cycle (and therefore battery) tiny.
 
 ## 3. Sensing Approach & Decision
 
-Three sensing methods are on the table. The decision is **tiered on purpose**:
-prove the UX cheaply, then graduate the signal path to the method that actually
-separates adjacent fingers.
+**The product runs one sensing modality — sEMG — end to end.** We do *not* switch
+signals between prototype and product. What changes between stages is the **form
+factor and channel count**, never the physical signal the model learns. FMG,
+acoustic, and capacitive are **fusion/confirmation** inputs, not the per-finger
+decoder.
 
-| Tier | Method | Physical signal | Separates *which* finger? | Cost / platform | Role |
+| Role | Method | Physical signal | Separates *which* finger? | Cost / platform | Used for |
 |---|---|---|---|---|---|
-| **A — MVP** | **FMG** (force myography) via FSRs around the wrist + **IMU** | tendon bulge (pressure) + tap vibration | *Weakly.* Great at "a tap happened"; adjacent fingers (ring vs middle) blur. | ~$40, ESP32-class | Fast UX proof, live tap-decode demo |
-| **B — Product** | **sEMG** (surface electromyography) over the volar-wrist flexor tendons | motor-unit electrical activity of each finger's flexor | **Yes** — the real per-finger discriminator, pre-/at-contact | miniaturized AFE + nRF52805 | **The actual product core** |
-| **C — Augment** | contact **piezo/acoustic** + **capacitive** pad-to-pad coupling | mechanical "knock" + contact event | No (confirmation only) | pennies | Sensor fusion: validate tap timing, reject false positives |
+| **Primary decoder** (all stages) | **sEMG** (surface electromyography) over the volar-wrist flexor tendons | motor-unit electrical activity of each finger's flexor | **Yes** — the per-finger discriminator, pre-/at-contact | ADS1299 bench rig → miniaturized AFE + nRF54L15 | **The one modality the product ships** |
+| **Fusion gate** (optional) | **FMG** (FSRs over flexors) + **IMU** tap transient | tendon bulge (pressure) + tap "knock" | *Weakly on its own* — used only to *confirm* a tap happened and reject spurious sEMG spikes | ~$1–2/FSR, any ADC | Tap-onset timing, false-positive rejection, windowing gate |
+| **Augment** (optional) | contact **piezo/acoustic** + **capacitive** pad-to-pad coupling | mechanical "knock" + contact event | No (confirmation only) | pennies | Extra fusion: validate tap timing, reject false positives |
 
-### Why sEMG is the product core
+### Is wrist-only sEMG actually good enough to train accurate per-finger models?
 
-Thumb-to-finger taps are driven by distinct motor units in the forearm flexor
-compartment. Those signals are **readable at the volar wrist before and during
-contact**, and they differ per finger. This is exactly the
-**Meta Neural Band / CTRL-Labs** approach, which has been **publicly
-demonstrated distinguishing individual finger taps and even sub-millimeter micro
-movements** from a wrist band. It is the only one of the three methods proven to
-cleanly separate index vs middle vs ring vs pinky with hand-in-pocket operation.
+**Yes — this is the one load-bearing feasibility question, and the literature
+answers it affirmatively.** Thumb-to-finger taps are driven by distinct motor
+units in the forearm flexor compartment, and those signals are **readable at the
+volar wrist before and during contact**.
 
-FMG is honest about its ceiling: it reads the *mechanical* consequence of the
-tap (tendon bulge). That's robust and cheap and perfect for proving "a tap
-happened + a handful of gestures," but adjacent-finger separation is physically
-harder because neighboring tendons bulge in overlapping regions. We use it to
-move fast, not as the endgame.
+- **Meta / CTRL-labs (Nature, 2024):** a single wrist band with **dry
+  electrodes** hit **~90% discrete-gesture accuracy *zero-shot* (no per-user
+  calibration)**, **90–93% on pinches/taps/swipes out of the box**, and 20.9 WPM
+  handwriting. Their rig: **16 differential channels @ 2 kHz**, dry gold
+  electrodes, a generalizing model trained on **6,000+ participants**. This is
+  direct proof the modality separates individual fingers from the wrist.
+- **Academic wrist sEMG:** **88–96%** for 5-finger flex vs. rest (within-subject);
+  **78–90%** for individual finger flex/extend; cross-subject **70–84% zero-shot**
+  rising to **88–93% with per-user fine-tuning**. (NinaPro DB2/DB5/DB8, GrabMyo,
+  HD-FW KIN, and related PMC/arXiv studies.)
+
+**The honest caveats that shape our design:**
+
+1. **Per-finger disparity is real.** Thumb and index separate cleanly (>95%);
+   **ring and little finger are the hardest** (shared flexor tendons, *juncturae
+   tendinum* interconnections, carpal-tunnel crosstalk). The ring finger is the
+   single worst case. → We scope the *strong* vocabulary to thumb/index/pinch and
+   treat ring/pinky as calibration-gated, lower-confidence classes (see §7.1).
+2. **Wrist posture shifts the baseline.** Flex/extend of the wrist can drop
+   accuracy **20–30%** if the model only saw a neutral pose. → Mandatory **sEMG +
+   6-axis IMU fusion** and **multi-posture training data** (see §7.2).
+3. **Electrode shift/rotation** degrades fixed layouts. → **Differential pairs in
+   an equidistant ring** + between-session training data (see §3 "Best location"
+   and §7.2).
 
 ### Honest accuracy expectations
 
-- **FMG MVP:** ~**85–92%** on 4–5 well-separated gestures per user *with a snug
-  fit and per-user calibration*; degrades on adjacent-finger pairs and with cuff
-  shift.
-- **sEMG product:** **>95% per-finger** is a realistic, literature-supported
-  target **with per-user calibration and good electrode contact**; without
-  calibration (cold, pretrained-only) expect meaningfully lower until the model
-  adapts. We do **not** claim >95% zero-shot across arbitrary users/electrode
-  placements — that is the hard part and the honest risk.
+- **sEMG, per-user calibrated:** **88–96% within-subject** is squarely
+  literature-supported; **>95% per-finger** is a realistic *target* for the
+  strong finger set with good electrode contact and multi-posture calibration.
+- **sEMG, zero-shot cross-user (pretrained only):** **~70–90%** depending on how
+  much training data backs the base model. Meta hit ~90% zero-shot **only** with
+  a 6,000-participant corpus — that scale is the price of calibration-free
+  operation. We target a good-but-not-Meta base model, so **short per-user
+  calibration remains the honest path to >95%** until our corpus is large.
+- **Ring/pinky** sit below the thumb/index numbers in every study; we report
+  per-finger confusion (§7.4), not just headline accuracy, so this stays visible.
 
 ### Best sensing location — decided
 
 **Volar (underside) wrist, over the flexor tendons.** This is where the finger
 flexor signals are strongest and most separable, and it is the location that
-hides cleanly under a watch band. (This replaces any earlier "strip lining each
-finger" idea for the *sensing* path; finger-pad film survives only as an
-optional capacitive-confirmation layer, not the primary discriminator.)
+hides cleanly under a watch band. Prefer **differential electrode pairs arranged
+in an equidistant ring** around the volar wrist (shift/rotation tolerance) rather
+than a single fixed strip. (This replaces any earlier "strip lining each finger"
+idea for the *sensing* path; finger-pad film survives only as an optional
+capacitive-confirmation layer, not the primary discriminator.)
 
 ---
 
-## 4. Hardware Design — MVP Build (Tier A: FMG + IMU, ESP32)
+## 4. Hardware Design — Form Factor 1: Bench / Early sEMG Rig (sEMG + IMU)
 
-**Target:** 5 reliable gestures, **~$40** in parts, BLE to phone/ESP32, live
-tap-decode. This is a bench/wristband rig, not the invisible product.
+**Target:** prove and lock the per-finger sEMG decode on the **same modality the
+product ships**. This is a bench rig / chunky wristband — *not* the invisible
+product, but it runs the **identical signal path**. Budget ~**$120–200**
+(the ADS1299 eval board dominates); optional FSR fusion adds ~$10.
 
-### 4.1 Bill of Materials (MVP)
+> **Why not a cheap $40 FMG board here?** Because a $40 FSR rig would teach the
+> model the *wrong signal*. The whole point of Form Factor 1 is to characterize
+> **sEMG** separability so none of that work is thrown away at miniaturization.
+> FMG/FSRs appear below only as an **optional fusion gate**, never the decoder.
+
+### 4.1 Bill of Materials (bench / early sEMG rig)
 
 | Component | Part number | Qty | Approx unit cost | Image | Purpose |
 |---|---|---|---|---|---|
-| MCU + BLE + ADC + TinyML | **ESP32-S3** (e.g. DevKitC-1) | 1 | $8–12 | ![pcb](renders/arc-part-pcb.jpg) | Sampling, on-device classifier, BLE |
-| Force sensor | **FSR402** (Interlink) force-sensitive resistor | 4–8 | ~$7.10–$9.50 ea (qty 1); ~$5.40 ea (qty 100) — DigiKey PN 30-81794 | ![electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Per-channel tendon-bulge pressure over flexors. Ø18.3 mm, 0.2–20 N range (calibratable to ~100 N), >10 MΩ unloaded → ~1 kΩ loaded |
-| External ADC (clean channels) | **ADS1115** 16-bit I²C ADC | 1 | $3–5 | — | Cleaner multi-channel reads than ESP32's noisy SAR ADC |
-| IMU | **MPU-6050** or **ICM-42688-P** | 1 | $2–6 | — | Tap-vibration confirmation, motion artifact rejection |
-| Battery (later; USB-tethered for bench) | LiPo 150–400 mAh + **TP4056** charger | 1 | $4 | ![lipo](renders/arc-part-battery-lipo.jpg) | Untethered wristband runtime for demo |
-| Strap | neoprene/silicone cuff, hook-and-loop | 1 | $3 | — | Snug adjustable fit (FMG needs snug contact) |
-| Passives | 10 kΩ divider resistors, wiring, headers | — | $2 | — | FSR voltage dividers → ADC |
+| **Biopotential AFE (primary signal)** | **TI ADS1299** eval board (8-ch, 24-bit, low-noise — research gold standard) | 1 | ~$80–150 (eval board) | ![pcb](renders/arc-part-pcb.jpg) | **The per-finger sEMG front-end.** Max channels/SNR to characterize separability before shrinking |
+| **sEMG electrodes** | **hydrogel / wet Ag·AgCl** pads (dry gold for later shift tests) | 8–16 | ~$0.50–$2 ea | ![electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Differential pairs in an equidistant ring over the volar-wrist flexors |
+| MCU + BLE + TinyML | **ESP32-S3** (e.g. DevKitC-1) *or* an nRF dev kit | 1 | $8–12 | ![pcb](renders/arc-part-pcb.jpg) | Reads AFE over SPI, runs the feature/classifier pipeline, BLE out |
+| IMU | **ICM-42688-P** (or MPU-6050 for bench) | 1 | $2–6 | — | **Mandatory fusion:** tap-transient confirmation + 6-axis wrist-posture context (posture robustness, §7.2) |
+| **FSR fusion (optional)** | **FSR402** (Interlink) force-sensitive resistor | 0–4 | ~$7.10–$9.50 ea (qty 1); ~$5.40 ea (qty 100) — DigiKey PN 30-81794 | — | *Optional* mechanical tap-onset gate, **not** a decoder. Ø18.3 mm, 0.2–20 N (calibratable ~100 N), >10 MΩ→~1 kΩ |
+| Battery (later; USB-tethered for bench) | LiPo 150–400 mAh + **TP4056** charger | 1 | $4 | ![lipo](renders/arc-part-battery-lipo.jpg) | Untethered wristband runtime for the early-band demo |
+| Strap | neoprene/silicone cuff, hook-and-loop | 1 | $3 | — | Snug adjustable fit (good electrode contact needs snug contact) |
+| Passives | SPI wiring, headers; 10 kΩ dividers if FSR fusion used | — | $2 | — | AFE wiring; optional FSR voltage dividers |
 
-**Total: ~$35–45** depending on FSR count. Matches the stated ~$40 MVP target.
+**Total: ~$120–200** (ADS1299 eval board dominates). The goal here is *signal
+quality and separability*, not cost — cost comes down at miniaturization (§5).
 
 ### 4.2 Wiring / wearable form
 
-- Each **FSR402** forms the lower leg of a voltage divider (FSR + fixed 10 kΩ) →
-  analog input of the **ADS1115** (4 single-ended channels; chain two ADS1115 at
-  different I²C addresses for 8 channels if needed). I²C → ESP32-S3.
-- **IMU** on I²C/SPI, mounted rigidly in the hub so it sees the tap "knock."
-- **ESP32-S3** + LiPo + TP4056 in a small 3D-printed hub pod on the wristband.
-- Soft cuff ~2 cm wide; FSRs arrayed on the **inner surface against the volar
-  wrist**, spaced across the flexor compartment.
+- **ADS1299** streams multi-channel sEMG to the **ESP32-S3** over **SPI**;
+  electrodes wired as **differential pairs** (bias/driven-ground to the AFE's
+  right-leg-drive) in an equidistant ring on the inner cuff over the flexors.
+- **IMU** on I²C/SPI, mounted rigidly so it sees the tap "knock" *and* reports
+  wrist orientation for posture-aware decoding.
+- **Optional FSR402** fusion: each forms the lower leg of a voltage divider
+  (FSR + 10 kΩ) → a spare ADC channel, used only to confirm tap onset.
+- **ESP32-S3** + (later) LiPo + TP4056 in a small 3D-printed pod on the cuff.
+- Soft cuff ~2 cm wide; electrodes arrayed on the **inner surface against the
+  volar wrist**, spaced across the flexor compartment.
 
-### 4.3 FSR placement over the flexor tendons (volar wrist)
+### 4.3 Electrode / FSR placement over the flexor tendons (volar wrist)
 
 ```
    Volar wrist, looking down at the inner forearm (distal → proximal):
 
         radial (thumb) side                         ulnar (pinky) side
    ┌───────────────────────────────────────────────────────────────┐
-   │  [FSR1]      [FSR2]      [FSR3]      [FSR4]      [FSR5]  [FSR6]  │  ← row ~2–3 cm
-   │  FPL/FDP     FDP-II      FDP-III     FDP-IV      FDS     FCU     │     proximal to
-   │  (thumb/idx) (index)     (middle)    (ring)      (pinky) edge    │     wrist crease
+   │  [E1±]       [E2±]       [E3±]       [E4±]       [E5±]   [REF]   │  ← differential
+   │  FPL/FDP     FDP-II      FDP-III     FDP-IV      FDS     bias     │     pairs, ring
+   │  (thumb/idx) (index)     (middle)    (ring*)     (pinky*)         │     around volar
    └───────────────────────────────────────────────────────────────┘
+   E# = differential sEMG electrode pair; REF = bias/driven-ground (right-leg-drive).
    FDP = flexor digitorum profundus, FDS = flexor digitorum superficialis,
-   FPL = flexor pollicis longus, FCU = flexor carpi ulnaris (landmark).
+   FPL = flexor pollicis longus.  *ring/pinky are the hardest to isolate (shared
+   tendons + juncturae tendinum) — extra channels + per-user cal help most here.
+   (Optional FSR fusion pads, if used, co-locate over the same tendon bands.)
 ```
 
-The point is **spatial coverage**: more channels across the flexor band give the
-classifier a better pressure "fingerprint" per finger. 6 FSRs is a good MVP
-count; 4 is the cheap floor.
+The point is **spatial coverage**: more differential channels across the flexor
+band give the classifier a better electrical "fingerprint" per finger. 8 channels
+is a good characterization count; 2–4 is the miniaturized-product floor (§5).
 
-### 4.4 Power budget (MVP)
+### 4.4 Power budget (bench / early rig)
 
-MVP is not the stealth target, so power is relaxed:
+The bench rig is not the stealth target, so power is relaxed:
 
 - ESP32-S3 active (sampling + BLE advertising): ~**40–80 mA**.
 - With a 300 mAh LiPo and naive always-on sampling: **~4–7 h**.
@@ -217,10 +292,12 @@ MVP is not the stealth target, so power is relaxed:
 
 ---
 
-## 5. Hardware Design — Product Build (Tier B: miniaturized sEMG, hidden hub)
+## 5. Hardware Design — Form Factor 2: Miniaturized sEMG Product (hidden hub)
 
-**Target:** invisible skin electrodes + a hidden wrist hub under a watch, days of
-battery life, >95% per-finger with calibration.
+**Target:** the **same sEMG signal path** as Form Factor 1, shrunk to 2–4
+channels — invisible skin electrodes + a hidden wrist hub under a watch, days of
+battery life, >95% per-finger with calibration. Nothing about the modality
+changes from the bench rig; only channel count, packaging, and power do.
 
 ### 5.1 The hidden wrist hub
 
@@ -244,19 +321,19 @@ size-limiting part.**
 
 **SoC — Nordic nRF52805** (WLCSP28, 2.48 × 2.46 mm). The small-cheap baseline brain: AFE control, DSP, on-device classification, and BLE on one die. Smaller than a grain of rice — but no hardware FPU and only 24 KB RAM. For the shipping product, the **nRF54L15** (2.4 × 2.2 mm, M33+FPU, 256 KB RAM) is the recommended upgrade.
 
-![nRF52805 SoC on a fingertip for scale](/atlas/img/l/d_544eb16a97e90b.webp)
+![nRF52805 SoC on a fingertip for scale](renders/arc-part-soc-nrf52805.jpg)
 
 **Battery — curved LiPo ~15–30 mAh.** This pouch cell is the *thickness-limiting* part of the hub, not the chip. Red/black leads to the PMIC.
 
-![Thin curved LiPo pouch cell with leads](/atlas/img/l/d_f106991efd2d61.webp)
+![Thin curved LiPo pouch cell with leads](renders/arc-part-battery-lipo.jpg)
 
 **PCB — flex board (~12 × 16 mm).** Carries the SoC, AFE, IMU, and passives; GND/3V3 rails and pad contacts for the electrode flex tail. Curved to conform to the wrist.
 
-![Miniature flexible PCB with SoC and contact pads](/atlas/img/l/d_f5fd697eeb25e8.webp)
+![Miniature flexible PCB with SoC and contact pads](renders/arc-part-pcb.jpg)
 
 **Electrodes — hydrogel contact pads (~4 mm).** Low-impedance skin contact over the flexor tendons; carried on the skin-side of the hub / film tail.
 
-![Hydrogel bio-electrode contact pads on clear backing](/atlas/img/l/d_539499c55aac96.webp)
+![Hydrogel bio-electrode contact pads on clear backing](renders/arc-part-electrodes-hydrogel.jpg)
 
 ### 5.2 Printed invisible-skin materials
 
@@ -269,7 +346,7 @@ size-limiting part.**
 
 **The invisible skin layer in practice** — a clear conforming film on the volar wrist/palm with hairline printed traces routing to the hub. From any normal distance it reads as skin.
 
-![Transparent e-skin film with hairline traces running to a wrist module](/atlas/img/l/d_ff167e7f9d85c4.webp)
+![Transparent e-skin film with hairline traces running to a wrist module](renders/arc-skin-film-traces.jpg)
 
 ### 5.3 How it hides under a watch
 
@@ -282,7 +359,7 @@ size-limiting part.**
 
 **On the wrist (assembled, worn):** the hub is a dark matte lozenge tucked under the watch band against the volar wrist. Nothing reads as "extra hardware."
 
-![Arc hub tucked under a smartwatch band on the wrist](/atlas/img/l/d_9d27e35e9b3140.webp)
+![Arc hub tucked under a smartwatch band on the wrist](renders/arc-hub-assembled.jpg)
 
 ### 5.4 Assembly — how it goes together
 
@@ -296,7 +373,7 @@ The hub is a five-layer stack. Build order, skin-side up:
 
 The skin film's flex tail routes out of the shell seam, under the watch band, to the finger-pad/wrist electrode array.
 
-![Exploded view of the Arc hub: top shell, PCB, battery, electrode pads, bottom skin-side shell](/atlas/img/l/d_d6a0fa722ffd39.webp)
+![Exploded view of the Arc hub: top shell, PCB, battery, electrode pads, bottom skin-side shell](renders/arc-hub-exploded.jpg)
 
 ---
 
@@ -339,8 +416,9 @@ Per channel, per window — classic, MCU-cheap sEMG features:
 - Optional spectral: **mean/median frequency**, band-power ratios (needs an FFT).
 
 These feed either a classical classifier directly (cheap) or supplement a small
-NN. For FMG, the per-channel peak/area pressure fingerprint is the primary
-feature.
+NN. If the optional FSR fusion channel is present, its per-channel peak/area
+pressure is used **only as a tap-onset/confirmation feature**, not as a
+per-finger discriminator — the discrimination is always sEMG.
 
 ### 6.5 On-device vs phone inference split
 
@@ -391,20 +469,39 @@ need to shave latency, trading a little power/accuracy.
 
 ## 7. ML Model, Training & High-Accuracy Plan
 
-### 7.1 Gesture classes
+### 7.1 Gesture classes — scoped to what wrist sEMG reliably separates
 
-Core set (MVP = 5 reliable classes) plus an explicit reject class:
+Gesture selection is **driven by the per-finger separability data**, not wishful
+mapping. Wrist sEMG separates **thumb, index, and a thumb–index pinch** cleanly
+(>95%); **ring and little finger are the weakest** (shared flexor tendons +
+*juncturae tendinum*) and need extra channels + per-user calibration to be
+trustworthy. We therefore split the vocabulary into a **strong core** (ships
+enabled by default) and a **calibration-gated extended set** (off until a
+per-user calibration clears a confidence bar).
 
-| ID | Gesture | Default action |
-|---|---|---|
-| 0 | **(no-gesture / reject)** | — (critical: see §7.6) |
-| 1 | thumb → **index** | wake assistant (listen) |
-| 2 | thumb → **middle** | OpenHome scene toggle |
-| 3 | thumb → **ring** | drone: activate / next mode |
-| 4 | thumb → **pinky** | cancel / dismiss |
-| 5 | **double** thumb→index | confirm |
+**Strong core (default, high-confidence):**
 
-Expansion later: holds, thumb-slide swipes along a finger, 2-finger combos.
+| ID | Gesture | Confidence | Default action |
+|---|---|---|---|
+| 0 | **(no-gesture / reject)** | — | — (critical: see §7.6) |
+| 1 | thumb → **index** | strong (>95%) | wake assistant (listen) |
+| 2 | **thumb–index pinch** | strong (>95%) | confirm / select |
+| 3 | **double** thumb→index | strong | OpenHome scene toggle |
+
+**Extended set (calibration-gated, lower confidence by finger):**
+
+| ID | Gesture | Confidence | Default action |
+|---|---|---|---|
+| 4 | thumb → **middle** | good | drone: activate / next mode |
+| 5 | thumb → **ring** | **weak** — gated on per-user cal passing a threshold | cancel / dismiss |
+| 6 | thumb → **pinky** | **weak** — gated on per-user cal passing a threshold | (optional) |
+
+**Design rule:** safety-critical / destructive actions (e.g. drone) map to a
+*strong* gesture or a wake-then-command sequence, **never** to ring/pinky alone.
+If a user's calibration can't clear the bar on ring/pinky, those slots fall back
+to hold-gestures or double-taps on the strong fingers rather than shipping a
+coin-flip. Expansion later: holds, thumb-slide swipes, 2-finger combos — each
+validated against its own separability number first.
 
 ### 7.2 Data collection protocol
 
@@ -420,6 +517,11 @@ Expansion later: holds, thumb-slide swipes along a finger, 2-finger combos.
 - **Donning variation:** doff/re-don the band between sessions; small deliberate
   rotations/shifts of the electrode array are part of the protocol so the model
   learns shift tolerance.
+- **Wrist-posture variation (mandatory):** collect each gesture across **neutral,
+  flexed, extended, and rotated** wrist poses. Training only on a neutral pose
+  causes a documented **20–30% accuracy drop** in real use; the 6-axis IMU pose
+  is a model input so the classifier conditions on posture rather than being
+  blindsided by it.
 - **Labeling:** IMU/piezo onset gives an objective tap timestamp; label the window
   around onset. For live/weak labels, use a guided app that cues the gesture and
   timestamps the prompt.
@@ -503,22 +605,29 @@ for latency and BLE timing; current probe or coulomb counter for power.
 ## 9. Prototyping Roadmap (P0 → P4)
 
 ### P0 — Bench sEMG rig (prove per-finger separability)
-- **Build:** ADS1299 eval board + wet/hydrogel electrodes on the volar wrist +
-  laptop capture. Scripted record of all 5 gestures × many reps.
-- **Goal:** prove the signal *physically separates* index/middle/ring/pinky.
-- **Success:** offline classifier **>95% within-session**, clean per-finger
-  confusion matrix. If this fails, sEMG placement/electrodes are wrong — fix
-  before building anything miniature.
+- **Build:** §4 BOM — ADS1299 eval board + hydrogel/wet electrodes (differential
+  pairs) on the volar wrist + IMU + laptop capture. Scripted record of every
+  gesture × many reps × **multiple wrist postures**.
+- **Goal:** prove the signal *physically separates* the fingers — and quantify
+  the thumb/index/pinch vs. ring/pinky gap for real (this sets §7.1's
+  strong-vs-gated split).
+- **Success:** offline classifier **>95% within-session** on the strong core,
+  clean per-finger confusion matrix, documented ring/pinky numbers. If this
+  fails, sEMG placement/electrodes are wrong — fix before building anything
+  miniature. **Same modality the product ships — nothing here is thrown away.**
 
-### P1 — FMG + IMU ESP32 wristband MVP (live tap-decode)
-- **Build:** §4 BOM — ESP32-S3 + FSR array + IMU on a soft cuff, ~$40.
-- **Goal:** live, on-device decode of 5 gestures; LED/BLE per gesture.
-- **Success:** **>90%** on 5 gestures per user with calibration; end-to-end tap →
-  OpenHome/assistant/drone action working over BLE.
+### P1 — Early sEMG wristband (live on-device decode)
+- **Build:** §4 BOM in a wearable cuff — ADS1299 (or first ADS1292R test) +
+  ESP32-S3/nRF + IMU, optional FSR fusion gate, on a soft cuff.
+- **Goal:** live, **on-device sEMG** decode of the strong-core gestures; LED/BLE
+  per gesture; end-to-end tap → OpenHome/assistant/drone over BLE.
+- **Success:** **>90%** strong-core per user with calibration, IMU fusion gating
+  false fires, posture robustness holding up. (Same signal path as P0 — this is
+  a packaging + live-pipeline step, **not a new modality**.)
 
 ### P2 — Miniaturized sEMG wrist module + BLE to phone
-- **Build:** nRF52805 + ADS1292/1293-class AFE + IMU + small LiPo on a custom PCB,
-  worn as a volar-wrist pod.
+- **Build:** nRF54L15 (nRF52805 as the tight baseline) + ADS1292R / MAX30003-class
+  AFE + IMU + small LiPo on a custom PCB, worn as a volar-wrist pod.
 - **Goal:** productize the sEMG signal path in a wearable form; BLE GATT (§6.6) to
   a phone app.
 - **Success:** **>95% per-finger** calibrated; < 150 ms latency; runs untethered
@@ -552,8 +661,15 @@ for latency and BLE timing; current probe or coulomb counter for power.
   current honest answer.
 - **Battery vs invisibility** — 15–30 mAh is the size floor; aggressive duty
   cycling and event-gating are mandatory to hit "days."
-- **FMG adjacent-finger ambiguity** — accepted MVP limitation, not a product
-  limitation.
+- **Ring/pinky separability** — the weakest fingers for wrist sEMG (shared
+  tendons + juncturae tendinum). Mitigated by extra channels + per-user cal and
+  the strong-vs-gated vocabulary split (§7.1); not assumed solved until P4 data.
+- **Wrist-posture sensitivity** — 20–30% drop if trained neutral-only; mitigated
+  by multi-posture training + IMU-conditioned decoding (§7.2), unproven at scale
+  until P4.
+- **Zero-shot vs corpus size** — Meta's ~90% calibration-free result needed
+  6,000+ participants; our base model will be smaller, so short per-user
+  calibration is the honest near-term answer (§7.5).
 
 ### IP / patent angle
 - **sEMG finger-ID at the wrist mapped to device/scene control** of a specific
@@ -584,6 +700,11 @@ for latency and BLE timing; current probe or coulomb counter for power.
 competitor positioning. **This document supersedes its sensing and form-factor
 sections.** Final locked decisions: **(1)** visible layer is a passive, chip-less
 clear film on finger pads / volar wrist; **(2)** the one SoC + battery + BLE radio
-live in a hidden wrist hub under a watch; **(3)** sEMG over the volar-wrist flexor
-tendons is the product-grade per-finger discriminator, with FMG+IMU as the cheap
-MVP and acoustic/capacitive as fusion-confirmation signals.
+live in a hidden wrist hub under a watch; **(3)** the product runs **one sensing
+modality — sEMG — across two form factors** (bench/early high-channel rig →
+miniaturized low-channel product), with **FMG/FSR + IMU demoted to an optional
+fusion/confirmation gate**, not the per-finger decoder; **(4)** the gesture
+vocabulary is scoped to wrist-sEMG separability — thumb/index/pinch strong by
+default, ring/pinky calibration-gated. (The earlier "FMG MVP → sEMG product"
+modality split in `ARC_WEARABLE_SPEC.md` §2/§4–§6 is **explicitly retracted** —
+see the superseded banner there.)

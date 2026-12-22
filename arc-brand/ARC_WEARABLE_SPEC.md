@@ -12,9 +12,17 @@ _Subtle, natural thumb-to-finger tap detection to control OpenHome, wake Jarvis,
 >    **finger pads / volar wrist** — zero active electronics, truly invisible.
 > 2. The **one SoC + battery + BLE radio** live in a **hidden wrist hub under a
 >    watch** (a bare sticker cannot broadcast BLE on its own — RF needs power).
-> 3. **sEMG over the volar-wrist flexor tendons** is the product-grade per-finger
->    discriminator (Meta Neural Band precedent); **FMG + IMU** is the cheap MVP;
->    acoustic/capacitive are fusion-confirmation signals.
+> 3. **One sensing modality — sEMG — across two form factors** (bench/early
+>    high-channel rig → miniaturized low-channel product), *not* an FMG-MVP
+>    then sEMG-product modality switch. **The §2/§4–§6 "FMG MVP → sEMG product"
+>    framing below is RETRACTED:** FMG and sEMG are different physical signals
+>    (mechanical bulge vs. electrical activity) and a model trained on one does
+>    not transfer to the other, so proving decode on FMG would throw away the
+>    work. **FMG/FSR + IMU are now an optional fusion/confirmation gate**, not
+>    the per-finger decoder. Wrist sEMG is literature-proven for per-finger
+>    decode (Meta/CTRL-labs Nature 2024: ~90% zero-shot, 16ch@2kHz; academic
+>    88–96% calibrated), with **ring/pinky the weakest fingers** — so the
+>    vocabulary is scoped: thumb/index/pinch strong, ring/pinky calibration-gated.
 >
 > The earlier "2 cm wrist cuff" below is refined to a **hidden under-watch hub +
 > passive clear skin film** — see `ARC_HARDWARE_SPEC.md` for the exact build,
