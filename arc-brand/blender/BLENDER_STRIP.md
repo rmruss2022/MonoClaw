@@ -111,11 +111,51 @@ arc_strip.glb | Arc thin strip — conformed to a 55 mm wrist radius
 arc_strip_exploded.glb | Exploded stack — shell / hydrogel pads / flex PCB / chips / LiPo
 ```
 
-Turntable video and the saved `.blend` live beside the exports in
-`arc-blender-run/`: `arc_strip_turntable.mp4` (960 x 960, 72 frames, 3 s) and
-`arc_strip_turntable.blend`. The animation rotates the SUBJECT inside fixed
-lights, not a camera around it — orbiting the camera makes the translucent
-shell's transmission flicker frame to frame.
+### Turntable
+
+```video
+arc-strip-turntable.mp4 | 360 degrees, 72 frames at 24 fps, EEVEE + studio HDRI
+```
+
+The animation rotates the SUBJECT inside fixed lights, not a camera around it —
+orbiting the camera makes the translucent shell's transmission flicker frame to
+frame. Three stills from the same pass:
+
+![Arc strip, three-quarter](/atlas/render/arc-strip-turn-a.png)
+![Arc strip, side](/atlas/render/arc-strip-turn-b.png)
+![Arc strip, reverse](/atlas/render/arc-strip-turn-c.png)
+
+The saved `.blend` and the PNG sequence live beside the exports in
+`arc-blender-run/`.
+
+### Materials
+
+Rebuilt 2026-12-22. Two of the originals were physically impossible and that is
+most of why earlier renders read as grey putty: a polyimide flex PCB at
+`metallic 0.3` and a battery pouch at `0.6` are **half-metals**, which do not
+exist. Metalness is a switch, not a dial — a surface is a conductor or it is
+not, and a value between makes the shader split the difference and produce
+something that looks like neither.
+
+| Part | Base | Metal | Rough | IOR | Note |
+|---|---|---|---|---|---|
+| shell | 0.42 0.46 0.50 | 0 | 0.16 | 1.43 | transmission 0.93, cast silicone |
+| flex PCB | 0.52 0.28 0.05 | **0** | 0.34 | 1.55 | polyimide amber, solder-mask coat |
+| LiPo pouch | 0.80 0.81 0.84 | **1** | 0.30 | — | aluminium laminate |
+| hydrogel | 0.74 0.80 0.82 | 0 | 0.22 | 1.35 | transmission 0.78, mostly water |
+| chip | 0.035 | 0 | 0.36 | — | moulded epoxy |
+
+Lit by a CC0 Poly Haven studio HDRI rather than a flat colour: a translucent
+shell and an aluminium pouch are both defined by what they REFLECT, and against
+a constant background there is nothing to reflect no matter how good the BSDF
+values are.
+
+> [!NOTE]
+> `blend_method='BLEND'` was switching OFF the very transmission it looked like
+> it enabled. Under EEVEE Next it sets `surface_render_method` to `BLENDED`,
+> and raytraced refraction is only evaluated in `DITHERED` — so the shell
+> rendered opaque while reporting `Transmission Weight 0.93`. Every value
+> correct, none of them used.
 
 > [!NOTE]
 > Two things bit the first render attempt and are worth not repeating. This
