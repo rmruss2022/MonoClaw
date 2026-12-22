@@ -208,6 +208,15 @@
     <div class="note" id="presrc">—</div>
   </section>
 
+  <!-- Periodic spoken check-ins. Shows EVERY run, not just the ones that
+       spoke: a list of successes alone looks the same whether the job is
+       correctly quiet or has died. -->
+  <section class="glass pad" style="margin-bottom:16px">
+    <div class="ch"><div class="k">Check-ins</div><div class="note" id="ciSched">—</div></div>
+    <div id="ciList"></div>
+    <div class="note" id="ciNote">—</div>
+  </section>
+
   <section class="row g4" style="margin-bottom:16px">
     <div class="glass pad">
       <div class="k">Blood oxygen</div>
@@ -386,6 +395,53 @@ function countTo(el,to,dp,suffix){
     if(k<1)requestAnimationFrame(s);})(t0);
 }
 
+/* ---- periodic check-ins ----
+   Three states this must keep distinct, because collapsing any two of them is
+   how a dead feature passes for a quiet one:
+     checkins === undefined/null -> the hub predates the feature
+     reports.length === 0        -> it exists and has never run
+     reports present             -> show every outcome, silent ones included */
+var CI_LABEL={spoke:"SPOKE","skipped-away":"NOBODY HOME","skipped-quiet":"QUIET HOURS",
+              "skipped-speaking":"BUSY",failed:"FAILED"};
+/* Amber for deliberate silence: not an error, not a success. Green is
+   reserved for a line that actually reached a speaker. Uses this page's own
+   palette - --step is its green and --hr its red; there is no --ok/--bad, and
+   inventing hex values here is how the todo divider ended up invisible. */
+function ciColor(o){ return o==="spoke" ? "var(--step)" : o==="failed" ? "var(--hr)" : "var(--warn)"; }
+function ciClock(ms){ try{ return new Date(ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } }
+
+function renderCheckins(c){
+  var list=document.getElementById("ciList"), sched=document.getElementById("ciSched"), note=document.getElementById("ciNote");
+  if(!list) return;
+  if(c===undefined||c===null){
+    sched.textContent=""; list.innerHTML="";
+    note.textContent="this hub does not report check-ins yet";
+    return;
+  }
+  var every=c.everyMs?Math.round(c.everyMs/3600000*10)/10:null;
+  sched.textContent=(every?("every "+every+"h"):"")+(c.nextRunAtMs?(" · next "+ciClock(c.nextRunAtMs)):"");
+  var reps=c.reports||[];
+  if(!reps.length){ list.innerHTML=""; note.textContent="scheduled, but it has not run yet"; return; }
+  var spoke=reps.filter(function(r){return r.outcome==="spoke";}).length;
+  note.textContent=reps.length+" recent run"+(reps.length===1?"":"s")+" · "+spoke+" spoken";
+  list.innerHTML=reps.map(function(r){
+    /* room+sink only on a run that spoke: "spoke" alone does not mean he heard
+       it, because the X10 falls back to the Pi's jack without saying so. */
+    var where = r.outcome==="spoke"
+      ? '<div class="note">'+esc(r.room||"room unknown")+(r.ms?(" · "+(r.ms/1000).toFixed(1)+"s"):"")+
+        (r.sink?('<br><span style="opacity:.7">'+esc(r.sink)+'</span>'):"")+'</div>'
+      : "";
+    return '<div style="border-top:1px solid rgba(255,255,255,.08);padding:10px 0">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+
+        '<b style="font-size:11px;letter-spacing:.6px;color:'+ciColor(r.outcome)+'">'+
+          esc(CI_LABEL[r.outcome]||String(r.outcome).toUpperCase())+'</b>'+
+        '<span class="note">'+ciClock(r.at)+'</span>'+
+      '</div>'+
+      '<div style="margin-top:4px">'+esc(r.text||"")+'</div>'+ where +
+    '</div>';
+  }).join("");
+}
+
 /* ---- live snapshot ---- */
 async function live(){
   let d; try{const r=await fetch("/api/openhome",{credentials:"same-origin"});
@@ -395,6 +451,8 @@ async function live(){
   $("sub").innerHTML = (d.stale?'<span class="warn">snapshot stale · ':'<span>last push ')+ago(Date.now()-d.ageS*1000)+"</span>";
   $("agechip").textContent = (d.stale?"stale · ":"")+ago(Date.now()-d.ageS*1000);
   $("agechip").className = "chip"+(d.stale?" warn":"");
+
+  renderCheckins(d.checkins);
 
   const L=(d.health&&d.health.latest)||{}, U=(d.health&&d.health.updated)||{}, ring=d.ring||{};
   const hrAge=U.hr?Date.now()-U.hr:Infinity;
