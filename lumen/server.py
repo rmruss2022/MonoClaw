@@ -10165,6 +10165,69 @@ function narrate(text,done,rate){
 function stopNarration(){try{if(_voiceHandle&&_voiceHandle.stop)_voiceHandle.stop();_voiceHandle=null;}catch(e){}
   try{Sound.bedStop();}catch(e){}   // tear down any narration bed (no-op during meditations)
   if(window.speechSynthesis){try{speechSynthesis.cancel();}catch(e){}}}
+// ───────────── Per-page narration for journal exercises ─────────────
+// Every guided exercise page speaks itself aloud in Realized's ElevenLabs voice.
+// A monotonically-increasing token (_pageNarrSeq) guarantees that if someone
+// swipes quickly through pages, only the LAST page ever speaks — earlier,
+// now-stale narrations are cancelled before any audio starts, so lines can
+// never overlap. The flow: page changes -> stopNarration() kills whatever is
+// playing instantly -> bump the token -> after a short settle (so a fast swipe
+// supersedes it) extract the page's prose and narrate it IF still current.
+let _pageNarrSeq=0;        // bumped on every page change; stale tokens never speak
+let _pageNarrTimer=null;   // debounce handle for the settle delay
+// Pull the readable prose from the freshly-rendered exercise page. Prefers an
+// explicit data-say on the page root; otherwise gathers the eyebrow/title and
+// the prompt/hint prose, skipping inputs, textareas, buttons and nav.
+function _pageSayText(root){
+  root=root||document.getElementById('app');
+  if(!root)return '';
+  // Explicit override wins (set it on a card when auto-extraction reads poorly).
+  const ex=root.querySelector('[data-say]');
+  if(ex){const s=(ex.getAttribute('data-say')||'').trim();if(s)return s;}
+  // Ordered selectors: say the title/eyebrow first, then the prompt prose.
+  const sels=['.si-step-t','.sa-area','.si-eye','.sa-sub','.ss-prompt-q','.sa-hint','.keeper-refl','.bc-prompt','.ss-flabel','.dp-qno'];
+  const parts=[];const seen=new Set();
+  sels.forEach(sel=>{root.querySelectorAll(sel).forEach(el=>{
+    // skip anything inside a control, and skip empty/icon-only nodes
+    if(el.closest('button,textarea,input,.si-foot,.si-nav,.ss-save,.vb-addbar'))return;
+    let t=(el.textContent||'').replace(/\s+/g,' ').trim();
+    if(!t||t.length<2)return;
+    const k=t.toLowerCase();if(seen.has(k))return;seen.add(k);
+    parts.push(t);
+  });});
+  // De-dupe fragments that are substrings of one another, keep order.
+  const out=parts.filter((p,i)=>!parts.some((q,j)=>j!==i&&q.length>p.length&&q.indexOf(p)>=0));
+  let text=out.join('. ').replace(/\.\s*\./g,'.').replace(/\s+/g,' ').trim();
+  // keep it to a digestible summary — never read a whole wall aloud
+  if(text.length>420){const cut=text.slice(0,420);const dot=cut.lastIndexOf('.');text=(dot>160?cut.slice(0,dot+1):cut)+'';}
+  return text;
+}
+// Speak the current exercise page. Cancels any in-flight narration first, then
+// (after a short settle so quick swipes win) narrates — but only if this is
+// still the most recent page request. Respects the global speak toggle.
+function narratePage(opts){
+  opts=opts||{};
+  try{stopNarration();}catch(e){}           // kill prior audio the instant the page turns
+  if(_pageNarrTimer){clearTimeout(_pageNarrTimer);_pageNarrTimer=null;}
+  if(typeof speakOn!=='undefined' && !speakOn)return;   // user muted the voice
+  const my=++_pageNarrSeq;                    // this request's token
+  const delay=(opts.delay!=null)?opts.delay:420;  // settle window; a newer swipe supersedes
+  _pageNarrTimer=setTimeout(()=>{
+    if(my!==_pageNarrSeq)return;               // a newer page turned — stay silent
+    const text=(opts.text!=null)?opts.text:_pageSayText(opts.root);
+    if(!text)return;
+    ttsBuf(text).then(buf=>{
+      if(my!==_pageNarrSeq)return;              // swiped away while audio was fetching
+      _ttsFails=0;
+      // play ONLY if still current; never schedule a reading-time fallback here
+      // (silent pages are fine — we don't want a bed droning on exercise screens)
+      let startedBed=false;
+      try{ if(Sound.active && !Sound.active()){ Sound.bed(); startedBed=true; } }catch(e){}
+      const end=()=>{if(startedBed){try{Sound.bedStop();}catch(e){}}};
+      _voiceHandle=Sound.say(buf, end, end);
+    }).catch(()=>{_ttsFails++;});
+  }, delay);
+}
 // rough spoken-duration estimate in seconds (calm pace ~2.4 words/sec)
 function estSay(text){const w=(text||'').trim().split(/\s+/).filter(Boolean).length;return w/2.4+0.9;}
 function splitSents(text){return (text||'').match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)||[text];}
@@ -10881,6 +10944,7 @@ function renderDeepStage(ex){
       +`<div class="si-foot"><div class="si-nav"><span class="si-prev-sp"></span><button class="btn gold si-next" id="dpNext">Begin, one step at a time ›</button></div></div></div>`;
     const x=$('#dpX');if(x)x.onclick=toTree;
     const nx=$('#dpNext');if(nx)nx.onclick=()=>{dpStep=1;try{Haptics.light&&Haptics.light();}catch(e){}siStepGo('next',()=>renderDeepStage(ex));};
+    try{narratePage();}catch(e){}   // speak the Deep-sitting guide page on entry
     return;
   }
   // ---- One write page per question: the question as the prompt, its own answer box ----
@@ -11867,11 +11931,15 @@ function _vbOpenItem(id){
 // moves into place instead of popping from 0 to 1 opacity.
 let _siSliding=false;
 function siStepGo(dir, render){
+  // A page is turning: cancel any in-flight narration immediately so the
+  // outgoing page's voice stops the instant the swipe begins (no overlap).
+  try{stopNarration();}catch(e){}
+  _pageNarrSeq++;   // invalidate any pending narration from the page we're leaving
   try{
     const reduce=matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     const old=document.querySelector('.si-screen .si-step');
     // No current card, already mid-slide, or reduced motion -> just render.
-    if(!old||_siSliding){render();return;}
+    if(!old||_siSliding){render();try{narratePage();}catch(e){}return;}
     const screen=old.closest('.si-screen');
     // Snapshot the outgoing card's geometry so the ghost can overlay its exact band.
     const or_=old.getBoundingClientRect();
@@ -11879,6 +11947,8 @@ function siStepGo(dir, render){
     const ghost=old.cloneNode(true);
     _siSliding=true;
     render();
+    // Narrate the newly-rendered page (guarded: a faster swipe supersedes it).
+    try{narratePage();}catch(e){}
     const fresh=document.querySelector('.si-screen .si-step');
     const newScreen=fresh?fresh.closest('.si-screen'):null;
     if(!fresh||!newScreen){_siSliding=false;return;}
@@ -11934,15 +12004,19 @@ async function renderJournal(){
       return renderPremiumGate('Deep · '+journalPillar,
         'Deep journaling walks each of your eight pillars in turn. '+FREE_PILLAR+' is open to everyone; the rest come with Premium.');
   }
-  if(jScreen==='seasonintro')return renderSeasonIntro();
+  // Guided-exercise screens narrate their current page aloud on first entry
+  // (subsequent page turns are narrated by siStepGo). _narrateOnEntry runs the
+  // render, then — once the DOM is painted — speaks the page via narratePage().
+  const _narrateOnEntry=(fn)=>{const r=fn();try{setTimeout(()=>{try{narratePage();}catch(e){}},30);}catch(e){}return r;};
+  if(jScreen==='seasonintro')return _narrateOnEntry(renderSeasonIntro);
   if(jScreen==='seasonmap')return renderSeasonMap();
   if(jScreen==='seasonjourney')return renderSeasonJourney();
   if(jScreen==='seasonentry')return renderSeasonEntry();
-  if(jScreen==='seasonstage')return renderSeasonStage();
+  if(jScreen==='seasonstage')return _narrateOnEntry(renderSeasonStage);
   // [BECOMING-TREE] retired screens — never shown; redirect to the skill tree.
   if(jScreen==='becomingintro'||jScreen==='becomingmap')return _becomingToTree();
   if(jScreen==='becomingentry')return renderBecomingEntry();
-  if(jScreen==='becomingstage')return renderBecomingStage();
+  if(jScreen==='becomingstage')return _narrateOnEntry(renderBecomingStage);
   if(jScreen==='becomingvision')return renderBecomingVision();
   if(jScreen==='compose')return renderJournalCompose();
   if(jScreen==='plessons')return renderPillarLessons();
