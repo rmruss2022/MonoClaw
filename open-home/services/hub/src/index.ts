@@ -44,6 +44,7 @@ import * as ring from "./ring.ts";
 import * as health from "./health.ts";
 import * as daily from "./daily.ts";
 import * as presence from "./presence.ts";
+import * as checkin from "./checkin.ts";
 import * as connectivity from "./connectivity.ts";
 import { execFile as _execFile } from "node:child_process";
 
@@ -140,6 +141,34 @@ presence.onArrival(async (p) => {
   } catch (e) { console.log("[presence] greeting failed:", (e as Error)?.message); }
 });
 presence.start();
+
+/* Periodic spoken check-in. Gated inside checkin.ts on presence and quiet
+   hours; every run is recorded, including the silent ones, so "it has been
+   quiet" can be read as correctly-silent rather than broken. */
+checkin.start(
+  async () => {
+    const s: any = home.summary();
+    const people = presence.list().map((p: any) => ({
+      name: p.name, home: !!p.home, sinceMs: Number(p.since) || Date.now(),
+    }));
+    let nowPlaying: string | null = null;
+    try {
+      const st: any = await spotify.state();
+      if (st?.item) nowPlaying = `${st.item.name ?? ""} by ${st.item.artist ?? ""}`.trim();
+    } catch {}
+    let todos: string[] = [];
+    try { todos = await personalTodos(); } catch {}
+    return {
+      people,
+      lightsOn: s?.lightsOn, lightsTotal: s?.lightsTotal,
+      tempF: s?.temp ?? null, targetF: s?.target ?? null,
+      playing: !!s?.anyPlaying, nowPlaying,
+      allLocked: s?.allLocked,
+      todos,
+    };
+  },
+  (prompt) => voiceagent.composeText(prompt),
+);
 
 /** Open todo titles for the welcome-home line. Best effort. */
 async function personalTodos(): Promise<string[]> {
@@ -1221,6 +1250,44 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   }
 
   // ---- Speaker service / music ----
+  if (url.startsWith("/checkins")) {
+    if (url === "/checkins/run" && req.method === "POST") {
+      // Force one now, ignoring the presence and quiet-hours gates. This is
+      // the only way to exercise the path without waiting three hours, and
+      // the report it writes records that it was forced.
+      let forceRun = true;
+      try {
+        const raw = await readBody(req);
+        if (raw) { const b = JSON.parse(raw); if (b && b.force === false) forceRun = false; }
+      } catch {}
+      const s: any = home.summary();
+      const people = presence.list().map((p: any) => ({
+        name: p.name, home: !!p.home, sinceMs: Number(p.since) || Date.now(),
+      }));
+      const r = await checkin.runOnce(
+        { people, lightsOn: s?.lightsOn, lightsTotal: s?.lightsTotal,
+          tempF: s?.temp ?? null, targetF: s?.target ?? null,
+          playing: !!s?.anyPlaying, allLocked: s?.allLocked, todos: [] },
+        (p) => voiceagent.composeText(p),
+        // force defaults TRUE (a human pressed Run now), but can be sent
+        // false to exercise the presence and quiet-hours gates on demand -
+        // which is the only way to see them reject anything.
+        { force: forceRun },
+      );
+      json(res, { ok: r.outcome === "spoke", report: r });
+      return;
+    }
+    if (req.method === "GET") {
+      const limit = Number(new URL(req.url ?? "/", "http://x").searchParams.get("limit") ?? 20);
+      json(res, {
+        everyMs: checkin.EVERY_MS,
+        nextRunAtMs: checkin.nextRunAtMs(),
+        last: checkin.lastRun() ?? null,
+        reports: checkin.log(limit),
+      });
+      return;
+    }
+  }
   if (url === "/speakers") { json(res, { speakers: audio.listSpeakers(), zones: audio.listZones() }); return; }
   if (url === "/audio/state") { json(res, audio.state()); return; }
   // PipeWire output router — openhome's own audio routing (no Spotify device-picker).

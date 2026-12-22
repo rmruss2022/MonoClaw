@@ -1507,6 +1507,14 @@ function remember(said: string, replied: string, context?: string): void {
 
 export function forget(): void { turns = []; }
 
+/** Raw text in, text out, using whichever brain is reachable (Anthropic, then
+ *  Gemini, then ccut). Exported for the periodic check-in, which needs a
+ *  SENTENCE, not an action: runAgent() is the action agent and would try to
+ *  execute a report instead of speaking it. */
+export async function composeText(prompt: string, timeoutMs = 20000): Promise<string> {
+  return ccut(prompt, timeoutMs);
+}
+
 /** The conversation so far, oldest first, as the model should read it. */
 function transcript(hist: Turn[]): string {
   if (!hist.length) return "";
