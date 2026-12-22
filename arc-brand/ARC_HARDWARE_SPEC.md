@@ -71,8 +71,9 @@ BLE advertising from a bare sticker.) So:
 
 - **Passive skin layer** = electrodes + traces only. Truly invisible, nothing to
   see, nothing to power.
-- **Hidden wrist hub** = the one place with silicon and a battery, deliberately
-  tucked under a watch where a small module is socially invisible.
+- **Powered thin strip** = the one place with silicon and a battery, worn flush
+  on the volar wrist (and optionally tucked under a watch band) where a thin
+  translucent strip is socially invisible.
 
 This is the same architectural truth every serious player converged on, and it is
 the correct, non-hand-wavy answer.
@@ -92,8 +93,9 @@ decode on one signal and then throw it away. We do **not** split the modality.
   *characterize per-finger separability* and lock the gesture set, electrode
   placement, feature pipeline, and model — all on the **same signal** the
   product ships.
-- **Form factor 2 — miniaturized product (low-channel sEMG + IMU, hidden hub).**
-  The same signal path shrunk to 2–4 channels in the invisible under-watch hub.
+- **Form factor 2 — miniaturized product (low-channel sEMG + IMU, thin strip).**
+  The same signal path shrunk to 2–4 channels in a single thin translucent
+  volar-wrist strip (~6×28×~1 mm).
 
 **FMG/FSR is demoted to an *optional fusion* input** — a cheap mechanical
 tap-onset/confirmation channel alongside IMU, *not* the primary per-finger
@@ -140,7 +142,7 @@ flowing toward the shipping signal.
 
 **Data direction:** the skin layer is strictly a passive sensor interface. All
 amplification, filtering, feature extraction, and classification happen in the
-hidden wrist hub. The hub emits only a tiny semantic result over BLE (a gesture
+thin wrist strip. The strip emits only a tiny semantic result over BLE (a gesture
 class + confidence), never raw signal in production — which keeps the BLE duty
 cycle (and therefore battery) tiny.
 
@@ -292,18 +294,45 @@ The bench rig is not the stealth target, so power is relaxed:
 
 ---
 
-## 5. Hardware Design — Form Factor 2: Miniaturized sEMG Product (hidden hub)
+## 5. Hardware Design — Form Factor 2: Translucent Thin-Strip Product (volar wrist)
 
 **Target:** the **same sEMG signal path** as Form Factor 1, shrunk to 2–4
-channels — invisible skin electrodes + a hidden wrist hub under a watch, days of
-battery life, >95% per-finger with calibration. Nothing about the modality
-changes from the bench rig; only channel count, packaging, and power do.
+channels — a single ultra-thin translucent strip worn flush on the volar wrist,
+days of battery life, >95% per-finger with calibration. Nothing about the
+modality changes from the bench rig; only channel count, packaging, and power do.
 
-### 5.1 The hidden wrist hub
+> **Geometry decision (2026-12-22): thin strip, NOT a pod.** Earlier drafts of
+> this section called the module a "hidden wrist **hub**" and gave it a
+> **15 × 20 × 2 mm lozenge / 5-layer stack**. That was a packaging *drift*, not a
+> deliberate choice: the word "hub" implied a discrete puck, and the battery was
+> assumed to be a compact block concentrated in one spot — together those
+> defaulted the design into a chunky pod. The intent was always *flat, hidden,
+> invisible on skin*. Corrected here to an **integrated thin strip**: the same
+> electronics and the same cell, but the cell is a **long thin curved pouch**
+> spread along the strip (one small oval micro-bulge) instead of a concentrated
+> block, and the electrodes + flex PCB live **in the strip itself**. The modality
+> rework (`9798ba9`) fixed the sensing philosophy but never touched geometry;
+> this is the first explicit geometry decision.
 
-Realistic envelope: **~15 × 20 × 2 mm** — smaller and flatter than an AirTag,
-hides under a watch body or inside a band. **The battery, not the chip, is the
-size-limiting part.**
+### 5.1 The thin strip
+
+Realistic envelope: **~6 mm wide × ~28 mm long × ~1 mm thick** — a compact
+flexible lozenge strip that lies flush along the volar wrist and conforms to its
+curve. A **translucent smoky PU/silicone over-mold** so the gold flex traces and
+components are faintly visible (reads as premium lab-tech, not a black bandage).
+Mostly film-thin **except one small oval micro-bulge** (~1 mm tall) over the
+pouch cell. **The battery, not the chip, is the size-limiting part — but it is
+spread thin along the strip, not concentrated in a block.**
+
+![Arc realistic buildable thin strip on the volar wrist — translucent shell, matte hydrogel pads, oval pouch-cell bulge, visible flex PCB](renders/arc-strip-realistic.jpg)
+
+**Smallest honest footprint — what sets the floor:**
+- **Electrode spacing** is the hard length floor (not the chips): a differential
+  sEMG pair needs **~10 mm+ skin separation** for usable signal. Multi-channel
+  (2–4 ch) pads spread along the strip want **~28 mm** length minimum.
+- **Battery** sets the bulge: smaller cell → smaller oval dome, but less runtime.
+- **Chips** (nRF54L15 2.4×2.2, AFE 4×4, IMU 2.5×3) are **not** the constraint.
+- **Width ~6 mm** is about as narrow as flex PCB + electrode pads allow.
 
 | Block | Part | Image | Notes |
 |---|---|---|---|
@@ -313,9 +342,10 @@ size-limiting part.**
 | **Biopotential AFE (wearable)** | **TI ADS1292R** (2-ch, 24-bit, ~335 µW/ch, 32-pin TQFP 5×5 mm or VQFN 4×4 mm) *or* **Analog Devices MAX30003** (1-ch, 24-bit, 30-bump WLP **2.74 × 2.90 mm**) | — | Shrunk-down from the bench rig; 2–4 channels is enough once electrode placement is dialed in. MAX30003 wins on footprint (WLP vs QFN); ADS1292R wins on second channel + respiration-impedance circuit. |
 | **AFE (bench/characterization only)** | **TI ADS1299** — 24-bit, 8-ch, low-noise, the research gold standard | — | Used on the P0 rig to prove separability with max channels/SNR; not in the shipping wearable. |
 | **IMU** | ICM-42688-P (or similar low-power IMU) | — | Tap-vibration confirmation + motion-artifact gating. |
-| **Battery** | thin/curved **LiPo ~15–30 mAh** | ![lipo](renders/arc-part-battery-lipo.jpg) | Sized for intermittent tap+BLE duty cycle; deep sleep between taps → days of life. |
-| **PCB** | flex board (~12 × 16 mm) | ![pcb](renders/arc-part-pcb.jpg) | Carries SoC + AFE + IMU + PMIC; curved to conform to the wrist. |
-| **PMIC / charge** | tiny Li charger + LDO/buck | — | Wireless or pogo-pin charge contacts under the watch. |
+| **Battery** | **long thin curved LiPo pouch ~15–30 mAh** | ![lipo](renders/arc-part-battery-lipo.jpg) | Spread **along** the strip (not a block), under one small oval micro-bulge. Sized for intermittent tap+BLE duty cycle; deep sleep between taps → days of life. Smaller cell shrinks the bulge at the cost of runtime. |
+| **PCB** | **slim flex strip (~5 × 26 mm)** | ![pcb](renders/arc-part-pcb.jpg) | Carries SoC + AFE + IMU + PMIC + an **edge antenna trace**; runs the full length of the strip, curved to conform to the wrist. |
+| **Shell** | translucent PU / silicone over-mold | — | Smoky-frosted so internals are faintly visible; medical-grade, skin-safe, ~1 mm. |
+| **PMIC / charge** | tiny Li charger + LDO/buck | — | Wireless or pogo-pin charge contacts on the strip (chargeable in place or on a small cradle). |
 
 **Key components (reference imagery):**
 
@@ -323,15 +353,15 @@ size-limiting part.**
 
 ![nRF52805 SoC on a fingertip for scale](renders/arc-part-soc-nrf52805.jpg)
 
-**Battery — curved LiPo ~15–30 mAh.** This pouch cell is the *thickness-limiting* part of the hub, not the chip. Red/black leads to the PMIC.
+**Battery — long thin curved LiPo pouch ~15–30 mAh.** The *thickness-limiting* part of the strip, not the chip — but it is a **long thin pouch spread along the strip** (one small oval micro-bulge), not a concentrated block. Red/black leads to the PMIC.
 
 ![Thin curved LiPo pouch cell with leads](renders/arc-part-battery-lipo.jpg)
 
-**PCB — flex board (~12 × 16 mm).** Carries the SoC, AFE, IMU, and passives; GND/3V3 rails and pad contacts for the electrode flex tail. Curved to conform to the wrist.
+**PCB — slim flex strip (~5 × 26 mm).** Runs the full length of the strip; carries the SoC, AFE, IMU, PMIC, passives, and an edge antenna trace; GND/3V3 rails and the in-line electrode pads. Curved to conform to the wrist.
 
 ![Miniature flexible PCB with SoC and contact pads](renders/arc-part-pcb.jpg)
 
-**Electrodes — hydrogel contact pads (~4 mm).** Low-impedance skin contact over the flexor tendons; carried on the skin-side of the hub / film tail.
+**Electrodes — matte hydrogel contact pads (~4 mm), 2–4 channels.** Soft, flat, skin-tone-translucent pads flush to the skin (NOT hard metal domes — dry metal gives noisy, motion-sensitive sEMG). Low-impedance contact over the flexor tendons; spaced ~10 mm+ apart along the strip underside as differential pairs.
 
 ![Hydrogel bio-electrode contact pads on clear backing](renders/arc-part-electrodes-hydrogel.jpg)
 
@@ -348,32 +378,41 @@ size-limiting part.**
 
 ![Transparent e-skin film with hairline traces running to a wrist module](renders/arc-skin-film-traces.jpg)
 
-### 5.3 How it hides under a watch
+### 5.3 How it hides on the wrist
 
-- sEMG electrode array printed on the **volar-wrist film**; the film's short flex
-  tail routes under the watch band to the hub.
-- Hub (15×20×2 mm) sits on the **underside of a watch case or inside the strap**,
-  against the volar wrist — exactly over the flexor tendons.
-- From the outside: a normal watch. The only "extra" is a clear film that reads
-  as skin. Optional finger-pad capacitive film is likewise clear and chip-less.
+- The whole thing is a **single thin translucent strip** worn flush on the volar
+  wrist, directly over the flexor tendons — electrodes, flex PCB, and cell all in
+  the one strip. No separate film tail and no separate puck.
+- It can be worn **on its own** (translucent, reads as a faint smoky strip on
+  skin) **or tucked under a watch band / strap** for full concealment.
+- From the outside: at most a faint translucent strip; under a band, nothing.
+  Optional finger-pad capacitive film is likewise clear and chip-less.
 
-**On the wrist (assembled, worn):** the hub is a dark matte lozenge tucked under the watch band against the volar wrist. Nothing reads as "extra hardware."
+**On the wrist (worn):** a ~6×28×~1 mm translucent lozenge lying flush along the
+volar wrist. Mostly film-flat with one small oval micro-bulge over the cell.
+Nothing reads as a chunky device.
 
-![Arc hub tucked under a smartwatch band on the wrist](renders/arc-hub-assembled.jpg)
+![Arc translucent thin strip worn on the volar wrist](renders/arc-strip-concept.jpg)
 
-### 5.4 Assembly — how it goes together
+### 5.4 Assembly — how the strip goes together
 
-The hub is a five-layer stack. Build order, skin-side up:
+The strip is a thin layered laminate, built skin-side up (cross-section through
+the ~1 mm thickness):
 
-1. **Bottom skin-side shell** — carries the electrode-pad apertures and charge contacts; sits against the wrist.
-2. **Electrode pads** — hydrogel contacts seat into the shell apertures, over the flexor tendons.
-3. **Battery** — curved LiPo laid flat; the thickness driver of the whole module.
-4. **PCB** — flex board (SoC + AFE + IMU + PMIC) stacked above the battery, electrode flex tail soldered to its pads.
-5. **Top shell** — domed matte lid; seals the module and faces away from the skin, under the watch.
+1. **Skin-side face** — translucent over-mold with apertures exposing the matte
+   hydrogel electrode pads + charge contacts; sits against the wrist.
+2. **Hydrogel electrode pads** — 2–4 matte pads seated in the apertures, as
+   differential pairs spaced ~10 mm+ along the strip over the flexor tendons.
+3. **Slim flex PCB (~5 × 26 mm)** — runs the full length; carries SoC + AFE + IMU
+   + PMIC + edge antenna; electrode pads land in-line on its underside.
+4. **Long thin curved LiPo pouch** — laid along the strip beside/under the PCB
+   zone; raises the single small oval micro-bulge. The thickness driver.
+5. **Top face** — translucent smoky over-mold sealing the laminate, faintly
+   showing the gold traces and chips; faces away from the skin.
 
-The skin film's flex tail routes out of the shell seam, under the watch band, to the finger-pad/wrist electrode array.
+No discrete shells and no 5-layer puck stack — it's a sealed flexible laminate.
 
-![Exploded view of the Arc hub: top shell, PCB, battery, electrode pads, bottom skin-side shell](renders/arc-hub-exploded.jpg)
+![Arc thin-strip realistic buildable detail — flex PCB, chips, pouch bulge, hydrogel pads](renders/arc-strip-realistic.jpg)
 
 ---
 
@@ -625,20 +664,22 @@ for latency and BLE timing; current probe or coulomb counter for power.
   false fires, posture robustness holding up. (Same signal path as P0 — this is
   a packaging + live-pipeline step, **not a new modality**.)
 
-### P2 — Miniaturized sEMG wrist module + BLE to phone
+### P2 — Miniaturized sEMG thin strip + BLE to phone
 - **Build:** nRF54L15 (nRF52805 as the tight baseline) + ADS1292R / MAX30003-class
-  AFE + IMU + small LiPo on a custom PCB, worn as a volar-wrist pod.
-- **Goal:** productize the sEMG signal path in a wearable form; BLE GATT (§6.6) to
-  a phone app.
+  AFE + IMU + long thin curved LiPo on a slim flex strip (~5×26 mm), worn as a
+  thin translucent volar-wrist strip (~6×28×~1 mm).
+- **Goal:** productize the sEMG signal path in the thin-strip form; BLE GATT (§6.6)
+  to a phone app.
 - **Success:** **>95% per-finger** calibrated; < 150 ms latency; runs untethered
   on battery for a usable session.
 
-### P3 — Printed invisible skin + hidden-under-watch integration
-- **Build:** printed clear-film electrode array (§5.2) bonded to the hub; hub tucked
-  under a watch; optional finger-pad capacitive-confirmation film.
-- **Goal:** the actual stealth product — nothing visible but a clear film.
-- **Success:** accuracy parity with P2 using printed electrodes; module invisible
-  under a watch; multi-day battery.
+### P3 — Translucent over-mold + optional under-watch concealment
+- **Build:** the P2 strip sealed in the translucent PU/silicone over-mold with
+  in-line hydrogel pads (§5.2); worn on its own or tucked under a watch band;
+  optional finger-pad capacitive-confirmation film.
+- **Goal:** the actual stealth product — at most a faint translucent strip.
+- **Success:** accuracy parity with P2 in the over-mold; strip reads as a faint
+  translucent band (or invisible under a watch); multi-day battery.
 
 ### P4 — Pilot + model generalization
 - **Build:** small user pilot; collect multi-user, multi-day data.
@@ -700,7 +741,11 @@ for latency and BLE timing; current probe or coulomb counter for power.
 competitor positioning. **This document supersedes its sensing and form-factor
 sections.** Final locked decisions: **(1)** visible layer is a passive, chip-less
 clear film on finger pads / volar wrist; **(2)** the one SoC + battery + BLE radio
-live in a hidden wrist hub under a watch; **(3)** the product runs **one sensing
+live in a **thin translucent volar-wrist strip (~6×28×~1 mm)** — electrodes, flex
+PCB, and a long thin pouch cell integrated in the strip itself (one small oval
+micro-bulge), **not a 15×20×2 mm pod/"hub"** (that earlier framing was a
+packaging drift, now retired — see §5.1); the strip is worn flush on the volar
+wrist, optionally under a watch band; **(3)** the product runs **one sensing
 modality — sEMG — across two form factors** (bench/early high-channel rig →
 miniaturized low-channel product), with **FMG/FSR + IMU demoted to an optional
 fusion/confirmation gate**, not the per-finger decoder; **(4)** the gesture
