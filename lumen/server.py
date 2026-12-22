@@ -4062,6 +4062,11 @@ body.jw-typing #jp2 .jw-c-resp .jw-body{height:100% !important;min-height:0 !imp
 .jpcar{position:relative;flex:1 1 auto;min-height:0;margin:8px 0 10px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;overscroll-behavior:none;outline:none;overflow:visible}
 .jpcar:active{cursor:grabbing}
 .jpcar-track{position:relative;width:100%;height:100%;max-width:560px;margin:0 auto;perspective:1400px;transform-style:preserve-3d}
+/* build:journal-click-delegate-2026-12-22a — flat 2D hit layer over the 3D coverflow so
+   desktop mouse clicks always land somewhere clickable; JS routes to the nearest card.
+   The 3D cards get perspective-projected out of their visual pixel position, leaving
+   elementFromPoint null there; this overlay fixes that without changing the visuals. */
+.jpcar-hit{position:absolute;top:0;bottom:0;left:-50vw;right:-50vw;z-index:130;background:transparent;cursor:pointer}
 .jpcard{position:absolute;top:50%;left:50%;width:min(78vw,420px);height:min(100%,620px);margin:0;transform:translate(-50%,-50%);border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#15151c;cursor:pointer;padding:0;font-family:inherit;text-align:left;will-change:transform,opacity;backface-visibility:hidden;-webkit-tap-highlight-color:transparent}
 .jpcard .jpcard-art{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05)}
 .jpcard .jpcard-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,14,.06) 0%,rgba(10,10,14,.36) 42%,rgba(10,10,14,.9) 100%)}
@@ -11639,7 +11644,7 @@ async function renderJournalHome(){
     +`<div class="jfull-hdr"><div class="jfull-brand"><span class="jfull-mark">${COMM_LOTUS}</span><span class="jfull-name">${firstName}</span></div>`
       +`<div class="jfull-hdr-r"><button class="jarch-btn" id="jarchBtn" title="All journal entries" aria-label="All journal entries">${ic('book')}</button>`
       +`<button class="jfull-talk" id="talkbtn">${ic('chat')} Talk</button></div></div>`
-    +`<div class="jpcar" id="jcar"><div class="jpcar-track" id="jcarTrack">`+DOORS.map(door).join('')+`</div></div>`
+    +`<div class="jpcar" id="jcar"><div class="jpcar-track" id="jcarTrack">`+DOORS.map(door).join('')+`</div><div class="jpcar-hit" id="jcarHit"></div></div>`
     +`<div class="jpcar-dots" id="jcarDots">`+DOORS.map((_,i)=>`<span class="jpcar-dot${i===0?' on':''}" data-i="${i}"></span>`).join('')+`</div>`
   +`</div>`;
   // Lock the page so nothing scrolls behind the full-screen home.
@@ -11813,15 +11818,22 @@ function mountModeCarousel(){
   // the front card ALSO gets a Tinder-style lift / rotate / fade on top of the fan.
   const place=(p,g)=>{
     const W=car.clientWidth||340;
-    const fanX=Math.min(W*0.46,230);   // how far neighbors slide out
+    const fanX=Math.min(W*0.40,188);   // how far neighbors slide out (kept on-screen)
     const gg=g||0;const frontJ=((Math.round(p)%N)+N)%N;
     for(let j=0;j<N;j++){const c=cards[j];
       const o=offOf(j,p);const a=Math.abs(o);
-      const x=o*fanX;                        // horizontal fan
+      // build:journal-fan-compress-2026-12-22a — far cards used to fly out linearly
+      // (offset*fanX), pushing the 3rd card right off the screen edge where it was
+      // faded and un-tappable — the real cause of "Becoming won't open." Dampen the
+      // fan so distant cards tuck back toward center and stay on-screen & reachable.
+      const sx=Math.sign(o);const ao=Math.abs(o);
+      const damped=ao<=1?ao:(1+(ao-1)*0.42);  // first neighbor full, deeper cards compressed
+      const x=sx*damped*fanX;                 // horizontal fan (on-screen for all cards)
       const scale=Math.max(0.6,1-a*0.2);     // front biggest
       const ry=-o*34;                        // 3D turn toward center
       const depth=-a*120;                    // push neighbors back in Z
-      const op=a>=2?Math.max(0,1-(a-1)*0.9):(a<=1?1-a*0.22:0);
+      // keep deep cards visible enough to see & tap (was fading the 3rd card to ~0.1)
+      const op=a>=2?Math.max(0.35,1-(a-1)*0.5):(a<=1?1-a*0.22:0);
       if(j===frontJ && gg){                  // Tinder lift on the card being swiped
         const lift=-Math.abs(gg)*54;         // rise up
         const tilt=gg*10;                     // tip in the swipe direction
@@ -11858,7 +11870,33 @@ function mountModeCarousel(){
   const snapAndOpen=(j)=>{let d=offOf(j,target);target=Math.round(target)+Math.round(d);kick();
     const open=()=>{window._openMode(cards[j].dataset.m);};
     if(Math.abs(d)<0.5){open();} else {setTimeout(open,260);}};
-  cards.forEach((c,j)=>{c.addEventListener('click',()=>{if(moved)return;snapAndOpen(j);});});
+  // build:journal-click-delegate-2026-12-22a — desktop MOUSE clicks hit-test against the
+  // 3D-transformed card geometry (perspective + translateZ(-120px) + rotateY), so the
+  // card's clickable area is projected AWAY from its visual pixel position:
+  // elementFromPoint at the card is literally null, so clicks hit nothing — works on
+  // touch, dead on computer. Fix: a flat 2D #jcarHit overlay spans the whole carousel
+  // and reliably receives every click; we route it to the nearest card by x position.
+  const resolveCardFromPoint=(clientX)=>{
+    let best=-1, bestDx=Infinity;
+    for(let j=0;j<N;j++){const r=cards[j].getBoundingClientRect();
+      const cx=r.left+r.width/2;const dx=Math.abs(clientX-cx);
+      if(dx<bestDx){bestDx=dx;best=j;}}
+    return best;};
+  const onCarClick=(e)=>{if(moved)return;
+    let j=-1;const tc=e.target&&e.target.closest?e.target.closest('.jpcard'):null;
+    if(tc){j=cards.indexOf(tc);}
+    if(j<0){j=resolveCardFromPoint(e.clientX);}
+    if(j>=0){snapAndOpen(j);}};
+  // build:journal-click-flat-2026-12-22a — the earlier #jcarHit overlay used
+  // setPointerCapture on pointerdown, which swallowed the matching pointerup/click
+  // on the overlay (capture retargeted them), so desktop clicks never reached its
+  // handler. Drop the overlay entirely and bind click on the carousel + each card;
+  // resolveCardFromPoint maps the click x to the nearest card so off-center desktop
+  // clicks still open the right modal despite the 3D projection.
+  const hit=document.getElementById('jcarHit');
+  if(hit)hit.style.display='none';
+  car.addEventListener('click',onCarClick);
+  cards.forEach((c)=>c.addEventListener('click',onCarClick));
   dots.forEach((d)=>d.addEventListener('click',()=>{const t=+d.dataset.i;const cur=((Math.round(target)%N)+N)%N;
     let d2=t-cur;if(d2>N/2)d2-=N;if(d2<-N/2)d2+=N;target=Math.round(target)+d2;kick();}));
   const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;dxTot=0;prog=0;
@@ -11882,6 +11920,7 @@ function mountModeCarousel(){
   car.addEventListener('pointerup',onUp);
   car.addEventListener('pointercancel',onUp);
   car.addEventListener('pointerleave',onUp);
+  // #jcarHit overlay removed (hidden above); drag binds on the carousel itself.
   // keyboard affordance for desktop
   car.setAttribute('tabindex','0');
   car.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft'){go(-1);}else if(e.key==='ArrowRight'){go(1);}});
