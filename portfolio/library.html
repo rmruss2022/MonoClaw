@@ -584,12 +584,23 @@ function md(src){
     .replace(/`([^`]+)`/g,"<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
     .replace(/(^|[\s(])\*([^*\n]+)\*/g,"$1<em>$2</em>")
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,src)=>
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,src)=>{
       // Only same-origin atlas assets and https. Doc text is trusted, but a
       // renderer that will emit any src is one bad paste from javascript:.
-      (/^\/atlas\/(img|render)\/|^https:\/\//.test(src)
+      //
+      // A bare "renders/foo.jpg" is rewritten to /atlas/render/foo.jpg. Docs
+      // are written to be read in the repo too, where a relative path is the
+      // correct thing to write - and until this existed the renderer silently
+      // dropped them, so ARC_HARDWARE_SPEC.md showed NINETEEN images as
+      // nothing at all and looked like the design had never been posted.
+      // Dropping an unrecognised src is right; dropping the one form authors
+      // naturally write was not.
+      var rel=/^renders\/([A-Za-z0-9][A-Za-z0-9._-]{0,63}\.(?:png|jpe?g|mp4))$/.exec(src);
+      if(rel) src="/atlas/render/"+rel[1].replace(/\.jpeg$/,".jpg");
+      return (/^\/atlas\/(img|render)\/|^https:\/\//.test(src)
         ? '<img class="mdimg" src="'+src+'" alt="'+alt+'" loading="lazy">'
-        : m))
+        : m);
+    })
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   const closeLists=()=>{while(listStack.length){out+="</"+listStack.pop().type+">";}};
   const closeTable=()=>{};
