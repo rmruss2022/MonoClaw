@@ -11316,7 +11316,14 @@ async function becomingBegin(){
   try{const r=await api('becoming');becomingDoc=r.becoming;becomingPrior=!!r.has_prior;}catch(e){becomingDoc=null;becomingPrior=false;}
   if(!becomingDoc){becomingDoc={started:new Date().toISOString(),stages:{}};await becomingSave();}
   if(!becomingDoc.stages)becomingDoc.stages={};
-  jScreen='becomingmap';renderJournal();
+  _becomingToTree();
+}
+// [BECOMING-TREE] the old becoming map/intro is retired — Becoming uses the journey
+// skill-tree design. Always route into the tree for the becoming path.
+function _becomingToTree(){ /* build:becoming-tree-2026-12-22a */
+  try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  _skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;_pathStageFromTree=null;
+  jScreen='trees';renderJournal();
 }
 function renderBecomingIntro(){
   try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
@@ -11364,7 +11371,7 @@ function renderBecomingEntry(){
   try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
   if(!becomingDoc){return becomingBegin();}
   const key=becomingStageKey;const s=BECOMING_STAGES.find(x=>x.key===key);
-  if(!s){jScreen='becomingmap';return renderJournal();}
+  if(!s){return _becomingToTree();}
   const st=_bcStage(key);const num=BECOMING_STAGES.indexOf(s)+1;
   const body=(st.text||'').trim();
   $('#app').innerHTML=`<section class="nh-hero jnl-hero" id="beHero"><div class="nh-hero-scrim"></div><div class="nh-hero-inner"><header class="nh-hdr"><div class="nh-brand"><span class="nh-mark">${COMM_LOTUS}</span><span class="nh-name">Realized</span></div><button class="lo-btn" id="beClose">${ic('close')} Close</button></header><div class="nh-hero-txt"><div class="jhero-eyebrow">${ic(s.ic)} Becoming · Stage ${num}</div><h1 class="nh-greet">${esc(s.title)}</h1><p class="nh-sub">${s.blurb||''}</p></div></div></section>`
@@ -11374,7 +11381,7 @@ function renderBecomingEntry(){
     +`<button class="btn gold sr-done" id="beEdit">${ic('seal','seal-ic')} ${body?'Add to or edit this stage':'Begin this stage'}</button>`
     +`<button class="jlink-btn" id="beBack">‹ Back to the arc</button></div>`;
   {const h=$('#beHero');if(h){var im=new Image();im.onload=function(){h.style.backgroundImage="url('/art/season-hero.jpg?v=123')";};im.src="/art/season-hero.jpg?v=123";}}
-  const back=()=>{jScreen='becomingmap';renderJournal();};
+  const back=()=>{_becomingToTree();};
   const ed=$('#beEdit');if(ed)ed.onclick=()=>{becomingReturn='entry';jScreen='becomingstage';renderJournal();};
   const c=$('#beClose');if(c)c.onclick=back;const b2=$('#beBack');if(b2)b2.onclick=back;
 }
@@ -11382,7 +11389,7 @@ let _bcStageKey=null;        // tracks which stage bcStep belongs to, so re-rend
 let _bcAns=[];               // in-flight per-question answers while paging a Becoming stage
 function renderBecomingStage(){
   const s=BECOMING_STAGES.find(x=>x.key===becomingStageKey);
-  if(!s){jScreen='becomingmap';return renderJournal();}
+  if(!s){return _becomingToTree();}
   try{document.body.classList.add('jw-gold');document.documentElement.classList.add('jw-gold-h');document.body.classList.remove('jw-writing','jw-typing');}catch(e){}
   const st=_bcStage(s.key);
   const qs=s.qs||[];
@@ -11391,7 +11398,7 @@ function renderBecomingStage(){
   // Entering a fresh stage: start on the guide page with empty answers.
   if(_bcStageKey!==s.key){_bcStageKey=s.key;bcStep=0;_bcAns=[];}
   if(bcStep>nQ)bcStep=nQ; if(bcStep<0)bcStep=0;
-  const back=()=>{try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}_bcStageKey=null;bcStep=0;_bcAns=[];if(_pathStageFromTree==='becoming'){_pathStageFromTree=null;becomingReturn='map';_skPathMode='becoming';journalMode='becoming';_skDeckOpen=false;jScreen='trees';renderJournal();return;}jScreen=(becomingReturn==='entry')?'becomingentry':'becomingmap';becomingReturn='map';renderJournal();};
+  const back=()=>{_bcStageKey=null;bcStep=0;_bcAns=[];if(becomingReturn==='entry'){try{document.body.classList.remove('jw-gold');document.documentElement.classList.remove('jw-gold-h');}catch(e){}becomingReturn='map';jScreen='becomingentry';renderJournal();return;}_pathStageFromTree=null;_becomingToTree();};
   const dots=Array.from({length:total}).map((_,i)=>`<span class="si-dot${i===bcStep?' on':''}${i<bcStep?' done':''}"></span>`).join('');
   const top=`<div class="si-top"><div class="sa-head"><div class="ss-eyebrow sa-eye">${esc(s.title)}</div><div class="si-dots sa-dots">${dots}</div></div><button class="lo-btn" id="bsX">${ic('close')}</button></div>`;
 
@@ -11521,8 +11528,8 @@ async function renderJournal(){
   if(jScreen==='seasonjourney')return renderSeasonJourney();
   if(jScreen==='seasonentry')return renderSeasonEntry();
   if(jScreen==='seasonstage')return renderSeasonStage();
-  if(jScreen==='becomingintro')return renderBecomingIntro();
-  if(jScreen==='becomingmap')return renderBecomingMap();
+  // [BECOMING-TREE] retired screens — never shown; redirect to the skill tree.
+  if(jScreen==='becomingintro'||jScreen==='becomingmap')return _becomingToTree();
   if(jScreen==='becomingentry')return renderBecomingEntry();
   if(jScreen==='becomingstage')return renderBecomingStage();
   if(jScreen==='compose')return renderJournalCompose();
@@ -11730,7 +11737,7 @@ async function renderJournalHome(){
     const route=()=>{journalMode=k;journalPillar=null;
       if(k==='deep'){const pil=nextDeepPillar();if(pil){journalPillar=pil;jScreen='compose';}else{jScreen='pillars';}}
       else if(k==='season'){jSeason='';siStep=0;jScreen='seasonintro';}
-      else if(k==='becoming'){jScreen='becomingintro';}
+      else if(k==='becoming'){becomingBegin();return;}
       else{jScreen='compose';}
       renderJournal();};
     const ov=document.createElement('div');ov.className='jpm-ov';ov.style.setProperty('--jacc',acc);
