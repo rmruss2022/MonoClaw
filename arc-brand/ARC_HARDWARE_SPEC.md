@@ -326,6 +326,36 @@ spread thin along the strip, not concentrated in a block.**
 
 ![Arc realistic buildable thin strip on the volar wrist — translucent shell, matte hydrogel pads, oval pouch-cell bulge, visible flex PCB](renders/arc-strip-realistic.jpg)
 
+### The built model — turn it over
+
+Parametric Blender build of exactly the geometry described above: 28 x 6 x
+2 mm, 13 parts, conformed to a 55 mm wrist radius. Drag to rotate.
+
+```model
+arc_strip.glb | Arc thin strip — conformed to a 55 mm wrist radius
+```
+
+```model
+arc_strip_exploded.glb | Exploded stack — shell / hydrogel pads / flex PCB / chips / LiPo
+```
+
+```video
+arc-strip-turntable.mp4 | 360 degrees, 72 frames at 24 fps, EEVEE + studio HDRI
+```
+
+Materials are set from the physics rather than picked by eye: the shell is
+transmission 0.93 at IOR 1.43 (cast silicone), the hydrogel pads 0.78 at 1.35
+(mostly water), the flex PCB **metallic 0** (polyimide is not a conductor) and
+the pouch cell **metallic 1** (aluminium laminate). Lit by a CC0 studio HDRI,
+because a translucent shell and a metal pouch are both defined by what they
+reflect.
+
+The wrist conform is a direct cylindrical map, not a bend modifier — verified
+against the closed form: the dip measures **1.77 mm** against a predicted
+sagitta of `R(1 - cos(L/2R))` = 1.77 mm. Full build notes and the traps worth
+not repeating are in
+[`blender/BLENDER_STRIP.md`](./blender/BLENDER_STRIP.md).
+
 **Smallest honest footprint — what sets the floor:**
 - **Electrode spacing** is the hard length floor (not the chips): a differential
   sEMG pair needs **~10 mm+ skin separation** for usable signal. Multi-channel
