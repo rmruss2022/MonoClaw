@@ -589,12 +589,16 @@ function md(src){
     .replace(/`([^`]+)`/g,"<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
     .replace(/(^|[\s(])\*([^*\n]+)\*/g,"$1<em>$2</em>")
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,src)=>
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,src)=>{
+      // Docs reference part renders with a relative `renders/<file>` path;
+      // map those to the gated /atlas/render/ route (basename only).
+      const rel=/^(?:\.\/)?renders\/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpg|mp4))$/.exec(src);
+      if(rel)src='/atlas/render/'+rel[1];
       // Only same-origin atlas assets and https. Doc text is trusted, but a
       // renderer that will emit any src is one bad paste from javascript:.
-      (/^\/atlas\/(img|render)\/|^https:\/\//.test(src)
+      return (/^\/atlas\/(img|render)\/|^https:\/\//.test(src)
         ? '<img class="mdimg" src="'+src+'" alt="'+alt+'" loading="lazy">'
-        : m))
+        : m);})
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   const closeLists=()=>{while(listStack.length){out+="</"+listStack.pop().type+">";}};
   const closeTable=()=>{};
