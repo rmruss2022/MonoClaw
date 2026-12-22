@@ -31,3 +31,9 @@ Add whatever helps you do your job. This is your cheat sheet.
 ## Related
 
 - [Agent workspace](/concepts/agent-workspace)
+
+## TTS natural-speech normalization patch
+- OpenClaw already strips markdown before speaking (via `stripMarkdown(...,{mode:'speech'})` -> `cleanSpeechText`), so `*`, `#`, backticks, bullets are handled. It does NOT expand symbols/units into words.
+- Patch: `/root/MonoClaw/scripts/tts-speech-normalize-patch.mjs` injects `__oraExpandSpeech()` into `normalizeSpeechText` (the single speech chokepoint in `dist/tts-*.mjs`), expanding ° % & @ ~ + = -> ranges $ € £ ×, with guards so versions (4.3.1), times (9:30), emails (a@b.com), decimals stay intact.
+- IDEMPOTENT + UPDATE-SAFE. **Re-run after any OpenClaw update** (updates overwrite dist/): `node /root/MonoClaw/scripts/tts-speech-normalize-patch.mjs`. `--check` status, `--revert` restores `.ora-bak`.
+- Takes effect on next Gateway restart / TTS module reload.
