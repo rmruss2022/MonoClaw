@@ -608,9 +608,6 @@ const ROOM_SVG={
   "Living Room":'<path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 12a2 2 0 0 1 4 0v4h12v-4a2 2 0 0 1 4 0v5H2z"/>',
   "Kitchen":'<path d="M5 2v20"/><path d="M3 2v7a2 2 0 0 0 4 0V2"/><path d="M16 2a4 3 0 0 0-3 5v6h6V2"/><path d="M19 13v9"/>',
   "Bedroom":'<path d="M2 5v14"/><path d="M2 9h18a2 2 0 0 1 2 2v8"/><path d="M2 16h20"/><path d="M6 9V7a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
-  /* Books on a shelf. The room keeps `hub: "Bedroom"` because that is the
-     BEACON's name, not the room's - renaming the room must not unbind it. */
-  "Library":'<path d="M4 4h3v16H4z"/><path d="M8 4h3v16H8z"/><path d="M12.5 5.2l2.9-.8 3.6 13.4-2.9.8z"/><path d="M4 20h16"/>',
   "Office":'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   "Bathroom":'<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M6 12V6a2 2 0 0 1 4 0"/><path d="M6 19l-1 2"/><path d="M18 19l1 2"/>',
   "Hallway":'<path d="M12 2v4"/><path d="M8 6h8l2 5H6z"/><path d="M9 11a3 3 0 0 0 6 0"/>',
@@ -777,18 +774,6 @@ const HOUSE = {
     { name: "Hall",      hub: null,      x: 2.13, z: 3.90, w: 2.72, d: 2.05, h: 2.6, estimated: true },
     { name: "Bedroom",   hub: "Bedroom", x: 0,    z: 6.05, w: 3.45, d: 2.82, h: 2.6 },
     { name: "Bedroom 2", hub: null,      x: 3.45, z: 6.05, w: 3.66, d: 2.92, h: 2.6 },
-    /* THE LIBRARY. A new room rather than a converted one - Bedroom 1 keeps
-       its desk and stays a bedroom. It takes the ground the garage vacated
-       when that moved to the north end, so the flat's footprint does not grow
-       in a new direction, and it shares Bedroom 2's south wall so it is
-       reachable by an interior door instead of being another detached box.
-
-       3.66 x 3.63 m, the largest room in the flat, because the reference is a
-       room made of walls of books and a small one would read as a cupboard
-       with shelves. Floor stained dark: the flat's standard oak looked bright
-       orange against near-black casework. */
-    { name: "Library",   hub: null,      x: 3.45, z: 8.97, w: 3.66, d: 3.63, h: 2.6,
-      floorTint: 0x5e4130 },
     /* DETACHED. A garage was drawn here once before, invented, and deleted
        when the floorplan turned out to be a 635 sq ft apartment with nothing
        of the kind - the "phantom garage" this file keeps citing as the
@@ -884,12 +869,6 @@ const HOUSE = {
     { room: "Bedroom 2", side: "S", at: 1.85, w: 1.50, panes: 2, sill: 0.34, estimated: true },
   ],
   doors: [
-    /* Bedroom 2 -> Library. The first attempt sat at 2.60 and the
-       connectivity checker caught it overlapping Bedroom 2's south window
-       (1.10..2.60) - exactly the kind of collision that is invisible in a
-       render and obvious in a plan. Moved east of the glazing, and narrowed
-       to 0.85 so it still clears the room's south-east corner. */
-    { room: "Bedroom 2", side: "S", at: 3.12, w: 0.85 },
     { room: "Living + Kitchen", side: "S", at: 3.70, w: 1.0 },
     /* FRONT DOOR. Matthew, pointing at the render: "the door is on the
        adjacent wall where the brown fridge thing is" - the EAST wall.
@@ -963,15 +942,6 @@ const PAL = {
   chrome:   0xc8ccd2,
   tail:     0x8e2b2b,
   walnut:   0x4a3426,   // dark wood - the coffee table top
-  /* Library tones. walnut reads orange under this scene's warm key, which is
-     fine for a coffee table and wrong for a wall of Victorian shelving - the
-     reference photo is near-black mahogany with the only warmth coming off
-     the books. These are deliberately desaturated as well as darkened, since
-     simply dimming walnut kept the orange cast. */
-  libwood:  0x2b1f17,   // shelf boards and uprights
-  libcase:  0x1e1610,   // carcass, back panels, cornice - a step darker still
-  leather:  0x5c3a28,   // the couch: warm tan, as in the reference banquette
-  brass:    0x9c7a3c,   // ladder rails, lamp fittings
   charcoal: 0x3c4149,   // couch frame
   linen:    0xb9b2a6,   // couch cushions
   rug:      0x8e897f,
@@ -1291,74 +1261,6 @@ const FURNITURE = {
     { t:"box", x:0.65, z:0.35, w:1.7,  d:0.14, h:0.55, y:0.1,  c:"white" , grp:"bed" },
     // the matching placeholder cube in Bedroom 2, removed for the same reason
   ],
-
-  /* ================================ LIBRARY ================================
-     Room is 3.66 x 3.63 local. The door is on the NORTH wall at local x
-     2.125..3.075, which is why the north run of cases stops at 2.08.
-
-     Every case is the SAME downloaded model placed ten times, not one model
-     stretched along a wall: the reference is built from repeated units with
-     uprights between them, and a stretched copy would have one pair of
-     uprights pulled three metres apart. Each slot box is the volume the
-     fitter scales that model into, so the cases are sized here, once.
-
-     Depth 0.32 on every wall run leaves a 3.02 x 2.99 m clear floor, which is
-     what the sofa, the two reading tables and a person have to share. */
-  "Library": [
-    // --- west wall, three cases running south ---
-    { t:"box", x:0.02, z:0.15, w:0.32, d:0.90, h:2.05, y:0, c:"libwood", grp:"bookshelf" },
-    { t:"box", x:0.02, z:1.12, w:0.32, d:0.90, h:2.05, y:0, c:"libwood", grp:"bs2" },
-    { t:"box", x:0.02, z:2.09, w:0.32, d:0.90, h:2.05, y:0, c:"libwood", grp:"bs3" },
-    // --- south wall, three cases running east ---
-    { t:"box", x:0.20, z:3.29, w:0.90, d:0.32, h:2.05, y:0, c:"libwood", grp:"bs4" },
-    { t:"box", x:1.18, z:3.29, w:0.90, d:0.32, h:2.05, y:0, c:"libwood", grp:"bs5" },
-    { t:"box", x:2.16, z:3.29, w:0.90, d:0.32, h:2.05, y:0, c:"libwood", grp:"bs6" },
-    // --- east wall, two cases ---
-    { t:"box", x:3.32, z:0.90, w:0.32, d:0.90, h:2.05, y:0, c:"libwood", grp:"bs7" },
-    { t:"box", x:3.32, z:1.88, w:0.32, d:0.90, h:2.05, y:0, c:"libwood", grp:"bs8" },
-    // --- north wall, two cases, stopping clear of the doorway ---
-    { t:"box", x:0.20, z:0.02, w:0.90, d:0.32, h:2.05, y:0, c:"libwood", grp:"bs9" },
-    { t:"box", x:1.18, z:0.02, w:0.90, d:0.32, h:2.05, y:0, c:"libwood", grp:"bs10" },
-
-    /* Chesterfield, long axis east-west, in the middle of the floor facing
-       the south wall of books. Not pushed against a wall on purpose - every
-       wall is shelving, and a sofa backed into a bookcase hides the thing the
-       room is for. */
-    { t:"box", x:0.62, z:1.52, w:1.92, d:0.88, h:0.78, y:0, c:"leather", grp:"chester" },
-
-    /* Two reading tables, as in the reference. Primitives, because a turned
-       pedestal reads fine at this size and a fourth download would cost more
-       megabytes than it returns. */
-    { t:"cyl", x:2.78, z:1.26, r:0.055, h:0.44, y:0,    c:"libcase" },
-    { t:"cyl", x:2.78, z:1.26, r:0.300, h:0.045, y:0.44, c:"libwood" },
-    { t:"cyl", x:0.95, z:2.84, r:0.055, h:0.44, y:0,    c:"libcase" },
-    { t:"cyl", x:0.95, z:2.84, r:0.280, h:0.045, y:0.44, c:"libwood" },
-
-    /* The green banker's lamp, standing on the east table. The slot is taller
-       than it is wide, which is also what tells the fitter this model stands
-       up rather than lies down. */
-    { t:"box", x:2.66, z:1.14, w:0.24, d:0.24, h:0.34, y:0.485, c:"plant", grp:"banklamp" },
-
-    // a short stack of books on the west table, so it does not read as empty
-    { t:"box", x:0.84, z:2.74, w:0.20, d:0.15, h:0.035, y:0.485, c:"tail" },
-    { t:"box", x:0.852, z:2.748, w:0.195, d:0.144, h:0.030, y:0.520, c:"rattan" },
-
-    /* Brass rolling ladder leaning on the WEST cases. rz tilts a box in the
-       XY plane about its own centre, so each rung's x is offset by
-       (centre_y - rung_y) * tan(angle) or the rungs climb off the rails. */
-    /* Height 2.02, NOT 2.30. The first version stood taller than the 2.05
-       cases it leans on, so it speared out of the top of the shelving and
-       read as floating rather than resting - a ladder that reaches past the
-       top shelf is not a library ladder, it is a builder's one. */
-    { t:"box", x:0.40, z:1.22, w:0.055, d:0.055, h:2.02, y:0, c:"brass", rz:0.085 },
-    { t:"box", x:0.40, z:1.62, w:0.055, d:0.055, h:2.02, y:0, c:"brass", rz:0.085 },
-    { t:"box", x:0.4762, z:1.22, w:0.045, d:0.455, h:0.035, y:0.32, c:"brass", rz:0.085 },
-    { t:"box", x:0.4507, z:1.22, w:0.045, d:0.455, h:0.035, y:0.62, c:"brass", rz:0.085 },
-    { t:"box", x:0.4252, z:1.22, w:0.045, d:0.455, h:0.035, y:0.92, c:"brass", rz:0.085 },
-    { t:"box", x:0.3997, z:1.22, w:0.045, d:0.455, h:0.035, y:1.22, c:"brass", rz:0.085 },
-    { t:"box", x:0.3742, z:1.22, w:0.045, d:0.455, h:0.035, y:1.52, c:"brass", rz:0.085 },
-    { t:"box", x:0.3487, z:1.22, w:0.045, d:0.455, h:0.035, y:1.82, c:"brass", rz:0.085 },
-  ],
   "Bath": [
     /* The black mosaic is a single ACCENT WALL behind the toilet and vanity,
        not the whole room - the other walls are white. Drawn as a thin panel
@@ -1636,14 +1538,6 @@ if (host) {
         floor.material.normalMap = fx.nor;
         floor.material.normalScale = new THREE.Vector2(0.6, 0.6);
         floor.material.color.setScalar(1);   // the map carries the colour now
-        /* A STAIN, not a repaint. The map is multiplied by the material
-           colour, so setting a dark tint here keeps every bit of the oak's
-           grain and figure and simply darkens it - which is what staining a
-           floor actually does. Replacing the colour outright (or dropping the
-           map) gives a flat brown card instead, and the library needs the
-           grain more than the living room does because its walls are nearly
-           black and the floor is the only large wood surface left reading. */
-        if (r.floorTint != null) floor.material.color.setHex(r.floorTint);
         floor.material.needsUpdate = true;
       }
       floor.position.set(r.x + r.w / 2, r.inset ? 0.038 : 0.03, r.z + r.d / 2);
@@ -2112,13 +2006,7 @@ if (host) {
        to corner. A genuine L cannot be built here: the front door occupies z
        1.70..2.65 of the east wall, leaving only 1.05 m south of it, and the
        south run already covers 0.83 m of that. */
-    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair", "island", "counter", "pi", "esp", "esp2",
-      /* The library. Ten bookcase slots rather than one long wall unit: the
-         reference is made of REPEATED cases with uprights between them, and a
-         single stretched model would have one set of uprights pulled 3 m
-         wide. They all load the same file via SLOT_FILE. */
-      "bookshelf", "bs2", "bs3", "bs4", "bs5", "bs6", "bs7", "bs8", "bs9", "bs10",
-      "chester", "banklamp"];
+    const SLOTS = ["car", "sofa", "bed", "coffeetable", "tv", "plant", "desk", "rug", "deskplant", "stool", "stool2", "deskchair", "island", "counter", "pi", "esp", "esp2"];
 
     /* Per-slot tint. three.js multiplies a material's map by its colour, so a
        warm brown here turns a white-laminate unit into a wood one without
@@ -2135,24 +2023,14 @@ if (host) {
                            seat light, so this goes further - multiplicative,
                            so the darkest parts stay put and only the pale
                            ones move. */
-                        sofa: 0x33333a,
-                        /* The Chesterfield arrives near-black, which reads as
-                           a modern sofa in a Victorian room. The reference
-                           banquette is warm tan, so this lifts it brown.
-                           Multiplicative, so the buttoned creases - the whole
-                           reason for choosing a Chesterfield - stay dark and
-                           keep their definition instead of flattening. */
-                        chester: 0xb07a4e };
+                        sofa: 0x33333a };
 
     /* Two stools at the island are two SLOTS, because a slot is one placed
        object and both sit in the same room - left as one group the fitter
        would stretch a single chair across both seats. They share one file
        rather than a duplicated copy of it. */
     /* Two ESP nodes, one model. Same hardware in two places. */
-    const SLOT_FILE = { stool2: "stool", esp2: "esp",
-      bs2: "bookshelf", bs3: "bookshelf", bs4: "bookshelf", bs5: "bookshelf",
-      bs6: "bookshelf", bs7: "bookshelf", bs8: "bookshelf", bs9: "bookshelf",
-      bs10: "bookshelf" };
+    const SLOT_FILE = { stool2: "stool", esp2: "esp" };
 
     /* PRE-SCALED ASSETS. These three were cut out of the kitchen scene and
        scaled in Blender so their worktop sits at exactly 0.92 m, which means
@@ -2275,19 +2153,6 @@ if (host) {
          to charcoal while the wood grain stays legible. Band is narrower than
          the TV's because there are only two materials to separate. */
       coffeetable: { base: 0x2a2521, lo: 0.60, hi: 1.75 },
-      /* The Chesterfield arrives near-black and the reference banquette is
-         warm tan. SLOT_TINT could not do it: tint MULTIPLIES, and multiplying
-         an already-black material by a brown leaves it black - tried that
-         first and the sofa did not shift a shade. A luminance band can,
-         because it REMAPS rather than scales, so the leather lifts to tan
-         while the buttoned creases - the whole reason for choosing a
-         Chesterfield - keep their relative depth instead of flattening. */
-      /* lo was 0.75 on the first attempt and the sofa came out flat orange
-         with its buttoning gone: a high floor lifts the BLACKS, and on a
-         Chesterfield the blacks are the creases that make it a Chesterfield.
-         Dropping the floor to 0.30 and widening the ceiling keeps the deep
-         shadow in the tufting while the lit leather still reads tan. */
-      chester: { base: 0x7a4c2c, lo: 0.30, hi: 1.85 },
     };
 
     /* Extra half-turn for slots whose model faces the wrong way once fitted.
@@ -2975,21 +2840,8 @@ if (host) {
       for (const r of rooms) {
         const t = r.targetGlow;
         r.glow.material.opacity += (t - r.glow.material.opacity) * 0.06;
-        /* The glow animates the FLOOR colour, so its resting target has to be
-           the room's own floor - not PAL.oak for everyone. The library's
-           stain was being applied correctly at build time and then lerped
-           back to bright oak sixty times a second, which looked exactly like
-           the tint never working. Measured, not guessed: the material read
-           #bb9467 when it had been set to #6b4a33.
-
-           The lit variant is the resting colour warmed toward the same amber,
-           so a dark floor brightens without jumping to someone else's wood. */
-        if (r.def.hub) {
-          const rest = r.def.floorTint != null ? r.def.floorTint : PAL.oak;
-          const lit = r.glowLit || (r.glowLit = new THREE.Color(rest)
-            .lerp(new THREE.Color(0xd8b183), r.def.floorTint != null ? 0.45 : 1));
-          r.mesh.material.color.lerp(t > 0.1 ? lit : new THREE.Color(rest), 0.06);
-        }
+        if (r.def.hub) r.mesh.material.color.lerp(
+          new THREE.Color(t > 0.1 ? 0xd8b183 : PAL.oak), 0.06);
       }
       r3.render(scene, cam);
     })();
