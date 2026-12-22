@@ -11834,7 +11834,9 @@ function mountModeCarousel(){
         c.style.opacity=String(op);
         c.style.zIndex=String(100-Math.round(a*10));
       }
-      c.style.pointerEvents=a<0.5?'auto':'none';
+      // build:journal-tap-any-card-2026-12-22a — let visible neighbor cards receive
+      // taps too (not just the centered one) so a tap on "Becoming" snaps + opens it.
+      c.style.pointerEvents=op>0.05?'auto':'none';
       c.classList.toggle('jpcard-active',a<0.5);
     }
     dots.forEach((d,j)=>d.classList.toggle('on',j===frontJ));
@@ -11849,10 +11851,14 @@ function mountModeCarousel(){
   };
   const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
   const go=(delta)=>{target=Math.round(target)+delta;kick();};
-  // Tap the centered card to open it; tap a dot to rotate to that card.
-  cards.forEach((c,j)=>{c.addEventListener('click',()=>{if(moved)return;
-    if(Math.abs(offOf(j,pos))<0.5){window._openMode(c.dataset.m);}
-    else{go(offOf(j,target)>0?-1:1);}});});
+  // build:journal-tap-any-card-2026-12-22a — tapping ANY mode card opens its modal.
+  // Previously an off-center tap only rotated one step, so tapping "Becoming" (which
+  // isn't centered on load) produced no modal. Now: centered card opens immediately;
+  // an off-center tap snaps the ring straight to that card and opens it on arrival.
+  const snapAndOpen=(j)=>{let d=offOf(j,target);target=Math.round(target)+Math.round(d);kick();
+    const open=()=>{window._openMode(cards[j].dataset.m);};
+    if(Math.abs(d)<0.5){open();} else {setTimeout(open,260);}};
+  cards.forEach((c,j)=>{c.addEventListener('click',()=>{if(moved)return;snapAndOpen(j);});});
   dots.forEach((d)=>d.addEventListener('click',()=>{const t=+d.dataset.i;const cur=((Math.round(target)%N)+N)%N;
     let d2=t-cur;if(d2>N/2)d2-=N;if(d2<-N/2)d2+=N;target=Math.round(target)+d2;kick();}));
   const onDown=(e)=>{dragging=true;moved=false;startX=e.clientX;startY=e.clientY;dxTot=0;prog=0;
