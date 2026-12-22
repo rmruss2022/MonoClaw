@@ -126,10 +126,24 @@ shell's transmission flicker frame to frame.
 > The working value was found by rendering single frames and measuring the
 > histogram, not by eye.
 
-> [!WARNING]
-> The conformed strip currently reads as a pinched bowtie at its midpoint —
-> `conform_to_wrist` appears to fold the strip rather than bend it around the
-> 55 mm radius. Visible in both viewers above. Unresolved.
+> [!NOTE]
+> **Fixed 2026-12-22.** The strip used to read as a pinched bowtie at its
+> midpoint. `conform_to_wrist` was a `SIMPLE_DEFORM` 'BEND' modifier, which
+> bends about each OBJECT'S OWN ORIGIN — so thirteen parts at thirteen
+> different offsets each got a different bend centre, and the ones away from
+> the origin sheared rather than curved. It now maps every vertex onto the
+> wrist cylinder directly in world space, so all parts share one axis and the
+> result cannot twist. Checked against the closed form rather than by eye: the
+> dip measures **1.77 mm** against a predicted sagitta of
+> `R(1 - cos(L/2R)) = 1.77 mm`, and every vertex sits 0–2.00 mm off the
+> cylinder, which is exactly the part thickness.
+>
+> Applied to mesh data, not left as a modifier: the glTF exporter would have
+> had to evaluate it, and a modifier that silently fails to export is how the
+> web viewer and the render end up disagreeing.
+
+The exploded view is deliberately **not** conformed — a stack is easier to read
+flat, so `conform_to_wrist` is skipped when the explode gap is non-zero.
 
 ## Next steps once modeled
 
