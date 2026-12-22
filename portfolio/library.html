@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"/>
+<meta charset="utf-8"/><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M4.6%203h3v18h-3A1.6%201.6%200%200%201%203%2019.4V4.6A1.6%201.6%200%200%201%204.6%203zM9%203h10.4A1.6%201.6%200%200%201%2021%204.6v14.8a1.6%201.6%200%200%201-1.6%201.6H9zM11.2%207h7.4v1.7h-7.4zM11.2%2010.4h7.4v1.7h-7.4z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Library · dash</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -385,7 +385,8 @@ const ROSTER=[
   {slug:"arc",name:"Arc",color:"#3BA4FF",url:null,repo:"/root/MonoClaw/arc-brand",status:"proto",
    tagline:"Gesture control that disappears into your skin.",
    desc:"Arc is a biotech gesture wearable built on a single sEMG modality across two form factors: a bench 8-channel rig for data, and a miniaturized translucent thin-strip product (~6x28x~1mm) worn on the underside of the wrist. It reads thumb-to-finger taps and micro-gestures from flexor-muscle signals, turning discrete taps into silent, eyes-free commands — wake Jarvis, run an OpenHome scene, or arm the AI drones. Design direction locked: translucent volar-wrist thin strip with hydrogel electrode pads; FMG/IMU kept only as an optional fusion/confirmation gate.",
-   hero:"/avatars/arc.png",aliases:["arc","arc-brand"]},
+   hero:"/avatars/arc.png",aliases:["arc","arc-brand"],
+   pinned:'<figure class="model3d" style="margin:0 0 20px"><figcaption style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-bottom:8px">Blender 3D render — Arc thin strip</figcaption><model-viewer src="/atlas/model/arc_strip.glb" camera-controls auto-rotate shadow-intensity="1" exposure="1" style="width:100%;height:420px;background:#0b0f16;border-radius:14px"></model-viewer></figure>'+'<div style="margin:0 0 24px;border:1px solid rgba(255,255,255,.08);border-radius:14px;overflow:hidden"><div style="padding:12px 16px;background:rgba(59,164,255,.08);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fc8ff">Parts to buy — bench prototype (FF1) BOM</div><table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="text-align:left;color:var(--faint)"><th style="padding:8px 16px;font-weight:600">Part</th><th style="padding:8px 16px;font-weight:600">Qty</th><th style="padding:8px 16px;font-weight:600">Est. cost</th></tr></thead><tbody>'+[['<strong>TI ADS1299</strong> eval board — 8-ch 24-bit biopotential AFE','1','~$80–150'],['sEMG electrodes — hydrogel wet Ag·AgCl pads','8–16','~$0.50–2 ea'],['<strong>ESP32-S3</strong> DevKitC-1 (or nRF kit) — MCU+BLE+TinyML','1','$8–12'],['IMU <strong>ICM-42688-P</strong> (MPU-6050 ok for bench) — fusion','1','$2–6'],['FSR402 force-sensitive resistor — <em>optional</em> fusion gate','0–4','~$7–9.50 ea'],['LiPo 150–400 mAh + TP4056 charger','1','$4'],['Strap — neoprene/silicone cuff','1','$3'],['Passives — SPI wiring, headers, 10kΩ dividers','—','$2']].map((r)=>'<tr style="border-top:1px solid rgba(255,255,255,.06)"><td style="padding:8px 16px">'+r[0]+'</td><td style="padding:8px 16px;color:var(--faint)">'+r[1]+'</td><td style="padding:8px 16px;white-space:nowrap">'+r[2]+'</td></tr>').join('')+'<tr style="border-top:2px solid rgba(59,164,255,.3)"><td style="padding:10px 16px;font-weight:700">Total</td><td></td><td style="padding:10px 16px;font-weight:700;color:#9fc8ff;white-space:nowrap">~$120–200</td></tr></tbody></table><div style="padding:8px 16px;font-size:11.5px;color:var(--faint)">ADS1299 eval board dominates the cost. FSR/IMU fusion is optional per locked architecture.</div></div>'},
   {slug:"lumen",name:"Realized",color:"#ece9e2",url:"https://lumen-production-a8c6.up.railway.app/",repo:"/root/MonoClaw/lumen",status:"realized",
    tagline:"An identity practice, not a meditation app.",
    desc:"Realized is a daily ritual to see, feel, and operate from your highest self. Every session lights a living world map, earns Light, climbs weekly leagues, and authors a real 5-year plan in your own words — guided by the Oracle and a journal co-writer, the Keeper.",
@@ -591,7 +592,7 @@ function md(src){
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,src)=>
       // Only same-origin atlas assets and https. Doc text is trusted, but a
       // renderer that will emit any src is one bad paste from javascript:.
-      (/^\/atlas\/img\/|^https:\/\//.test(src)
+      (/^\/atlas\/(img|render)\/|^https:\/\//.test(src)
         ? '<img class="mdimg" src="'+src+'" alt="'+alt+'" loading="lazy">'
         : m))
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -619,6 +620,29 @@ function md(src){
          validates an src, and again server-side before a byte is read.
 
          Body is one line: <name>.glb [| caption]  */
+      /* ```video — an mp4 from /atlas/render/, for turntables. Same reasoning
+         as the model block: the document names a file, the renderer builds the
+         element. Muted + loop + playsinline so it behaves like a figure rather
+         than something that ambushes you with sound. */
+      if(!inPre && (fence[1]||"").toLowerCase()==="video"){
+        closeLists();
+        let spec="", j=i+1;
+        while(j<lines.length && !/^\s*```\s*$/.test(lines[j])){ spec+=lines[j].trim()+" "; j++; }
+        const bits=spec.split("|");
+        const file=(bits[0]||"").trim();
+        const cap=(bits[1]||"").trim();
+        if(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.mp4$/.test(file)){
+          out+='<figure class="model3d">'+
+               '<video src="/atlas/render/'+file+'" muted loop playsinline controls '+
+               'style="width:100%;display:block;background:#0d1016"></video>'+
+               '<figcaption>'+(cap?esc(cap):'')+'</figcaption></figure>';
+        } else {
+          out+='<div class="callout warning"><span class="ic">⚠</span><div class="cc">'+
+               '<span class="ct">Video not shown</span><p>'+esc(file||"(empty)")+
+               ' is not an allowed .mp4 name.</p></div></div>';
+        }
+        i=j+1;continue;
+      }
       if(!inPre && (fence[1]||"").toLowerCase()==="model"){
         closeLists();
         let spec="", j=i+1;
@@ -962,6 +986,7 @@ function renderOverview(){
     '<div class="dmeta">'+(p.status?statusPill(p.status):'')+
     (p.repo?'<span class="sep">·</span><span class="sha" style="color:var(--faint)">'+esc(p.repo)+'</span>':'')+'</div>';
   let body='';
+  if(p.pinned)body+=p.pinned;
   if(p.tagline)body+='<p style="font-size:17px;color:#d6deef;line-height:1.6"><strong>'+esc(p.tagline)+'</strong></p>';
   if(p.desc)body+='<p>'+esc(p.desc)+'</p>';
   let links='';
@@ -972,6 +997,11 @@ function renderOverview(){
   body+='<hr/><p style="color:var(--faint)">'+n+' document'+(n===1?'':'s')+' in this project — pick one from the sidebar to start reading.</p>';
   body+='<div id="projimgs"></div>';
   $("#docbody").innerHTML=body;
+  if(p.pinned&&body.indexOf('model-viewer')>=0){
+    ensureModelViewer().catch(()=>{
+      document.querySelectorAll("#docbody .model3d").forEach(f=>{f.innerHTML='<p style=\"color:var(--faint);padding:20px\">3D viewer unavailable offline.</p>';});
+    });
+  }
   // Async so a slow atlas index never delays the text the reader came for.
   (function(slug){
     atlasItems().then(()=>{
