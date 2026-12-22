@@ -5262,6 +5262,11 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-node.locked{cursor:default}
 .sk-node.locked .sk-orb{opacity:.6}
 .sk-node.locked .sk-orb .i{color:#56544e!important}
+/* Vision Board capstone: always open, gold invitation (never gated) */
+.sk-node.vision .sk-orb{border-color:var(--gold,#d9c074)!important;background:#15120a!important;box-shadow:0 0 0 3px rgba(217,192,116,.16),0 0 24px -4px rgba(217,192,116,.55)!important;animation:skorbbreath 2.8s ease-in-out infinite}
+.sk-node.vision .sk-orb .i{color:var(--gold,#e8cd82)!important}
+.sk-node.vision .sk-lbl{color:#e4d2a0!important}
+@media (prefers-reduced-motion:reduce){.sk-node.vision .sk-orb{animation:none}}
 .sk-node:not(.locked):active .sk-orb{transform:scale(.93)}
 /* While the path carousel is being scrolled, a finger landing on an orb to swipe
    must NOT flash the tap-press scale. */
@@ -12693,11 +12698,12 @@ function _skSlide(d, noProgress){
   // nodes
   let nodes='';
   chs.forEach((ch,i)=>{
-    const st=ch.done?'done':ch.next?'next':'locked';
+    // The Vision Board capstone is a living collection, never gated: always tappable.
+    const st=ch.done?'done':ch.next?'next':ch.isVision?'vision':'locked';
     const cap=(i===n-1);
-    const glyph=ch.done?'check':ch.next?'leaf':cap?'seal':'lock';
+    const glyph=ch.done?'check':ch.next?'leaf':(cap||ch.isVision)?'seal':'lock';
     const topc=(i%2)?'leaf':'spark';
-    const icn=ch.done?'check':ch.next?(topc):cap?'seal':'lock';
+    const icn=ch.done?'check':ch.next?(topc):(cap||ch.isVision)?'seal':'lock';
     const side=lay.cols[i]<0?' sk-left':lay.cols[i]>0?' sk-right':'';
     nodes+=`<button class="sk-node ${st}${cap?' cap':''}${side}"${st==='locked'?'':` data-n="${ch.n}"`}`
       +` style="left:${colX[lay.cols[i]]}%;top:${y(i)}px" title="${esc(ch.title)}">`
