@@ -86,11 +86,13 @@ BIN_COLORS = {
 }
 
 
-def clamp_word(v, n=40):
-    """Guard against a runaway value (e.g. Kael writing a paragraph into mood) breaking the UI."""
+def clamp_word(v, n=22):
+    """Guard against a runaway value (e.g. Kael writing a paragraph into mood) breaking the UI.
+    Keep just the leading one-or-two words."""
     s = str(v or "").strip()
-    # keep only the leading token before a comma/dash, capped
-    s = re.split(r"[,—]", s)[0].strip()
+    s = re.split(r"[,—·\-]", s)[0].strip()      # stop at comma/dash/middot
+    words = s.split()
+    s = " ".join(words[:2])                                # at most two words
     return s[:n]
 
 
@@ -426,12 +428,15 @@ background:linear-gradient(110deg,#fff 10%,#7ff0e6 38%,#a78bfa 66%,#ec5aa0);-web
 background:radial-gradient(120% 90% at 50% 20%,rgba(47,212,232,.07),transparent 60%),linear-gradient(180deg,rgba(10,14,22,.65),rgba(6,8,14,.35));backdrop-filter:blur(6px);height:680px}
 .rail{display:flex;flex-direction:column;gap:14px;height:680px}
 .minicard{background:rgba(10,14,22,.62);border:1px solid var(--line);border-radius:16px;padding:12px 15px;backdrop-filter:blur(8px);display:flex;flex-direction:column;min-height:0}
-.rail .minicard:nth-child(1){height:130px}
+.rail .minicard:nth-child(1){height:168px}
 .rail .minicard:nth-child(2){flex:1;min-height:224px}
 .rail .minicard:nth-child(3){height:300px}
 .minicard .klabel{margin-bottom:8px;flex:none}
-#radar{width:100%!important;flex:1;min-height:0;display:block}
-.moodtag{text-align:center;font-family:Fraunces,serif;font-style:italic;font-size:17px;color:var(--violet);margin-top:2px;flex:none}
+.emocard{flex-direction:row!important;align-items:center;gap:8px;padding:12px 14px}
+.emoleft{flex:0 0 96px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.emoleft .klabel{margin-bottom:0;line-height:1.3}
+#radar{flex:1;height:100%!important;min-height:0;width:auto!important;display:block}
+.moodtag{font-family:Fraunces,serif;font-style:italic;font-size:16px;color:var(--violet);line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* neurotransmitter molecules — modern neon */
 .molgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;min-height:110px}
 .molcell{position:relative;display:block;border-radius:12px;overflow:hidden;min-height:0;
@@ -443,10 +448,15 @@ background:radial-gradient(120% 120% at 50% 0%,rgba(255,255,255,.05),rgba(6,9,16
 .ntb{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;flex:1;gap:3px}
 .ntb .nv{font-size:10.5px;font-weight:700;color:var(--ink)}
 .ntb .nt2{width:100%;max-width:22px;flex:1;min-height:0;display:flex;align-items:flex-end;background:rgba(255,255,255,.05);border-radius:6px 6px 3px 3px;overflow:hidden}
-.ntb .nt2>div{width:100%;border-radius:6px 6px 3px 3px;transition:height .9s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 12px currentColor}
+.ntb .nt2>div{width:100%;border-radius:6px 6px 3px 3px;box-shadow:0 0 12px currentColor}
+.ntb .ntfill{position:relative;overflow:hidden}
+.ntb .ntwave{position:absolute;left:-30%;right:-30%;top:-4px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);filter:blur(2px);animation:ntwv 2.2s linear infinite}
+@keyframes ntwv{0%{transform:translateX(-18%) scaleX(.8)}50%{transform:translateX(18%) scaleX(1.1)}100%{transform:translateX(-18%) scaleX(.8)}}
 .ntb .nn{font-size:8.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.5px}
 .minibars{display:flex;flex-direction:column;justify-content:space-between;gap:5px;flex:1;min-height:0;padding:2px 0}
-.dnacanvas{flex:1;width:100%;min-height:0;display:block;cursor:grab}
+.dnacanvas{flex:1;width:100%;min-height:0;display:block;cursor:grab;position:relative;z-index:1}
+.rail .minicard:nth-child(3){position:relative;overflow:hidden}
+.rail .minicard:nth-child(3)::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,rgba(127,208,255,.04) 0px,rgba(127,208,255,.04) 1px,transparent 2px,transparent 4px);mix-blend-mode:screen;opacity:.6}
 .dnalegend{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px;flex:none}
 .dchip{display:flex;align-items:center;gap:5px;font-size:9.5px;color:var(--dim)}
 .dchip i{width:7px;height:7px;border-radius:50%;display:inline-block}
@@ -541,12 +551,13 @@ h2.sec{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:34
 .pov{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 11px;background:linear-gradient(transparent,rgba(0,0,0,.85));display:flex;align-items:baseline;gap:9px}
 .pnum{font-family:Fraunces,serif;font-style:italic;color:var(--amber);font-size:17px}
 .ptitle{font-weight:600;font-size:15px}
-#modal{position:fixed;inset:0;z-index:50;background:rgba(3,5,10,.86);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:22px}
+#modal{position:fixed;inset:0;z-index:50;background:rgba(3,5,10,.9);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:28px}
 #modal.on{display:flex;animation:fade .25s}
-.mbox{background:#0a0e16;border:1px solid var(--line);border-radius:18px;max-width:900px;width:100%;max-height:90vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr}
-@media(max-width:720px){.mbox{grid-template-columns:1fr}.legend{max-width:90%}.emobar{display:none}}
-.mbox img{width:100%;height:100%;object-fit:cover;display:block;background:#000}
-.mtext{padding:26px 28px}.mtext h3{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:30px;margin:4px 0 2px;color:#fff}
+.mbox{background:#0a0e16;border:1px solid var(--line);border-radius:18px;max-width:min(1200px,94vw);max-height:92vh;width:auto;overflow:hidden;display:flex;align-items:stretch;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+.mimg{flex:0 1 auto;display:flex;align-items:center;justify-content:center;background:#000;min-width:0;max-height:92vh}
+.mimg img{display:block;max-width:100%;max-height:92vh;width:auto;height:auto;object-fit:contain}
+.mtext{flex:0 0 360px;max-width:42vw;overflow-y:auto;max-height:92vh;padding:26px 28px}
+@media(max-width:820px){.mbox{flex-direction:column;max-width:94vw;width:94vw}.mimg img{max-height:55vh}.mtext{flex:1 1 auto;max-width:none;max-height:none}.legend{max-width:90%}.emobar{display:none}}.mtext h3{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:30px;margin:4px 0 2px;color:#fff}
 .mdate{color:var(--faint);font-size:12px;letter-spacing:1px;text-transform:uppercase}
 .mtext .lab{font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--hot);font-weight:700;margin:18px 0 5px}
 .mtext p{margin:0;color:var(--dim);line-height:1.65;font-size:14px}
@@ -555,6 +566,10 @@ h2.sec{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:34
 .refldate{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--violet);font-weight:700;margin-bottom:3px}
 .refl p{margin:0;font-style:italic;color:#c7cde6!important}
 .mclose{position:absolute;top:18px;right:22px;font-size:30px;color:var(--dim);cursor:pointer;line-height:1;z-index:60}
+.mnav{position:absolute;top:50%;transform:translateY(-50%);z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:rgba(10,14,22,.7);color:var(--ink);font-size:26px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;transition:.15s;padding-bottom:3px}
+.mnav:hover{border-color:var(--hot);color:var(--hot);background:rgba(10,14,22,.95)}
+.mprev{left:18px}.mnext{right:18px}
+@media(max-width:820px){.mnav{top:auto;bottom:16px;transform:none}.mprev{left:16px}.mnext{right:16px}}
 .foot{text-align:center;color:var(--faint);font-size:12px;margin-top:50px}
 /* [SNACKBAR-1] bottom audio player */
 #snackbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(140%);z-index:60;
@@ -602,7 +617,7 @@ h2.sec{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:34
 <div id=brainlegend class=legend></div>
 </div>
 <aside class=rail>
-<div class="minicard flexpand"><div class=klabel>Emotional state</div><canvas id=radar></canvas><div id=moodtag class=moodtag></div></div>
+<div class="minicard flexpand emocard"><div class=emoleft><div class=klabel>Emotional<br>state</div><div id=moodtag class=moodtag></div></div><canvas id=radar></canvas></div>
 <div class="minicard flexpand"><div class=klabel>Neurotransmitters</div>
 <div id=molgrid class=molgrid>
 <div class=molcell><canvas class=molc data-mol=dopamine data-col="#ff7eb6"></canvas><span class=molname style="color:#ff7eb6">Dopamine</span></div>
@@ -684,7 +699,7 @@ const tabs=[...document.querySelectorAll('.tab')],panels=[...document.querySelec
 tabs.forEach(t=>t.onclick=()=>{tabs.forEach(x=>x.classList.remove('on'));panels.forEach(x=>x.classList.remove('on'));t.classList.add('on');document.getElementById('p-'+t.dataset.k).classList.add('on')});
 const SPKSVG='<svg class=ic viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8a5 5 0 0 1 0 8"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>';
 function openM(d){const b=document.getElementById('mbox');
-b.innerHTML='<img src="'+d.src+'"><div class=mtext><div class=mdate>'+(d.date||'')+'</div>'
+b.innerHTML='<div class=mimg><img src="'+d.src+'"></div><div class=mtext><div class=mdate>'+(d.date||'')+'</div>'
 +'<h3><span class=pnum>'+String(d.n||'').padStart(2,'0')+'</span> &nbsp;'+(d.title||'')+'</h3>'
 +(d.theme?'<div class=lab>The prompt / theme</div><p>'+d.theme+'</p>':'')
 +(d.prompt?'<div class=lab>What he painted</div><p>'+d.prompt+'</p>':'')
@@ -697,11 +712,36 @@ const reflText=(d.reflections&&d.reflections.length)?(' Later reflections. '+d.r
 const narr=[d.title,d.theme,d.prompt,d.words].filter(Boolean).join('. ')+reflText;
 const nd=document.getElementById('mnarr');if(nd)nd.textContent=narr;
 const sb=document.getElementById('mspeak');if(sb)sb.onclick=function(){speakEl('mnarr',sb);};
-document.getElementById('modal').classList.add('on')}
-function closeM(){document.getElementById('modal').classList.remove('on')}
-document.querySelectorAll('.pcard').forEach(c=>c.onclick=()=>openM(JSON.parse(c.dataset.p)));
+document.getElementById('modal').classList.add('on');
+// prev/next arrows (only when navigating the gallery list)
+const mb=document.getElementById('mbox');
+['mprev','mnext'].forEach(id=>{const o=document.getElementById(id);if(o)o.remove();});
+if(_modalIdx>=0&&GALLERY_LIST.length>1){
+ const mk=(id,sym,on)=>{const btn=document.createElement('button');btn.id=id;btn.className='mnav '+id;btn.innerHTML=sym;btn.onclick=on;document.getElementById('modal').appendChild(btn);};
+ mk('mprev','‹',()=>navM(-1));
+ mk('mnext','›',()=>navM(1));
+}
+}
+let _modalIdx=-1;
+function navM(step){
+ if(!GALLERY_LIST.length)return;
+ _modalIdx=(_modalIdx+step+GALLERY_LIST.length)%GALLERY_LIST.length;
+ if(_audio){try{_audio.pause();}catch(e){}_audio=null;_audioBtn=null;}
+ openM(GALLERY_LIST[_modalIdx]);
+}
+function closeM(){document.getElementById('modal').classList.remove('on');_modalIdx=-1;if(_audio){try{_audio.pause();}catch(e){}_audio=null;_audioBtn=null;}}
+// ordered gallery list (from the gallery section cards, not pulse thumbnails)
+const GALLERY_LIST=[...document.querySelectorAll('.gal .pcard')].map(c=>{try{return JSON.parse(c.dataset.p);}catch(e){return null;}}).filter(Boolean);
+document.querySelectorAll('.gal .pcard').forEach((c,i)=>c.onclick=()=>{_modalIdx=i;openM(GALLERY_LIST[i]);});
+// pulse-feed painting thumbnails open standalone (no gallery index)
+document.querySelectorAll('.pulseart').forEach(c=>c.onclick=()=>{_modalIdx=-1;openM(JSON.parse(c.dataset.p));});
 document.getElementById('modal').onclick=e=>{if(e.target.id==='modal')closeM()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+document.addEventListener('keydown',e=>{
+ const open=document.getElementById('modal').classList.contains('on');
+ if(e.key==='Escape')closeM();
+ else if(open&&_modalIdx>=0&&e.key==='ArrowLeft')navM(-1);
+ else if(open&&_modalIdx>=0&&e.key==='ArrowRight')navM(1);
+});
 
 /* ===== ambient background: faint drifting noise ===== */
 (function(){
@@ -794,16 +834,24 @@ addEventListener('resize',rs);rs();let t=0;
 (function(){
  const cv=document.getElementById('dnacanvas');if(!cv)return;
  const rn=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});rn.setPixelRatio(Math.min(devicePixelRatio,2));
- const sc=new THREE.Scene();const cam=new THREE.PerspectiveCamera(42,1,.1,100);cam.position.set(0,0,20);
+ const sc=new THREE.Scene();const cam=new THREE.PerspectiveCamera(42,1,.1,100);cam.position.set(0,0,25); /* [UNZIP-1] a touch further so open strands stay in frame */
  sc.add(new THREE.AmbientLight(0xffffff,.5));const l=new THREE.PointLight(0xffffff,.8);l.position.set(6,8,12);sc.add(l);
  const helix=new THREE.Group();sc.add(helix);
  // soft glow sprite
  function glowTex(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.4,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
  const GL=glowTex();
- let rungs=[];
+ // holographic palette along the strand length: cyan -> violet -> pink
+ const HOLO=[new THREE.Color('#38e0d4'),new THREE.Color('#7fd0ff'),new THREE.Color('#a78bfa'),new THREE.Color('#ec5aa0')];
+ function holoAt(t){const x=Math.max(0,Math.min(1,t))*(HOLO.length-1);const i=Math.floor(x);const f=x-i;return HOLO[i].clone().lerp(HOLO[Math.min(i+1,HOLO.length-1)],f);}
+ let halos=[];
+ // [UNZIP-1] sub-groups so the two strands can separate (come apart) and rejoin.
+ // strandA/strandB hold each half; rungG holds the base-pair rungs that break when it opens.
+ let strandA=null,strandB=null,rungG=null,rungs=[];
  function build(bins){
-  helix.clear();rungs=[];
-  const n=bins.length;const H=14,R=2.6,turns=2.2;
+  helix.clear();halos=[];rungs=[];
+  strandA=new THREE.Group();strandB=new THREE.Group();rungG=new THREE.Group();
+  helix.add(strandA);helix.add(strandB);helix.add(rungG);
+  const n=bins.length;const H=15,R=2.7,turns=2.4;
   const backboneA=[],backboneB=[];
   bins.forEach((b,i)=>{
    const t=i/(n-1||1);const ang=t*Math.PI*2*turns;const y=(t-0.5)*H;
@@ -811,25 +859,35 @@ addEventListener('resize',rs);rs();let t=0;
    const c=new THREE.Vector3(Math.cos(ang+Math.PI)*R,y,Math.sin(ang+Math.PI)*R);
    backboneA.push(a);backboneB.push(c);
    const col=new THREE.Color(b.color);
-   const emis=0.3+Math.min(1,b.weight/10)*0.7;
-   // two nucleotide spheres
-   [a,c].forEach(p=>{
-    const sph=new THREE.Mesh(new THREE.SphereGeometry(0.34,18,18),new THREE.MeshPhysicalMaterial({color:col,emissive:col.clone().multiplyScalar(emis),roughness:.3,clearcoat:1}));
-    sph.position.copy(p);helix.add(sph);
-    const h=new THREE.Sprite(new THREE.SpriteMaterial({map:GL,color:b.color,transparent:true,opacity:.35*emis+.1,blending:THREE.AdditiveBlending,depthWrite:false}));h.scale.setScalar(1.1);h.position.copy(p);helix.add(h);
+   const bright=0.5+Math.min(1,b.weight/10)*0.9;
+   // holographic nucleotides: bright emissive core + large additive halo (split by strand)
+   [[a,strandA],[c,strandB]].forEach(([p,strand])=>{
+    const core=new THREE.Mesh(new THREE.SphereGeometry(0.22,20,20),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+    core.position.copy(p);strand.add(core);
+    const h=new THREE.Sprite(new THREE.SpriteMaterial({map:GL,color:b.color,transparent:true,opacity:.5*bright,blending:THREE.AdditiveBlending,depthWrite:false}));
+    h.scale.setScalar(1.3+bright*0.6);h.position.copy(p);strand.add(h);halos.push(h);
    });
-   // rung connecting the pair, thickness/brightness by weight
+   // rung: thin bright additive line of light (in its own group so it can break on unzip)
    const mid=a.clone().add(c).multiplyScalar(.5);const len=a.distanceTo(c);
-   const rung=new THREE.Mesh(new THREE.CylinderGeometry(0.05+0.03*(b.weight/10),0.05+0.03*(b.weight/10),len,8),new THREE.MeshBasicMaterial({color:b.color,transparent:true,opacity:.35+0.5*(b.weight/10),blending:THREE.AdditiveBlending,depthWrite:false}));
-   rung.position.copy(mid);rung.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),c.clone().sub(a).normalize());helix.add(rung);
-   rungs.push(rung);
+   const rung=new THREE.Mesh(new THREE.CylinderGeometry(0.035+0.02*(b.weight/10),0.035+0.02*(b.weight/10),len,6),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.45+0.45*(b.weight/10),blending:THREE.AdditiveBlending,depthWrite:false}));
+   rung.position.copy(mid);rung.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),c.clone().sub(a).normalize());
+   rung.userData.baseOp=rung.material.opacity;rungG.add(rung);rungs.push(rung);
   });
-  // backbone tubes
-  [backboneA,backboneB].forEach((pts,si)=>{
+  // holographic backbones: additive glowing tubes, each added to its OWN strand group
+  [[backboneA,strandA],[backboneB,strandB]].forEach(([pts,strand])=>{
    const curve=new THREE.CatmullRomCurve3(pts);
-   const geo=new THREE.TubeGeometry(curve,80,0.08,6,false);
-   const mat=new THREE.MeshBasicMaterial({color:si?0x7fb6cf:0x9fe9f5,transparent:true,opacity:.35});
-   helix.add(new THREE.Mesh(geo,mat));
+   const seg=120;
+   const geo=new THREE.TubeGeometry(curve,seg,0.07,8,false);
+   // per-vertex gradient colors along the tube length
+   const posAttr=geo.attributes.position;const colors=new Float32Array(posAttr.count*3);
+   for(let vi=0;vi<posAttr.count;vi++){const tt=(Math.floor(vi/((geo.parameters.radialSegments||8)+1)))/seg;const cc=holoAt(tt);colors[vi*3]=cc.r;colors[vi*3+1]=cc.g;colors[vi*3+2]=cc.b;}
+   geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+   const mat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false});
+   strand.add(new THREE.Mesh(geo,mat));
+   // faint outer glow shell
+   const geo2=new THREE.TubeGeometry(curve,seg,0.16,8,false);
+   geo2.setAttribute('color',new THREE.BufferAttribute(colors.slice(),3));
+   strand.add(new THREE.Mesh(geo2,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.12,blending:THREE.AdditiveBlending,depthWrite:false})));
   });
  }
  let dnaDrag=false,dpx=0,dpy=0,dvy=0,userUntil=0;
@@ -842,9 +900,42 @@ addEventListener('resize',rs);rs();let t=0;
  window._dna={update:build};
  build([{color:'#2fd4e8',weight:5},{color:'#2fd4e8',weight:5},{color:'#2fd4e8',weight:5},{color:'#2fd4e8',weight:5},{color:'#2fd4e8',weight:5},{color:'#2fd4e8',weight:5},{color:'#2fd4e8',weight:5},{color:'#2fd4e8',weight:5}]);
  let dt2=0;
+ // [UNZIP-1] the helix periodically comes apart and zips back together, like DNA
+ // replication. One full open+close cycle every CYCLE seconds, with a held beat open
+ // and closed so it reads as a deliberate separation, not a constant wobble.
+ const CYCLE=14; /* build:unzip-2026-12-22a */        // seconds per full unzip+rezip
+ const OPEN_MAX=4.6;    // how far each strand slides apart at full open (clearly separates)
+ function _unzip(ph){   // ph 0..1 over the cycle -> separation 0..1 (eased, with holds)
+  // 0.0-0.18 hold closed | 0.18-0.42 open | 0.42-0.60 hold open | 0.60-0.86 close | rest closed
+  let u;
+  if(ph<0.18)u=0;
+  else if(ph<0.42){const x=(ph-0.18)/0.24;u=x*x*(3-2*x);}        // smoothstep open
+  else if(ph<0.60)u=1;
+  else if(ph<0.86){const x=1-(ph-0.60)/0.26;u=x*x*(3-2*x);}      // smoothstep close
+  else u=0;
+  return u;
+ }
  (function dl(now){dt2+=0.016;
   if(dnaDrag){}else if(now<userUntil){helix.rotation.y+=dvy;dvy*=0.95;}else{helix.rotation.y+=0.006;}
   helix.rotation.x=Math.sin(dt2*0.3)*0.08;
+  // gentle holographic breathing — capped so it never clips the card
+  helix.scale.setScalar(1+Math.sin(dt2*0.9)*0.05);
+  // ---- unzip / rezip ----
+  const u=_unzip((dt2%CYCLE)/CYCLE);
+  if(strandA&&strandB){
+   strandA.position.x=-OPEN_MAX*u;
+   strandB.position.x= OPEN_MAX*u;
+   // a faint twist as they part, so the opening feels organic
+   strandA.rotation.z=-0.12*u; strandB.rotation.z=0.12*u;
+  }
+  if(rungG){ // base-pair rungs break: fade + thin out as the strands separate
+   const vis=Math.max(0,1-u*1.35);
+   rungs.forEach(r=>{r.material.opacity=(r.userData.baseOp||0.5)*vis;r.visible=vis>0.02;});
+  }
+  // holographic flicker: subtle global opacity flutter + a travelling scan highlight on the halos
+  const flick=0.9+0.1*Math.sin(dt2*40)*Math.sin(dt2*7)+0.04*Math.random();
+  const scanY=((dt2*3)%(15+6))-10.5; // sweeps up the helix
+  halos.forEach(h=>{const base=h.userData.baseOp||(h.userData.baseOp=h.material.opacity);const near=1-Math.min(1,Math.abs(h.position.y-scanY)/3);h.material.opacity=base*flick*(0.7+0.9*near);});
   rn.render(sc,cam);requestAnimationFrame(dl);})(performance.now());
 })();
 
@@ -944,15 +1035,49 @@ function legend(bins){
  document.getElementById('brainlegend').innerHTML=bins.map(b=>'<span class=lchip style="color:'+b.color+'"><i style="background:'+b.color+'"></i>'+b.name+'</span>').join('');
 }
 const NTBMETA=[['dopamine','DOP','#ff7eb6'],['serotonin','SER','#38e0d4'],['novelty_hunger','NOV','#a78bfa'],['cortisol','COR','#f0566a']];
+let _ntbars=null;
 function gauges(lv){
- // vertical NT bar chart
  const el=document.getElementById('ntbars');
- if(el)el.innerHTML=NTBMETA.map(([k,ab,c])=>{const v=Math.max(0,Math.min(100,lv[k]||0));
-  return '<div class=ntb><div class=nn style="color:'+c+'">'+ab+'</div>'
-   +'<div class=nt2 style="color:'+c+'"><div style="height:'+v+'%;background:linear-gradient(180deg,'+c+','+c+'55)"></div></div>'
-   +'<div class=nv>'+Math.round(v)+'</div></div>';}).join('');
- // level drives each molecule's spin speed + glow
+ if(el && !_ntbars){
+  // build persistent bars once, then animate them continuously
+  el.innerHTML=NTBMETA.map(([k,ab,c])=>
+   '<div class=ntb data-k="'+k+'"><div class=nv>0</div>'
+   +'<div class=nt2 style="color:'+c+'"><div class=ntfill style="background:linear-gradient(180deg,'+c+','+c+'66);height:0%"><span class=ntwave></span></div></div>'
+   +'<div class=nn style="color:'+c+'">'+ab+'</div></div>').join('');
+  _ntbars=[...el.querySelectorAll('.ntb')].map(node=>({node,k:node.dataset.k,
+    fill:node.querySelector('.ntfill'),val:node.querySelector('.nv'),target:0,disp:0}));
+  startNtAnim();
+ }
+ if(_ntbars)_ntbars.forEach(b=>{b.target=Math.max(0,Math.min(100,lv[b.k]||0));});
  if(window._mols)window._mols.forEach(m=>{const key={dopamine:'dopamine',serotonin:'serotonin',norepinephrine:'novelty_hunger',cortisol:'cortisol'}[m.name];m.level=(lv[key]||0)/100;});
+}
+function startNtAnim(){
+ if(window._ntAnimOn)return;window._ntAnimOn=true;let nt=0;
+ (function loop(){nt+=0.016;
+  if(_ntbars)_ntbars.forEach(b=>{
+   // ease displayed value toward target
+   b.disp+=(b.target-b.disp)*0.08;
+   const lvl=b.disp/100;
+   // motion signature per neurotransmitter, scaled by its own level
+   let wob=0;
+   if(b.k==='dopamine'){ // sharp phasic spikes — jumps up on firing
+    const s=Math.sin(nt*5+1); wob=(s>0.55?(s-0.55)*20:0)*(0.4+lvl);
+   }else if(b.k==='serotonin'){ // slow steady breathing
+    wob=Math.sin(nt*1.2)*(3+lvl*4);
+   }else if(b.k==='novelty_hunger'){ // fast restless jitter
+    wob=(Math.sin(nt*8)+Math.sin(nt*12.3))*(2+lvl*4);
+   }else if(b.k==='cortisol'){ // tense high-freq tremor
+    wob=Math.sin(nt*18)*(2.5+lvl*5);
+   }
+   const h=Math.max(1,Math.min(100,b.disp+wob));
+   b.fill.style.height=h+'%';
+   // glow pulse tied to the same signature
+   const glow=8+Math.abs(wob)*2.2;
+   b.fill.style.filter='drop-shadow(0 0 '+glow+'px currentColor)';
+   b.val.textContent=Math.round(b.disp);
+  });
+  requestAnimationFrame(loop);
+ })();
 }
 function binbars(bins){
  if(window._dna)window._dna.update(bins);
@@ -989,7 +1114,7 @@ function fetchState(){fetch('/brain.json',{cache:'no-store'}).then(r=>r.json()).
  const sig=JSON.stringify((d.bins||[]).map(b=>[b.name,b.color,b.weight,b.reward]));
  if(sig!==_lastBinsSig){_lastBinsSig=sig;buildBrain(d.bins);binbars(d.bins);}
  legend(d.bins);LV=d.levels;gauges(LV);radar(LV);
- const mt=document.getElementById('moodtag');if(mt)mt.textContent=(d.mood||'')+(d.phase?' · '+d.phase:'');
+ const mt=document.getElementById('moodtag');if(mt){const mood=String(d.mood||'').split(/[,—·\-]/)[0].split(' ').slice(0,2).join(' ');mt.textContent=mood+(d.phase?' · '+d.phase:'');}
  const mp=document.getElementById('moodpill');if(mp&&d.mood)mp.innerHTML='mood <b>'+d.mood+'</b>';
 }).catch(()=>{});}
 fetchState();setInterval(fetchState,45000);
