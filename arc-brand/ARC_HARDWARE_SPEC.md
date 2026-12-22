@@ -166,11 +166,11 @@ tap-decode. This is a bench/wristband rig, not the invisible product.
 
 | Component | Part number | Qty | Approx unit cost | Image | Purpose |
 |---|---|---|---|---|---|
-| MCU + BLE + ADC + TinyML | **ESP32-S3** (e.g. DevKitC-1) | 1 | $8–12 | [pcb](renders/arc-part-pcb.jpg) | Sampling, on-device classifier, BLE |
-| Force sensor | **FSR402** (Interlink) force-sensitive resistor | 4–8 | ~$7.10–$9.50 ea (qty 1); ~$5.40 ea (qty 100) — DigiKey PN 30-81794 | [electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Per-channel tendon-bulge pressure over flexors. Ø18.3 mm, 0.2–20 N range (calibratable to ~100 N), >10 MΩ unloaded → ~1 kΩ loaded |
+| MCU + BLE + ADC + TinyML | **ESP32-S3** (e.g. DevKitC-1) | 1 | $8–12 | ![pcb](renders/arc-part-pcb.jpg) | Sampling, on-device classifier, BLE |
+| Force sensor | **FSR402** (Interlink) force-sensitive resistor | 4–8 | ~$7.10–$9.50 ea (qty 1); ~$5.40 ea (qty 100) — DigiKey PN 30-81794 | ![electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Per-channel tendon-bulge pressure over flexors. Ø18.3 mm, 0.2–20 N range (calibratable to ~100 N), >10 MΩ unloaded → ~1 kΩ loaded |
 | External ADC (clean channels) | **ADS1115** 16-bit I²C ADC | 1 | $3–5 | — | Cleaner multi-channel reads than ESP32's noisy SAR ADC |
 | IMU | **MPU-6050** or **ICM-42688-P** | 1 | $2–6 | — | Tap-vibration confirmation, motion artifact rejection |
-| Battery (later; USB-tethered for bench) | LiPo 150–400 mAh + **TP4056** charger | 1 | $4 | [lipo](renders/arc-part-battery-lipo.jpg) | Untethered wristband runtime for demo |
+| Battery (later; USB-tethered for bench) | LiPo 150–400 mAh + **TP4056** charger | 1 | $4 | ![lipo](renders/arc-part-battery-lipo.jpg) | Untethered wristband runtime for demo |
 | Strap | neoprene/silicone cuff, hook-and-loop | 1 | $3 | — | Snug adjustable fit (FMG needs snug contact) |
 | Passives | 10 kΩ divider resistors, wiring, headers | — | $2 | — | FSR voltage dividers → ADC |
 
@@ -230,14 +230,14 @@ size-limiting part.**
 
 | Block | Part | Image | Notes |
 |---|---|---|---|
-| **SoC (baseline)** | **Nordic nRF52805** — Cortex-**M4 (no FPU)** @ 64 MHz, BLE 5.0/5.2/5.3, WLCSP28 **2.48 × 2.46 mm**, 192 KB flash / 24 KB RAM, 10 GPIO | [nRF52805](renders/arc-part-soc-nrf52805.jpg) | Small, cheap baseline. One die does AFE readout control (SPI), DSP, on-device classification, and BLE. **Caveat:** no hardware FPU and only 24 KB RAM — tight for real-time EMG filtering + classification + dual-bank FOTA. Good for a minimal fixed-feature build, marginal for serious on-device ML. |
-| **SoC (recommended for product)** | **Nordic nRF54L15** — Cortex-**M33 @ 128 MHz with FPU/TrustZone** + RISC-V coprocessor, 256 KB RAM / 1.52 MB NVM, BLE 5.4/6.0 (Channel Sounding, LE Audio), WLCSP **2.4 × 2.2 mm**, up to 32 GPIO, ~20 µA/MHz | [nRF54L15](renders/arc-part-soc-nrf52805.jpg) | **Now the preferred primary, not just an alternate.** ~3.5× compute (503 vs 144 CoreMark), 10× RAM, hardware FPU for on-device EMG DSP/TinyML, secure-boot for biometric data, and it's *physically smaller* than the nRF52805 while breaking out more I/O. Better fit for a multi-sensor health wearable in every dimension that matters here. |
+| **SoC (baseline)** | **Nordic nRF52805** — Cortex-**M4 (no FPU)** @ 64 MHz, BLE 5.0/5.2/5.3, WLCSP28 **2.48 × 2.46 mm**, 192 KB flash / 24 KB RAM, 10 GPIO | ![nRF52805](renders/arc-part-soc-nrf52805.jpg) | Small, cheap baseline. One die does AFE readout control (SPI), DSP, on-device classification, and BLE. **Caveat:** no hardware FPU and only 24 KB RAM — tight for real-time EMG filtering + classification + dual-bank FOTA. Good for a minimal fixed-feature build, marginal for serious on-device ML. |
+| **SoC (recommended for product)** | **Nordic nRF54L15** — Cortex-**M33 @ 128 MHz with FPU/TrustZone** + RISC-V coprocessor, 256 KB RAM / 1.52 MB NVM, BLE 5.4/6.0 (Channel Sounding, LE Audio), WLCSP **2.4 × 2.2 mm**, up to 32 GPIO, ~20 µA/MHz | ![nRF54L15](renders/arc-part-soc-nrf52805.jpg) | **Now the preferred primary, not just an alternate.** ~3.5× compute (503 vs 144 CoreMark), 10× RAM, hardware FPU for on-device EMG DSP/TinyML, secure-boot for biometric data, and it's *physically smaller* than the nRF52805 while breaking out more I/O. Better fit for a multi-sensor health wearable in every dimension that matters here. |
 | SoC alternate | **Renesas/Dialog DA1469x** (Cortex-M33 + large RAM, strong for on-device ML) | — | Fallback if nRF54L15 supply/tooling is a problem; more RAM than the nRF52805 for ML headroom. |
 | **Biopotential AFE (wearable)** | **TI ADS1292R** (2-ch, 24-bit, ~335 µW/ch, 32-pin TQFP 5×5 mm or VQFN 4×4 mm) *or* **Analog Devices MAX30003** (1-ch, 24-bit, 30-bump WLP **2.74 × 2.90 mm**) | — | Shrunk-down from the bench rig; 2–4 channels is enough once electrode placement is dialed in. MAX30003 wins on footprint (WLP vs QFN); ADS1292R wins on second channel + respiration-impedance circuit. |
 | **AFE (bench/characterization only)** | **TI ADS1299** — 24-bit, 8-ch, low-noise, the research gold standard | — | Used on the P0 rig to prove separability with max channels/SNR; not in the shipping wearable. |
 | **IMU** | ICM-42688-P (or similar low-power IMU) | — | Tap-vibration confirmation + motion-artifact gating. |
-| **Battery** | thin/curved **LiPo ~15–30 mAh** | [lipo](renders/arc-part-battery-lipo.jpg) | Sized for intermittent tap+BLE duty cycle; deep sleep between taps → days of life. |
-| **PCB** | flex board (~12 × 16 mm) | [pcb](renders/arc-part-pcb.jpg) | Carries SoC + AFE + IMU + PMIC; curved to conform to the wrist. |
+| **Battery** | thin/curved **LiPo ~15–30 mAh** | ![lipo](renders/arc-part-battery-lipo.jpg) | Sized for intermittent tap+BLE duty cycle; deep sleep between taps → days of life. |
+| **PCB** | flex board (~12 × 16 mm) | ![pcb](renders/arc-part-pcb.jpg) | Carries SoC + AFE + IMU + PMIC; curved to conform to the wrist. |
 | **PMIC / charge** | tiny Li charger + LDO/buck | — | Wireless or pogo-pin charge contacts under the watch. |
 
 **Key components (reference imagery):**
@@ -262,9 +262,9 @@ size-limiting part.**
 
 | Layer | Material | Image | Purpose |
 |---|---|---|---|
-| Substrate | clear stretchable **TPU** or **PET** film | [e-skin film](renders/arc-skin-film-traces.jpg) | Conformal, near-invisible, skin-compliant |
-| Traces | screen/inkjet-printed **silver**, **graphene**, or **liquid-metal (EGaIn)** | [traces](renders/arc-skin-film-traces.jpg) | Passive conductors; EGaIn stays conductive under stretch |
-| Electrode contact | **hydrogel** (or dry Ag/AgCl) pads | [electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Low-impedance skin contact for sEMG |
+| Substrate | clear stretchable **TPU** or **PET** film | ![e-skin film](renders/arc-skin-film-traces.jpg) | Conformal, near-invisible, skin-compliant |
+| Traces | screen/inkjet-printed **silver**, **graphene**, or **liquid-metal (EGaIn)** | ![traces](renders/arc-skin-film-traces.jpg) | Passive conductors; EGaIn stays conductive under stretch |
+| Electrode contact | **hydrogel** (or dry Ag/AgCl) pads | ![electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Low-impedance skin contact for sEMG |
 | Adhesive | medical-grade skin adhesive | — | Days of wear, low irritation |
 
 **The invisible skin layer in practice** — a clear conforming film on the volar wrist/palm with hairline printed traces routing to the hub. From any normal distance it reads as skin.
