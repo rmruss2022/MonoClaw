@@ -6919,6 +6919,7 @@ async function renderMeditate(){
   let horo=null;try{horo=await api('horoscope?tz='+(-new Date().getTimezoneOffset()));}catch(e){}
   let gsit=null;try{gsit=await api('groupsit');}catch(e){}
   let JENTS=[];try{JENTS=(await api('journal')).entries||[];}catch(e){}
+  if(!mottoDoc){try{await mottoLoad();}catch(e){}}
   const durs=[5,10,20,30];
   const PICK=todaysPick();
   const REST=recommendedLessons().filter(l=>!PICK||l.code!==PICK.code);
@@ -6965,8 +6966,10 @@ async function renderMeditate(){
   ${anchorCardHTML()}
   ${groupSitCardHTML(gsit)}
   ${horoscopeCardHTML(horo)}
-  ${challengeCardHTML(chal)}`;
+  ${challengeCardHTML(chal)}
+  ${mottoHomeCardHTML()}`;
   {const qm=$('#quickMed');if(qm)qm.onclick=openSessionSheet;}
+  {const mh=$('#nhMotto');if(mh)mh.onclick=()=>go('mottos');}
   {const b=$('#nhStart');if(b)b.onclick=openSessionSheet;}
   {const b=$('#nhBell');if(b)b.onclick=()=>go('profile');}
   {const b=$('#nhJourneyAll');if(b)b.onclick=()=>go('map');}
@@ -10992,6 +10995,16 @@ let seasonDoc=null, seasonPrior=false, seasonStageKey=null, seasonReturn='map';
 // One JSON doc per user: {items:[{id,text,why,created}], updated}. Modeled on Season.
 let mottoDoc=null, mottoEditId=null;
 function _mottoId(){ return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+// build:motto-home-2026-12-22a — surface mottos on the home (Meditate) screen too,
+// not only the You tab, so they're easy to find. Previews the first motto if set.
+function mottoHomeCardHTML(){
+  const items=(mottoDoc&&Array.isArray(mottoDoc.items))?mottoDoc.items:[];
+  const first=items[0];
+  const preview=first?`<span class="muted" style="display:block;font-size:13px;line-height:1.5;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">“${esc((first.text||'').slice(0,80))}”</span>`
+    :`<span class="muted" style="display:block;font-size:13px;line-height:1.5;margin-top:2px">The ideas you want to live by — and why you’re doing what you’re doing.</span>`;
+  return `<div class="nh-sec"><div class="nh-sec-h"><h2>Your Mottos</h2></div>`
+    +`<button class="card" id="nhMotto" style="width:100%;text-align:left;border:1px solid #3b3b3b;background:linear-gradient(160deg,#151515,#131313);display:flex;align-items:center;gap:13px;cursor:pointer"><span style="flex:0 0 auto;color:var(--gold);filter:drop-shadow(0 0 16px var(--gold))">${ic('flame','lg')}</span><span style="flex:1;min-width:0"><span style="display:block;color:#f2f2f2;font-weight:700;font-size:15px">${items.length?'Your mottos &amp; your why':'Set your mottos &amp; your why'}</span>${preview}</span><span style="flex:0 0 auto;color:#8a8a8a;font-size:22px">›</span></button></div>`;
+}
 async function mottoLoad(){
   try{const r=await api('motto');mottoDoc=r.motto;}catch(e){mottoDoc=null;}
   if(!mottoDoc||!Array.isArray(mottoDoc.items)){mottoDoc={started:new Date().toISOString(),items:[]};}
