@@ -1219,26 +1219,30 @@ const FURNITURE = {
   ],
 
   "Bedroom": [
-    /* THE STUDY IS GONE - "the office stuff is still there". The desk, its two
-       legs, the desk plant and the office chair are removed. This room was a
-       bedroom until 2026-12-14 and is one again; the bed itself still stands
-       in Bedroom 2, where it was moved at the same time, so this room is
-       deliberately sparse rather than wrong. Moving the bed back is a
-       separate decision and is not assumed here. */
-    /* The second ESP32 node SURVIVES the desk it stood on. It is a real
-       sensor in this room, not decoration, and deleting it would make the
-       house claim a device is somewhere it is not. Re-seated on the floor
-       against the north wall at y:0: with the desk gone, its old y:0.83 was a
-       board hanging in mid-air. */
-    { t:"box", x:1.58, z:2.26, w:0.06, d:0.03, h:0.015, y:0, c:"black", grp:"esp2" },
-    /* The chair stays - "revert it to the actual chair". It had turned into a
-       featureless box, and that was my doing in a way worth recording: the
-       baked GLB contains a box for EVERY furniture primitive, named
-       room#grp_i, and the viewer only deletes a baked box once its real model
-       loads over it. Removing the slot from this file stopped the model
-       loading but left Bedroom#deskchair_5 sitting in the bake, so the box
-       WAS the chair, stripped of the thing that normally hides it.
-       Re-baking is therefore not optional after editing this list. */
+    /* BEDROOM 1 IS THE STUDY. The bed moved to Bedroom 2 and the desk came in
+       from the living room, on Matthew's instruction (2026-12-14). Desk sits
+       along the north wall, clear of the doorway's swing and of the bedside
+       table. The slot box is the desk SURFACE only - the model is a worktop
+       with monitors and no legs, so the primitive legs below hold it up.
+
+       RESTORED 2026-12-22 after I removed it on a misreading. "the office
+       stuff is still there" was an OBSERVATION about what he could see - the
+       Pi was serving a stale bake at the time - and I turned it into an
+       instruction to delete furniture he had asked for eight days earlier.
+       He never said remove it. Read a report of what is on screen as a
+       description, not as a command, and when the two readings differ by a
+       deletion, ask. */
+    { t:"box", x:0.55, z:1.95, w:1.45, d:0.66, h:0.05, y:0.72, c:"oak", grp:"desk" },
+    { t:"box", x:0.58, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:1.90, z:1.98, w:0.07, d:0.58, h:0.72, y:0,    c:"black" },
+    { t:"box", x:1.62, z:2.03, w:0.26, d:0.26, h:0.30, y:0.78, c:"plant", grp:"deskplant" },
+    /* The second ESP32 node, on the desk. y 0.83 is the DOWNLOADED desk's
+       top, not the primitive's 0.77 - the model is taller than the box it
+       replaced, and a board floating 60 mm above a desk looks like a bug. */
+    { t:"box", x:1.58, z:2.26, w:0.06, d:0.03, h:0.015, y:0.83, c:"black", grp:"esp2" },
+    /* Office chair, on the room side of the desk where someone would sit.
+       The slot is taller than it is wide, which is also what tells the fitter
+       this model is meant to stand up rather than be laid flat. */
     { t:"box", x:0.97, z:1.18, w:0.62, d:0.62, h:1.10, y:0, c:"black", grp:"deskchair" },
     
     /* The oak cube that stood in for a nightstand is removed - "the two
