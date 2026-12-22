@@ -97,8 +97,45 @@ model updates.
 
 ---
 
+## The model — turn it over
+
+Conformed build, 13 parts, 28 x 6 x 2 mm as specified. Drag to rotate; the
+exploded view below separates the stack so the shell, pads, flex PCB, chips
+and cell can be read apart.
+
+```model
+arc_strip.glb | Arc thin strip — conformed to a 55 mm wrist radius
+```
+
+```model
+arc_strip_exploded.glb | Exploded stack — shell / hydrogel pads / flex PCB / chips / LiPo
+```
+
+Turntable video and the saved `.blend` live beside the exports in
+`arc-blender-run/`: `arc_strip_turntable.mp4` (960 x 960, 72 frames, 3 s) and
+`arc_strip_turntable.blend`. The animation rotates the SUBJECT inside fixed
+lights, not a camera around it — orbiting the camera makes the translucent
+shell's transmission flicker frame to frame.
+
+> [!NOTE]
+> Two things bit the first render attempt and are worth not repeating. This
+> Blender reports its engines as `('BLENDER_EEVEE',)` — there is no
+> `BLENDER_EEVEE_NEXT`, so assigning that name raises and a bare `except`
+> falls through to Cycles. And the scene is in MILLIMETRES: area-light watts
+> fall off with distance squared, so 4000 W at ~65 units is visually black.
+> The working value was found by rendering single frames and measuring the
+> histogram, not by eye.
+
+> [!WARNING]
+> The conformed strip currently reads as a pinched bowtie at its midpoint —
+> `conform_to_wrist` appears to fold the strip rather than bend it around the
+> 55 mm radius. Visible in both viewers above. Unresolved.
+
 ## Next steps once modeled
 
-- Export GLB, drop a turntable/exploded render back into `../renders/`.
-- When the Mac node is re-approved, the agent can run the headless export +
-  render step directly and commit the result.
+- ~~Export GLB, drop a turntable/exploded render back into `../renders/`.~~
+  Done 2026-12-22: GLB, conformed STL and exploded GLB exported; turntable
+  rendered; both GLBs served to this page from `/atlas/model/`.
+- ~~When the Mac node is re-approved, the agent can run the headless export +
+  render step directly.~~ Node approved 2026-12-22.
+- Fix the midpoint fold in `conform_to_wrist` and re-export.
