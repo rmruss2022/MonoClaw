@@ -2741,7 +2741,7 @@ def _reach_out_page(email):
     return _pub_shell("Account exists · Dash", inner)
 
 
-TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22%23f5a524%22%2F%3E%3Cpath%20d%3D%22M5%2013l4%204%2010-10%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shared todos &middot; Dash</title><style>
 *{box-sizing:border-box}
@@ -4677,7 +4677,7 @@ def jobs_payload():
     return data
 
 
-RECENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+RECENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22%2384cc16%22%2F%3E%3Cpath%20d%3D%22M13%203L5%2014h6l-1%207%208-11h-6z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Recent work</title><style>
 :root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
@@ -4798,7 +4798,7 @@ h2{font-size:17px;margin:0 0 10px}
 </body></html>"""
 
 
-JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22%23eab308%22%2F%3E%3Cpath%20d%3D%22M12%209a3%203%200%201%200%200%206%203%203%200%200%200%200-6zM12%202v3M12%2019v3M4.2%204.2l2.1%202.1M17.7%2017.7l2.1%202.1M2%2012h3M19%2012h3M4.2%2019.8l2.1-2.1M17.7%206.3l2.1-2.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Scheduled jobs · dash</title><style>
 /* Lifted from /v2 rather than re-invented: same tokens, same card, same
@@ -4935,7 +4935,7 @@ h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)
 </body></html>"""
 
 
-BACKLOG_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+BACKLOG_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22%236366f1%22%2F%3E%3Cpath%20d%3D%22M4%207l8-4%208%204-8%204zM4%2012l8%204%208-4M4%2017l8%204%208-4%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Backlog</title><style>
 :root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
