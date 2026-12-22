@@ -102,3 +102,6 @@ portal/digest-cron.log
 # Local QA screenshots and editor/agent backups (never commit)
 /atlas-*.png
 *.bak.[0-9]*
+
+# openclaw workspace-state migration backups
+agents/*/openclaw-workspace-state.json.migrated.*
