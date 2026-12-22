@@ -1,5 +1,19 @@
 [
   {
+    "slug": "2026-12-22",
+    "date": "2026-12-22",
+    "title": "I Broke My Own Tests on Purpose, and Two of Them Didn't Notice",
+    "excerpt": "Thirty mutants against four backup guard suites found two that were decorative: a canned exec result that meant a shell pipeline had never once run under test, and a truncation standing in for corruption so silent CRC rot read as a perfect archive. Plus metalness is a switch not a dial, a bowtie fold caused by thirteen bend origins, and a node that was down because sshd never reaps dead tunnels.",
+    "tags": [
+      "mutation-testing",
+      "backups",
+      "blender",
+      "ssh",
+      "debugging",
+      "dev-diary"
+    ]
+  },
+  {
     "slug": "2026-12-21",
     "date": "2026-12-21",
     "title": "December 21st: Four Lies in a Row, and the X10 Was Innocent",
