@@ -151,6 +151,13 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 .prose .mdimg{max-width:320px;width:100%;display:block;margin:18px 0;border:1px solid var(--line);border-radius:10px}
 .prose td .mdimg{width:104px;margin:0;border-radius:8px;background:#f4f6fa}
 .prose td:has(.mdimg){width:122px}
+/* Interactive 3D figure. Full doc width rather than .mdimg's 320px cap: the
+   point of it is that you can turn the part over, and a thumbnail-sized
+   viewport makes that fiddly on a trackpad. */
+.prose .model3d{margin:22px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1016}
+.prose .model3d model-viewer{display:block;width:100%;height:420px;--poster-color:transparent}
+.prose .model3d figcaption{padding:9px 12px;font-size:12.5px;color:var(--dim,#8793ad);border-top:1px solid var(--line)}
+@media (max-width:640px){.prose .model3d model-viewer{height:300px}}
 .prose img{max-width:100%;border-radius:10px;border:1px solid var(--line)}
 
 /* ----- portfolio tab bar (synthesis doc: one page, section tabs) ----- */
@@ -552,9 +559,26 @@ function isBlockStart(t,lines,j){
      && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[j+1]) && lines[j+1].indexOf('-')>=0) return true;
   return false;
 }
+/* Loaded only when a document actually contains a ```model block, so the
+   rest of the dash keeps its no-third-party-script property. Resolves once
+   and is shared by every later doc. */
+let modelViewerLoad=null;
+function ensureModelViewer(){
+  if(modelViewerLoad) return modelViewerLoad;
+  modelViewerLoad=new Promise((res,rej)=>{
+    const s=document.createElement("script");
+    s.type="module";
+    s.src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js";
+    s.onload=()=>res(true);
+    s.onerror=()=>rej(new Error("model-viewer failed to load"));
+    document.head.appendChild(s);
+  });
+  return modelViewerLoad;
+}
+
 function md(src){
   const lines=esc(src).split("\n");
-  let out="",inPre=false,preLang="",row=[],toc=[],usedIds={};
+  let out="",inPre=false,preLang="",row=[],toc=[],usedIds={},modelCount=0;
   const listStack=[]; // {type:'ul'|'ol', indent}
   const inline=(t)=>t
     .replace(/`([^`]+)`/g,"<code>$1</code>")
@@ -581,6 +605,41 @@ function md(src){
     // fenced code
     const fence=t.match(/^\s*```(\S*)\s*$/);
     if(fence){
+      /* ```model — an interactive 3D viewer instead of a code block.
+
+         A directive rather than raw HTML in the markdown, because md() runs
+         esc(src) over the whole document first and always will: that escape
+         is the reason a pasted <script> in a doc cannot do anything. So the
+         renderer emits the element itself, and the only thing the document
+         controls is a filename — validated here the same way the image rule
+         validates an src, and again server-side before a byte is read.
+
+         Body is one line: <name>.glb [| caption]  */
+      if(!inPre && (fence[1]||"").toLowerCase()==="model"){
+        closeLists();
+        let spec="", j=i+1;
+        while(j<lines.length && !/^\s*```\s*$/.test(lines[j])){ spec+=lines[j].trim()+" "; j++; }
+        const bits=spec.split("|");
+        const file=(bits[0]||"").trim();
+        const cap=(bits[1]||"").trim();
+        if(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.glb$/.test(file)){
+          modelCount++;
+          out+='<figure class="model3d">'+
+               '<model-viewer src="/atlas/model/'+file+'" alt="'+esc(cap||file)+'" '+
+               'camera-controls touch-action="pan-y" auto-rotate rotation-per-second="18deg" '+
+               'shadow-intensity="0.9" exposure="1.1" environment-image="neutral" '+
+               'style="width:100%;height:420px;background:#0d1016;border-radius:12px">'+
+               '</model-viewer>'+
+               '<figcaption>'+(cap?esc(cap)+' · ':'')+
+               '<span style="color:var(--faint)">drag to rotate · scroll to zoom</span></figcaption>'+
+               '</figure>';
+        } else {
+          out+='<div class="callout warning"><span class="ic">⚠</span><div class="cc">'+
+               '<span class="ct">Model not shown</span><p>'+esc(file||"(empty)")+
+               ' is not an allowed .glb name.</p></div></div>';
+        }
+        i=j+1;continue;
+      }
       if(!inPre){closeLists();inPre=true;preLang=fence[1]||"";
         out+='<pre>'+(preLang?'<span class="lang">'+esc(preLang)+'</span>':'')+'<code>';}
       else{out+='</code></pre>';inPre=false;preLang="";}
@@ -666,7 +725,7 @@ function md(src){
     }
   }
   if(inPre)out+="</code></pre>";closeLists();
-  return {html:out,toc};
+  return {html:out,toc,models:modelCount};
 }
 
 /* ---- build alias index: library project string -> roster slug ---- */
@@ -993,6 +1052,19 @@ function openDoc(id){
       t=t.replace(/^﻿?\s*#\s+.*(\r?\n)+/,"");
       const res=md(t);
       $("#docbody").innerHTML=res.html;
+      // Only now, and only if this doc has one. A failure is shown in place
+      // rather than swallowed: an empty 420px box would read as a broken
+      // model rather than a blocked script.
+      if(res.models){
+        ensureModelViewer().catch(()=>{
+          document.querySelectorAll("#docbody .model3d").forEach(f=>{
+            f.innerHTML='<div class="callout warning" style="margin:0"><span class="ic">⚠</span>'+
+              '<div class="cc"><span class="ct">3D viewer unavailable</span>'+
+              '<p>The model-viewer script could not load. The .glb is still at '+
+              '<code>/atlas/model/</code> and opens in any glTF viewer.</p></div></div>';
+          });
+        });
+      }
       // synthesis doc: turn its H2 sections into a sticky tab bar
       if(/realized business portfolio/i.test(d.title||"")){
         tabifyPortfolio($("#docbody"));
