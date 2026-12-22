@@ -26,8 +26,10 @@ OWNER_EMAILS = {e.strip().lower() for e in
 DATA = os.environ.get("LUMEN_DATA") or os.path.join(HERE, "data")  # point at a mounted volume in prod
 DB = os.path.join(DATA, "lumen.db")
 SPOT_DIR = os.path.join(DATA, "spots")  # user photos of where they meditated
+VB_DIR = os.path.join(DATA, "vb")        # Becoming vision-board uploaded images
 os.makedirs(DATA, exist_ok=True)
 os.makedirs(SPOT_DIR, exist_ok=True)
+os.makedirs(VB_DIR, exist_ok=True)
 
 # ---------------------------------------------------------------------------
 # storage
@@ -124,6 +126,15 @@ def init_db():
     CREATE TABLE IF NOT EXISTS becoming_archive(
       id INTEGER PRIMARY KEY, user_id INTEGER, data TEXT, started TEXT, ended TEXT);
     CREATE INDEX IF NOT EXISTS ix_becoming_archive ON becoming_archive(user_id);
+    -- Becoming vision board: a catalog of inspiration the user collects toward
+    -- who they're becoming. kind='link' (Pinterest/IG/YouTube/web, with fetched
+    -- thumb+title), 'photo' (their own uploaded image), or 'collage' (a saved
+    -- composed board). sort = manual ordering on the board/collage.
+    CREATE TABLE IF NOT EXISTS becoming_media(
+      id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, url TEXT, thumb TEXT,
+      title TEXT, source TEXT, note TEXT, category TEXT, sort INTEGER DEFAULT 0,
+      created TEXT);
+    CREATE INDEX IF NOT EXISTS ix_becoming_media ON becoming_media(user_id);
     CREATE TABLE IF NOT EXISTS companions(
       id INTEGER PRIMARY KEY, user_id INTEGER, code TEXT,
       fed INTEGER DEFAULT 0, created TEXT,
@@ -2454,6 +2465,112 @@ def save_spot_photo(sid, dataurl):
         print("save_spot_photo error:", e)
         return None
 
+# ---- Becoming vision board helpers ---------------------------------------
+def save_vb_photo(mid, dataurl):
+    """Decode a data-URL image for a vision-board item, write it into VB_DIR,
+    and return the relative URL path ('vb/<id>.<ext>') or None on failure."""
+    try:
+        img = dataurl or ""
+        ext = "jpg"
+        if img.startswith("data:"):
+            head, _, b64 = img.partition(",")
+            hl = head.lower()
+            if "png" in hl: ext = "png"
+            elif "webp" in hl: ext = "webp"
+            elif "gif" in hl: ext = "gif"
+            img = b64
+        if not img:
+            return None
+        raw = base64.b64decode(img, validate=False)
+        if not raw or len(raw) > 8 * 1024 * 1024:  # cap ~8MB decoded
+            return None
+        fn = "%d.%s" % (int(mid), ext)
+        with open(os.path.join(VB_DIR, fn), "wb") as f:
+            f.write(raw)
+        return "vb/" + fn
+    except Exception as e:
+        print("save_vb_photo error:", e)
+        return None
+
+def _vb_source(url):
+    """Classify a link's source for labeling/icon."""
+    u = (url or "").lower()
+    if "pinterest." in u or "pin.it" in u: return "pinterest"
+    if "instagram." in u: return "instagram"
+    if "youtube." in u or "youtu.be" in u: return "youtube"
+    if "tiktok." in u: return "tiktok"
+    if "vimeo." in u: return "vimeo"
+    try:
+        host = urllib.parse.urlparse(url).netloc.replace("www.", "")
+        return host or "web"
+    except Exception:
+        return "web"
+
+def _yt_id(url):
+    m = re.search(r"(?:youtu\.be/|v=|/shorts/|/embed/)([A-Za-z0-9_-]{11})", url or "")
+    return m.group(1) if m else None
+
+def fetch_link_meta(url):
+    """Best-effort fetch of a link's preview: {title, thumb, source}. Uses the
+    page's OpenGraph/oEmbed tags; falls back gracefully. Never raises."""
+    import urllib.request
+    src = _vb_source(url)
+    out = {"title": "", "thumb": "", "source": src}
+    def _finish():
+        # Never leave a card title-less: fall back to the host name.
+        if not out["title"]:
+            try:
+                out["title"] = urllib.parse.urlparse(url).netloc.replace("www.", "") or url[:120]
+            except Exception:
+                out["title"] = url[:120]
+        return out
+    # YouTube: deterministic thumbnail + oEmbed title, no scraping needed.
+    vid = _yt_id(url) if src == "youtube" else None
+    if vid:
+        out["thumb"] = "https://i.ytimg.com/vi/%s/hqdefault.jpg" % vid
+        # YouTube oEmbed gives a reliable title without scraping the (bot-blocked) watch page.
+        try:
+            oreq = urllib.request.Request(
+                "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(url, safe=""),
+                headers={"User-Agent": "Mozilla/5.0 (compatible; RealizedBot/1.0)"})
+            with urllib.request.urlopen(oreq, timeout=6) as orr:
+                od = json.loads(orr.read(20000).decode("utf-8", "replace"))
+                if od.get("title"):
+                    out["title"] = str(od["title"])[:200]
+        except Exception:
+            pass
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (compatible; RealizedBot/1.0; +https://realized.app)",
+            "Accept": "text/html,*/*"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            ct = (r.headers.get("Content-Type") or "").lower()
+            if "text/html" not in ct and "xml" not in ct:
+                if ct.startswith("image/") and not out["thumb"]:
+                    out["thumb"] = url
+                return _finish()
+            html = r.read(400000).decode("utf-8", "replace")
+    except Exception as e:
+        print("fetch_link_meta error:", e)
+        return _finish()
+    def _meta(prop):
+        for pat in (r'<meta[^>]+property=["\']%s["\'][^>]+content=["\']([^"\']+)["\']' % re.escape(prop),
+                    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']%s["\']' % re.escape(prop),
+                    r'<meta[^>]+name=["\']%s["\'][^>]+content=["\']([^"\']+)["\']' % re.escape(prop)):
+            m = re.search(pat, html, re.I)
+            if m: return m.group(1).strip()
+        return ""
+    import html as _htmlmod
+    title = _meta("og:title") or _meta("twitter:title")
+    if not title:
+        m = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+        if m: title = re.sub(r"\s+", " ", m.group(1)).strip()
+    thumb = _meta("og:image") or _meta("og:image:url") or _meta("twitter:image")
+    if title: out["title"] = _htmlmod.unescape(title)[:200]
+    if thumb and not out["thumb"]:
+        out["thumb"] = urllib.parse.urljoin(url, _htmlmod.unescape(thumb))[:1000]
+    return _finish()
+
 def seed_world():
     c = db()
     n = c.execute("SELECT COUNT(*) n FROM users WHERE is_bot=1").fetchone()["n"]
@@ -3443,6 +3560,92 @@ body.jw-gold::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events
   background:linear-gradient(175deg,rgba(231,231,231,.30) 0%,rgba(210,210,210,.22) 26%,rgba(190,190,190,.18) 50%,rgba(171,171,171,.34) 78%,rgba(233,233,233,.52) 100%),url('/art/journal-hero.jpg?v=123') center center / cover no-repeat,linear-gradient(175deg,#e7e7e7,#9a9a9a);background-color:#9a9a9a}
 /* gold the root too, so no dark base can ever show (keyboard, overscroll, etc.) */
 html.jw-gold-h{overflow:hidden !important;background:#9a9a9a !important;overscroll-behavior:none !important}
+/* ===== Becoming vision board ===== */
+.vb-screen{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(185deg,#1b1a16 0%,#242219 46%,#1a1915 100%);color:#efe8d6;z-index:40}
+.vb-topbar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0) + 10px) 14px 10px;gap:8px}
+.vb-eye{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;letter-spacing:.02em;color:#e9d9a8}
+.vb-eye .i{width:17px;height:17px;color:#d9c074}
+.vb-viewtog{width:34px;height:34px;border-radius:50%;border:1px solid rgba(217,192,116,.4);background:rgba(217,192,116,.1);color:#e9d9a8;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.vb-viewtog .i{width:18px;height:18px}
+.vb-viewtog:active{transform:scale(.92)}
+.vb-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:4px 16px calc(env(safe-area-inset-bottom,0) + 32px)}
+.vb-hero{padding:6px 2px 16px}
+.vb-hero h1{font-size:23px;line-height:1.18;font-weight:600;margin:0 0 7px;color:#f3ecd9;letter-spacing:-.01em}
+.vb-hero p{font-size:14px;line-height:1.5;margin:0;color:rgba(239,232,214,.64)}
+.vb-addbar{display:flex;gap:9px;margin:0 0 14px}
+.vb-add{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:12px 8px;border-radius:14px;border:1px solid rgba(217,192,116,.34);background:rgba(217,192,116,.08);color:#ecdcae;font-size:13.5px;font-weight:600;cursor:pointer}
+.vb-add .i{width:17px;height:17px;color:#d9c074}
+.vb-add:active{transform:scale(.97);background:rgba(217,192,116,.16)}
+.vb-exercise{display:flex;gap:12px;padding:15px 15px;border-radius:17px;margin:0 0 16px;border:1px solid rgba(217,192,116,.3);background:linear-gradient(135deg,rgba(217,192,116,.14),rgba(217,192,116,.05))}
+.vb-exercise.done{border-color:rgba(130,190,130,.35);background:linear-gradient(135deg,rgba(130,190,130,.12),rgba(130,190,130,.04))}
+.vb-ex-ic{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(217,192,116,.16);color:#e4cd82}
+.vb-exercise.done .vb-ex-ic{background:rgba(130,190,130,.18);color:#9fd79f}
+.vb-ex-ic .i{width:20px;height:20px}
+.vb-ex-body{flex:1;min-width:0}
+.vb-ex-t{font-size:14.5px;font-weight:600;color:#f1e7cf;margin-bottom:5px}
+.vb-ex-d{font-size:12.5px;line-height:1.46;color:rgba(239,232,214,.64);margin-bottom:11px}
+.vb-ex-go{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:11px;border:1px solid rgba(217,192,116,.4);background:rgba(217,192,116,.12);color:#ecdcae;font-size:12.5px;font-weight:600;cursor:pointer}
+.vb-ex-go .i{width:15px;height:15px;color:#d9c074}
+.vb-ex-go:active{transform:scale(.97)}
+.vb-toolrow{margin:0 0 12px}
+.vb-chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:3px;-webkit-overflow-scrolling:touch}
+.vb-chip{flex:none;padding:6px 13px;border-radius:999px;border:1px solid rgba(239,232,214,.2);background:transparent;color:rgba(239,232,214,.66);font-size:12.5px;cursor:pointer;white-space:nowrap}
+.vb-chip.on{border-color:rgba(217,192,116,.7);background:rgba(217,192,116,.16);color:#f0e2b4}
+.vb-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+.vb-card{text-align:left;border:0;padding:0;background:rgba(255,255,255,.04);border-radius:15px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;box-shadow:0 8px 22px -14px rgba(0,0,0,.7)}
+.vb-card:active{transform:scale(.98)}
+.vb-thumb{position:relative;aspect-ratio:1/1;background:#211f18;overflow:hidden}
+.vb-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.vb-noimg{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(217,192,116,.5)}
+.vb-noimg .i{width:34px;height:34px}
+.vb-badge{position:absolute;left:7px;bottom:7px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:rgba(20,18,13,.78);backdrop-filter:blur(6px);font-size:10.5px;font-weight:600;color:#ecdcae;text-transform:capitalize}
+.vb-badge .i{width:12px;height:12px}
+.vb-meta{padding:9px 10px 11px}
+.vb-ct{font-size:12.5px;line-height:1.32;color:#eee4cc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vb-ccat{margin-top:5px;font-size:10.5px;color:rgba(217,192,116,.75);text-transform:uppercase;letter-spacing:.04em}
+.vb-collage{column-count:2;column-gap:9px}
+.vb-ctile{break-inside:avoid;margin:0 0 9px;border-radius:13px;overflow:hidden;position:relative;background:#211f18;cursor:pointer;box-shadow:0 6px 18px -12px rgba(0,0,0,.7)}
+.vb-ctile img{width:100%;display:block}
+.vb-ctile.vb-a img{aspect-ratio:3/4;object-fit:cover}
+.vb-ctile.vb-b img{aspect-ratio:1/1;object-fit:cover}
+.vb-ctile.vb-c img{aspect-ratio:4/5;object-fit:cover}
+.vb-ctile.vb-d img{aspect-ratio:4/3;object-fit:cover}
+.vb-ctile .vb-noimg{aspect-ratio:1/1}
+.vb-ctile figcaption{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 7px;font-size:10.5px;line-height:1.3;color:#f1e7cf;background:linear-gradient(0deg,rgba(14,12,8,.82),transparent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vb-ctile:active{transform:scale(.98)}
+.vb-collage-note{margin:14px 2px 0;display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:rgba(239,232,214,.6)}
+.vb-collage-note .i{flex:none;width:15px;height:15px;color:#d9c074;margin-top:1px}
+.vb-empty{text-align:center;padding:40px 18px 20px}
+.vb-empty-ic{width:62px;height:62px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid rgba(217,192,116,.3);background:rgba(217,192,116,.07)}
+.vb-empty-ic .i{width:28px;height:28px;color:#d9c074}
+.vb-empty-t{font-size:16px;font-weight:600;color:#f1e7cf;margin-bottom:8px}
+.vb-empty-d{font-size:13.5px;line-height:1.5;color:rgba(239,232,214,.6);max-width:300px;margin:0 auto}
+.vb-loading{display:flex;align-items:center;justify-content:center;gap:9px;padding:60px 20px;color:rgba(239,232,214,.6);font-size:14px}
+.vb-ov{position:fixed;inset:0;z-index:60;background:rgba(10,9,6,0);backdrop-filter:blur(0px);display:flex;align-items:flex-end;justify-content:center;transition:background .2s,backdrop-filter .2s}
+.vb-ov.on{background:rgba(10,9,6,.62);backdrop-filter:blur(7px)}
+.vb-sheet{width:100%;max-width:520px;background:linear-gradient(180deg,#26241b,#1d1b14);border-radius:22px 22px 0 0;border-top:1px solid rgba(217,192,116,.3);padding:20px 18px calc(env(safe-area-inset-bottom,0) + 22px);transform:translateY(16px);opacity:0;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s;position:relative;max-height:90dvh;overflow-y:auto}
+.vb-ov.on .vb-sheet{transform:translateY(0);opacity:1}
+.vb-sheet-x{position:absolute;top:12px;right:14px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(239,232,214,.1);color:#efe8d6;font-size:20px;line-height:1;cursor:pointer}
+.vb-sheet-t{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;color:#f1e7cf;margin:0 0 8px}
+.vb-sheet-t .i{width:18px;height:18px;color:#d9c074}
+.vb-sheet-d{font-size:13px;line-height:1.5;color:rgba(239,232,214,.6);margin:0 0 15px}
+.vb-in{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid rgba(239,232,214,.2);background:rgba(0,0,0,.25);color:#f1e7cf;font-size:14.5px;margin:0 0 10px;outline:none}
+.vb-in:focus{border-color:rgba(217,192,116,.65)}
+.vb-sheet-err{min-height:16px;font-size:12.5px;color:#e6a06a;margin:0 0 8px}
+.vb-sheet-go{width:100%;margin-top:4px}
+.vb-itemimg{width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#211f18;margin:4px 0 12px;display:flex;align-items:center;justify-content:center}
+.vb-itemimg img{width:100%;height:100%;object-fit:cover}
+.vb-itemimg.vb-noimg .i{width:40px;height:40px;color:rgba(217,192,116,.5)}
+.vb-item-src{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#d9c074;text-transform:capitalize;margin-bottom:8px}
+.vb-item-src .i{width:14px;height:14px}
+.vb-item-t{font-size:15px;line-height:1.35;color:#f1e7cf;margin-bottom:12px}
+.vb-note{width:100%;box-sizing:border-box;min-height:74px;padding:12px 14px;border-radius:12px;border:1px solid rgba(239,232,214,.2);background:rgba(0,0,0,.25);color:#f1e7cf;font-size:14px;line-height:1.5;resize:none;outline:none;margin:0 0 10px;font-family:inherit}
+.vb-note:focus{border-color:rgba(217,192,116,.65)}
+.vb-item-acts{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}
+.vb-item-open{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#d9c074;text-decoration:none}
+.vb-item-open .i{width:15px;height:15px}
+.vb-item-del{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:rgba(230,130,110,.9);background:none;border:0;cursor:pointer}
+.vb-item-del .i{width:14px;height:14px}
 body.jw-writing .jx-close{display:none}
 /* journal write: locked to the viewport, never scrolls */
 .jwrite{position:fixed !important;inset:0;height:100dvh;max-height:100dvh;overflow:hidden}
@@ -11467,6 +11670,196 @@ function renderBecomingStage(){
     showPathSealed({eyebrow:'A stage of becoming',title:wasDone?'Kept':'Sealed',poem:wasDone?'You returned, and said it truer.':'One more stage of who you’re becoming is named.',lines:[{n:words,l:'words'},{n:(idx>=0?idx+1:'★'),l:'of '+BECOMING_STAGES.length},{n:'✦',l:'sealed'}],cta:'Done',onDone:back});
   };
 }
+
+// ===== Becoming vision board ==========================================
+// A living catalog of inspiration for who you're becoming: paste Pinterest /
+// Instagram reels / YouTube clips / any link (server fetches a preview), or
+// upload your own photos. Browse as a catalog, compose into a single collage,
+// and complete the "build a physical vision board" exercise by photographing
+// the real thing. Items persist (becoming_media) so you return and add to it.
+let _vbItems=null, _vbView='catalog', _vbFilter='all', _vbLoading=false;
+const VB_SRC_IC={pinterest:'spark',instagram:'spark',youtube:'book',tiktok:'spark',vimeo:'book',upload:'leaf',web:'compass'};
+function _vbItemThumb(it){
+  if(it.kind==='photo'||(it.thumb||'').startsWith('vb/'))return '/'+(it.thumb||it.url);
+  return it.thumb||'';
+}
+async function _vbLoad(force){
+  if(_vbItems&&!force)return _vbItems;
+  try{const r=await api('becoming/media');_vbItems=(r&&r.media)||[];}catch(e){_vbItems=[];}
+  return _vbItems;
+}
+// Downscale an uploaded image to <= ~1600px and re-encode as JPEG to stay well
+// under the server's 8MB decode cap.
+async function _vbShrink(dataUrl){
+  return await new Promise((res)=>{
+    const img=new Image();
+    img.onload=()=>{
+      let{width:w,height:h}=img;const MX=1600;
+      if(Math.max(w,h)>MX){const s=MX/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}
+      try{const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        res(cv.toDataURL('image/jpeg',0.86));}catch(e){res(dataUrl);}
+    };
+    img.onerror=()=>res(dataUrl);
+    img.src=dataUrl;
+  });
+}
+function _vbMarkDone(){
+  try{if(!becomingDoc)return;if(!becomingDoc.stages)becomingDoc.stages={};
+    if(!becomingDoc.stages.vision||!becomingDoc.stages.vision.done){
+      becomingDoc.stages.vision={done:true,updated:new Date().toISOString()};becomingSave();}
+  }catch(e){}
+}
+async function renderBecomingVision(){
+  try{document.body.classList.remove('jw-gold','jw-writing','jw-typing');document.documentElement.classList.remove('jw-gold-h');}catch(e){}
+  _vbLoading=true;
+  const back=()=>{_pathStageFromTree=null;becomingReturn='map';_becomingToTree();};
+  $('#app').innerHTML=`<div class="vb-screen"><div class="vb-topbar"><button class="lo-btn" id="vbBack">${ic('close')}</button><div class="vb-eye">${ic('spark')} Vision board</div><span style="width:34px"></span></div><div class="vb-loading"><span class="spinner"></span> Opening your board…</div></div>`;
+  const bk=$('#vbBack');if(bk)bk.onclick=back;
+  await _vbLoad(true);
+  _vbLoading=false;
+  _vbPaint();
+}
+function _vbCats(){
+  const s=new Set();(_vbItems||[]).forEach(it=>{if(it.category)s.add(it.category);});
+  return Array.from(s);
+}
+function _vbPaint(){
+  const items=(_vbItems||[]).slice();
+  const cats=_vbCats();
+  const shown=items.filter(it=>_vbFilter==='all'||((it.category||'')===_vbFilter));
+  const n=items.length;
+  const chips=[`<button class="vb-chip${_vbFilter==='all'?' on':''}" data-cat="all">All · ${n}</button>`]
+    .concat(cats.map(ca=>`<button class="vb-chip${_vbFilter===ca?' on':''}" data-cat="${esc(ca)}">${esc(ca)}</button>`)).join('');
+  const head=`<div class="vb-topbar"><button class="lo-btn" id="vbBack">${ic('close')}</button>`
+    +`<div class="vb-eye">${ic('spark')} Vision board</div>`
+    +`<button class="vb-viewtog" id="vbViewTog" title="Switch view">${_vbView==='catalog'?ic('season'):ic('book')}</button></div>`;
+  const intro=`<div class="vb-hero"><h1>Who you’re becoming, in images</h1>`
+    +`<p>Collect what pulls you toward this self — Pinterest, reels, clips, your own photos. It stays here for you to return to.</p></div>`;
+  const addbar=`<div class="vb-addbar">`
+    +`<button class="vb-add" id="vbAddLink">${ic('compass')} Add a link</button>`
+    +`<button class="vb-add" id="vbAddPhoto">${ic('leaf')} Upload a photo</button>`
+    +`<input type="file" id="vbFile" accept="image/*" multiple style="display:none">`
+    +`</div>`;
+  const physDone=(_vbItems||[]).some(it=>(it.category||'').toLowerCase()==='physical board');
+  const exercise=`<div class="vb-exercise${physDone?' done':''}" id="vbExercise">`
+    +`<div class="vb-ex-ic">${ic(physDone?'check':'leaf')}</div>`
+    +`<div class="vb-ex-body"><div class="vb-ex-t">${physDone?'Your physical board is here':'Build a physical vision board'}</div>`
+    +`<div class="vb-ex-d">${physDone?'Nicely done. Return to it — add a photo whenever it grows.':'Print what moved you, cut from magazines, pin it to a real board you’ll see every day. Then photograph it and keep it here.'}</div>`
+    +`<button class="vb-ex-go" id="vbExGo">${ic('leaf')} ${physDone?'Add another photo':'Upload a photo of my board'}</button></div></div>`;
+  const toolrow=n?`<div class="vb-toolrow"><div class="vb-chips">${chips}</div></div>`:'';
+  let body;
+  if(_vbLoading){body=`<div class="vb-loading"><span class="spinner"></span> Opening your board…</div>`;}
+  else if(!n){
+    body=`<div class="vb-empty"><div class="vb-empty-ic">${ic('spark')}</div>`
+      +`<div class="vb-empty-t">Your board is empty — start collecting.</div>`
+      +`<div class="vb-empty-d">Paste a Pinterest pin, an Instagram reel, a YouTube clip, or upload a photo that feels like the person you’re becoming.</div></div>`;
+  } else if(_vbView==='collage'){
+    body=`<div class="vb-collage" id="vbCollage">`+shown.map((it,i)=>{
+      const th=_vbItemThumb(it);const sz=['a','b','c','d'][(it.id+i)%4];
+      return `<figure class="vb-ctile vb-${sz}" data-id="${it.id}">`
+        +(th?`<img src="${esc(th)}" loading="lazy" alt="">`:`<div class="vb-noimg">${ic(VB_SRC_IC[it.source]||'compass')}</div>`)
+        +(it.title?`<figcaption>${esc(it.title)}</figcaption>`:'')+`</figure>`;
+    }).join('')+`</div>`
+      +`<div class="vb-collage-note">${ic('spark')} Your vision, all in one place. Screenshot it, set it as a wallpaper, or keep adding.</div>`;
+  } else {
+    body=`<div class="vb-grid" id="vbGrid">`+shown.map(it=>{
+      const th=_vbItemThumb(it);
+      return `<button class="vb-card" data-id="${it.id}">`
+        +`<div class="vb-thumb">${th?`<img src="${esc(th)}" loading="lazy" alt="">`:`<div class="vb-noimg">${ic(VB_SRC_IC[it.source]||'compass')}</div>`}`
+          +`<span class="vb-badge">${ic(VB_SRC_IC[it.source]||'compass')} ${esc(it.source||'web')}</span></div>`
+        +`<div class="vb-meta"><div class="vb-ct">${esc(it.title||(it.kind==='photo'?'My photo':it.url||''))}</div>`
+        +(it.category?`<div class="vb-ccat">${esc(it.category)}</div>`:'')+`</div></button>`;
+    }).join('')+`</div>`;
+  }
+  $('#app').innerHTML=`<div class="vb-screen">${head}<div class="vb-scroll">${intro}${addbar}${exercise}${toolrow}${body}</div></div>`;
+  _vbWire();
+}
+function _vbWire(){
+  const bk=$('#vbBack');if(bk)bk.onclick=()=>{_pathStageFromTree=null;becomingReturn='map';_becomingToTree();};
+  const vt=$('#vbViewTog');if(vt)vt.onclick=()=>{_vbView=(_vbView==='catalog'?'collage':'catalog');try{Haptics.light&&Haptics.light();}catch(e){}_vbPaint();};
+  $('.vb-chip')&&document.querySelectorAll('.vb-chip').forEach(b=>b.onclick=()=>{_vbFilter=b.dataset.cat;_vbPaint();});
+  const al=$('#vbAddLink');if(al)al.onclick=_vbAddLink;
+  const ap=$('#vbAddPhoto'),fi=$('#vbFile');
+  if(ap&&fi)ap.onclick=()=>fi.click();
+  if(fi)fi.onchange=()=>_vbUploadFiles(fi.files,fi.dataset.phys==='1');
+  const exgo=$('#vbExGo'),fi2=$('#vbFile');if(exgo&&fi2)exgo.onclick=()=>{fi2.dataset.phys='1';fi2.click();};
+  document.querySelectorAll('.vb-card').forEach(b=>b.onclick=()=>_vbOpenItem(+b.dataset.id));
+  document.querySelectorAll('.vb-ctile').forEach(b=>b.onclick=()=>_vbOpenItem(+b.dataset.id));
+}
+function _vbAddLink(){
+  const old=document.querySelector('.vb-ov');if(old)old.remove();
+  const ov=document.createElement('div');ov.className='vb-ov';
+  ov.innerHTML=`<div class="vb-sheet" role="dialog" aria-modal="true"><button class="vb-sheet-x" aria-label="Close">×</button>`
+    +`<div class="vb-sheet-t">${ic('compass')} Add a link</div>`
+    +`<div class="vb-sheet-d">Pinterest, an Instagram reel, a YouTube clip, or any page. We’ll grab a preview.</div>`
+    +`<input class="vb-in" id="vbUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off">`
+    +`<input class="vb-in" id="vbCat" type="text" placeholder="Category (optional) — e.g. Home, Health, Style" maxlength="60">`
+    +`<div class="vb-sheet-err" id="vbErr"></div>`
+    +`<button class="btn gold vb-sheet-go" id="vbSave">Add to board</button></div>`;
+  document.body.appendChild(ov);
+  const close=()=>{ov.classList.remove('on');setTimeout(()=>{try{ov.remove();}catch(e){}},200);};
+  ov.addEventListener('click',e=>{if(e.target===ov)close();});
+  ov.querySelector('.vb-sheet-x').onclick=close;
+  requestAnimationFrame(()=>{ov.classList.add('on');const u=$('#vbUrl');if(u)u.focus();});
+  $('#vbSave').onclick=async()=>{
+    const url=($('#vbUrl').value||'').trim();const cat=($('#vbCat').value||'').trim();
+    const err=$('#vbErr');const btn=$('#vbSave');
+    if(!/^https?:\/\//i.test(url)){if(err)err.textContent='Please paste a valid link (starts with http).';return;}
+    btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Fetching preview…';
+    try{const r=await api('becoming/media/link','POST',{url,category:cat});
+      if(r&&r.id){if(!_vbItems)_vbItems=[];_vbItems.unshift(r);_vbMarkDone();try{Haptics.success&&Haptics.success();}catch(e){}toast('Added to your board '+ic('spark','g'));close();_vbPaint();}
+      else{if(err)err.textContent=(r&&r.error)||'Could not add that link.';btn.disabled=false;btn.innerHTML='Add to board';}
+    }catch(e){if(err)err.textContent=(typeof e==='string'?e:'Could not add that link.');btn.disabled=false;btn.innerHTML='Add to board';}
+  };
+}
+async function _vbUploadFiles(files,physical){
+  if(!files||!files.length){const fx=$('#vbFile');if(fx)delete fx.dataset.phys;return;}
+  const arr=Array.from(files).slice(0,12);
+  toast('Uploading '+arr.length+(arr.length===1?' photo…':' photos…'));
+  let added=0;
+  for(const f of arr){
+    if(!/^image\//.test(f.type))continue;
+    try{
+      const raw=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(f);});
+      const small=await _vbShrink(raw);
+      const r=await api('becoming/media/photo','POST',{image:small,category:(physical?'Physical board':'')});
+      if(r&&r.id){if(physical&&!r.category){r.category='Physical board';try{await api('becoming/media/update','POST',{id:r.id,category:'Physical board'});}catch(e){}}if(!_vbItems)_vbItems=[];_vbItems.unshift(r);added++;}
+    }catch(e){}
+  }
+  const fx=$('#vbFile');if(fx)delete fx.dataset.phys;
+  if(added){_vbMarkDone();try{Haptics.success&&Haptics.success();}catch(e){}toast('Added '+added+(added===1?' photo':' photos')+' '+ic('leaf','g'));}
+  else toast('Couldn’t add those — try a different image.');
+  _vbPaint();
+}
+function _vbOpenItem(id){
+  const it=(_vbItems||[]).find(x=>x.id===id);if(!it)return;
+  const th=_vbItemThumb(it);
+  const old=document.querySelector('.vb-ov');if(old)old.remove();
+  const ov=document.createElement('div');ov.className='vb-ov';
+  ov.innerHTML=`<div class="vb-sheet vb-itemsheet" role="dialog" aria-modal="true"><button class="vb-sheet-x" aria-label="Close">×</button>`
+    +(th?`<div class="vb-itemimg"><img src="${esc(th)}" alt=""></div>`:`<div class="vb-itemimg vb-noimg">${ic(VB_SRC_IC[it.source]||'compass')}</div>`)
+    +`<div class="vb-item-src">${ic(VB_SRC_IC[it.source]||'compass')} ${esc(it.source||'web')}</div>`
+    +(it.title?`<div class="vb-item-t">${esc(it.title)}</div>`:'')
+    +`<textarea class="vb-note" id="vbNote" placeholder="Why this? What does it say about who you’re becoming?" maxlength="500">${esc(it.note||'')}</textarea>`
+    +`<input class="vb-in" id="vbICat" type="text" placeholder="Category (optional)" maxlength="60" value="${esc(it.category||'')}">`
+    +`<div class="vb-item-acts">`
+      +(it.kind==='link'&&it.url?`<a class="vb-item-open" href="${esc(it.url)}" target="_blank" rel="noopener">${ic('compass')} Open link</a>`:'<span></span>')
+      +`<button class="vb-item-del" id="vbDel">${ic('close')} Remove</button></div>`
+    +`<button class="btn gold vb-sheet-go" id="vbSaveItem">Save</button></div>`;
+  document.body.appendChild(ov);
+  const close=()=>{ov.classList.remove('on');setTimeout(()=>{try{ov.remove();}catch(e){}},200);};
+  ov.addEventListener('click',e=>{if(e.target===ov)close();});
+  ov.querySelector('.vb-sheet-x').onclick=close;
+  requestAnimationFrame(()=>ov.classList.add('on'));
+  $('#vbSaveItem').onclick=async()=>{
+    const note=$('#vbNote').value||'';const cat=$('#vbICat').value||'';
+    try{await api('becoming/media/update','POST',{id:it.id,note,category:cat});it.note=note;it.category=cat.trim();toast('Saved '+ic('check','g'));close();_vbPaint();}catch(e){toast('Couldn’t save that.');}
+  };
+  $('#vbDel').onclick=async()=>{
+    try{await api('becoming/media/delete','POST',{id:it.id});_vbItems=(_vbItems||[]).filter(x=>x.id!==it.id);try{Haptics.light&&Haptics.light();}catch(e){}toast('Removed from board');close();_vbPaint();}catch(e){toast('Couldn’t remove that.');}
+  };
+}
 // ===== Paged-screen slide engine =====================================
 // Wrap a step re-render so the new .si-step card slides in (from the right on
 // "next", from the left on "prev") while the previous card slides out in the same
@@ -11522,7 +11915,7 @@ async function renderJournal(){
   if(!_journalPledged()){renderJournalWelcome();return;}
   // The compose flow is a dedicated full-screen page — hide the bottom tab bar so
   // it covers the whole screen; restore it on every other journal screen.
-  try{const nv=document.getElementById('nav');if(nv){const _fs=(jScreen==='compose'||jScreen==='seasonintro'||jScreen==='seasonstage'||jScreen==='becomingstage');if(_fs)nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
+  try{const nv=document.getElementById('nav');if(nv){const _fs=(jScreen==='compose'||jScreen==='seasonintro'||jScreen==='seasonstage'||jScreen==='becomingstage'||jScreen==='becomingvision');if(_fs)nv.classList.add('hidden');else nv.classList.remove('hidden');}}catch(e){}
   // Scroll lock belongs to the journal home only; clear it on every other screen.
   try{if(jScreen!=='home'){document.documentElement.classList.remove('jhome-lock');document.body.classList.remove('jhome-lock');}}catch(e){}
   // The skill-tree screen locks the page and scrolls only its own tree; clear the
@@ -11550,6 +11943,7 @@ async function renderJournal(){
   if(jScreen==='becomingintro'||jScreen==='becomingmap')return _becomingToTree();
   if(jScreen==='becomingentry')return renderBecomingEntry();
   if(jScreen==='becomingstage')return renderBecomingStage();
+  if(jScreen==='becomingvision')return renderBecomingVision();
   if(jScreen==='compose')return renderJournalCompose();
   if(jScreen==='plessons')return renderPillarLessons();
   if(jScreen==='trees')return renderPillarTrees();
@@ -12157,10 +12551,17 @@ function _skBecomingTree(){
   const chapters=BECOMING_STAGES.map((s,i)=>{
     const done=_bcDone(s.key);
     const next=(!done&&firstOpen);if(next)firstOpen=false;
-    return {n:i, title:s.title, done, next, key:s.key};
+    return {n:i, title:s.title, done, next, key:s.key, blurb:s.blurb};
   });
+  // Capstone: the Vision Board — a living board of inspiration for who you're
+  // becoming. Always unlocked (it's a collection you return to), never 'locked'.
+  const vn=chapters.length;
+  const vdone=(becomingDoc&&becomingDoc.stages&&becomingDoc.stages.vision&&becomingDoc.stages.vision.done)||false;
+  chapters.push({n:vn, title:'Your vision board', done:vdone, next:(!vdone&&firstOpen), key:'vision',
+    isVision:true, blurb:'Collect what pulls you toward this self — Pinterest, reels, clips, your own photos — into one living board.'});
+  if(!vdone&&firstOpen)firstOpen=false;
   return {pillar:'Becoming', _label:'Becoming', _icon:'spark', chapters,
-    arc:'Meet the person you’re becoming and learn to live from there — understand, see, feel, think, and act, one sitting at a time.',
+    arc:'Meet the person you’re becoming and learn to live from there — understand, see, feel, think, act, and build a vision board you return to.',
     sittings:chapters.filter(c=>c.done).length, rounds:0};
 }
 // Deterministic per-pillar branch layout. Returns, for each chapter index, a
@@ -12320,7 +12721,7 @@ async function renderPillarTrees(){
       close();
       try{document.documentElement.classList.remove('sktree-lock');document.body.classList.remove('sktree-lock');}catch(e){}
       if(mode==='season'){journalMode='season';seasonStageKey=ch.key;seasonReturn='map';_pathStageFromTree='season';jScreen='seasonstage';renderJournal();}
-      else if(mode==='becoming'){journalMode='becoming';becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}
+      else if(mode==='becoming'){journalMode='becoming';if(ch&&ch.isVision){becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingvision';renderJournal();}else{becomingStageKey=ch.key;becomingReturn='map';_pathStageFromTree='becoming';jScreen='becomingstage';renderJournal();}}
       else{journalPillar=d.pillar;journalChapter=(n!=null?n:(ch?ch.n:0));journalMode='deep';_sealReturnTree={pillar:journalPillar};jScreen='compose';renderJournal();}
     };
     try{Haptics.light&&Haptics.light();}catch(e){}
@@ -13878,6 +14279,16 @@ class H(BaseHTTPRequestHandler):
                     self._send(200, f.read(), ct, extra=[("Cache-Control", "public, max-age=31536000, immutable")])
                 return
             self._send(404, {"error": "not found"}); return
+        m = re.fullmatch(r"/vb/(\d+\.(?:jpg|png|webp|gif))", p)
+        if m:
+            fp = os.path.join(VB_DIR, m.group(1))
+            if os.path.isfile(fp):
+                ext = fp.rsplit(".", 1)[-1].lower()
+                ct = {"png": "image/png", "webp": "image/webp", "gif": "image/gif"}.get(ext, "image/jpeg")
+                with open(fp, "rb") as f:
+                    self._send(200, f.read(), ct, extra=[("Cache-Control", "public, max-age=31536000, immutable")])
+                return
+            self._send(404, {"error": "not found"}); return
         if not p.startswith("/api/"):
             self._send(404, {"error": "not found"}); return
         with _dblock:
@@ -14441,6 +14852,20 @@ class H(BaseHTTPRequestHandler):
             self._send(200, {"becoming": doc, "arc": arc,
                              "has_prior": bool(prior_out), "prior": prior_out}); return
 
+        if p == "/api/becoming/media":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            rows = c.execute(
+                "SELECT id,kind,url,thumb,title,source,note,category,sort,created "
+                "FROM becoming_media WHERE user_id=? ORDER BY sort ASC, id DESC",
+                (u["id"],)).fetchall()
+            items = [{"id": r["id"], "kind": r["kind"], "url": r["url"], "thumb": r["thumb"],
+                      "title": r["title"], "source": r["source"], "note": r["note"],
+                      "category": r["category"], "sort": r["sort"], "created": r["created"]}
+                     for r in rows]
+            self._send(200, {"media": items}); return
+
         if p == "/api/achievements":
             u = self._me(c)
             have = {}
@@ -14790,6 +15215,114 @@ class H(BaseHTTPRequestHandler):
                 c.execute("INSERT INTO becoming_archive(user_id,data,started,ended) VALUES(?,?,?,?)",
                           (u["id"], cur["data"], cur["started"], now_iso()))
             c.execute("DELETE FROM becoming_doc WHERE user_id=?", (u["id"],)); c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/becoming/media/link":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            url = (d.get("url") or "").strip()[:1000]
+            if not re.match(r"^https?://", url, re.I):
+                self._send(400, {"error": "Enter a valid link (http/https)."}); return
+            cat = (d.get("category") or "").strip()[:60]
+            note = (d.get("note") or "").strip()[:500]
+            meta = fetch_link_meta(url)
+            cur = c.execute(
+                "INSERT INTO becoming_media(user_id,kind,url,thumb,title,source,note,category,sort,created) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (u["id"], "link", url, meta.get("thumb") or "", meta.get("title") or "",
+                 meta.get("source") or "web", note, cat, 0, now_iso()))
+            c.commit()
+            mid = cur.lastrowid
+            self._send(200, {"ok": True, "id": mid, "kind": "link", "url": url,
+                             "thumb": meta.get("thumb") or "", "title": meta.get("title") or "",
+                             "source": meta.get("source") or "web", "note": note, "category": cat}); return
+
+        if p == "/api/becoming/media/photo":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            dataurl = d.get("image") or ""
+            if not dataurl.startswith("data:"):
+                self._send(400, {"error": "No image received."}); return
+            cat = (d.get("category") or "").strip()[:60]
+            note = (d.get("note") or "").strip()[:500]
+            title = (d.get("title") or "").strip()[:200]
+            cur = c.execute(
+                "INSERT INTO becoming_media(user_id,kind,url,thumb,title,source,note,category,sort,created) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (u["id"], "photo", "", "", title, "upload", note, cat, 0, now_iso()))
+            c.commit()
+            mid = cur.lastrowid
+            rel = save_vb_photo(mid, dataurl)
+            if not rel:
+                c.execute("DELETE FROM becoming_media WHERE id=? AND user_id=?", (mid, u["id"])); c.commit()
+                self._send(400, {"error": "Could not save that image."}); return
+            c.execute("UPDATE becoming_media SET url=?, thumb=? WHERE id=? AND user_id=?",
+                      (rel, rel, mid, u["id"])); c.commit()
+            self._send(200, {"ok": True, "id": mid, "kind": "photo", "url": rel, "thumb": rel,
+                             "title": title, "source": "upload", "note": note, "category": cat}); return
+
+        if p == "/api/becoming/media/update":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            try:
+                mid = int(d.get("id"))
+            except Exception:
+                self._send(400, {"error": "bad id"}); return
+            sets, args = [], []
+            if "note" in d:
+                sets.append("note=?"); args.append((d.get("note") or "").strip()[:500])
+            if "category" in d:
+                sets.append("category=?"); args.append((d.get("category") or "").strip()[:60])
+            if "title" in d:
+                sets.append("title=?"); args.append((d.get("title") or "").strip()[:200])
+            if not sets:
+                self._send(400, {"error": "nothing to update"}); return
+            args += [mid, u["id"]]
+            c.execute("UPDATE becoming_media SET " + ",".join(sets) + " WHERE id=? AND user_id=?", args)
+            c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/becoming/media/order":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            order = d.get("order")
+            if not isinstance(order, list):
+                self._send(400, {"error": "bad order"}); return
+            for i, mid in enumerate(order[:500]):
+                try:
+                    c.execute("UPDATE becoming_media SET sort=? WHERE id=? AND user_id=?",
+                              (i, int(mid), u["id"]))
+                except Exception:
+                    pass
+            c.commit()
+            self._send(200, {"ok": True}); return
+
+        if p == "/api/becoming/media/delete":
+            u = self._me(c)
+            if not u:
+                self._send(401, {"error": "sign in"}); return
+            d = self._body()
+            try:
+                mid = int(d.get("id"))
+            except Exception:
+                self._send(400, {"error": "bad id"}); return
+            row = c.execute("SELECT kind,url FROM becoming_media WHERE id=? AND user_id=?",
+                            (mid, u["id"])).fetchone()
+            if row and row["kind"] == "photo" and (row["url"] or "").startswith("vb/"):
+                try:
+                    fp = os.path.join(DATA, row["url"])
+                    if os.path.isfile(fp): os.remove(fp)
+                except Exception:
+                    pass
+            c.execute("DELETE FROM becoming_media WHERE id=? AND user_id=?", (mid, u["id"])); c.commit()
             self._send(200, {"ok": True}); return
 
         if p == "/api/letter/reply":
