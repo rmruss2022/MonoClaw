@@ -112,6 +112,29 @@ CREATE TABLE IF NOT EXISTS ideas (
   archived     BOOLEAN NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS ideas_user ON ideas(user_id) WHERE archived = false;
+
+-- Collaborators. Until now every table was scoped WHERE user_id=$1 and the
+-- only way to show someone your work was a read-only /s/ link that, in its own
+-- words, "invites them to start their own Dash". That is the opposite of the
+-- point: the app exists so the people Matthew works WITH can log in and see
+-- the todos for their project.
+--
+-- Grant is per PROJECT, not per account: Dan gets 'realized', not everything.
+-- The row is (project, grantee), and the project already carries its owner, so
+-- there is no second copy of "who owns this" to drift.
+--
+-- ON DELETE CASCADE on both sides is deliberate. Deleting a project should
+-- drop its grants rather than leave rows pointing at nothing, and deleting a
+-- user should not leave a grant that can never be exercised. Neither cascade
+-- can reach a todo, so revoking access never destroys work.
+CREATE TABLE IF NOT EXISTS project_members (
+  project_id  BIGINT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id     BIGINT NOT NULL REFERENCES users(id)    ON DELETE CASCADE,
+  role        TEXT   NOT NULL DEFAULT 'editor',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS project_members_user ON project_members(user_id);
 `;
 
 export async function migrate() {

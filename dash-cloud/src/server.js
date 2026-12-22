@@ -58,15 +58,40 @@ function group(todos, by) {
     .sort((a, b) => b.items.length - a.items.length || a.key.localeCompare(b.key));
 }
 
+/* Todos this user may see: their own, PLUS any on a project they have been
+   added to. The membership arm is why the app exists - the people Matthew
+   works with log in and see the project they are on, rather than being sent
+   off to "start their own Dash".
+
+   Written as t.user_id = $1 OR t.project_id IN (grants) rather than by
+   resolving a list of ids first: one round trip, and a grant added mid-session
+   takes effect on the next page load instead of whenever a cache expires.
+
+   DONE todos stay excluded for everyone, and the $2 project filter still
+   applies on top, so a share link cannot be widened by a membership. */
 const openTodos = (userId, projectIds = null) =>
   q(
-    `SELECT t.*, p.name AS project_name
+    `SELECT t.*, p.name AS project_name, (t.user_id <> $1) AS shared_in
        FROM todos t LEFT JOIN projects p ON p.id = t.project_id
-      WHERE t.user_id = $1 AND t.done = false
+      WHERE t.done = false
+        AND ( t.user_id = $1
+              OR t.project_id IN (SELECT project_id FROM project_members WHERE user_id = $1) )
         AND ($2::bigint[] IS NULL OR cardinality($2::bigint[]) = 0
              OR t.project_id = ANY($2::bigint[]))
       ORDER BY t.created_at DESC`,
     [userId, projectIds],
+  ).then((r) => r.rows);
+
+/* Projects this user may see: owned, plus granted. Kept as one query so the
+   /app project picker and the todo list can never disagree about what exists. */
+const visibleProjects = (userId) =>
+  q(
+    `SELECT p.*, (p.user_id <> $1) AS shared_in
+       FROM projects p
+      WHERE p.user_id = $1
+         OR p.id IN (SELECT project_id FROM project_members WHERE user_id = $1)
+      ORDER BY p.name`,
+    [userId],
   ).then((r) => r.rows);
 
 /* ------------------------------------------------------------------ pages */
@@ -75,7 +100,9 @@ async function appPage(user, url) {
   const by = url.searchParams.get("by") === "person" ? "person" : "project";
   const [todos, projects, people] = await Promise.all([
     openTodos(user.id),
-    q("SELECT * FROM projects WHERE user_id=$1 ORDER BY name", [user.id]).then((r) => r.rows),
+    visibleProjects(user.id),
+    // People stay owner-scoped on purpose: a collaborator should see the work
+    // on their project, not the whole roster of everyone Matthew deals with.
     q("SELECT * FROM people WHERE user_id=$1 ORDER BY name", [user.id]).then((r) => r.rows),
   ]);
   const opt = (v, sel) => `<option value="${esc(v)}"${sel ? " selected" : ""}>${esc(v)}</option>`;
