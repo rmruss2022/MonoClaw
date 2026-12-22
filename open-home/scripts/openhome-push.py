@@ -125,6 +125,15 @@ def main():
             "up": reachable(ip) if ip else None,
         })
 
+    # Periodic spoken check-ins. Older hubs 404 here; None means "this hub
+    # does not have the feature", [] would mean "it has it and has never run",
+    # and those must not look the same on the dashboard.
+    try:
+        checkins = get("/checkins?limit=12", token)
+    except Exception as e:
+        print(f"warning: /checkins unavailable: {e}", file=sys.stderr)
+        checkins = None
+
     snap = {
         "rooms": rooms.get("rooms", []),
         "nodes": nodes,
@@ -141,6 +150,7 @@ def main():
         # in it", and an empty dict collapses those into the same thing.
         "daily": (health or {}).get("daily"),
         "dailyRecent": (health or {}).get("dailyRecent") or [],
+        "checkins": checkins,
         "hubUp": True,
     }
 
