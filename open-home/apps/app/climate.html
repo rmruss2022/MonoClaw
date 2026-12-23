@@ -1,292 +1,411 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>openhome · climate</title>
-<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
-<meta name="theme-color" content="#0b0a12" />
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg"/>
+<!--
+  CLIMATE, in the Liquid Glass language. Spec: DESIGN-GLASS.md
+
+  The previous version of this page is kept at /climate-classic (climate-classic.html)
+  so nothing that worked was thrown away.
+
+  Controls are REAL, not decorative:
+    POST /climate/command {cmd:"set-temp", id, targetF}
+    POST /climate/command {cmd:"set-mode", id, mode}   auto|heat|cool|off|fan_only
+    GET  /climate/state -> {thermostats:[{id,name,room,mode,action,currentF,
+                            targetF,minF,maxF,real,online}], rooms, counts}
+  Every number shown comes from that payload; anything missing stays an em dash
+  rather than a plausible zero.
+-->
 <style>
-  :root{--bg:#0b0a12;--panel:#181527;--panel2:#1b1730;--line:#2a2540;--text:#ece9f5;--muted:#9a93b8;--accent:#f5c977;--accent-dim:#b78a2e;--heat:#ff8a4c;--cool:#4c9bff;--danger:#ef5350;--radius:14px}
+  :root{
+    --ink:#090705; --text:#f2ebe0;
+    --dim:rgba(242,235,224,.52); --faint:rgba(242,235,224,.30);
+    --amber:#e08b3c; --amber-hot:#f6a44f;
+    --cool:#6ea8e8;
+    --r-card:22px; --pad:15px;
+  }
   *{box-sizing:border-box}
-  html,body{overflow-x:hidden;max-width:100%}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  header.top{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top,0px) + 14px) 22px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#13111d,var(--bg))}
-  .brand a{color:var(--text);text-decoration:none;display:flex;align-items:center;gap:10px;font-weight:700}
-  nav{display:flex;gap:4px;flex-wrap:wrap}
-  nav a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;padding:6px 11px;border-radius:999px;border:1px solid transparent}
-  nav a:hover{color:var(--text);background:var(--panel2);border-color:var(--line)}
-  nav a.active{color:var(--accent);border-color:var(--accent-dim);background:rgba(245,201,119,.08)}
-  main{padding:22px;max-width:640px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
-  main>*{min-width:0}
-  h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
-  .row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.muted{color:var(--muted)}.small{font-size:12px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
-  .badge{font-size:11px;color:var(--accent);background:rgba(245,201,119,.1);border:1px solid var(--accent-dim);padding:1px 7px;border-radius:999px;white-space:nowrap}
-  .badge.esp{color:#f5c977}.badge.matter{color:#c39bff;background:rgba(195,155,255,.1);border-color:#453a5e}
-  .badge.off{color:#9a93b8;background:rgba(138,148,166,.12);border-color:#333}.badge.live{color:#0a0912;background:var(--accent);border-color:var(--accent);font-weight:700}.badge.warn{color:#e6b800;background:rgba(230,184,0,.12);border-color:#5a4a00}
-  button{font:inherit;cursor:pointer;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 13px}
-  button:hover{border-color:var(--accent-dim)}
-  button.primary{background:var(--accent);color:#140f22;border-color:var(--accent);font-weight:700}
-  button.small{padding:5px 10px;font-size:13px;border-radius:8px}
-  select{font:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 8px}
-  .hero{background:linear-gradient(135deg,#241b16,#13111d);border:1px solid #4a3320}
-  .note{font-size:13px;color:var(--muted)}
-  input[type=text]{font:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 13px;width:100%}
-  /* thermostat switcher */
-  .tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
-  .ttab{padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);white-space:nowrap;cursor:pointer;font-size:13px;font-weight:600}
-  .ttab.on{color:var(--text);border-color:var(--accent-dim);background:rgba(245,201,119,.08)}
-  /* dial */
-  .dialwrap{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px}
-  #dial{width:300px;max-width:88vw;height:auto;touch-action:none;user-select:none}
-  .ctxt{text-align:center;pointer-events:none}
-  .status{margin-top:2px;font-size:14px;font-weight:600}
-  .adjust{display:flex;gap:26px;align-items:center;justify-content:center;margin:6px 0 2px}
-  .rnd{width:52px;height:52px;border-radius:50%;font-size:26px;display:flex;align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--line)}
-  .modes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
-  .mode{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:60px;padding:9px 8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:12px;color:var(--muted)}
-  .mode .ic{font-size:19px}
-  .mode.on{color:var(--text);border-color:var(--accent-dim);background:rgba(245,201,119,.1)}
-  .mode.on.heat{border-color:var(--heat);background:rgba(255,138,76,.12);color:#ffd0b0}
-  .mode.on.cool{border-color:var(--cool);background:rgba(76,155,255,.12);color:#bcd8ff}
-  .meta{display:flex;gap:18px;justify-content:center;margin-top:12px;color:var(--muted);font-size:13px}
-  .empty{text-align:center;padding:34px 16px}.empty .ic{font-size:44px}
-  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;background:var(--panel2);border:1px solid var(--accent-dim);color:var(--text);padding:10px 16px;border-radius:10px;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none}
-  .toast.show{opacity:1}
-  /* wizard (shared pattern) */
-  .wiz{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;flex-direction:column}.wiz.show{display:flex}
-  .wiz .wh{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 12px;border-bottom:1px solid var(--line)}
-  .wiz .body{flex:1;overflow:auto;padding:24px 20px;max-width:520px;margin:0 auto;width:100%}
-  .wiz .foot{padding:14px 20px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);max-width:520px;margin:0 auto;width:100%;display:flex;gap:10px}.wiz .foot button{flex:1}
-  .wiz h1{font-size:22px;margin:0 0 6px}.wiz p.sub{color:var(--muted);margin:0 0 20px}
-  .wizcard{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:18px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);margin-bottom:12px;font-size:16px;color:var(--text);cursor:pointer}
-  .wizcard:hover{border-color:var(--accent-dim);background:#2a2540}.wizcard .ic{font-size:26px;width:34px;text-align:center}.wizcard .cap{font-size:12px;color:var(--muted);font-weight:400}
-  .devrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:10px;cursor:pointer}
-  .radar{width:130px;height:130px;margin:26px auto;position:relative}.radar .ring{position:absolute;inset:0;border:2px solid var(--accent);border-radius:50%;opacity:0;animation:radar 1.9s ease-out infinite}.radar .ring:nth-child(2){animation-delay:.63s}.radar .ring:nth-child(3){animation-delay:1.26s}.radar .core{position:absolute;inset:42%;background:var(--accent);border-radius:50%;box-shadow:0 0 18px var(--accent)}
-  @keyframes radar{0%{transform:scale(.25);opacity:.85}100%{transform:scale(1);opacity:0}}
-  .spinner{width:44px;height:44px;border-radius:50%;border:4px solid var(--panel2);border-top-color:var(--accent);margin:28px auto;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-  .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px}.chip{padding:10px 15px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:15px}.chip.on{background:var(--accent);color:#140f22;border-color:var(--accent);font-weight:700}
-  .check{width:80px;height:80px;border-radius:50%;background:var(--accent);color:#140f22;display:flex;align-items:center;justify-content:center;font-size:42px;margin:14px auto 18px;animation:pop .32s ease}@keyframes pop{0%{transform:scale(.5);opacity:0}100%{transform:scale(1);opacity:1}}
-  .center{text-align:center}
-  @media(max-width:640px){
-    header.top{padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px;gap:8px 12px}
-    nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:2px 0 0;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav a{white-space:nowrap}
-    header.top>div[style*="flex:1"]{display:none}
-    main{padding:16px 14px;gap:16px}.card{padding:14px}
-    select,input[type=text]{font-size:16px}
+  html,body{margin:0;min-height:100%;background:var(--ink);color:var(--text);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:430px;margin:0 auto;padding:0 14px 110px;position:relative;z-index:1}
+
+  /* one room photograph behind the whole page - glass needs a backdrop to act on */
+  .page-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .page-bg img{width:100%;height:100%;object-fit:cover;transform:scale(1.34) translateY(-11.5%)}
+  .page-bg:after{content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(9,7,5,.38) 0%,rgba(9,7,5,.30) 18%,
+      rgba(9,7,5,.70) 44%,rgba(9,7,5,.90) 74%,rgba(9,7,5,.95) 100%)}
+
+  /* ---- the Liquid Glass primitive: lensing rim + specular + adaptive tint ---- */
+  .lg{position:relative;isolation:isolate;
+      background:linear-gradient(165deg,rgba(58,46,30,.62),rgba(38,30,20,.58) 48%,rgba(26,20,13,.66));
+      backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
+      -webkit-backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
+      box-shadow:0 20px 54px -20px rgba(0,0,0,.85),0 2px 8px -3px rgba(0,0,0,.6)}
+  .lg::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+      padding:1px;z-index:2;
+      background:linear-gradient(158deg,rgba(255,244,228,.46),rgba(255,238,216,.12) 24%,
+        rgba(255,232,206,.04) 56%,rgba(255,230,200,.17));
+      -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+      -webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+      mask-composite:exclude}
+  .lg::after{content:"";position:absolute;left:0;right:0;top:0;height:50%;z-index:1;
+      border-radius:inherit;pointer-events:none;
+      background:linear-gradient(180deg,rgba(255,248,236,.085),rgba(255,248,236,0) 80%);
+      -webkit-mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%);
+      mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%)}
+  .lg > *{position:relative;z-index:3}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 2px 0}
+  .gbtn{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;
+    color:var(--text);cursor:pointer;border:0;padding:0;background:transparent;text-decoration:none}
+  .gbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round}
+  .htitle{text-align:center}
+  .htitle b{font-size:16px;font-weight:500;display:block}
+  .htitle span{font-size:10.5px;color:var(--dim)}
+
+  /* hero gauge: current temperature as a 270-degree arc */
+  .hero{margin-top:26px;text-align:center;position:relative}
+  .ring{position:relative;width:232px;height:232px;margin:0 auto}
+  .ring svg{display:block}
+  .rinner{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:2px}
+  .big{font-weight:500;letter-spacing:.055em;line-height:1;color:var(--text);
+    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
+    mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
+    -webkit-mask-size:4px 4px;mask-size:4px 4px;mask-repeat:repeat;font-size:66px}
+  .big small{font-size:.34em;vertical-align:super;letter-spacing:.04em}
+  .sub{font-size:11px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+  .act{font-size:11.5px;margin-top:6px}
+  .act.heating{color:var(--amber-hot)} .act.cooling{color:var(--cool)}
+  .act.idle{color:var(--faint)}
+
+  .steps{display:flex;align-items:center;justify-content:center;gap:28px;margin-top:20px}
+  .rnd{width:54px;height:54px;border-radius:999px;border:0;cursor:pointer;
+    color:var(--text);font-size:24px;font-weight:300;display:grid;place-items:center}
+  .rnd:active{transform:scale(.94)}
+  .rnd[disabled]{opacity:.35;cursor:default}
+  .tgt{min-width:92px;text-align:center}
+  .tgt b{font-size:25px;font-weight:500;display:block;line-height:1.1}
+  .tgt span{font-size:10px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+
+  .modes{display:flex;gap:8px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+  .mode{padding:9px 16px;border-radius:999px;font-size:12.5px;color:var(--dim);
+    border:0;cursor:pointer;background:rgba(255,240,222,.055);
+    box-shadow:inset 0 0 0 1px rgba(255,244,228,.11)}
+  .mode.on{color:var(--text);background:rgba(255,240,222,.17);
+    box-shadow:inset 0 0 0 1px rgba(255,244,228,.3)}
+  .mode.on.heat{color:#1b1209;background:linear-gradient(180deg,var(--amber-hot),var(--amber));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4);font-weight:600}
+  .mode.on.cool{color:#071320;background:linear-gradient(180deg,#8dc0f2,var(--cool));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4);font-weight:600}
+
+  .card{margin-top:12px;padding:var(--pad);border-radius:var(--r-card)}
+  .chead{display:flex;align-items:center;gap:10px}
+  .cicon{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
+    background:rgba(255,240,222,.06);box-shadow:inset 0 0 0 1px rgba(255,244,228,.13)}
+  .cicon svg{width:14px;height:14px;fill:none;stroke:rgba(242,235,224,.8);stroke-width:1.6;
+    stroke-linecap:round;stroke-linejoin:round}
+  .cname{font-size:14px}
+  .croom{font-size:10.5px;color:var(--dim)}
+  .cval{margin-left:auto;text-align:right}
+  .cval b{font-size:19px;font-weight:500}
+  .cval span{display:block;font-size:10px;color:var(--dim)}
+  .card.sel{box-shadow:0 20px 54px -20px rgba(0,0,0,.85),0 0 0 1px rgba(246,164,79,.45)}
+
+  .drow{display:flex;align-items:center;justify-content:space-between;
+    padding:9px 2px;font-size:12.5px;color:var(--dim);
+    border-top:1px solid rgba(255,244,228,.07);margin-top:2px}
+  .drow:first-of-type{border-top:0;margin-top:8px}
+  .drow b{color:var(--text);font-weight:500}
+
+  .ticks{height:14px;margin-top:12px;
+    background:repeating-linear-gradient(90deg,rgba(255,243,230,.22) 0 1px,transparent 1px 6px);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+
+  .note{font-size:10.5px;color:var(--faint);text-align:center;margin-top:18px;letter-spacing:.03em}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:94px;z-index:30;
+    padding:10px 16px;border-radius:999px;font-size:12.5px;max-width:86%;text-align:center}
+
+  /* bottom nav, floating on its own layer */
+  .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:20;
+    display:flex;gap:4px;padding:6px;border-radius:999px}
+  .nav a{padding:9px 13px;border-radius:999px;font-size:11.5px;color:var(--dim);
+    text-decoration:none;white-space:nowrap}
+  .nav a.on{color:var(--text);background:rgba(255,240,222,.16)}
+
+  @media (prefers-reduced-transparency:reduce){
+    .lg{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(30,24,16,.97)}
   }
-</style>
-<style>
-  /* Bottom tab bar (mobile): move nav from top → bottom */
-  .oh-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:90;display:none;
-    background:rgba(14,16,20,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
-    border-top:1px solid var(--line);padding:6px 6px calc(env(safe-area-inset-bottom,0) + 6px)}
-  .oh-tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;
-    color:var(--muted);font-size:10.5px;font-weight:600;padding:6px 2px;border:0;border-radius:12px;background:none}
-  .oh-tabbar a .ic{font-size:21px;line-height:1;opacity:.75}
-  .oh-tabbar a.active{color:var(--accent);background:none}
-  .oh-tabbar a.active .ic{opacity:1}
-  @media(max-width:720px){
-    .oh-tabbar{display:flex}
-    header.top nav{display:none}
-    body{padding-bottom:calc(env(safe-area-inset-bottom,0) + 70px)}
-  }
-</style>
-<style id="oh-lumen">
-:root{--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
-  --gold:#f5c977;--purple:#a855f7;--purple2:#7c3aed;--pink:#ec4899;--glow:rgba(168,85,247,.22)}
-body{font-family:ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
-h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spacing:.2px;font-weight:600}
-.greeting h1{background:linear-gradient(180deg,#fff,#d9cbf0);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-/* gold→purple accents + soft glow on highlighted chrome */
-.appnav a.active,.tabs button.on,.chip.on,.badge.on{box-shadow:0 0 0 1px rgba(245,201,119,.18),0 6px 24px var(--glow)}
-.core.listening,.badge.on{box-shadow:0 0 22px rgba(245,201,119,.25)}
-/* nav icons */
-.appnav a .i,.tabs button .i{width:16px;height:16px;vertical-align:-3px;margin-right:6px;stroke-width:1.9}
-.i{width:18px;height:18px}
-.pillglow{box-shadow:0 8px 30px var(--glow)}
 </style>
 </head>
 <body>
-<canvas class="stars" style="position:fixed;inset:0;z-index:-1;pointer-events:none"></canvas>
-  <header class="top">
-    <div class="brand"><a href="/"><img src="/assets/brand/logo.svg" alt="openhome" height="24"/></a></div>
-    <nav>
-      <a href="/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a><a href="/control"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>Control</a><a href="/music"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.4"/><circle cx="18" cy="16" r="2.4"/><path d="M9.4 18V6l11-2v10"/></svg>Music</a><a href="/lights"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5"/><path d="M10 21h4"/><path d="M8 11a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5z"/></svg>Lights</a><a href="/speakers"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7" r="1"/></svg>Speakers</a><a href="/climate" class="active"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 1 2 2v9a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg>Climate</a><a href="/tv"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>TV</a><a href="/docs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg>Docs</a>
-    </nav>
-    <div style="flex:1"></div>
-    <span class="small muted" id="counts"></span>
-  </header>
+<div class="page-bg"><img alt="" src="/assets/photo/room-living.jpg"
+     onerror="this.onerror=null;this.src='/assets/photo/lighting.png'"></div>
 
-  <main>
-    <section class="card hero">
-      <div class="row between" style="gap:12px;flex-wrap:wrap">
-        <div style="min-width:0"><h2 style="color:var(--text)">Climate</h2>
-          <div class="note" style="margin-top:4px">Local thermostat control — ESPHome &amp; Matter, no cloud.</div></div>
-        <div class="row" style="gap:8px;align-items:center"><span id="devTools"></span><button class="primary" onclick="openWiz()">＋ Add thermostat</button></div>
-      </div>
-    </section>
-
-    <section class="card" id="panel"></section>
-  </main>
-
-  <!-- onboarding wizard -->
-  <div class="wiz" id="wizard">
-    <div class="wh"><button class="small" onclick="wizBack()" id="wizBack">‹ Back</button><b id="wizTitle">Add a thermostat</b><div style="flex:1"></div><button class="small" onclick="closeWiz()">✕</button></div>
-    <div class="body" id="wizBody"></div>
-    <div class="foot" id="wizFoot"></div>
+<div class="wrap">
+  <div class="topbar">
+    <a class="gbtn lg" style="border-radius:999px" href="/control" aria-label="Back">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div class="htitle"><b>Climate</b><span id="hsub">loading</span></div>
+    <a class="gbtn lg" style="border-radius:999px" href="/climate-classic" title="Old climate page">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></a>
   </div>
-  <div class="toast" id="toast"></div>
 
-<script>
-const $=(id)=>document.getElementById(id);
-const esc=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/'/g,"&#39;");
-const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
-function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3000);}
-async function state(){return await (await fetch("/climate/state")).json();}
-async function post(cmd,payload={}){try{return await (await fetch("/climate/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cmd,...payload})})).json();}catch(e){return{};}}
-async function api(cmd,payload={}){const j=await post(cmd,payload);if(j.hint)toast(j.hint);if(j.state){S=j.state;renderPanel();}else refresh();return j;}
-async function refresh(){try{S=await state();renderPanel();}catch(e){}}
-
-const ROOMS=["Living Room","Kitchen","Bedroom","Office","Hallway","Bathroom","Basement","Upstairs","Downstairs"];
-const MODES=[["off","⭘","Off"],["heat","🔥","Heat"],["cool","❄️","Cool"],["auto","⇅","Auto"],["fan","🌀","Fan"]];
-const MODECOL={heat:"var(--heat)",cool:"var(--cool)",auto:"var(--accent)",fan:"var(--muted)",off:"#4a5162"};
-
-let S=null, selId=null, dragging=false;
-function selected(){const a=(S&&S.thermostats)||[];return a.find(t=>t.id===selId)||a[0]||null;}
-
-/* ---- dial geometry ---- */
-const CX=150,CY=150,R=118,A0=135,SWEEP=270;
-function polar(r,deg){const a=deg*Math.PI/180;return [CX+r*Math.cos(a),CY+r*Math.sin(a)];}
-function arc(r,d0,d1){const[x0,y0]=polar(r,d0),[x1,y1]=polar(r,d1);const large=(d1-d0)>180?1:0;return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;}
-function frac(t){return Math.max(0,Math.min(1,(t.targetF-t.minF)/(t.maxF-t.minF)));}
-function ticks(){let s="";for(let i=0;i<=54;i++){const d=A0+(i/54)*SWEEP;const[x0,y0]=polar(R+8,d),[x1,y1]=polar(R+(i%9===0?0:4),d);s+=`<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#2a303c" stroke-width="${i%9===0?2:1}"/>`;}return s;}
-
-function renderDevTools(all){
-  const el=$("devTools");if(!el)return;
-  if(!(S&&S.dev)){el.innerHTML="";return;}
-  const hasDemo=all.some(t=>t.real&&/^Test Thermostat/.test(t.name));
-  el.innerHTML=`<button class="small" style="border-color:var(--accent);color:var(--accent)" onclick="api('add-demo-thermostat')" title="Adds an emulated ESPHome thermostat (dev only)">🧪 Add test device</button>`
-    +(hasDemo?`<button class="small" style="margin-left:6px" onclick="api('clear-demo-thermostats')">Clear test</button>`:"");
-}
-function renderPanel(){
-  const all=(S&&S.thermostats)||[];const c=(S&&S.counts)||{total:0};
-  renderDevTools(all);
-  $("counts").textContent=`${c.total} thermostat${c.total===1?'':'s'}${c.active?` · ${c.active} active`:''}`;
-  if(!all.length){$("panel").innerHTML=`<div class="empty"><div class="ic">🌡️</div><h3 style="margin:10px 0 4px">No thermostats yet</h3><div class="note">Add an ESPHome or Matter thermostat to control your heating &amp; cooling.</div><div style="margin-top:16px"><button class="primary" onclick="openWiz()">＋ Add thermostat</button></div></div>`;return;}
-  if(!selId||!all.find(t=>t.id===selId))selId=all[0].id;
-  const t=selected();const col=MODECOL[t.mode]||"#4a5162";
-  const f=frac(t);const tgtDeg=A0+f*SWEEP;
-  const [hx,hy]=polar(R,tgtDeg);const [cx2,cy2]=polar(R,A0+((t.currentF-t.minF)/(t.maxF-t.minF))*SWEEP);
-  const actLabel={heating:"Heating",cooling:"Cooling",fan:"Fan running",idle:t.mode==='off'?"Off":"Idle"}[t.action];
-  const actCol=t.action==='heating'?'var(--heat)':t.action==='cooling'?'var(--cool)':'var(--muted)';
-  const tabs=all.length>1?`<div class="tabs" style="margin-bottom:14px">${all.map(x=>`<div class="ttab ${x.id===t.id?'on':''}" onclick="selId='${x.id}';renderPanel()">${esc(x.name)} · ${Math.round(x.currentF)}°</div>`).join('')}</div>`:'';
-  $("panel").innerHTML=`${tabs}
-    <div class="dialwrap">
-      <svg id="dial" viewBox="0 0 300 300">
-        <g>${ticks()}</g>
-        <path d="${arc(R,A0,A0+SWEEP)}" fill="none" stroke="#20252f" stroke-width="14" stroke-linecap="round"/>
-        <path d="${arc(R,A0,Math.max(A0+0.1,tgtDeg))}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/>
-        <circle cx="${cx2.toFixed(1)}" cy="${cy2.toFixed(1)}" r="4" fill="#ece9f5" opacity=".8"/>
-        <circle id="handle" cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="13" fill="#fff" stroke="${col}" stroke-width="3"/>
-        <text x="150" y="140" text-anchor="middle" font-size="58" font-weight="700" fill="#ece9f5">${Math.round(t.targetF)}°</text>
-        <text x="150" y="172" text-anchor="middle" font-size="14" fill="${actCol}" font-weight="600">${actLabel}</text>
-        <text x="150" y="196" text-anchor="middle" font-size="13" fill="#9a93b8">now ${Math.round(t.currentF)}°${t.humidity!=null?` · ${Math.round(t.humidity)}%`:''}</text>
+  <div class="hero">
+    <div class="ring lg" style="border-radius:999px">
+      <svg width="232" height="232" viewBox="0 0 232 232">
+        <defs>
+          <linearGradient id="ga" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#e08b3c"/><stop offset="1" stop-color="#f6a44f"/>
+          </linearGradient>
+          <linearGradient id="gc" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#4f86c6"/><stop offset="1" stop-color="#8dc0f2"/>
+          </linearGradient>
+        </defs>
+        <!-- 270 degrees, opening at the bottom -->
+        <path d="M49.7 182.3A94 94 0 1 1 182.3 182.3" fill="none"
+              stroke="rgba(255,243,230,.14)" stroke-width="7" stroke-linecap="round"/>
+        <path id="arc" d="M49.7 182.3A94 94 0 1 1 182.3 182.3" fill="none"
+              stroke="url(#ga)" stroke-width="7" stroke-linecap="round"
+              stroke-dasharray="442.9" stroke-dashoffset="442.9"/>
+        <circle id="tmark" cx="0" cy="0" r="4.5" fill="#fff8ee" opacity="0"/>
       </svg>
-      <div class="adjust">
-        <div class="rnd" onclick="bump(-1)">−</div>
-        <div class="small muted">${esc(t.name)}${t.real?` · <span class="badge ${t.backend==='matter'?'matter':'esp'}">${t.backend==='matter'?'Matter':'ESPHome'}</span>`:` · <span class="badge off">demo</span>`}${t.real&&t.status&&t.status!=='connected'?` <span class="badge warn">${t.status}</span>`:''}</div>
-        <div class="rnd" onclick="bump(1)">+</div>
+      <div class="rinner">
+        <div class="big" id="cur">--<small>°F</small></div>
+        <div class="sub">Current</div>
+        <div class="act idle" id="act">—</div>
       </div>
-      <div class="modes">${MODES.map(m=>`<div class="mode ${t.mode===m[0]?'on '+m[0]:''}" onclick="setMode('${m[0]}')"><span class="ic">${m[1]}</span>${m[2]}</div>`).join('')}</div>
-      <div class="meta">
-        <span>📍 ${esc(t.room)}</span>
-        ${t.real?`<span style="cursor:pointer" onclick="renameT('${t.id}')">✏️ Rename</span><span style="cursor:pointer" onclick="moveT('${t.id}')">🏠 Room</span>${t.status!=='connected'?`<span style="cursor:pointer" onclick="api('reconnect-thermostat',{id:'${t.id}'})">↻ Reconnect</span>`:''}<span style="cursor:pointer;color:var(--danger)" onclick="api('remove-thermostat',{id:'${t.id}'})">✕ Remove</span>`:''}
-      </div>
-    </div>`;
-  wireDial(t);
-}
-function cAction(mode,cur,tgt){if(mode==='off')return'idle';if(mode==='fan')return'fan';if(mode==='heat')return tgt>cur+0.4?'heating':'idle';if(mode==='cool')return tgt<cur-0.4?'cooling':'idle';return tgt>cur+0.4?'heating':tgt<cur-0.4?'cooling':'idle';}
-let setT;function setTemp(tF){const t=selected();if(!t)return;t.targetF=Math.max(t.minF,Math.min(t.maxF,tF));t.action=cAction(t.mode,t.currentF,t.targetF);renderPanel();clearTimeout(setT);setT=setTimeout(()=>post('set-temp',{id:t.id,targetF:Math.round(t.targetF)}),160);}
-function bump(d){const t=selected();if(t)setTemp(Math.round(t.targetF)+d);}
-function setMode(m){const t=selected();if(!t)return;api('set-mode',{id:t.id,mode:m});}
-function renameT(id){const t=(S.thermostats||[]).find(x=>x.id===id);const v=prompt("Rename thermostat",t?t.name:'');if(v&&v.trim())api('rename-thermostat',{id,name:v.trim()});}
-function moveT(id){const t=(S.thermostats||[]).find(x=>x.id===id);const v=prompt("Room",t?t.room:'');if(v&&v.trim())api('climate-room',{id,room:v.trim()});}
+    </div>
 
-function angleFromEvent(ev){const svg=$("dial"),rect=svg.getBoundingClientRect();const p=ev.touches?ev.touches[0]:ev;
-  const x=(p.clientX-rect.left)/rect.width*300,y=(p.clientY-rect.top)/rect.height*300;
-  let d=Math.atan2(y-CY,x-CX)*180/Math.PI;if(d<0)d+=360;if(d<A0-0.001&&d<=45)d+=360;return d;}
-function dialTemp(ev){const t=selected();if(!t)return;let d=angleFromEvent(ev);d=Math.max(A0,Math.min(A0+SWEEP,d));const fr=(d-A0)/SWEEP;setTemp(Math.round(t.minF+fr*(t.maxF-t.minF)));}
-function wireDial(t){const svg=$("dial");if(!svg||svg._wired)return;svg._wired=true;
-  const dn=e=>{dragging=true;dialTemp(e);e.preventDefault();},mv=e=>{if(dragging){dialTemp(e);e.preventDefault();}},up=()=>{dragging=false;};
-  svg.addEventListener('mousedown',dn);window.addEventListener('mousemove',mv);window.addEventListener('mouseup',up);
-  svg.addEventListener('touchstart',dn,{passive:false});svg.addEventListener('touchmove',mv,{passive:false});window.addEventListener('touchend',up);}
+    <div class="steps">
+      <button class="rnd lg" style="border-radius:999px" id="dn" aria-label="Cooler">−</button>
+      <div class="tgt"><b id="tgt">--°</b><span>Target</span></div>
+      <button class="rnd lg" style="border-radius:999px" id="up" aria-label="Warmer">+</button>
+    </div>
+    <div class="ticks"></div>
 
-/* ============ Onboarding wizard ============ */
-const W={step:'type',backend:null,found:[],note:'',sel:null,tId:null,tName:'',status:'',room:'Hallway',err:''};
-function openWiz(){Object.assign(W,{step:'type',backend:null,found:[],note:'',sel:null,tId:null,tName:'',status:'',room:'Hallway',err:''});$("wizard").classList.add('show');renderWiz();}
-function closeWiz(){$("wizard").classList.remove('show');refresh();}
-function goto(s){W.step=s;renderWiz();if(s==='scan')runScan();}
-function wizBack(){const m={type:null,scan:'type',results:'type',manual:'type',connect:'results',room:'connect',done:null};const p=m[W.step];if(!p){closeWiz();return;}goto(p);}
-function pickBackend(b){W.backend=b;goto('scan');}
-async function runScan(){try{const r=await(await fetch('/climate/discover?backend='+W.backend)).json();W.found=r.found||[];W.note=r.note||'';}catch(e){W.found=[];W.note='Scan failed — try again.';}goto('results');}
-function selectDevice(i){W.sel=W.found[i];connectSel();}
-function manualSubmit(){const name=($("mName")||{}).value.trim();if(!name){toast("Give it a name");return;}const addr=($("mAddr")||{}).value.trim();const ent=($("mEnt")||{}).value.trim();W.sel={name,backend:W.backend,address:addr||undefined,entity:ent||undefined};connectSel();}
-async function connectSel(){W.step='connect';W.err='';W.tName=W.sel.name;renderWiz();
-  await post('onboard-thermostat',{device:{...W.sel,backend:W.backend},room:W.room});
-  for(let i=0;i<8;i++){await sleep(1100);const s=await state();const t=(s.thermostats||[]).find(x=>x.real&&x.name===W.sel.name);
-    if(t){W.tId=t.id;W.status=t.status;if(t.status==='connected'){goto('room');return;}if(t.status==='offline'&&i>3){W.err=W.backend==='matter'?'No Matter controller reachable. Control needs chip-tool on the hub (see Setup).':'Could not reach it on the network. Check it’s powered and on this Wi-Fi.';renderWiz();return;}}}
-  if(W.tId){goto('room');}else{W.err='Setup timed out.';renderWiz();}}
-function setRoomWiz(r){W.room=r;if(W.tId)post('climate-room',{id:W.tId,room:r});renderWiz();}
-function finishWiz(){const nm=($("wName")||{}).value||"";if(nm.trim()&&W.tId){W.tName=nm.trim();post('rename-thermostat',{id:W.tId,name:W.tName});}W.step='done';renderWiz();}
-function renderWiz(){const b=$("wizBody"),f=$("wizFoot");$("wizBack").style.visibility=(W.step==='type'||W.step==='done')?'hidden':'visible';
-  if(W.step==='type'){$("wizTitle").textContent='Add a thermostat';
-    b.innerHTML=`<h1>Add a thermostat</h1><p class="sub">Both are controlled locally by the hub — no cloud.</p>
-      <button class="wizcard" onclick="pickBackend('esphome')"><span class="ic">🟢</span><span>ESPHome<br><span class="cap">ESP32 / Sonoff wired to your HVAC. Our own-firmware path.</span></span></button>
-      <button class="wizcard" onclick="pickBackend('matter')"><span class="ic">🟣</span><span>Matter<br><span class="cap">Any Matter-certified thermostat, via the hub's Thread/Matter controller.</span></span></button>`;
-    f.innerHTML=`<button onclick="closeWiz()">Cancel</button>`;
-  } else if(W.step==='scan'){$("wizTitle").textContent='Searching';
-    b.innerHTML=`<div class="center"><div class="radar"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="core"></div></div><h1>Searching…</h1><p class="sub">Looking for ${W.backend==='matter'?'Matter':'ESPHome'} thermostats on your network.</p></div>`;f.innerHTML='';
-  } else if(W.step==='results'){$("wizTitle").textContent='Choose a thermostat';
-    if(W.found.length){b.innerHTML=`<h1>Found ${W.found.length}</h1><p class="sub">Tap one to add it.</p>`+W.found.map((d,i)=>`<div class="devrow" onclick="selectDevice(${i})"><span class="row" style="gap:11px"><span style="font-size:22px">🌡️</span><span><b>${esc(d.name)}</b><br><span class="cap muted small">${esc(d.address||d.node||d.backend)}</span></span></span><span class="badge">add ›</span></div>`).join('');}
-    else{b.innerHTML=`<div class="center"><div style="font-size:40px;margin-top:12px">🔍</div><h1>None found</h1><p class="sub">${esc(W.note||'Nothing responded.')}</p></div>`;}
-    f.innerHTML=`<button onclick="goto('scan')">↻ Scan again</button><button onclick="goto('manual')">Add manually</button>`;
-  } else if(W.step==='manual'){$("wizTitle").textContent='Add manually';
-    b.innerHTML=`<h1>Add manually</h1><p class="sub">Enter your ${W.backend==='matter'?'Matter':'ESPHome'} thermostat details.</p>
-      <div style="display:grid;gap:12px"><label class="small muted">Name<input type="text" id="mName" placeholder="e.g. Main Thermostat" style="margin-top:5px"></label>
-      <label class="small muted">IP address ${W.backend==='matter'?'<span class="muted">(or node id)</span>':'<span class="muted">(optional)</span>'}<input type="text" id="mAddr" placeholder="192.168.1.60" style="margin-top:5px"></label>
-      ${W.backend==='esphome'?`<label class="small muted">Climate entity <span class="muted">(optional — climate/&lt;name&gt;)</span><input type="text" id="mEnt" placeholder="hvac" style="margin-top:5px"></label>`:''}</div>`;
-    f.innerHTML=`<button onclick="goto('results')">Back</button><button class="primary" onclick="manualSubmit()">Add</button>`;
-  } else if(W.step==='connect'){$("wizTitle").textContent='Connecting';
-    if(W.err){b.innerHTML=`<div class="center"><div style="font-size:40px;margin-top:12px">⚠️</div><h1>Couldn’t connect</h1><p class="sub">${esc(W.err)}</p></div>`;f.innerHTML=`<button onclick="goto('results')">Back</button><button class="primary" onclick="connectSel()">Retry</button>`;}
-    else{b.innerHTML=`<div class="center"><div class="spinner"></div><h1>Connecting…</h1><p class="sub">Setting up <b>${esc(W.tName)}</b>.</p></div>`;f.innerHTML='';}
-  } else if(W.step==='room'){$("wizTitle").textContent='Name &amp; room';
-    b.innerHTML=`<h1>Name &amp; room</h1><p class="sub">Give <b>${esc(W.tName)}</b> a name and room.</p>
-      <label class="small muted">Name<input type="text" id="wName" value="${esc(W.tName)}" style="margin:5px 0 16px"></label>
-      <div class="small muted">Room</div><div class="chips">${ROOMS.map(r=>`<div class="chip ${r===W.room?'on':''}" onclick="setRoomWiz('${esc(r)}')">${esc(r)}</div>`).join('')}</div>`;
-    f.innerHTML=`<button class="primary" style="flex:1" onclick="finishWiz()">Continue</button>`;
-  } else if(W.step==='done'){$("wizTitle").textContent='All set';
-    b.innerHTML=`<div class="center"><div class="check">✓</div><h1>${esc(W.tName)} is ready</h1><p class="sub">Added to <b>${esc(W.room)}</b>. openhome keeps it connected.</p></div>`;
-    f.innerHTML=`<button onclick="openWiz()">Add another</button><button class="primary" onclick="closeWiz()">Done</button>`;
-  }
-}
-refresh();setInterval(()=>{if(!$("wizard").classList.contains('show')&&!dragging)refresh();},4000);
-</script>
-<nav class="oh-tabbar" aria-label="Primary navigation">
-  <a href="/"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg><span>Home</span></a>
-  <a href="/music"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg><span>Music</span></a>
-  <a href="/lights"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.5 14a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2H9.5c0-.8-.4-1.5-1-2Z"/></svg><span>Lights</span></a>
-  <a href="/speakers"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7" r="1"/></svg><span>Speakers</span></a>
-  <a href="/climate" class="active"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z"/></svg><span>Climate</span></a>
-  <a href="/tv"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span>TV</span></a>
-</nav>
+    <div class="modes" id="modes"></div>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="card lg" id="detail" style="display:none">
+    <div class="chead">
+      <span class="cicon"><svg viewBox="0 0 24 24"><path d="M12 3a2 2 0 0 1 2 2v8.3a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg></span>
+      <div><div class="cname" id="dname">—</div><div class="croom" id="droom">—</div></div>
+      <div class="cval"><b id="dstate">—</b><span id="dconn">—</span></div>
+    </div>
+    <div class="drow"><span>Mode</span><b id="dmode">—</b></div>
+    <div class="drow"><span>Range</span><b id="drange">—</b></div>
+    <div class="drow"><span>Source</span><b id="dsrc">—</b></div>
+  </div>
+
+  <div class="note" id="note">reading the hub…</div>
+</div>
+
+<div class="nav lg" style="border-radius:999px">
+  <a href="/control">Home</a>
+  <a href="/lights">Lights</a>
+  <a href="/climate" class="on">Climate</a>
+  <a href="/music">Music</a>
+  <a href="/glass">Room</a>
+</div>
+
 <script>
-(function(){var c=document.querySelector('.stars');if(!c)return;var x=c.getContext('2d');
-function rs(){c.width=innerWidth;c.height=innerHeight;}rs();addEventListener('resize',rs);
-var st=Array.from({length:70},function(){return{x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,a:Math.random()*6};});
-(function loop(){x.clearRect(0,0,c.width,c.height);for(var i=0;i<st.length;i++){var s=st[i];s.a+=0.015;var o=.25+.35*Math.sin(s.a);x.fillStyle='rgba(220,210,255,'+o+')';x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}requestAnimationFrame(loop);})();
-})();
+const $ = (id) => document.getElementById(id);
+const CIRC = 442.9;                       // 270 degrees of r=94
+const clamp01 = (n) => Math.max(0, Math.min(1, n));
+
+/* Point on the 270-degree arc at fraction f, for the target marker.
+
+   SVG screen space has y pointing DOWN, so angles measured with atan2(dy,dx)
+   increase CLOCKWISE: 0 = right, 90 = bottom, 180 = left, 270 = top.
+   The path starts at (49.7,182.3) = 135 degrees (bottom-left) and sweeps
+   clockwise 270 degrees to (182.3,182.3) = 45 degrees (bottom-right).
+
+   The first version used `116 - 94*cos` / `116 - 94*sin`, which is the same
+   point rotated by 180 degrees - the marker sat at the bottom of the dial for
+   every value, which reads as "the marker is broken" rather than "the maths
+   is inverted". Verified at the ends: f=0 -> (49.5,182.5), f=1 -> (182.5,182.5),
+   both of which match the path's own endpoints. */
+function arcPoint(f){
+  const a = (135 + 270 * clamp01(f)) * Math.PI / 180;
+  return [116 + 94 * Math.cos(a), 116 + 94 * Math.sin(a)];
+}
+
+let S = null, SEL = null, pending = null;
+
+async function get(p){
+  const r = await fetch(p, { credentials: "same-origin" });
+  if(!r.ok) throw new Error(p + " " + r.status);
+  return r.json();
+}
+async function post(cmd, payload){
+  const r = await fetch("/climate/command", {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ cmd }, payload)),
+  });
+  return r.json().catch(() => ({}));
+}
+
+function toast(msg){
+  const t = document.createElement("div");
+  t.className = "toast lg";
+  t.style.borderRadius = "999px";
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+const MODES = [
+  { id: "auto", label: "Auto" },
+  { id: "heat", label: "Heat" },
+  { id: "cool", label: "Cool" },
+  { id: "fan_only", label: "Fan" },
+  { id: "off",  label: "Off" },
+];
+
+function current(){
+  if(!S || !S.thermostats || !S.thermostats.length) return null;
+  return S.thermostats.find((t) => t.id === SEL) || S.thermostats[0];
+}
+
+function paint(){
+  const t = current();
+  if(!t){
+    $("note").textContent = "no thermostats onboarded";
+    $("hsub").textContent = "0 devices";
+    return;
+  }
+  SEL = t.id;
+
+  // hero
+  const lo = typeof t.minF === "number" ? t.minF : 50;
+  const hi = typeof t.maxF === "number" ? t.maxF : 90;
+  const span = Math.max(1, hi - lo);
+  const cur = t.currentF, tgt = (pending !== null ? pending : t.targetF);
+
+  if(typeof cur === "number"){
+    $("cur").innerHTML = cur + '<small>°F</small>';
+    const f = clamp01((cur - lo) / span);
+    $("arc").setAttribute("stroke-dashoffset", String(CIRC * (1 - f)));
+  }
+  const cool = t.mode === "cool" || t.action === "cooling";
+  $("arc").setAttribute("stroke", cool ? "url(#gc)" : "url(#ga)");
+
+  if(typeof tgt === "number"){
+    $("tgt").textContent = tgt + "°";
+    const p = arcPoint((tgt - lo) / span);
+    const m = $("tmark");
+    m.setAttribute("cx", p[0]); m.setAttribute("cy", p[1]); m.setAttribute("opacity", "1");
+    $("dn").disabled = tgt <= lo;
+    $("up").disabled = tgt >= hi;
+  }
+
+  const act = String(t.action || "idle");
+  $("act").textContent = t.online === false ? "offline"
+    : (act === "heating" ? "Heating to " + t.targetF + "°"
+    : act === "cooling" ? "Cooling to " + t.targetF + "°" : "Idle");
+  $("act").className = "act " + (act === "heating" ? "heating" : act === "cooling" ? "cooling" : "idle");
+
+  // modes
+  $("modes").replaceChildren(...MODES.map((m) => {
+    const b = document.createElement("button");
+    b.className = "mode " + (t.mode === m.id ? "on " + m.id : "");
+    b.textContent = m.label;
+    b.onclick = async () => {
+      const j = await post("set-mode", { id: t.id, mode: m.id });
+      if(j.hint) toast(j.hint);
+      refresh();
+    };
+    return b;
+  }));
+
+  // one card per thermostat, so a second unit is reachable
+  const all = S.thermostats || [];
+  $("list").replaceChildren(...(all.length > 1 ? all : []).map((x) => {
+    const d = document.createElement("div");
+    d.className = "card lg" + (x.id === SEL ? " sel" : "");
+    d.onclick = () => { SEL = x.id; pending = null; paint(); };
+    const head = document.createElement("div");
+    head.className = "chead";
+    head.innerHTML =
+      '<span class="cicon"><svg viewBox="0 0 24 24"><path d="M12 3a2 2 0 0 1 2 2v8.3a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg></span>';
+    const nm = document.createElement("div");
+    const b = document.createElement("div"); b.className = "cname"; b.textContent = x.name;
+    const r = document.createElement("div"); r.className = "croom"; r.textContent = x.room || "—";
+    nm.append(b, r);
+    const v = document.createElement("div");
+    v.className = "cval";
+    v.innerHTML = "<b>" + (typeof x.currentF === "number" ? x.currentF + "°" : "—") +
+      "</b><span>" + (x.online === false ? "offline" : (x.mode || "")) + "</span>";
+    head.append(nm, v);
+    d.append(head);
+    return d;
+  }));
+
+  // detail card: the facts the dial cannot show. `real:false` is reported
+  // honestly as simulated rather than dressed up as a device.
+  $("detail").style.display = "";
+  $("dname").textContent = t.name;
+  $("droom").textContent = t.room || "—";
+  $("dstate").textContent = typeof t.currentF === "number" ? t.currentF + "°" : "—";
+  $("dconn").textContent = t.online === false ? "offline" : "online";
+  $("dmode").textContent = (MODES.find((m) => m.id === t.mode) || {}).label || (t.mode || "—");
+  $("drange").textContent = (typeof t.minF === "number" ? t.minF : "—") + "° – " +
+    (typeof t.maxF === "number" ? t.maxF : "—") + "°";
+  $("dsrc").textContent = t.real ? "hardware" : "simulated";
+
+  const c = S.counts || {};
+  $("hsub").textContent = (c.total ?? all.length) + " thermostat" +
+    ((c.total ?? all.length) === 1 ? "" : "s") +
+    (c.real === 0 ? " · simulated" : "");
+  $("note").textContent = "live · " + t.name + " in " + (t.room || "—");
+}
+
+/* Stepping is debounced: holding + should not fire a POST per tap. The UI
+   updates immediately from `pending` so it never feels laggy, then one
+   set-temp goes out and the hub's answer becomes the truth. */
+let timer = null;
+function step(delta){
+  const t = current();
+  if(!t) return;
+  const lo = typeof t.minF === "number" ? t.minF : 50;
+  const hi = typeof t.maxF === "number" ? t.maxF : 90;
+  const base = pending !== null ? pending : t.targetF;
+  pending = Math.max(lo, Math.min(hi, base + delta));
+  paint();
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const want = pending;
+    const j = await post("set-temp", { id: t.id, targetF: want });
+    if(j.hint) toast(j.hint);
+    await refresh();
+    // only clear the optimistic value once the hub agrees, otherwise the
+    // number would snap back and look like the tap was lost
+    const now = current();
+    if(now && now.targetF === want) pending = null;
+    paint();
+  }, 420);
+}
+$("dn").onclick = () => step(-1);
+$("up").onclick = () => step(+1);
+
+async function refresh(){
+  try { S = await get("/climate/state"); }
+  catch(e){ $("note").textContent = "hub unreachable (" + e.message + ")"; return; }
+  paint();
+}
+refresh();
+setInterval(() => { if(pending === null) refresh(); }, 10000);
 </script>
 </body>
 </html>
