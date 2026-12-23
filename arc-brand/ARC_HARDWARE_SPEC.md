@@ -238,64 +238,22 @@ product, but it runs the **identical signal path**. Budget ~**$120–200**
 
 ![Arc realistic buildable thin strip on the volar wrist — translucent shell, matte hydrogel pads, oval pouch-cell bulge, visible flex PCB](renders/arc-strip-realistic.jpg)
 
-| Component | Part number | Qty | Approx unit cost | Image | Purpose |
-|---|---|---|---|---|---|
-| **Biopotential AFE (primary signal)** | **TI ADS1299** eval board (8-ch, 24-bit, low-noise — research gold standard) | 1 | ~$80–150 (eval board) | ![pcb](renders/arc-part-pcb.jpg) | **The per-finger sEMG front-end.** The prototype runs all 8 channels to learn *how few* the production strip needs — the production version shrinks this to the same signal path on a tiny SoC with 2–4 channels |
-| **sEMG electrodes** | **hydrogel / wet Ag·AgCl** pads (dry gold for later shift tests) | 8–16 | ~$0.50–$2 ea | ![electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Differential pairs in an equidistant ring over the volar-wrist flexors |
-| MCU + BLE + TinyML | **ESP32-S3** (e.g. DevKitC-1) *or* an nRF dev kit | 1 | $8–12 | ![pcb](renders/arc-part-pcb.jpg) | Reads AFE over SPI, runs the feature/classifier pipeline, BLE out |
-| IMU | **ICM-42688-P** (or MPU-6050 for bench) | 1 | $2–6 | — | **Mandatory fusion:** tap-transient confirmation + 6-axis wrist-posture context (posture robustness, §7.2) |
-| **FSR fusion (optional)** | **FSR402** (Interlink) force-sensitive resistor | 0–4 | ~$7.10–$9.50 ea (qty 1); ~$5.40 ea (qty 100) — DigiKey PN 30-81794 | — | *Optional* mechanical tap-onset gate, **not** a decoder. Ø18.3 mm, 0.2–20 N (calibratable ~100 N), >10 MΩ→~1 kΩ |
-| Battery (later; USB-tethered for bench) | LiPo 150–400 mAh + **TP4056** charger | 1 | $4 | ![lipo](renders/arc-part-battery-lipo.jpg) | Untethered wristband runtime for the early-band demo |
-| Strap | neoprene/silicone cuff, hook-and-loop | 1 | $3 | — | Snug adjustable fit (good electrode contact needs snug contact) |
-| Passives | SPI wiring, headers; 10 kΩ dividers if FSR fusion used | — | $2 | — | AFE wiring; optional FSR voltage dividers |
+Each part below is its own card: what it is, what it does, and how it works
+with the rest of the strip. Approximate bench costs are noted in each card.
+
+```partcards
+renders/arc-part-afe-ads1299.jpg | TI ADS1299 — biopotential AFE *(the ears + heart)* | The per-finger sEMG front-end · 1× · ~$80–150 (eval board) | The signal a muscle makes when a finger moves is microvolts, buried in noise. The ADS1299 is a precision analog front-end built for exactly this: 8 channels, each a low-noise programmable-gain amp + 24-bit ADC, plus a built-in bias/right-leg drive that cancels common-mode hum. It turns faint muscle voltages into clean digital numbers over SPI. **It is the only part that sees the signal carrying finger intent** — on the bench we run all 8 channels wide open to learn *how few* the production strip needs (2–4 ch, same signal path).
+renders/arc-part-electrodes-hydrogel.jpg | sEMG electrodes — skin contacts *(the fingertips)* | Differential pairs over the flexors · 8–16× · ~$0.50–$2 ea | Hydrogel wet Ag·AgCl pads sit on the volar wrist and bridge skin to the AFE. They work in **differential pairs** — the ADS1299 reads the *difference* between two nearby electrodes, so noise common to both cancels and the local muscle signal survives. Gel keeps contact impedance low and stable; good contact is everything, which is why the strap matters. Dry electrodes come later once the signal is understood.
+renders/arc-part-esp32s3.jpg | ESP32-S3 — MCU + BLE + TinyML *(the brain)* | Reads the AFE, runs the classifier · 1× · $8–12 | A microcontroller with Bluetooth and enough compute to run TinyML. It clocks the ADS1299's digital stream in over **SPI**, runs the full filter → window → feature → classifier pipeline, and sends only the **decoded gesture** out over BLE (not raw data — keeps latency low and the radio quiet). On the bench it's a dev board; in the product this role shrinks onto a tiny Nordic SoC (§5).
+renders/arc-part-imu-icm42688.jpg | IMU — ICM-42688-P *(the balance organ)* | Mandatory fusion: tap + posture · 1× · $2–6 | A 6-axis accel+gyro doing two jobs: (1) it feels the mechanical **knock** of a tap — a second, independent confirmation a gesture really happened; (2) it reports **wrist orientation**, because sEMG shifts meaningfully as the wrist rotates. Feeding posture into the model is what keeps accuracy from collapsing in real use (§7.2). It never decodes fingers itself — it makes the EMG decode *robust*. This is mandatory fusion, not optional.
+renders/arc-part-fsr402.jpg | FSR402 — force-sensitive resistor *(the doorbell)* | Optional tap-onset gate, **not** a decoder · 0–4× · ~$7 ea | Resistance drops when pressed (>10 MΩ → ~1 kΩ, Ø18.3 mm, 0.2–20 N). Used **only** as an optional onset gate to confirm "a real press happened" and reject spurious sEMG spikes — it can't tell *which* finger, only *that* something was pressed. Present on the bench as a fusion experiment; demoted per the locked architecture. Adds a simple "was there a press" bit to the classifier window.
+renders/arc-part-battery-lipo.jpg | Battery — LiPo + TP4056 charger *(power)* | Untethered demo runtime · 1× · $4 | A small lithium-polymer cell plus a charge-management chip. The bench rig runs tethered over USB; the battery is only there for the untethered wristband demo. In the product this becomes a long thin **curved pouch cell spread along the strip** under one small oval micro-bulge (§5) — the battery is the size-limiting part.
+renders/arc-part-pcb.jpg | Flex PCB + passives *(the plumbing)* | Carries + wires everything · — · ~$2 | The slim flex board routes SPI between the AFE, MCU and IMU, and carries the passives — headers, decoupling, and (if FSR fusion is used) 10 kΩ divider resistors. On the bench it's dev-board wiring; in the product it's a single ~5×26 mm curved flex strip carrying SoC + AFE + IMU + PMIC + an edge antenna trace, conformed to the wrist.
+renders/arc-part-strap.jpg | Strap — neoprene/silicone cuff *(the fit)* | Snug, stable electrode contact · 1× · $3 | Mundane but critical: sEMG quality lives and dies on **stable, snug electrode contact**. A loose strap = a noisy, drifting signal and a decode that falls apart. Hook-and-loop so fit is adjustable to the wearer.
+```
 
 **Total: ~$120–200** (ADS1299 eval board dominates). The goal here is *signal
 quality and separability*, not cost — cost comes down at miniaturization (§5).
-
-### 4.1a Part by part — what each piece does
-
-Going piece by piece down the BOM, in plain terms:
-
-- **TI ADS1299 — the biopotential front-end (the ears).** This is the heart of
-  the device. The electrical signal your muscles produce when a finger moves is
-  tiny — microvolts — and buried in noise. The ADS1299 is a precision
-  *analog-front-end (AFE)* built for exactly this: it has 8 channels, each with
-  a low-noise programmable-gain amplifier and a 24-bit analog-to-digital
-  converter, plus a built-in bias/right-leg-drive to cancel common-mode hum
-  (mains, body antenna effects). It turns faint muscle voltages into clean
-  digital numbers. On the bench rig we run all 8 channels wide open to *see*
-  everything before deciding which few the product actually needs.
-- **sEMG electrodes — the skin contacts (the fingertips).** Hydrogel wet
-  Ag·AgCl pads sit on the volar wrist and make the electrical bridge from skin
-  to the AFE. They work in **differential pairs** — the ADS1299 reads the
-  *difference* between two nearby electrodes, which rejects noise common to both
-  and keeps the local muscle signal. Gel keeps contact impedance low and stable;
-  dry electrodes come later once the signal is understood.
-- **ESP32-S3 — the brain.** A small microcontroller with Bluetooth and enough
-  compute to run TinyML. It reads the ADS1299's digital stream over **SPI**,
-  runs the filtering/feature/classifier pipeline, and sends the decoded gesture
-  out over BLE. On the bench it's a dev board; in the product this role shrinks
-  onto a tiny Nordic SoC.
-- **IMU (ICM-42688-P) — the balance organ.** A 6-axis accelerometer+gyro. Two
-  jobs: (1) it feels the mechanical "knock" of a tap, a second independent
-  confirmation that a gesture really happened; (2) it reports **wrist
-  orientation**, because sEMG shifts meaningfully as the wrist rotates — feeding
-  posture into the model is what keeps accuracy from collapsing in real use.
-  This is mandatory fusion, not optional.
-- **FSR402 (optional) — a mechanical doorbell.** A force-sensitive resistor
-  whose resistance drops when pressed. Used *only* as an optional onset gate to
-  confirm "a real press happened," never as a decoder — it can't tell *which*
-  finger, only *that* something was pressed. Present on the bench as a fusion
-  experiment, demoted per the locked architecture.
-- **LiPo + TP4056 — power and charging.** A small lithium-polymer cell plus a
-  charge-management chip. Tethered USB on the bench; the battery is only there
-  for the untethered wristband demo. In the product this becomes a long thin
-  curved pouch cell spread along the strip.
-- **Strap — the fit.** A snug neoprene/silicone cuff. Mundane but critical:
-  sEMG quality lives and dies on *stable, snug electrode contact*. A loose strap
-  = a noisy, drifting signal.
-- **Passives — the plumbing.** SPI wiring, headers, and (if FSR fusion is used)
-  10 kΩ divider resistors. The connective tissue that wires it all together.
 
 ### 4.1b How they work together
 
