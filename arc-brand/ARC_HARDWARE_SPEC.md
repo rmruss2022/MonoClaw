@@ -239,7 +239,7 @@ product, but it runs the **identical signal path**. Budget ~**$120–200**
 
 | Component | Part number | Qty | Approx unit cost | Image | Purpose |
 |---|---|---|---|---|---|
-| **Biopotential AFE (primary signal)** | **TI ADS1299** eval board (8-ch, 24-bit, low-noise — research gold standard) | 1 | ~$80–150 (eval board) | ![pcb](renders/arc-part-pcb.jpg) | **The per-finger sEMG front-end.** Max channels/SNR to characterize separability before shrinking |
+| **Biopotential AFE (primary signal)** | **TI ADS1299** eval board (8-ch, 24-bit, low-noise — research gold standard) | 1 | ~$80–150 (eval board) | ![pcb](renders/arc-part-pcb.jpg) | **The per-finger sEMG front-end.** The prototype runs all 8 channels to learn *how few* the production strip needs — the production version shrinks this to the same signal path on a tiny SoC with 2–4 channels |
 | **sEMG electrodes** | **hydrogel / wet Ag·AgCl** pads (dry gold for later shift tests) | 8–16 | ~$0.50–$2 ea | ![electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Differential pairs in an equidistant ring over the volar-wrist flexors |
 | MCU + BLE + TinyML | **ESP32-S3** (e.g. DevKitC-1) *or* an nRF dev kit | 1 | $8–12 | ![pcb](renders/arc-part-pcb.jpg) | Reads AFE over SPI, runs the feature/classifier pipeline, BLE out |
 | IMU | **ICM-42688-P** (or MPU-6050 for bench) | 1 | $2–6 | — | **Mandatory fusion:** tap-transient confirmation + 6-axis wrist-posture context (posture robustness, §7.2) |
