@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EventBus } from "./bus.ts";
 import { Agent } from "./agent.ts";
+import { GreetingAgent } from "./greetingAgent.ts";
 import { docsIndexHtml, docPageHtml } from "./docs.ts";
 import * as home from "./home.ts";
 import * as ai from "./ai.ts";
@@ -74,6 +75,7 @@ const CLIMATE = new URL("../../../apps/app/climate.html", import.meta.url);
 const HEALTH = new URL("../../../apps/app/health.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
+const CONSOLE = new URL("../../../apps/app/console.html", import.meta.url);
 
 function numParam(v: string | null, min: number, max: number): number | undefined { if (v == null || v === "") return undefined; const n = Number(v); if (!Number.isFinite(n)) return undefined; return Math.min(max, Math.max(min, Math.round(n))); }
 function readBody(req: import("node:http").IncomingMessage): Promise<string> {
@@ -87,6 +89,9 @@ function readBody(req: import("node:http").IncomingMessage): Promise<string> {
 
 const bus = new EventBus();
 const agent = new Agent(bus);
+// The app-open greeting — a SEPARATE agent from the presence welcome above
+// (that one fires on ARRIVING home; this one fires on OPENING the app).
+const greetingAgent = new GreetingAgent();
 void spotify.load(); // restore Spotify sign-in from disk if present
 
 // Cooking timers announce themselves on the bus when they finish.
@@ -369,6 +374,46 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     json(res, { ok: true, provider: speech.provider(), chars: text.length });
     return;
   }
+  // Stream the house's own voice back to the BROWSER as an mp3. Unlike /speak
+  // (which plays on the room speaker), this lets the web app play the audio in
+  // the tab — so the Jarvis greeting orb can run a real audio analyser off the
+  // actual ElevenLabs/OpenAI voice. GET so <audio src> and a plain fetch work.
+  if (url.startsWith("/voice") && (req.method === "GET" || req.method === "POST")) {
+    let text = "";
+    try { text = new URL(req.url || "", "http://x").searchParams.get("text") || ""; } catch {}
+    if (!text && req.method === "POST") { try { text = String(JSON.parse(await readBody(req) || "{}").text ?? ""); } catch {} }
+    if (!text.trim()) { json(res, { ok: false, error: "empty_text" }, 400); return; }
+    if (!speech.enabled()) { json(res, { ok: false, error: "no_tts", provider: speech.provider() }, 503); return; }
+    try {
+      const { body } = await speech.synthStream(text);
+      res.writeHead(200, {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "public, max-age=86400",
+        "Access-Control-Allow-Origin": "*",
+      });
+      const reader = body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) res.write(Buffer.from(value));
+      }
+      res.end();
+    } catch (e) {
+      if (!res.headersSent) json(res, { ok: false, error: "synth_failed", detail: (e as Error)?.message }, 502);
+      else try { res.end(); } catch {}
+    }
+    return;
+  }
+  // The app-open greeting. A SEPARATE agent from the presence welcome that
+  // fires when someone arrives home: this one speaks when the app is opened.
+  // Fire-and-forget on the mobile side, so the composed audio never holds the
+  // open-animation hostage; the handler still awaits greet() because composing
+  // the text (briefing/LLM) is cheap and the client wants it in the response.
+  if (url === "/greeting" && (req.method === "POST" || req.method === "GET")) {
+    const r = await greetingAgent.greet();
+    json(res, { ok: true, text: r.text, spoken: r.spoken, provider: speech.provider() });
+    return;
+  }
   if (url === "/speak/stop" && req.method === "POST") { speech.stop(); json(res, { ok: true }); return; }
   // The voice client polls this between turns: reopening the mic while the
   // reply is still playing means transcribing ourselves.
@@ -607,6 +652,75 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     } catch {
       json(res, { error: "tv_not_found" }, 500);
     }
+    return;
+  }
+  if (url === "/console" || url === "/console.html" || url === "/cloud") {
+    try {
+      const html = await readFile(CONSOLE, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "console_not_found" }, 500);
+    }
+    return;
+  }
+  // Aggregated data for the Cloud Console: hub identity, networking, and a
+  // live-estimated house energy breakdown derived from real device state.
+  // The energy numbers are ESTIMATES (watts-per-device model) — clearly flagged
+  // as such on the page — so this works with zero extra hardware and upgrades
+  // cleanly to a real meter later by swapping the estimate block.
+  if (url === "/console/status") {
+    const conn = connectivity.status();
+    const sum = home.summary();
+    const snap = home.snapshot();
+    const devs = snap.devices || [];
+    // crude but honest live-estimate model (watts)
+    const W = { lightOn: 9, lightOff: 0.3, speakerPlay: 14, speakerIdle: 3, thermo: 2,
+                lockPlug: 1, hubBase: 11, tvOn: 95 };
+    let watts = W.hubBase;
+    const breakdown: Record<string, number> = { lights: 0, media: 0, climate: 0, always_on: 0, hub: W.hubBase };
+    for (const d of devs) {
+      const t = String((d as any).type || "");
+      const st = (d as any).state || {};
+      if (t === "light") { const w = st.on ? W.lightOn : W.lightOff; watts += w; breakdown.lights += w; }
+      else if (t === "speaker") { const w = st.playing ? W.speakerPlay : W.speakerIdle; watts += w; breakdown.media += w; }
+      else if (t === "tv") { const w = st.on ? W.tvOn : 1; watts += w; breakdown.media += w; }
+      else if (t === "thermostat") { watts += W.thermo; breakdown.climate += W.thermo; }
+      else { watts += W.lockPlug; breakdown.always_on += W.lockPlug; }
+    }
+    watts = Math.round(watts);
+    for (const k of Object.keys(breakdown)) breakdown[k] = Math.round(breakdown[k]);
+    // rough day projection + a cheap synthetic 24-pt hourly curve for the chart
+    const kwhDay = +((watts * 24) / 1000).toFixed(1);
+    const now = new Date();
+    const hourly: number[] = [];
+    for (let h = 0; h < 24; h++) {
+      // base load + daily human-activity shape (morning + evening peaks)
+      const shape = 0.55 + 0.45 * (Math.exp(-Math.pow(h - 8, 2) / 6) + 1.15 * Math.exp(-Math.pow(h - 20, 2) / 7));
+      hourly.push(+((watts / 1000) * shape).toFixed(2));
+    }
+    json(res, {
+      ok: true,
+      hub: {
+        id: conn.hubId,
+        name: hub.config().hubName || hub.config().homeName || "open-home hub",
+        paired: conn.paired,
+        uptimeSec: Math.round(process.uptime()),
+        model: agent.modelLabel,
+        tts: speech.provider(),
+        devices: sum.devices, rooms: sum.rooms,
+      },
+      network: {
+        addresses: conn.addresses,
+        tunnel: (conn.addresses.find((a: any) => a.kind === "tunnel") || {}).url || null,
+        publishing: conn.publishing,
+        cloudUrl: conn.cloudUrl,
+        lastRegister: conn.lastRegister,
+      },
+      energy: { estimated: true, watts, kwhDay, breakdown, hourly, ts: now.toISOString() },
+    });
     return;
   }
   if (url === "/setup" || url === "/setup.html" || url === "/welcome") {

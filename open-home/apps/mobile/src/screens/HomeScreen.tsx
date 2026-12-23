@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { usePoll, useCommand } from "@/api/hooks";
@@ -10,6 +10,12 @@ interface Summary {
   devices: number; rooms: number; lightsOn: number; lightsTotal: number;
   allLocked: boolean; anyPlaying: boolean; temp: number; target: number; scene: string | null;
 }
+
+/* Once per app launch, not once per mount: HomeScreen remounts on every tab
+   switch and focus, and the house saying hello each time you glance at the
+   home tab would be grating. A module-level flag survives remounts but resets
+   when the app is killed and relaunched — which is exactly "on app open". */
+let greetedThisLaunch = false;
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -26,6 +32,16 @@ export default function HomeScreen() {
   const scenes = usePoll<{ scenes: Scene[] }>("/scenes", 0);
   const run = useCommand();
   const [activating, setActivating] = useState<string | null>(null);
+
+  /* Open the app → the house greets you out loud. Fire-and-forget: useCommand
+     swallows auth expiry, we swallow everything else, and a muted or offline
+     hub simply means no greeting — never a blocked or crashing home screen.
+     The hub debounces repeated opens, so even a fast relaunch is one hello. */
+  useEffect(() => {
+    if (greetedThisLaunch) return;
+    greetedThisLaunch = true;
+    void run("/greeting", {}).catch(() => {});
+  }, [run]);
 
   const summary = dev.data?.summary;
   const homeName = status.data?.homeName || "Home";
