@@ -10,8 +10,10 @@ _Subtle, natural thumb-to-finger tap detection to control OpenHome, wake Jarvis,
 >
 > 1. **Visible layer = passive, chip-less clear electronic-skin film** on the
 >    **finger pads / volar wrist** — zero active electronics, truly invisible.
-> 2. The **one SoC + battery + BLE radio** live in a **hidden wrist hub under a
->    watch** (a bare sticker cannot broadcast BLE on its own — RF needs power).
+> 2. The **one SoC + battery + BLE radio** are **integrated into the thin
+>    volar-wrist strip itself** (~6×28×~1 mm laminate; no separate hub or pod —
+>    see ARC_HARDWARE_SPEC.md §5). A bare passive sticker still cannot broadcast
+>    BLE on its own — RF needs power, which the strip carries.
 > 3. **One sensing modality — sEMG — across two form factors** (bench/early
 >    high-channel rig → miniaturized low-channel product), *not* an FMG-MVP
 >    then sEMG-product modality switch. **The §2/§4–§6 "FMG MVP → sEMG product"

@@ -105,3 +105,6 @@ portal/digest-cron.log
 
 # openclaw workspace-state migration backups
 agents/*/openclaw-workspace-state.json.migrated.*
+
+# Kael mind-state backup snapshots
+artist/mind/*.bak_*
