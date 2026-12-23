@@ -81,6 +81,8 @@ const GLASS = new URL("../../../apps/app/glass.html", import.meta.url);
 // redesign never costs a working surface.
 const CLIMATE_CLASSIC = new URL("../../../apps/app/climate-classic.html", import.meta.url);
 const LIGHTS_CLASSIC = new URL("../../../apps/app/lights-classic.html", import.meta.url);
+const MUSIC_CLASSIC = new URL("../../../apps/app/music-classic.html", import.meta.url);
+const SPEAKERS_CLASSIC = new URL("../../../apps/app/speakers-classic.html", import.meta.url);
 const HEALTH = new URL("../../../apps/app/health.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
@@ -568,6 +570,30 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       res.end(html);
     } catch {
       json(res, { error: "glass_not_found" }, 500);
+    }
+    return;
+  }
+  if (url === "/music-classic" || url === "/music-classic.html") {
+    try {
+      const html = await readFile(MUSIC_CLASSIC, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "music_classic_not_found" }, 500);
+    }
+    return;
+  }
+  if (url === "/speakers-classic" || url === "/speakers-classic.html") {
+    try {
+      const html = await readFile(SPEAKERS_CLASSIC, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "speakers_classic_not_found" }, 500);
     }
     return;
   }

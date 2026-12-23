@@ -37,9 +37,7 @@
 
   .swatches{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:14px}
   .swatches:empty{display:none;margin:0}
-  .sw{width:34px;height:34px;border-radius:999px;border:0;cursor:pointer;
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 4px 12px -4px rgba(0,0,0,.8)}
-  .sw.on{box-shadow:inset 0 0 0 2px #fff8ee,0 4px 14px -3px rgba(0,0,0,.9)}
+  /* .sw lives in glass.css now and shades itself from --c */
   .rowlbl{font-size:10px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;
     margin-top:16px;text-align:center}
   .roomrow{display:flex;gap:8px;overflow-x:auto;margin:14px -14px 0;padding:0 14px 4px;
@@ -182,7 +180,7 @@ function paint(){
   $("swatches").replaceChildren(...(l.color ? SWATCHES : []).map((c) => {
     const btn = document.createElement("button");
     btn.className = "sw" + (on && near(rgb, c) ? " on" : "");
-    btn.style.background = "rgb(" + c.r + "," + c.g + "," + c.b + ")";
+    btn.style.setProperty("--c", c.r + "," + c.g + "," + c.b);
     btn.title = "rgb(" + c.r + "," + c.g + "," + c.b + ")";
     btn.onclick = async () => {
       const j = await post("color", { id: l.id, rgb: c });
@@ -198,7 +196,7 @@ function paint(){
     const [r, g, bl] = kelvinRGB(k);
     const btn = document.createElement("button");
     btn.className = "sw";
-    btn.style.background = "rgb(" + r + "," + g + "," + bl + ")";
+    btn.style.setProperty("--c", r + "," + g + "," + bl);
     btn.title = k + "K";
     btn.onclick = async () => {
       const j = await post("temp", { id: l.id, colorTempK: k });
