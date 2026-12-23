@@ -73,6 +73,10 @@ const SPEAKERS = new URL("../../../apps/app/speakers.html", import.meta.url);
 const LIGHTS = new URL("../../../apps/app/lights.html", import.meta.url);
 const SETUP = new URL("../../../apps/app/setup.html", import.meta.url);
 const CLIMATE = new URL("../../../apps/app/climate.html", import.meta.url);
+// Liquid Glass room view (DESIGN-GLASS.md). New visual language; served
+// alongside the existing pages rather than replacing them, so the old control
+// surface keeps working while this one is proven on real rooms.
+const GLASS = new URL("../../../apps/app/glass.html", import.meta.url);
 const HEALTH = new URL("../../../apps/app/health.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
@@ -548,6 +552,18 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       res.end(html);
     } catch {
       json(res, { error: "lights_not_found" }, 500);
+    }
+    return;
+  }
+  if (url === "/glass" || url === "/glass.html" || url === "/room") {
+    try {
+      const html = await readFile(GLASS, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "glass_not_found" }, 500);
     }
     return;
   }

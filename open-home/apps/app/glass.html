@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>openhome · room</title>
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg"/>
+<!--
+  LIQUID GLASS room view.  Spec: DESIGN-GLASS.md   Reference: media/inspo/ig-*.jpg
+
+  Liquid Glass is not "a blurred panel". Four properties have to be present or
+  the eye reads plastic:
+    1. LENSING   - the backdrop bends at the rim, so the edge is brighter than
+                   the middle of the pane and reads as thickness.
+    2. SPECULAR  - a highlight across the top and a weaker bounce at the bottom.
+                   This is what makes a flat div read as a curved solid.
+    3. ADAPTIVE TINT - the pane samples colour from behind (saturate/brightness
+                   on backdrop-filter). It does not impose its own grey. The
+                   reference is WARM OLIVE-BROWN because the room behind it is.
+    4. CONCENTRIC RADII - child radius = parent radius - its inset, or the
+                   corners visibly disagree.
+  Controls FLOAT above content on their own layer; never inset into it.
+
+  Colour discipline, measured off the reference: amber is an ACCENT ONLY -
+  arc fills, the slider marker, one gauge ring. Buttons and chips stay dark
+  glass. Filling a pill with amber is the first thing that makes this look
+  like a generic dashboard instead of this.
+-->
+<style>
+  :root{
+    --ink:#090705;
+    --text:#f2ebe0;
+    --dim:rgba(242,235,224,.52);
+    --faint:rgba(242,235,224,.30);
+    --amber:#e08b3c;
+    --amber-hot:#f6a44f;
+    /* concentric radius ladder */
+    --r-card:22px; --r-inner:14px; --pad:15px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--ink);color:var(--text);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;overscroll-behavior:none}
+  .wrap{max-width:430px;margin:0 auto;padding:0 14px 40px;position:relative;z-index:1}
+
+  /* The room photograph continues BEHIND the whole page, not just the header.
+     Glass with nothing behind it is a dark rectangle: lensing, specular and
+     adaptive tint all need a backdrop to act on, so the cards lower down must
+     still have the room under them. This is the single biggest difference
+     between the reference and a card list on black. */
+  .page-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .page-bg img{width:100%;height:100%;object-fit:cover;transform:scale(1.15)}
+  /* One scrim for the whole page. The first version drew the photo TWICE - once
+     in the hero and once fixed behind - at different scales, which left a hard
+     horizontal seam across the screen where the two met. There is one photo. */
+  .page-bg:after{content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,
+      rgba(9,7,5,.20) 0%, rgba(9,7,5,.32) 24%,
+      rgba(9,7,5,.72) 42%, rgba(9,7,5,.90) 70%, rgba(9,7,5,.94) 100%)}
+
+  /* ================= the Liquid Glass primitive ===================== */
+  .lg{position:relative;isolation:isolate;
+      background:linear-gradient(165deg,
+        rgba(58,46,30,.62) 0%, rgba(38,30,20,.58) 48%, rgba(26,20,13,.66) 100%);
+      backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
+      -webkit-backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
+      box-shadow:0 20px 54px -20px rgba(0,0,0,.85), 0 2px 8px -3px rgba(0,0,0,.6)}
+  /* lensing rim + specular, as one gradient ring: light at the top edge,
+     falling off at the sides, faint bounce returning along the bottom */
+  .lg::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+      padding:1px;z-index:2;
+      background:linear-gradient(158deg,
+        rgba(255,244,228,.46) 0%, rgba(255,238,216,.12) 24%,
+        rgba(255,232,206,.04) 56%, rgba(255,230,200,.17) 100%);
+      -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+      -webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+      mask-composite:exclude}
+  .lg::after{content:"";position:absolute;left:0;right:0;top:0;height:50%;z-index:1;
+      border-radius:inherit;pointer-events:none;
+      background:linear-gradient(180deg,rgba(255,248,236,.085),rgba(255,248,236,0) 80%);
+      -webkit-mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%);
+      mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%)}
+  .lg > *{position:relative;z-index:3}
+
+  /* ================= hero: the room photograph ====================== */
+  /* The hero does not own an image. It is a reserved region of the one backdrop,
+     holding the title, the gauges and the device pins. */
+  .hero{position:relative;margin:0 -14px;height:340px;z-index:1}
+  .topbar{position:absolute;top:0;left:0;right:0;z-index:6;
+    display:flex;align-items:center;justify-content:space-between;padding:16px}
+  .hero .title{position:absolute;left:0;right:0;top:20px;z-index:6;text-align:center}
+  .rname{font-size:16px;font-weight:500;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+  .rsub{font-size:10.5px;color:var(--dim);margin-top:2px}
+
+  .gbtn{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;
+    color:var(--text);cursor:pointer;border:0;padding:0;background:transparent}
+  .gbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round}
+
+  /* device pins sitting ON the photo, over the thing they control */
+  .pin{position:absolute;z-index:5;width:32px;height:32px;border-radius:999px;
+    display:grid;place-items:center;cursor:pointer;border:0;color:var(--text)}
+  .pin svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+  .pin.lit{color:#ffdca8;box-shadow:0 0 0 1px rgba(255,214,150,.4),
+    0 0 22px -2px rgba(240,170,80,.55),0 10px 26px -12px rgba(0,0,0,.9)}
+
+  /* gauges straddling the photo */
+  .gauges{position:absolute;left:0;right:0;top:112px;z-index:6;
+    display:flex;justify-content:center;gap:54px}
+  .gauge{text-align:center;width:72px}
+  .ring{position:relative;width:62px;height:62px;margin:0 auto}
+  .ring svg{display:block}
+  .gv{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:500;
+    padding-top:6px}
+  .gl{font-size:8.5px;color:var(--dim);letter-spacing:.04em;margin-top:5px;line-height:1.3}
+
+  /* ================= cards ========================================== */
+  .card{margin-top:11px;padding:var(--pad);border-radius:var(--r-card)}
+  .chead{display:flex;align-items:center;gap:9px}
+  .ctitle{font-size:14px;font-weight:400;color:rgba(242,235,224,.92)}
+  .cicon{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
+    background:rgba(255,240,222,.06);box-shadow:inset 0 0 0 1px rgba(255,244,228,.13)}
+  .cicon svg{width:14px;height:14px;fill:none;stroke:rgba(242,235,224,.80);stroke-width:1.6;
+    stroke-linecap:round;stroke-linejoin:round}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:11px}
+  .grid2 > .card{margin-top:0}
+
+  /* Dotted numeral: the reference's signature.
+     NUMERALS ONLY. Dotting a word ("Idle") makes it unreadable - the dots have
+     to be coarse enough to be seen as dots, which is coarser than letterforms
+     survive. Digits are wide and simple and take it; words do not. Any value
+     that is not a number gets .big.plain instead.
+     Pitch 4px at 40% radius: the first pass used 5px/36%, which ate the strokes
+     of a 46px "71" until it read as noise. */
+  .big{font-weight:500;letter-spacing:.055em;line-height:1;color:var(--text);
+    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
+    mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
+    -webkit-mask-size:4px 4px;mask-size:4px 4px;mask-repeat:repeat;
+    font-size:54px}
+  .big.plain{-webkit-mask-image:none;mask-image:none;font-weight:400;
+    letter-spacing:0;font-size:30px}
+  .big small{font-size:.42em;vertical-align:super;letter-spacing:.04em}
+  .lbl{font-size:11.5px;color:var(--dim);margin-top:4px}
+
+  /* power chip - stays dark glass. Amber is NOT allowed here. */
+  .pow{margin-left:auto;display:flex;align-items:center;gap:7px;cursor:pointer;
+    padding:0;border:0;background:transparent;font-size:12px;color:var(--dim)}
+  .pow i{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
+    background:rgba(255,240,222,.09);box-shadow:inset 0 0 0 1px rgba(255,244,228,.16)}
+  .pow svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .pow.on i{background:rgba(255,240,222,.22);color:#fff}
+  .pow.on{color:var(--text)}
+
+  .rnd{width:36px;height:36px;border-radius:999px;border:0;cursor:pointer;
+    color:rgba(242,235,224,.85);font-size:17px;font-weight:300;display:grid;place-items:center;
+    background:rgba(255,240,222,.055);box-shadow:inset 0 0 0 1px rgba(255,244,228,.13)}
+  .rnd:active{background:rgba(255,240,222,.13)}
+  .step{display:flex;align-items:center;justify-content:space-between;margin-top:2px}
+  .step .mid{text-align:center;flex:1}
+
+  /* arc slider: tick scale bending under the value, amber fill, triangle marker */
+  .arc{position:relative;height:40px;margin-top:6px}
+  .arc svg{display:block;width:100%;height:40px;overflow:visible}
+  .mark{fill:var(--amber-hot)}
+
+  /* rotary dial */
+  .dial{width:62px;height:62px;border-radius:999px;position:relative;
+    background:radial-gradient(circle at 36% 30%,rgba(255,240,222,.17),rgba(255,240,222,.04) 58%,rgba(0,0,0,.22));
+    box-shadow:inset 0 0 0 1px rgba(255,244,228,.16),inset 0 2px 6px rgba(255,248,236,.10),
+      0 8px 18px -8px rgba(0,0,0,.9)}
+  .dial:after{content:"";position:absolute;inset:5px;border-radius:999px;
+    border:1px dotted rgba(255,244,228,.30)}
+
+  .transport{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:12px}
+  .tp{width:28px;height:28px;border:0;background:transparent;color:rgba(242,235,224,.8);cursor:pointer}
+  .tp svg{width:17px;height:17px;fill:currentColor}
+  .play{width:38px;height:38px;border-radius:999px;border:0;cursor:pointer;display:grid;
+    place-items:center;background:rgba(255,245,232,.90);color:#17110a}
+  .play svg{width:14px;height:14px;fill:currentColor}
+
+  .bar{height:3px;border-radius:999px;background:rgba(255,240,222,.10);margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:999px;
+    background:linear-gradient(90deg,var(--amber),var(--amber-hot))}
+
+  .rooms{display:flex;gap:7px;overflow-x:auto;margin:12px -14px 0;padding:0 14px 4px;
+    scrollbar-width:none}
+  .rooms::-webkit-scrollbar{display:none}
+  .rtab{flex:0 0 auto;padding:8px 14px;border-radius:999px;font-size:12.5px;color:var(--dim);
+    border:0;cursor:pointer;white-space:nowrap;background:rgba(255,240,222,.05);
+    box-shadow:inset 0 0 0 1px rgba(255,244,228,.10)}
+  .rtab.on{color:var(--text);background:rgba(255,240,222,.14);
+    box-shadow:inset 0 0 0 1px rgba(255,244,228,.26)}
+  .note{font-size:10.5px;color:var(--faint);text-align:center;margin-top:18px;letter-spacing:.03em}
+
+  @media (prefers-reduced-transparency:reduce){
+    .lg{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(30,24,16,.97)}
+  }
+</style>
+</head>
+<body>
+<div class="page-bg"><img id="bgimg" alt="" src="/assets/photo/room-living.jpg"
+     onerror="this.onerror=null;this.src='/assets/photo/lighting.png'"></div>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="topbar">
+      <button class="gbtn lg" style="border-radius:999px" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="gbtn lg" style="border-radius:999px" aria-label="Add device">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="title">
+      <div class="rname" id="rname">Living Room</div>
+      <div class="rsub" id="rsub">loading</div>
+    </div>
+
+    <div class="gauges">
+      <div class="gauge">
+        <div class="ring lg" style="border-radius:999px">
+          <svg width="62" height="62" viewBox="0 0 62 62">
+            <defs><linearGradient id="ga" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stop-color="#e08b3c"/><stop offset="1" stop-color="#f6a44f"/>
+            </linearGradient></defs>
+            <!-- 270deg arc, opening at the bottom -->
+            <path d="M14.2 47.8A24 24 0 1 1 47.8 47.8" fill="none"
+                  stroke="rgba(255,243,230,.16)" stroke-width="3.5" stroke-linecap="round"/>
+            <path id="g1" d="M14.2 47.8A24 24 0 1 1 47.8 47.8" fill="none"
+                  stroke="rgba(255,248,238,.82)" stroke-width="3.5" stroke-linecap="round"
+                  stroke-dasharray="113.1" stroke-dashoffset="113.1"/>
+          </svg>
+          <div class="gv" id="g1v">—</div>
+        </div>
+        <div class="gl">Indoor Temp</div>
+      </div>
+      <div class="gauge">
+        <div class="ring lg" style="border-radius:999px">
+          <svg width="62" height="62" viewBox="0 0 62 62">
+            <path d="M14.2 47.8A24 24 0 1 1 47.8 47.8" fill="none"
+                  stroke="rgba(255,243,230,.16)" stroke-width="3.5" stroke-linecap="round"/>
+            <path id="g2" d="M14.2 47.8A24 24 0 1 1 47.8 47.8" fill="none"
+                  stroke="url(#ga)" stroke-width="3.5" stroke-linecap="round"
+                  stroke-dasharray="113.1" stroke-dashoffset="113.1"/>
+          </svg>
+          <div class="gv" id="g2v">—</div>
+        </div>
+        <div class="gl" id="g2l">Devices Active</div>
+      </div>
+    </div>
+
+    <div id="pins"></div>
+  </div>
+
+  <div class="rooms" id="rooms"></div>
+
+  <!-- climate -->
+  <div class="card lg">
+    <div class="chead">
+      <span class="cicon"><svg viewBox="0 0 24 24"><path d="M12 3a2 2 0 0 1 2 2v8.3a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg></span>
+      <span class="ctitle" id="climname">Thermostat</span>
+      <button class="pow" id="climpow"><i><svg viewBox="0 0 24 24"><path d="M12 4v8M7.5 6.6a7 7 0 1 0 9 0"/></svg></i><span>Off</span></button>
+    </div>
+    <div class="step">
+      <button class="rnd" id="tdn" aria-label="Cooler">−</button>
+      <div class="mid">
+        <div class="big" id="temp">--<small>°F</small></div>
+        <div class="lbl">Temperature</div>
+      </div>
+      <button class="rnd" id="tup" aria-label="Warmer">+</button>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <!-- lights, with the arc slider -->
+    <div class="card lg">
+      <div class="chead">
+        <span class="cicon"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5V16H8v-2.5A6 6 0 0 1 12 3z"/></svg></span>
+        <button class="pow" id="litpow"><i><svg viewBox="0 0 24 24"><path d="M12 4v8M7.5 6.6a7 7 0 1 0 9 0"/></svg></i><span>Off</span></button>
+      </div>
+      <div class="big" id="litn" style="font-size:38px;margin-top:12px">—</div>
+      <div class="lbl" id="litlbl">Devices On</div>
+      <div class="arc">
+        <svg viewBox="0 0 160 40" preserveAspectRatio="none">
+          <path d="M6 32 Q80 2 154 32" fill="none" stroke="rgba(255,243,230,.14)" stroke-width="2.5" stroke-linecap="round"/>
+          <path id="litarc" d="M6 32 Q80 2 154 32" fill="none" stroke="url(#ga)" stroke-width="2.5"
+                stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="170"/>
+        </svg>
+        <svg viewBox="0 0 160 40" preserveAspectRatio="none" style="position:absolute;inset:0">
+          <g id="litmark"><polygon class="mark" points="-5,-9 5,-9 0,-1"/></g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- speaker, with the rotary dial -->
+    <div class="card lg">
+      <div class="chead">
+        <span class="cicon"><svg viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9H5zM17 9a4 4 0 0 1 0 6"/></svg></span>
+        <span class="ctitle" id="spkname" style="font-size:12.5px">Speaker</span>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:8px;margin-top:10px">
+        <div style="flex:1;min-width:0">
+          <div class="big" id="spk" style="font-size:36px">—</div>
+          <div class="lbl" id="spkl">Playback</div>
+        </div>
+        <div class="dial"></div>
+      </div>
+      <div class="transport">
+        <button class="tp" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M7 5v14H5V5h2zm12 0v14l-10-7 10-7z"/></svg></button>
+        <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
+        <button class="tp" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M17 5v14h2V5h-2zM5 5v14l10-7L5 5z"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="note" id="note">reading the hub…</div>
+</div>
+
+<script>
+/* Live hub data only.
+
+   /home returns FLATTENED devices - this bit the first version of this page:
+     { id, name, type, room, icon,
+       on:    boolean,            <- NOT state.on
+       state: "71° → 70° auto",   <- a human LABEL STRING, not an object
+       raw:   { temp:71, target:70, mode:"auto" } }   <- the numbers live here
+   Reading d.state.temp returns undefined and every value quietly falls back to
+   an em dash, which looks like "the hub has nothing" rather than "the page is
+   wrong". Read `on` and `raw`.
+
+   Anything the hub genuinely does not report stays an em dash. A design page
+   that invents numbers is how a UI ships looking right and reading wrong. */
+const $ = (id) => document.getElementById(id);
+const clamp01 = (n) => Math.max(0, Math.min(1, n));
+const RING = 113.1;   // 270deg of r=24
+const ARC  = 170;     // length of the quadratic lights arc
+
+const setRing = (el, f) => el.setAttribute("stroke-dashoffset", String(RING * (1 - clamp01(f))));
+
+/* point on the quadratic M6,32 Q80,2 154,32 at parameter t, for the marker */
+function arcPoint(t){
+  const p0 = [6,32], p1 = [80,2], p2 = [154,32], u = 1 - t;
+  return [u*u*p0[0] + 2*u*t*p1[0] + t*t*p2[0],
+          u*u*p0[1] + 2*u*t*p1[1] + t*t*p2[1]];
+}
+
+async function get(p){
+  const r = await fetch(p, { credentials:"same-origin" });
+  if(!r.ok) throw new Error(p + " " + r.status);
+  return r.json();
+}
+
+let HOME = null, ROOM = null;
+
+const PIN_SPOTS = [[17,60],[75,46],[38,78],[86,68]];   // % left/top over the photo
+
+/* Types a person can actually act on. This house currently has NO lights
+   onboarded (the hub only exposes real ESPHome/Matter lights, no demo ones),
+   so a lights-only card would read as an empty app. The card counts whatever
+   the room really has. */
+const CONTROLLABLE = ["light","plug","shade","speaker","vacuum","garage","lock"];
+const GLYPH = {
+  light:  'M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5V16H8v-2.5A6 6 0 0 1 12 3z',
+  plug:   'M9 3v6M15 3v6M7 9h10v3a5 5 0 0 1-10 0V9zM12 17v4',
+  shade:  'M3 4h18M5 4v9a7 7 0 0 0 14 0V4M12 13v7',
+  speaker:'M5 9v6h4l5 4V5L9 9H5zM17 9a4 4 0 0 1 0 6',
+  vacuum: 'M12 4a8 8 0 1 1-8 8h4a4 4 0 1 0 4-4V4z',
+  garage: 'M3 10l9-6 9 6v10H3V10zM7 20v-6h10v6',
+  lock:   'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z',
+  camera: 'M3 7h12v10H3zM15 11l6-3v8l-6-3',
+  sensor: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14',
+  doorbell:'M12 3a6 6 0 0 1 6 6v5l2 3H4l2-3V9a6 6 0 0 1 6-6zM10 20h4',
+  thermostat:'M12 3a2 2 0 0 1 2 2v8.3a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z',
+};
+const glyph = (t) => GLYPH[t] || GLYPH.sensor;
+
+function paintRoom(){
+  if(!HOME) return;
+  const all  = HOME.devices || [];
+  const devs = all.filter((d) => !ROOM || d.room === ROOM);
+  const act  = devs.filter((d) => CONTROLLABLE.indexOf(d.type) >= 0);
+  const on   = act.filter((d) => d.on).length;
+  const locks = devs.filter((d) => d.type === "lock");
+  const spks  = devs.filter((d) => d.type === "speaker");
+
+  $("rname").textContent = ROOM || "Home";
+  $("rsub").textContent  = on + "/" + devs.length + " Active Devices";
+
+  // active-devices card (the room's own mix, not lights-only)
+  const lights = act.filter((d) => d.type === "light");
+  $("litlbl").textContent = lights.length ? "Lights On" : "Devices On";
+  $("litn").textContent = act.length ? on : "—";
+  $("litpow").classList.toggle("on", on > 0);
+  $("litpow").querySelector("span").textContent =
+    act.length ? (on ? "On" : "Off") : "None";
+  const lf = act.length ? on / act.length : 0;
+  $("litarc").setAttribute("stroke-dashoffset", String(ARC * (1 - clamp01(lf))));
+  const pt = arcPoint(clamp01(lf));
+  $("litmark").setAttribute("transform", "translate(" + pt[0] + "," + pt[1] + ")");
+  $("g2v").textContent = act.length ? on + "/" + act.length : "—";
+  $("g2l").textContent = act.length ? "Devices Active" : "No Controls";
+  setRing($("g2"), lf);
+
+  // speaker
+  const sp = spks[0];
+  $("spkname").textContent = sp ? sp.name : "Speaker";
+  // volume is a number -> dotted; a word is not -> plain. See .big.plain.
+  const vol = sp && sp.raw && typeof sp.raw.volume === "number" ? sp.raw.volume : null;
+  const spkEl = $("spk");
+  if(vol !== null){
+    spkEl.classList.remove("plain");
+    spkEl.innerHTML = vol + '<small>%</small>';
+    $("spkl").textContent = "Volume";
+  } else {
+    spkEl.classList.add("plain");
+    spkEl.textContent = sp ? (sp.on ? "On" : "Idle") : "—";
+    $("spkl").textContent = sp ? (sp.state || "idle") : "No speaker";
+  }
+
+  // climate: room thermostat, else the house one (it lives in the Hallway)
+  const th = devs.find((d) => d.type === "thermostat") ||
+             all.find((d) => d.id === "thermostat_main");
+  const t  = th && th.raw ? th.raw.temp : null;
+  if(typeof t === "number"){
+    $("climname").textContent = th.room === ROOM ? th.name : th.name + " · " + th.room;
+    $("temp").innerHTML = t + '<small>°F</small>';
+    $("g1v").textContent = t + "°";
+    setRing($("g1"), (t - 50) / 40);                  // 50-90F across the arc
+    const tgt = th.raw.target;
+    $("climpow").classList.toggle("on", !!th.on);
+    $("climpow").querySelector("span").textContent =
+      typeof tgt === "number" ? tgt + "°" : (th.raw.mode || "Off");
+  }
+
+  // device pins on the photo, over the fixture they control
+  $("pins").replaceChildren(...act.slice(0,4).map((d,i) => {
+    const b = document.createElement("button");
+    b.className = "pin lg" + (d.on ? " lit" : "");
+    b.style.borderRadius = "999px";
+    b.style.left = PIN_SPOTS[i][0] + "%";
+    b.style.top  = PIN_SPOTS[i][1] + "%";
+    b.title = d.name + " — " + d.state;
+    const s = document.createElementNS("http://www.w3.org/2000/svg","svg");
+    s.setAttribute("viewBox","0 0 24 24");
+    const p = document.createElementNS("http://www.w3.org/2000/svg","path");
+    p.setAttribute("d", glyph(d.type));
+    s.appendChild(p); b.appendChild(s);
+    return b;
+  }));
+
+  const lk = locks.length ? (locks.every((l) => l.on) ? "locked" : "unlocked") : null;
+  $("note").textContent = "live · " + devs.length + " devices in " + (ROOM || "home") +
+    (lk ? " · " + lk : "");
+}
+
+async function load(){
+  try { HOME = await get("/home"); }
+  catch(e){ $("note").textContent = "hub unreachable (" + e.message + ") — shell only"; return; }
+
+  const rooms = (HOME.rooms || []).map((r) => (typeof r === "string" ? r : r.name));
+  const count = (r) => (HOME.devices || []).filter((d) => d.room === r).length;
+  const live  = rooms.filter((r) => count(r) > 0);
+  const list  = live.length ? live : rooms;
+  // open on the richest room, not alphabetically first - Entry has a lock and a
+  // doorbell and nothing to look at.
+  if(!ROOM || list.indexOf(ROOM) < 0){
+    ROOM = list.slice().sort((a,b) => count(b) - count(a))[0] || null;
+  }
+
+  $("rooms").replaceChildren(...list.map((r) => {
+    const b = document.createElement("button");
+    b.className = "rtab" + (r === ROOM ? " on" : "");
+    b.textContent = r;                                 // textContent, never innerHTML
+    b.onclick = () => {
+      document.querySelectorAll(".rtab").forEach((x) => x.classList.remove("on"));
+      b.classList.add("on"); ROOM = r; paintRoom();
+    };
+    return b;
+  }));
+  paintRoom();
+}
+load();
+setInterval(() => load().catch(() => {}), 15000);
+</script>
+</body>
+</html>
