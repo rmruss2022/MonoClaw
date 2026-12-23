@@ -284,13 +284,21 @@ architecture.
 
 ### 4.1c How the sensing actually works (sEMG)
 
+![The translucent sEMG strip (~6 × 28 mm) worn over the volar-wrist flexors — full hand in frame for scale and placement; the chip, flex trace, and gold electrode pads are faintly visible inside the band](renders/arc-strip-on-wrist-full.jpg)
+
+*Worn placement and scale. The band sits over the volar (inner) wrist, where the
+forearm flexor tendons pass — the gold electrode pads on the skin side read the
+muscle activity directly. (Render shows the band slightly wider than the real
+~6 mm spec for visibility; trust the dimension, not the drawn width.)*
+
 **What we're measuring.** When a motor neuron fires a muscle fiber, it produces
 a small electrical depolarization. Many fibers firing together create a
 measurable voltage at the skin — **surface electromyography (sEMG)**. The
 forearm flexor muscles that curl and move your fingers sit just under the skin
 of the volar (inner) wrist, so electrodes there can "overhear" the commands your
 brain is already sending to your fingers — *before and during* the movement,
-even for very small or near-isometric gestures.
+even for very small or near-isometric gestures. **This is bioelectric muscle
+activity read through skin contact — not an electromagnetic field, not RF.**
 
 **Why differential pairs + bias drive.** Each electrode alone picks up the
 muscle signal *plus* a huge amount of shared noise (50/60 Hz mains, your body
