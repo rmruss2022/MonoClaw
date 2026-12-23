@@ -45,6 +45,46 @@
   .pow[disabled]{opacity:.45;cursor:default}
   .pow.busy{opacity:.6}
 
+  /* ---- remote ---------------------------------------------------------- */
+  .trackpad{position:relative;margin-top:16px;height:300px;border-radius:26px;
+    overflow:hidden;touch-action:none;cursor:crosshair;user-select:none;
+    -webkit-user-select:none}
+  .padcanvas{position:absolute;inset:0;width:100%;height:100%}
+  .padhint{position:absolute;left:0;right:0;bottom:14px;text-align:center;
+    font-size:10.5px;color:var(--faint);letter-spacing:.07em;pointer-events:none}
+  .padecho{position:absolute;inset:0;display:grid;place-items:center;
+    font-size:30px;font-weight:300;letter-spacing:.16em;color:rgba(246,164,79,0);
+    transition:color .18s,transform .18s;transform:scale(.94);pointer-events:none}
+  .padecho.show{color:rgba(255,222,176,.92);transform:scale(1)}
+  .rkeys{display:flex;gap:10px;margin-top:10px}
+  .rkey{flex:1;height:54px;border:0;cursor:pointer;color:var(--text);font-size:17px;
+    display:grid;place-items:center;border-radius:999px;
+    background:linear-gradient(165deg,rgba(255,243,228,.09),rgba(255,236,214,.02))}
+  .rkey:active{transform:scale(.96)}
+  .rkey.wide{flex:1.4}
+  .sticks{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+  /* ---- browse ---------------------------------------------------------- */
+  .searchbox{width:100%;border:0;background:transparent;color:var(--text);
+    font-size:15px;padding:6px 2px;outline:none}
+  .searchbox::placeholder{color:var(--faint)}
+  .browserow{margin-top:8px;cursor:pointer}
+  .browserow:active{transform:scale(.995)}
+  .thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:0 0 auto}
+  .playmini{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;
+    flex:0 0 auto;color:#1b1209;
+    background:linear-gradient(165deg,#fff6e8,#f6a44f 62%,var(--amber))}
+  .playmini svg{width:12px;height:12px;fill:currentColor}
+
+  /* ---- colour wheel / dial --------------------------------------------- */
+  .wheelbtn{margin-top:12px}
+  .wheelwrap{display:grid;place-items:center;margin-top:12px}
+  .wheelwrap[hidden]{display:none}
+  .wheel{width:220px;height:220px;border-radius:999px;touch-action:none;cursor:crosshair;
+    box-shadow:inset 0 0 0 1px rgba(255,244,228,.2),0 10px 30px -12px rgba(0,0,0,.9)}
+  .dialring{touch-action:none;cursor:grab}
+  .dialring:active{cursor:grabbing}
+
   /* screen transition: a short cross-fade, no layout shift. Deliberately
      cheap - anything heavier reads as lag on a phone rather than polish. */
   @keyframes screenIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -195,6 +235,8 @@
   import { startRouter, TABS, el } from "/assets/app.js";
   import "/assets/screens.js";
   import "/assets/screens-devices.js";
+  import "/assets/screens-remote.js";
+  import "/assets/screens-browse.js";
 
   // The tab bar is built once and never rebuilt; the router only toggles .on
   document.getElementById("tabbar").append(

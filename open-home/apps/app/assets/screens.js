@@ -17,6 +17,12 @@ import {
 } from "./app.js";
 
 const num = (v) => (typeof v === "number" ? v : null);
+function hsv2rgb(h, s, v) {
+  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+  const seg = Math.floor(h / 60) % 6;
+  const [r, g, b] = [[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][seg];
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
 const dash = "—";
 
 /* =============================================================== HOME ==== */
@@ -227,6 +233,14 @@ register("/lights", {
         el("div", { class: "card lg", style: { marginTop: "18px" } },
           sl,
           el("div", { class: "swatches", id: "swatches" }),
+          el("button", { class: "chip wheelbtn", "data-id": "wheelbtn", text: "Colour wheel",
+            onclick: () => {
+              const w = root.querySelector('[data-id="wheelwrap"]');
+              w.hidden = !w.hidden;
+              if (!w.hidden) this.drawWheel(root);
+            } }),
+          el("div", { class: "wheelwrap", "data-id": "wheelwrap", hidden: "" },
+            el("canvas", { class: "wheel", "data-id": "wheel", width: "220", height: "220" })),
           el("div", { class: "rowlbl", id: "cwlbl", style: { display: "none" }, text: "White" }),
           el("div", { class: "swatches", id: "temps" }))),
       roomBar(knownRooms),
@@ -234,6 +248,52 @@ register("/lights", {
       el("div", { id: "list" }),
       el("div", { class: "note", id: "note", text: "reading the hub…" }),
     );
+  },
+
+  /* Full HSV wheel, as /v2/lights had. The 8 swatches cover the common cases;
+     the wheel is for everything between them. Drawn once per open into a
+     canvas - a CSS conic-gradient cannot be sampled for the picked colour,
+     and sampling the pixel the finger is on is the whole point. */
+  drawWheel(root) {
+    const c = root.querySelector('[data-id="wheel"]');
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    const R = c.width / 2;
+    const img = ctx.createImageData(c.width, c.height);
+    for (let y = 0; y < c.height; y++) {
+      for (let x = 0; x < c.width; x++) {
+        const dx = x - R, dy = y - R;
+        const d = Math.hypot(dx, dy);
+        const i = (y * c.width + x) * 4;
+        if (d > R) { img.data[i + 3] = 0; continue; }
+        const hue = ((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360;
+        const sat = Math.min(1, d / R);
+        const [r, g, b] = hsv2rgb(hue, sat, 1);
+        img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    if (c.__wired) return;
+    c.__wired = true;
+    const pick = async (ev) => {
+      const r = c.getBoundingClientRect();
+      const x = Math.round((ev.clientX - r.left) * c.width / r.width);
+      const y = Math.round((ev.clientY - r.top) * c.height / r.height);
+      if (x < 0 || y < 0 || x >= c.width || y >= c.height) return;
+      const d = ctx.getImageData(x, y, 1, 1).data;
+      if (!d[3]) return;                       // outside the disc
+      const l = this.current();
+      if (!l) return;
+      await lightCmd("color", { id: l.id, rgb: { r: d[0], g: d[1], b: d[2] } });
+      Store.refresh(["lights"]);
+    };
+    let down = false;
+    c.addEventListener("pointerdown", (e) => { down = true; c.setPointerCapture?.(e.pointerId); pick(e); });
+    c.addEventListener("pointermove", (e) => { if (down) pick(e); });
+    c.addEventListener("pointerup", () => { down = false; });
+    c.addEventListener("pointercancel", () => { down = false; });
   },
 
   all() { return (Store.data.lights && Store.data.lights.lights) || []; },
@@ -379,7 +439,7 @@ register("/climate", {
     root.append(
       header("Climate", "", { classic: "/climate-classic" }),
       el("div", { class: "hero" },
-        el("div", { class: "ring lg pill", html: `
+        el("div", { class: "ring lg pill dialring", "data-id": "dial", html: `
           <svg width="232" height="232" viewBox="0 0 232 232">
             <defs>
               <linearGradient id="ga" x1="0" y1="1" x2="1" y2="0">
@@ -489,6 +549,69 @@ register("/climate", {
     q("hsub").textContent = n + " thermostat" + (n === 1 ? "" : "s") +
       (c.real === 0 ? " · simulated" : "");
     q("note").textContent = "live · " + t.name + " in " + (t.room || dash);
+  },
+
+  /* Drag the ring to set the target, as /v2/climate allowed.
+     Angle is measured from the ring centre and mapped onto the same 270-degree
+     sweep the arc uses, starting bottom-left. Steppers remain for precision -
+     a dial alone makes a single degree hard to hit. */
+  mount({ root }) {
+    const ring = root.querySelector('[data-id="dial"]');
+    if (!ring || ring.__wired) return;
+    ring.__wired = true;
+
+    const send = (tgt) => {
+      const t = this.current();
+      if (!t) return;
+      const S = this.state;
+      S.pending = tgt;
+      this.update({ root }, Store.data);
+      clearTimeout(S.timer);
+      S.timer = setTimeout(async () => {
+        const want = S.pending;
+        await climateCmd("set-temp", { id: t.id, targetF: want });
+        await Store.refresh(["climate"]);
+        const now = this.current();
+        if (now && now.targetF === want) S.pending = null;
+        this.update({ root }, Store.data);
+      }, 380);
+    };
+
+    const fromEvent = (ev) => {
+      const t = this.current();
+      if (!t) return null;
+      const r = ring.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const dx = ev.clientX - cx, dy = ev.clientY - cy;
+      if (Math.hypot(dx, dy) < r.width * 0.22) return null;   // ignore the centre
+      // screen-space angle, 0 = right, increasing clockwise
+      let deg = Math.atan2(dy, dx) * 180 / Math.PI;
+      if (deg < 0) deg += 360;
+      // the sweep runs 135 -> 405; anything in the dead zone below the dial
+      // clamps to the nearer end rather than jumping across the gap
+      let f = (deg - 135) / 270;
+      if (deg < 135) f = (deg + 360 - 135) / 270;
+      if (f < 0 || f > 1) f = f > 1.5 ? 0 : 1;
+      const lo = num(t.minF) ?? 50, hi = num(t.maxF) ?? 90;
+      return Math.round(lo + f * (hi - lo));
+    };
+
+    let dragging = false;
+    ring.addEventListener("pointerdown", (ev) => {
+      const v = fromEvent(ev);
+      if (v === null) return;
+      dragging = true;
+      ring.setPointerCapture && ring.setPointerCapture(ev.pointerId);
+      send(v);
+    });
+    ring.addEventListener("pointermove", (ev) => {
+      if (!dragging) return;
+      const v = fromEvent(ev);
+      if (v !== null) send(v);
+    });
+    const end = () => { dragging = false; };
+    ring.addEventListener("pointerup", end);
+    ring.addEventListener("pointercancel", end);
   },
 
   unmount() { clearTimeout(this.state.timer); this.state.pending = null; },

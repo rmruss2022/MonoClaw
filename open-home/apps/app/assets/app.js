@@ -160,7 +160,9 @@ export const TABS = [
   { route: "/lights",   label: "Lights" },
   { route: "/climate",  label: "Climate" },
   { route: "/music",    label: "Music" },
+  { route: "/browse",   label: "Browse" },
   { route: "/house",    label: "Devices" },
+  { route: "/tvremote", label: "Remote" },
 ];
 
 function normalise(path) {

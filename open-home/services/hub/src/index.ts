@@ -88,7 +88,7 @@ const SHELL_ROUTES = new Set([
   "/lights", "/lights.html", "/climate", "/climate.html",
   "/music", "/music.html", "/speakers", "/speakers.html",
   "/glass", "/glass.html", "/room",
-  "/house", "/house.html", "/tvremote",
+  "/house", "/house.html", "/tvremote", "/browse",
 ]);
 // The pre-Liquid-Glass climate page, kept reachable at /climate-classic so the
 // redesign never costs a working surface.
@@ -617,65 +617,41 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     }
     return;
   }
-  if (url === "/music-classic" || url === "/music-classic.html") {
-    try {
-      const html = await readFile(MUSIC_CLASSIC, "utf8");
-      res.statusCode = 200;
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store");
-      res.end(html);
-    } catch {
-      json(res, { error: "music_classic_not_found" }, 500);
+  /* ---- the previous design, deprecated to /v2 -------------------------
+     These are the pre-Liquid-Glass pages. They are kept whole and reachable so
+     the redesign never costs a working surface, and because the audit of what
+     the new screens still owe is measured against them. The old
+     /<name>-classic paths redirect here rather than 404, since they were
+     linked from every migrated page's header. */
+  const V2 = new Map([
+    ["control", CONTROL_CLASSIC], ["lights", LIGHTS_CLASSIC],
+    ["climate", CLIMATE_CLASSIC], ["music", MUSIC_CLASSIC],
+    ["speakers", SPEAKERS_CLASSIC],
+  ]);
+  {
+    const m = /^\/(?:v2\/(\w+)|(\w+)-classic)(?:\.html)?$/.exec(url);
+    if (m) {
+      const name = m[1] ?? m[2];
+      const file = V2.get(name);
+      if (file) {
+        if (m[2]) {                       // legacy -classic path: redirect
+          res.statusCode = 302;
+          res.setHeader("Location", `/v2/${name}`);
+          res.end();
+          return;
+        }
+        try {
+          const html = await readFile(file, "utf8");
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          res.end(html);
+        } catch {
+          json(res, { error: `v2_${name}_not_found` }, 500);
+        }
+        return;
+      }
     }
-    return;
-  }
-  if (url === "/speakers-classic" || url === "/speakers-classic.html") {
-    try {
-      const html = await readFile(SPEAKERS_CLASSIC, "utf8");
-      res.statusCode = 200;
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store");
-      res.end(html);
-    } catch {
-      json(res, { error: "speakers_classic_not_found" }, 500);
-    }
-    return;
-  }
-  if (url === "/control-classic" || url === "/control-classic.html") {
-    try {
-      const html = await readFile(CONTROL_CLASSIC, "utf8");
-      res.statusCode = 200;
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store");
-      res.end(html);
-    } catch {
-      json(res, { error: "control_classic_not_found" }, 500);
-    }
-    return;
-  }
-  if (url === "/lights-classic" || url === "/lights-classic.html") {
-    try {
-      const html = await readFile(LIGHTS_CLASSIC, "utf8");
-      res.statusCode = 200;
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store");
-      res.end(html);
-    } catch {
-      json(res, { error: "lights_classic_not_found" }, 500);
-    }
-    return;
-  }
-  if (url === "/climate-classic" || url === "/climate-classic.html") {
-    try {
-      const html = await readFile(CLIMATE_CLASSIC, "utf8");
-      res.statusCode = 200;
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store");
-      res.end(html);
-    } catch {
-      json(res, { error: "climate_classic_not_found" }, 500);
-    }
-    return;
   }
   if (url === "/climate" || url === "/climate.html") {
     try {

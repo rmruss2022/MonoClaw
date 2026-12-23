@@ -129,55 +129,6 @@ register("/house", {
   },
 });
 
-/* ================================================================= TV ==== */
-/* The TV tab proxies a separate router service (TV_ROUTER_URL). It is NOT
- * running here - /tv/api/state answers 401 - so this screen says so plainly
- * rather than rendering a remote whose buttons go nowhere. A control that
- * silently does nothing is worse than an absent one. */
-register("/tvremote", {
-  title: "TV",
-  needs: [],
-
-  render({ root }) {
-    root.append(
-      header("TV", "", { classic: "/tv" }),
-      el("div", { class: "card lg", id: "tvcard", style: { marginTop: "18px" } },
-        el("div", { class: "chead" }, cicon(ICON.cam),
-          el("div", {},
-            el("div", { class: "cname", id: "tvstate", text: "checking…" }),
-            el("div", { class: "croom", id: "tvsub", text: dash }))),
-        el("div", { class: "acts", id: "tvacts" })),
-      el("div", { class: "note", id: "note", text: "" }),
-    );
-  },
-
-  async mount({ root }) {
-    const q = (id) => root.querySelector(`[data-id="${id}"]`);
-    try {
-      const r = await fetch("/tv/api/state", { credentials: "same-origin" });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const j = await r.json();
-      q("tvstate").textContent = j.power ? "On" : "Off";
-      q("tvsub").textContent = [j.app, j.input].filter(Boolean).join(" · ") || dash;
-      q("tvacts").replaceChildren(
-        ...["power", "home", "back", "up", "down", "left", "right", "ok"].map((k) =>
-          el("button", { class: "chip", text: k, onclick: async () => {
-            await fetch("/tv/api/key", {
-              method: "POST", credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ key: k }),
-            }).catch(() => {});
-          } })));
-      q("note").textContent = "live · tv router reachable";
-    } catch (e) {
-      q("tvstate").textContent = "TV router not reachable";
-      q("tvsub").textContent = String(e.message);
-      q("tvacts").replaceChildren(
-        el("div", { class: "croom", style: { marginTop: "4px" },
-          text: "The TV tab proxies a separate router service. It is not " +
-                "answering, so no remote is shown rather than buttons that " +
-                "would go nowhere." }));
-      q("note").textContent = "tv router unavailable";
-    }
-  },
-});
+/* The TV screen lives in screens-remote.js: a trackpad with a finger trail,
+   not a cross of arrows. The placeholder that used to sit here was removed
+   rather than left to register the same route twice. */
