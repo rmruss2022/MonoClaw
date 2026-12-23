@@ -49,9 +49,10 @@ The product's defining constraint is **stealth**:
 - The only visible element is an **almost-invisible clear electronic-skin film**
   on the finger pads and/or the volar (underside) wrist. It carries **no chip and
   no battery** — just passive printed electrodes and traces.
-- All active electronics — **one tiny SoC, one battery, one BLE radio** — hide in
-  a small module worn **under a watch / inside a band / in a slim volar-wrist
-  pod**.
+- All active electronics — **one tiny SoC, one battery, one BLE radio** — are
+  **integrated into the thin volar-wrist strip itself** (electrodes + flex PCB +
+  curved pouch cell in one ~6×28×~1 mm laminate), not a separate under-watch
+  module or pod.
 - Arc talks to a phone, an ESP32, or an OpenHome hub over **Bluetooth Low Energy
   (BLE)**.
 
@@ -61,7 +62,7 @@ low enough to feel instant (< ~150 ms).**
 
 ### Two kinds of "split" — don't confuse them (honest engineering reasoning)
 
-**Split #1 — physical (passive skin vs. powered hub). This one is real and
+**Split #1 — physical (passive skin vs. powered strip). This one is real and
 permanent.** A single chip-less skin sticker that *broadcasts BLE by itself* is
 **not reality today**. RF transmission requires a power source and an oscillator;
 a purely passive printed film cannot generate, modulate, and radiate a 2.4 GHz
@@ -118,7 +119,7 @@ flowing toward the shipping signal.
   │   └───────────────┬────────────────────────────────────────────┘      │
   │                   │ short flex traces / anisotropic bond                │
   │                   ▼                                                     │
-  │   HIDDEN WRIST HUB  (under a watch — the ONLY active module)           │
+  │   INTEGRATED THIN STRIP  (volar wrist — the ONLY active module)        │
   │   ┌────────────────────────────────────────────────────────────┐      │
   │   │  Biopotential AFE (ADS129x / integrated EMG AFE)             │      │
   │   │        ▼  digitized multi-channel signal (SPI)               │      │
@@ -445,8 +446,9 @@ spread thin along the strip, not concentrated in a block.**
 
 ### The built model — turn it over
 
-Parametric Blender build of exactly the geometry described above: 28 x 6 x
-2 mm, 13 parts, conformed to a 55 mm wrist radius. Drag to rotate.
+Parametric Blender build of exactly the geometry described above: 28 × 6 mm,
+**~1 mm thick** (rising to ~2 mm only at the small oval pouch-cell micro-bulge),
+13 parts, conformed to a 55 mm wrist radius. Drag to rotate.
 
 ```model
 arc_strip.glb | Arc thin strip — conformed to a 55 mm wrist radius
@@ -521,7 +523,7 @@ not repeating are in
 | Electrode contact | **hydrogel** (or dry Ag/AgCl) pads | ![electrodes](renders/arc-part-electrodes-hydrogel.jpg) | Low-impedance skin contact for sEMG |
 | Adhesive | medical-grade skin adhesive | — | Days of wear, low irritation |
 
-**The invisible skin layer in practice** — a clear conforming film on the volar wrist/palm with hairline printed traces routing to the hub. From any normal distance it reads as skin.
+**The invisible skin layer in practice** — a clear conforming film on the volar wrist/palm with hairline printed traces routing into the integrated strip. From any normal distance it reads as skin.
 
 ![Transparent e-skin film with hairline traces running to a wrist module](renders/arc-skin-film-traces.jpg)
 

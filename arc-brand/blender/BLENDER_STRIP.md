@@ -99,9 +99,10 @@ model updates.
 
 ## The model — turn it over
 
-Conformed build, 13 parts, 28 x 6 x 2 mm as specified. Drag to rotate; the
-exploded view below separates the stack so the shell, pads, flex PCB, chips
-and cell can be read apart.
+Conformed build, 13 parts, 28 × 6 mm × ~1 mm thick (rising to ~2 mm only at the
+oval pouch-cell micro-bulge), as specified. Drag to rotate; the exploded view
+below separates the stack so the shell, pads, flex PCB, chips and cell can be
+read apart.
 
 ```model
 arc_strip.glb | Arc thin strip — conformed to a 55 mm wrist radius
