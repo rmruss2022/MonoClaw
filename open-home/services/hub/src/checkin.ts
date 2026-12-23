@@ -47,6 +47,12 @@ export interface CheckinReport {
   ms?: number;
   /** Facts the line was built from, so a wrong statement can be traced. */
   context?: Record<string, unknown>;
+  /** True when the line came from the local composer because the model failed.
+   *  It still SPOKE - that is the point - but the reason is kept so a run of
+   *  degraded check-ins is visible rather than looking like normal service. */
+  degraded?: boolean;
+  /** The model error that forced the fallback, verbatim and trimmed. */
+  modelError?: string;
 }
 
 const store = durableStore<CheckinReport[]>(DATA_DIR, "checkins.json", "checkins");
@@ -69,7 +75,7 @@ function record(r: CheckinReport): void {
   if (reports.length > CAP) reports = reports.slice(-CAP);
   try { store.save(reports); } catch {}
   console.log(
-    `[checkin] ${r.outcome}` +
+    `[checkin] ${r.outcome}${r.degraded ? " (local)" : ""}` +
     (r.room ? ` room=${r.room}` : "") +
     (r.sink ? ` sink=${r.sink}` : "") +
     (r.ms ? ` ${r.ms}ms` : "") +
@@ -124,6 +130,42 @@ export interface HomeFacts {
   motionLastMs?: number | null;
   todos?: string[];
   allLocked?: boolean;
+}
+
+/**
+ * Build a check-in line from the facts alone, with no model involved.
+ *
+ * Deliberately plain. The goal is not to imitate the model, it is to be TRUE
+ * and to still be a voice in the room when the API is down or unpaid.
+ */
+export function localCompose(f: HomeFacts, now = new Date()): string {
+  const hour = now.getHours();
+  const part = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  const here = f.people.filter((p) => p.home).map((p) => p.name);
+  const bits: string[] = [];
+
+  bits.push(here.length === 1 ? `Good ${part}, ${here[0]}.` : `Good ${part}.`);
+
+  if (typeof f.tempF === "number") {
+    bits.push(typeof f.targetF === "number" && f.targetF !== f.tempF
+      ? `It's ${f.tempF} degrees, heading for ${f.targetF}.`
+      : `It's ${f.tempF} degrees.`);
+  }
+  if (typeof f.lightsOn === "number" && typeof f.lightsTotal === "number" && f.lightsTotal > 0) {
+    bits.push(f.lightsOn === 0
+      ? "All the lights are off."
+      : `${f.lightsOn} of ${f.lightsTotal} lights are on.`);
+  }
+  if (f.playing && f.nowPlaying) bits.push(`${f.nowPlaying} is playing.`);
+  if (f.allLocked === false) bits.push("Something is still unlocked.");
+  if (f.todos && f.todos.length) {
+    bits.push(f.todos.length === 1
+      ? `One thing on your list: ${f.todos[0]}.`
+      : `${f.todos.length} things on your list, starting with ${f.todos[0]}.`);
+  }
+  // Never return an empty string: silence is the failure this exists to avoid.
+  if (bits.length === 1) bits.push("Nothing needs you right now.");
+  return bits.join(" ");
 }
 
 function hhmm(ms: number): string {
@@ -193,12 +235,28 @@ export async function runOnce(
 
   const where = await currentSink();
   try {
-    const text = (await compose(buildPrompt(facts))).trim();
-    if (!text) throw new Error("composer returned nothing");
+    // The model is an ENHANCEMENT, not a dependency. Three check-ins in a row
+    // failed outright today - two model timeouts and a `gemini HTTP 402` when
+    // the Google credits ran out - and the house simply went silent. A spoken
+    // check-in whose whole job is "say something every three hours" must not
+    // be killable by someone else's billing, so a failed compose now falls
+    // back to a line built locally from the same facts.
+    let text = "";
+    let degraded = false;
+    let modelError: string | undefined;
+    try {
+      text = (await compose(buildPrompt(facts))).trim();
+      if (!text) throw new Error("composer returned nothing");
+    } catch (e) {
+      modelError = ((e as Error)?.message || String(e)).slice(0, 200);
+      text = localCompose(facts);
+      degraded = true;
+      console.warn(`[checkin] model unavailable, speaking locally :: ${modelError}`);
+    }
     await speech.speak(text);
     const r: CheckinReport = {
       at: t0, outcome: "spoke", text, sink: where.sink, room: where.room,
-      ms: Date.now() - t0,
+      ms: Date.now() - t0, degraded, modelError,
       context: {
         home: facts.people.filter((p) => p.home).map((p) => p.name),
         lightsOn: facts.lightsOn, tempF: facts.tempF, playing: facts.playing,
@@ -218,7 +276,31 @@ export async function runOnce(
 let timer: ReturnType<typeof setInterval> | null = null;
 export const EVERY_MS = Number(process.env.OPEN_HOME_CHECKIN_MS ?? 3 * 60 * 60 * 1000);
 
+/* The gatherer and composer are kept so that EVERY path - the timer and the
+ * manual /checkins/run - builds facts the same way.
+ *
+ * They were not, and it mattered: the route assembled its own facts from
+ * home.summary(), so fixing the light counts in the scheduled gatherer left
+ * the manual run unchanged. Worse, the manual run is what I was using to
+ * verify the feature, so I was testing a path production never takes. Two
+ * copies of "what is true about the house" is one copy too many. */
+let gatherFn: (() => Promise<HomeFacts>) | null = null;
+let composeFn: Composer | null = null;
+
+/** The same facts the scheduled check-in uses. Throws if start() has not run. */
+export async function facts(): Promise<HomeFacts> {
+  if (!gatherFn) throw new Error("checkin.start() has not run; no gatherer registered");
+  return gatherFn();
+}
+
+export function composer(): Composer {
+  if (!composeFn) throw new Error("checkin.start() has not run; no composer registered");
+  return composeFn;
+}
+
 export function start(gather: () => Promise<HomeFacts>, compose: Composer): void {
+  gatherFn = gather;
+  composeFn = compose;
   if (timer) return;
   const tick = async () => {
     try { await runOnce(await gather(), compose); }

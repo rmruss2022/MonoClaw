@@ -151,6 +151,16 @@ function paint(){
     const k = document.createElement("span");
     k.className = "kind"; k.textContent = x.kind || "";
     s.append(k);
+    // `dev_*` ids are LIVE SPOTIFY CONNECT devices: they exist only while
+    // Spotify is active, so this list legitimately shrinks to the onboarded
+    // `bt_*` speakers when it goes idle. Unlabelled, that looks like speakers
+    // disappearing - it cost a round of debugging to establish it was not.
+    if(String(x.id || "").startsWith("dev_")){
+      const v = document.createElement("span");
+      v.className = "kind"; v.textContent = "via spotify";
+      v.title = "Appears only while Spotify is active";
+      s.append(v);
+    }
     if(x.online === false){
       const o = document.createElement("span");
       o.className = "kind offline"; o.textContent = "offline";
@@ -213,8 +223,10 @@ function paint(){
   }));
 
   const online = sp.filter((x) => x.online !== false).length;
+  const ephemeral = sp.filter((x) => String(x.id || "").startsWith("dev_")).length;
   $("hsub").textContent = online + " of " + sp.length + " online";
-  $("note").textContent = "live · " + sp.length + " speakers · " + rooms.length + " rooms";
+  $("note").textContent = "live · " + sp.length + " speakers · " + rooms.length + " rooms" +
+    (ephemeral ? " · " + ephemeral + " via Spotify (only while it is playing)" : "");
 }
 
 async function refresh(){

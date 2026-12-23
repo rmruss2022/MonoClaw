@@ -339,9 +339,33 @@ function paintRoom(){
     (lk ? " · " + lk : "");
 }
 
+/* /home reports lightsTotal 0 while /lights/state returns the real onboarded
+   kauf-bulb. home.ts does not merge ESPHome/Matter lights into its device
+   model, so the room view was blind to the ONE real light in the house and
+   showed "Devices On 1" out of six proxies instead. Merged here on the client
+   rather than changing the hub's device model, which scenes also read from.
+   The hub-side fix is still owed. */
+async function mergeRealLights(){
+  let L = null;
+  try { L = await get("/lights/state"); } catch { return; }
+  const real = (L && L.lights) || [];
+  if(!real.length || !HOME) return;
+  const known = new Set((HOME.devices || []).map((d) => d.id));
+  for(const l of real){
+    if(known.has(l.id)) continue;
+    HOME.devices.push({
+      id: l.id, name: l.name, type: "light", room: l.room || "—",
+      icon: "\u{1F4A1}", on: !!l.on,
+      state: l.on ? (l.brightness + "%") : "off",
+      raw: { brightness: l.brightness, rgb: l.rgb },
+    });
+  }
+}
+
 async function load(){
   try { HOME = await get("/home"); }
   catch(e){ $("note").textContent = "hub unreachable (" + e.message + ") — shell only"; return; }
+  await mergeRealLights();
 
   const rooms = (HOME.rooms || []).map((r) => (typeof r === "string" ? r : r.name));
   const count = (r) => (HOME.devices || []).filter((d) => d.room === r).length;

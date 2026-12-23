@@ -83,6 +83,7 @@ const CLIMATE_CLASSIC = new URL("../../../apps/app/climate-classic.html", import
 const LIGHTS_CLASSIC = new URL("../../../apps/app/lights-classic.html", import.meta.url);
 const MUSIC_CLASSIC = new URL("../../../apps/app/music-classic.html", import.meta.url);
 const SPEAKERS_CLASSIC = new URL("../../../apps/app/speakers-classic.html", import.meta.url);
+const CONTROL_CLASSIC = new URL("../../../apps/app/control-classic.html", import.meta.url);
 const HEALTH = new URL("../../../apps/app/health.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
@@ -168,9 +169,24 @@ checkin.start(
     } catch {}
     let todos: string[] = [];
     try { todos = await personalTodos(); } catch {}
+
+    // home.summary() counts only its own device model, which has NO onboarded
+    // ESPHome/Matter bulbs in it - it reports lightsTotal 0 while a real bulb
+    // is visibly on, so the spoken check-in never mentioned the lights and the
+    // room view showed none. The lights module is the authority on lights.
+    let lightsOn = s?.lightsOn ?? 0;
+    let lightsTotal = s?.lightsTotal ?? 0;
+    try {
+      const ls: any[] = (lights.state() as any)?.lights ?? [];
+      if (ls.length) {
+        lightsOn = ls.filter((l) => l.on).length;
+        lightsTotal = ls.length;
+      }
+    } catch {}
+
     return {
       people,
-      lightsOn: s?.lightsOn, lightsTotal: s?.lightsTotal,
+      lightsOn, lightsTotal,
       tempF: s?.temp ?? null, targetF: s?.target ?? null,
       playing: !!s?.anyPlaying, nowPlaying,
       allLocked: s?.allLocked,
@@ -597,6 +613,18 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     }
     return;
   }
+  if (url === "/control-classic" || url === "/control-classic.html") {
+    try {
+      const html = await readFile(CONTROL_CLASSIC, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "control_classic_not_found" }, 500);
+    }
+    return;
+  }
   if (url === "/lights-classic" || url === "/lights-classic.html") {
     try {
       const html = await readFile(LIGHTS_CLASSIC, "utf8");
@@ -808,7 +836,33 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     return;
   }
   if (url === "/home") {
-    json(res, home.snapshot());
+    // home.ts keeps its own device model and deliberately holds no demo lights,
+    // so its snapshot reported lightsTotal 0 while a real onboarded bulb was on.
+    // Every consumer of /home - the room view, the dashboard, the spoken
+    // check-in - was blind to the one real light in the house. Merged here
+    // rather than in each client, so there is one answer to "what lights exist".
+    const snap: any = home.snapshot();
+    try {
+      const ls: any[] = (lights.state() as any)?.lights ?? [];
+      const known = new Set((snap.devices ?? []).map((d: any) => d.id));
+      for (const l of ls) {
+        if (known.has(l.id)) continue;
+        snap.devices.push({
+          id: l.id, name: l.name, type: "light", room: l.room ?? "-", icon: "bulb",
+          on: !!l.on,
+          state: l.on ? `${l.brightness ?? 100}%` : "off",
+          raw: { brightness: l.brightness, rgb: l.rgb, backend: l.backend, real: l.real },
+        });
+      }
+      if (ls.length) {
+        snap.summary.lightsOn = ls.filter((l) => l.on).length;
+        snap.summary.lightsTotal = ls.length;
+        snap.summary.devices = snap.devices.length;
+      }
+    } catch (e) {
+      console.warn(`[home] could not merge lights: ${(e as Error)?.message}`);
+    }
+    json(res, snap);
     return;
   }
   // ---- account dashboard ---------------------------------------------------
@@ -1330,15 +1384,14 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
         const raw = await readBody(req);
         if (raw) { const b = JSON.parse(raw); if (b && b.force === false) forceRun = false; }
       } catch {}
-      const s: any = home.summary();
-      const people = presence.list().map((p: any) => ({
-        name: p.name, home: !!p.home, sinceMs: Number(p.since) || Date.now(),
-      }));
+      // Use the SAME gatherer the scheduled run uses. This route used to build
+      // its own facts from home.summary(), so the two paths drifted: fixing the
+      // light counts for the timer left the manual run reporting none, and the
+      // manual run is what gets used to verify the feature. Testing a path
+      // production never takes is worse than not testing.
       const r = await checkin.runOnce(
-        { people, lightsOn: s?.lightsOn, lightsTotal: s?.lightsTotal,
-          tempF: s?.temp ?? null, targetF: s?.target ?? null,
-          playing: !!s?.anyPlaying, allLocked: s?.allLocked, todos: [] },
-        (p) => voiceagent.composeText(p),
+        await checkin.facts(),
+        checkin.composer(),
         // force defaults TRUE (a human pressed Run now), but can be sent
         // false to exercise the presence and quiet-hours gates on demand -
         // which is the only way to see them reject anything.
