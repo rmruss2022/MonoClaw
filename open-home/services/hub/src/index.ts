@@ -80,6 +80,7 @@ const GLASS = new URL("../../../apps/app/glass.html", import.meta.url);
 // The pre-Liquid-Glass climate page, kept reachable at /climate-classic so the
 // redesign never costs a working surface.
 const CLIMATE_CLASSIC = new URL("../../../apps/app/climate-classic.html", import.meta.url);
+const LIGHTS_CLASSIC = new URL("../../../apps/app/lights-classic.html", import.meta.url);
 const HEALTH = new URL("../../../apps/app/health.html", import.meta.url);
 const COOKING = new URL("../../../apps/app/cooking.html", import.meta.url);
 const TV = new URL("../../../apps/app/tv.html", import.meta.url);
@@ -567,6 +568,18 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       res.end(html);
     } catch {
       json(res, { error: "glass_not_found" }, 500);
+    }
+    return;
+  }
+  if (url === "/lights-classic" || url === "/lights-classic.html") {
+    try {
+      const html = await readFile(LIGHTS_CLASSIC, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "lights_classic_not_found" }, 500);
     }
     return;
   }

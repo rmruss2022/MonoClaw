@@ -4,6 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>openhome · climate</title>
+<link rel="stylesheet" href="/assets/glass.css"/>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg"/>
 <!--
   CLIMATE, in the Liquid Glass language. Spec: DESIGN-GLASS.md
@@ -20,129 +21,30 @@
   rather than a plausible zero.
 -->
 <style>
-  :root{
-    --ink:#090705; --text:#f2ebe0;
-    --dim:rgba(242,235,224,.52); --faint:rgba(242,235,224,.30);
-    --amber:#e08b3c; --amber-hot:#f6a44f;
-    --cool:#6ea8e8;
-    --r-card:22px; --pad:15px;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%;background:var(--ink);color:var(--text);
-    font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
-    -webkit-font-smoothing:antialiased}
-  .wrap{max-width:430px;margin:0 auto;padding:0 14px 110px;position:relative;z-index:1}
-
-  /* one room photograph behind the whole page - glass needs a backdrop to act on */
-  .page-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
-  .page-bg img{width:100%;height:100%;object-fit:cover;transform:scale(1.34) translateY(-11.5%)}
-  .page-bg:after{content:"";position:absolute;inset:0;
-    background:linear-gradient(180deg,rgba(9,7,5,.38) 0%,rgba(9,7,5,.30) 18%,
-      rgba(9,7,5,.70) 44%,rgba(9,7,5,.90) 74%,rgba(9,7,5,.95) 100%)}
-
-  /* ---- the Liquid Glass primitive: lensing rim + specular + adaptive tint ---- */
-  .lg{position:relative;isolation:isolate;
-      background:linear-gradient(165deg,rgba(58,46,30,.62),rgba(38,30,20,.58) 48%,rgba(26,20,13,.66));
-      backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
-      -webkit-backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
-      box-shadow:0 20px 54px -20px rgba(0,0,0,.85),0 2px 8px -3px rgba(0,0,0,.6)}
-  .lg::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-      padding:1px;z-index:2;
-      background:linear-gradient(158deg,rgba(255,244,228,.46),rgba(255,238,216,.12) 24%,
-        rgba(255,232,206,.04) 56%,rgba(255,230,200,.17));
-      -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-      -webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-      mask-composite:exclude}
-  .lg::after{content:"";position:absolute;left:0;right:0;top:0;height:50%;z-index:1;
-      border-radius:inherit;pointer-events:none;
-      background:linear-gradient(180deg,rgba(255,248,236,.085),rgba(255,248,236,0) 80%);
-      -webkit-mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%);
-      mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%)}
-  .lg > *{position:relative;z-index:3}
-
-  .topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 2px 0}
-  .gbtn{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;
-    color:var(--text);cursor:pointer;border:0;padding:0;background:transparent;text-decoration:none}
-  .gbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;
-    stroke-linecap:round;stroke-linejoin:round}
-  .htitle{text-align:center}
-  .htitle b{font-size:16px;font-weight:500;display:block}
-  .htitle span{font-size:10.5px;color:var(--dim)}
-
-  /* hero gauge: current temperature as a 270-degree arc */
-  .hero{margin-top:26px;text-align:center;position:relative}
-  .ring{position:relative;width:232px;height:232px;margin:0 auto}
-  .ring svg{display:block}
-  .rinner{position:absolute;inset:0;display:flex;flex-direction:column;
+.hero{margin-top:26px;text-align:center;position:relative}
+.ring{position:relative;width:232px;height:232px;margin:0 auto}
+.ring svg{display:block}
+.rinner{position:absolute;inset:0;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:2px}
-  .big{font-weight:500;letter-spacing:.055em;line-height:1;color:var(--text);
-    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
-    mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
-    -webkit-mask-size:4px 4px;mask-size:4px 4px;mask-repeat:repeat;font-size:66px}
-  .big small{font-size:.34em;vertical-align:super;letter-spacing:.04em}
-  .sub{font-size:11px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
-  .act{font-size:11.5px;margin-top:6px}
-  .act.heating{color:var(--amber-hot)} .act.cooling{color:var(--cool)}
-  .act.idle{color:var(--faint)}
-
-  .steps{display:flex;align-items:center;justify-content:center;gap:28px;margin-top:20px}
-  .rnd{width:54px;height:54px;border-radius:999px;border:0;cursor:pointer;
-    color:var(--text);font-size:24px;font-weight:300;display:grid;place-items:center}
-  .rnd:active{transform:scale(.94)}
-  .rnd[disabled]{opacity:.35;cursor:default}
-  .tgt{min-width:92px;text-align:center}
-  .tgt b{font-size:25px;font-weight:500;display:block;line-height:1.1}
-  .tgt span{font-size:10px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
-
-  .modes{display:flex;gap:8px;justify-content:center;margin-top:22px;flex-wrap:wrap}
-  .mode{padding:9px 16px;border-radius:999px;font-size:12.5px;color:var(--dim);
+.sub{font-size:11px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+.act{font-size:11.5px;margin-top:6px}
+.act.heating{color:var(--amber-hot)}
+.act.cooling{color:var(--cool)}
+.act.idle{color:var(--faint)}
+.steps{display:flex;align-items:center;justify-content:center;gap:28px;margin-top:20px}
+.tgt{min-width:92px;text-align:center}
+.tgt b{font-size:25px;font-weight:500;display:block;line-height:1.1}
+.tgt span{font-size:10px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+.modes{display:flex;gap:8px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+.mode{padding:9px 16px;border-radius:999px;font-size:12.5px;color:var(--dim);
     border:0;cursor:pointer;background:rgba(255,240,222,.055);
     box-shadow:inset 0 0 0 1px rgba(255,244,228,.11)}
-  .mode.on{color:var(--text);background:rgba(255,240,222,.17);
+.mode.on{color:var(--text);background:rgba(255,240,222,.17);
     box-shadow:inset 0 0 0 1px rgba(255,244,228,.3)}
-  .mode.on.heat{color:#1b1209;background:linear-gradient(180deg,var(--amber-hot),var(--amber));
+.mode.on.heat{color:#1b1209;background:linear-gradient(180deg,var(--amber-hot),var(--amber));
     box-shadow:inset 0 1px 0 rgba(255,255,255,.4);font-weight:600}
-  .mode.on.cool{color:#071320;background:linear-gradient(180deg,#8dc0f2,var(--cool));
+.mode.on.cool{color:#071320;background:linear-gradient(180deg,#8dc0f2,var(--cool));
     box-shadow:inset 0 1px 0 rgba(255,255,255,.4);font-weight:600}
-
-  .card{margin-top:12px;padding:var(--pad);border-radius:var(--r-card)}
-  .chead{display:flex;align-items:center;gap:10px}
-  .cicon{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
-    background:rgba(255,240,222,.06);box-shadow:inset 0 0 0 1px rgba(255,244,228,.13)}
-  .cicon svg{width:14px;height:14px;fill:none;stroke:rgba(242,235,224,.8);stroke-width:1.6;
-    stroke-linecap:round;stroke-linejoin:round}
-  .cname{font-size:14px}
-  .croom{font-size:10.5px;color:var(--dim)}
-  .cval{margin-left:auto;text-align:right}
-  .cval b{font-size:19px;font-weight:500}
-  .cval span{display:block;font-size:10px;color:var(--dim)}
-  .card.sel{box-shadow:0 20px 54px -20px rgba(0,0,0,.85),0 0 0 1px rgba(246,164,79,.45)}
-
-  .drow{display:flex;align-items:center;justify-content:space-between;
-    padding:9px 2px;font-size:12.5px;color:var(--dim);
-    border-top:1px solid rgba(255,244,228,.07);margin-top:2px}
-  .drow:first-of-type{border-top:0;margin-top:8px}
-  .drow b{color:var(--text);font-weight:500}
-
-  .ticks{height:14px;margin-top:12px;
-    background:repeating-linear-gradient(90deg,rgba(255,243,230,.22) 0 1px,transparent 1px 6px);
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);
-    mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
-
-  .note{font-size:10.5px;color:var(--faint);text-align:center;margin-top:18px;letter-spacing:.03em}
-  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:94px;z-index:30;
-    padding:10px 16px;border-radius:999px;font-size:12.5px;max-width:86%;text-align:center}
-
-  /* bottom nav, floating on its own layer */
-  .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:20;
-    display:flex;gap:4px;padding:6px;border-radius:999px}
-  .nav a{padding:9px 13px;border-radius:999px;font-size:11.5px;color:var(--dim);
-    text-decoration:none;white-space:nowrap}
-  .nav a.on{color:var(--text);background:rgba(255,240,222,.16)}
-
-  @media (prefers-reduced-transparency:reduce){
-    .lg{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(30,24,16,.97)}
-  }
 </style>
 </head>
 <body>
@@ -189,9 +91,11 @@
       <div class="tgt"><b id="tgt">--°</b><span>Target</span></div>
       <button class="rnd lg" style="border-radius:999px" id="up" aria-label="Warmer">+</button>
     </div>
-    <div class="ticks"></div>
-
-    <div class="modes" id="modes"></div>
+    <!-- the tick scale and mode chips sit on a pane, not loose on the photo -->
+    <div class="card lg" style="margin-top:16px">
+      <div class="ticks" style="margin-top:2px"></div>
+      <div class="modes" id="modes" style="margin-top:14px"></div>
+    </div>
   </div>
 
   <div id="list"></div>

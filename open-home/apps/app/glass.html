@@ -4,6 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>openhome · room</title>
+<link rel="stylesheet" href="/assets/glass.css"/>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg"/>
 <!--
   LIQUID GLASS room view.  Spec: DESIGN-GLASS.md   Reference: media/inspo/ig-*.jpg
@@ -27,180 +28,59 @@
   like a generic dashboard instead of this.
 -->
 <style>
-  :root{
-    --ink:#090705;
-    --text:#f2ebe0;
-    --dim:rgba(242,235,224,.52);
-    --faint:rgba(242,235,224,.30);
-    --amber:#e08b3c;
-    --amber-hot:#f6a44f;
-    /* concentric radius ladder */
-    --r-card:22px; --r-inner:14px; --pad:15px;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;min-height:100%;background:var(--ink);color:var(--text);
-    font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
-    -webkit-font-smoothing:antialiased;overscroll-behavior:none}
-  .wrap{max-width:430px;margin:0 auto;padding:0 14px 40px;position:relative;z-index:1}
-
-  /* The room photograph continues BEHIND the whole page, not just the header.
-     Glass with nothing behind it is a dark rectangle: lensing, specular and
-     adaptive tint all need a backdrop to act on, so the cards lower down must
-     still have the room under them. This is the single biggest difference
-     between the reference and a card list on black. */
-  .page-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
-  /* The render is the same aspect as the screen, so object-position does nothing
-     (there is no overflow to position). The scale CREATES the overflow; the
-     translate then chooses which band of the room lands in the hero. Without it
-     the crop centred on the ceiling and the room itself was a thin strip. */
-  .page-bg img{width:100%;height:100%;object-fit:cover;
-    transform:scale(1.34) translateY(-11.5%)}
-  /* One scrim for the whole page. The first version drew the photo TWICE - once
-     in the hero and once fixed behind - at different scales, which left a hard
-     horizontal seam across the screen where the two met. There is one photo. */
-  .page-bg:after{content:"";position:absolute;inset:0;
-    background:linear-gradient(180deg,
-      rgba(9,7,5,.34) 0%, rgba(9,7,5,.26) 20%,
-      rgba(9,7,5,.66) 44%, rgba(9,7,5,.88) 72%, rgba(9,7,5,.94) 100%)}
-
-  /* ================= the Liquid Glass primitive ===================== */
-  .lg{position:relative;isolation:isolate;
-      background:linear-gradient(165deg,
-        rgba(58,46,30,.62) 0%, rgba(38,30,20,.58) 48%, rgba(26,20,13,.66) 100%);
-      backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
-      -webkit-backdrop-filter:blur(30px) saturate(1.5) brightness(.70);
-      box-shadow:0 20px 54px -20px rgba(0,0,0,.85), 0 2px 8px -3px rgba(0,0,0,.6)}
-  /* lensing rim + specular, as one gradient ring: light at the top edge,
-     falling off at the sides, faint bounce returning along the bottom */
-  .lg::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-      padding:1px;z-index:2;
-      background:linear-gradient(158deg,
-        rgba(255,244,228,.46) 0%, rgba(255,238,216,.12) 24%,
-        rgba(255,232,206,.04) 56%, rgba(255,230,200,.17) 100%);
-      -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-      -webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-      mask-composite:exclude}
-  .lg::after{content:"";position:absolute;left:0;right:0;top:0;height:50%;z-index:1;
-      border-radius:inherit;pointer-events:none;
-      background:linear-gradient(180deg,rgba(255,248,236,.085),rgba(255,248,236,0) 80%);
-      -webkit-mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%);
-      mask-image:linear-gradient(102deg,transparent 3%,#000 20%,#000 62%,transparent 94%)}
-  .lg > *{position:relative;z-index:3}
-
-  /* ================= hero: the room photograph ====================== */
-  /* The hero does not own an image. It is a reserved region of the one backdrop,
-     holding the title, the gauges and the device pins. */
-  .hero{position:relative;margin:0 -14px;height:340px;z-index:1}
-  .topbar{position:absolute;top:0;left:0;right:0;z-index:6;
-    display:flex;align-items:center;justify-content:space-between;padding:16px}
-  .hero .title{position:absolute;left:0;right:0;top:20px;z-index:6;text-align:center}
-  .rname{font-size:16px;font-weight:500;text-shadow:0 2px 12px rgba(0,0,0,.7)}
-  .rsub{font-size:10.5px;color:var(--dim);margin-top:2px}
-
-  .gbtn{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;
-    color:var(--text);cursor:pointer;border:0;padding:0;background:transparent}
-  .gbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;
-    stroke-linecap:round;stroke-linejoin:round}
-
-  /* device pins sitting ON the photo, over the thing they control */
-  .pin{position:absolute;z-index:5;width:32px;height:32px;border-radius:999px;
+.hero{position:relative;margin:0 -14px;height:340px;z-index:1}
+.hero .title{position:absolute;left:0;right:0;top:20px;z-index:6;text-align:center}
+.rname{font-size:16px;font-weight:500;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+.rsub{font-size:10.5px;color:var(--dim);margin-top:2px}
+.pin{position:absolute;z-index:5;width:32px;height:32px;border-radius:999px;
     display:grid;place-items:center;cursor:pointer;border:0;color:var(--text)}
-  .pin svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;
+.pin svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;
     stroke-linecap:round;stroke-linejoin:round}
-  .pin.lit{color:#ffdca8;box-shadow:0 0 0 1px rgba(255,214,150,.4),
+.pin.lit{color:#ffdca8;box-shadow:0 0 0 1px rgba(255,214,150,.4),
     0 0 22px -2px rgba(240,170,80,.55),0 10px 26px -12px rgba(0,0,0,.9)}
-
-  /* gauges straddling the photo */
-  .gauges{position:absolute;left:0;right:0;top:112px;z-index:6;
+.gauges{position:absolute;left:0;right:0;top:112px;z-index:6;
     display:flex;justify-content:center;gap:54px}
-  .gauge{text-align:center;width:72px}
-  .ring{position:relative;width:62px;height:62px;margin:0 auto}
-  .ring svg{display:block}
-  .gv{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:500;
+.gauge{text-align:center;width:72px}
+.ring{position:relative;width:62px;height:62px;margin:0 auto}
+.ring svg{display:block}
+.gv{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:500;
     padding-top:6px}
-  .gl{font-size:8.5px;color:var(--dim);letter-spacing:.04em;margin-top:5px;line-height:1.3}
-
-  /* ================= cards ========================================== */
-  .card{margin-top:11px;padding:var(--pad);border-radius:var(--r-card)}
-  .chead{display:flex;align-items:center;gap:9px}
-  .ctitle{font-size:14px;font-weight:400;color:rgba(242,235,224,.92)}
-  .cicon{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
-    background:rgba(255,240,222,.06);box-shadow:inset 0 0 0 1px rgba(255,244,228,.13)}
-  .cicon svg{width:14px;height:14px;fill:none;stroke:rgba(242,235,224,.80);stroke-width:1.6;
-    stroke-linecap:round;stroke-linejoin:round}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:11px}
-  .grid2 > .card{margin-top:0}
-
-  /* Dotted numeral: the reference's signature.
-     NUMERALS ONLY. Dotting a word ("Idle") makes it unreadable - the dots have
-     to be coarse enough to be seen as dots, which is coarser than letterforms
-     survive. Digits are wide and simple and take it; words do not. Any value
-     that is not a number gets .big.plain instead.
-     Pitch 4px at 40% radius: the first pass used 5px/36%, which ate the strokes
-     of a 46px "71" until it read as noise. */
-  .big{font-weight:500;letter-spacing:.055em;line-height:1;color:var(--text);
-    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
-    mask-image:radial-gradient(circle at 50% 50%,#000 40%,transparent 44%);
-    -webkit-mask-size:4px 4px;mask-size:4px 4px;mask-repeat:repeat;
-    font-size:54px}
-  .big.plain{-webkit-mask-image:none;mask-image:none;font-weight:400;
-    letter-spacing:0;font-size:30px}
-  .big small{font-size:.42em;vertical-align:super;letter-spacing:.04em}
-  .lbl{font-size:11.5px;color:var(--dim);margin-top:4px}
-
-  /* power chip - stays dark glass. Amber is NOT allowed here. */
-  .pow{margin-left:auto;display:flex;align-items:center;gap:7px;cursor:pointer;
+.gl{font-size:8.5px;color:var(--dim);letter-spacing:.04em;margin-top:5px;line-height:1.3}
+.ctitle{font-size:14px;font-weight:400;color:rgba(242,235,224,.92)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:11px}
+.grid2 > .card{margin-top:0}
+.pow{margin-left:auto;display:flex;align-items:center;gap:7px;cursor:pointer;
     padding:0;border:0;background:transparent;font-size:12px;color:var(--dim)}
-  .pow i{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
+.pow i{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;
     background:rgba(255,240,222,.09);box-shadow:inset 0 0 0 1px rgba(255,244,228,.16)}
-  .pow svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-  .pow.on i{background:rgba(255,240,222,.22);color:#fff}
-  .pow.on{color:var(--text)}
-
-  .rnd{width:36px;height:36px;border-radius:999px;border:0;cursor:pointer;
-    color:rgba(242,235,224,.85);font-size:17px;font-weight:300;display:grid;place-items:center;
-    background:rgba(255,240,222,.055);box-shadow:inset 0 0 0 1px rgba(255,244,228,.13)}
-  .rnd:active{background:rgba(255,240,222,.13)}
-  .step{display:flex;align-items:center;justify-content:space-between;margin-top:2px}
-  .step .mid{text-align:center;flex:1}
-
-  /* arc slider: tick scale bending under the value, amber fill, triangle marker */
-  .arc{position:relative;height:40px;margin-top:6px}
-  .arc svg{display:block;width:100%;height:40px;overflow:visible}
-  .mark{fill:var(--amber-hot)}
-
-  /* rotary dial */
-  .dial{width:62px;height:62px;border-radius:999px;position:relative;
+.pow svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pow.on i{background:rgba(255,240,222,.22);color:#fff}
+.pow.on{color:var(--text)}
+.step{display:flex;align-items:center;justify-content:space-between;margin-top:2px}
+.step .mid{text-align:center;flex:1}
+.arc{position:relative;height:40px;margin-top:6px}
+.arc svg{display:block;width:100%;height:40px;overflow:visible}
+.mark{fill:var(--amber-hot)}
+.dial{width:62px;height:62px;border-radius:999px;position:relative;
     background:radial-gradient(circle at 36% 30%,rgba(255,240,222,.17),rgba(255,240,222,.04) 58%,rgba(0,0,0,.22));
     box-shadow:inset 0 0 0 1px rgba(255,244,228,.16),inset 0 2px 6px rgba(255,248,236,.10),
       0 8px 18px -8px rgba(0,0,0,.9)}
-  .dial:after{content:"";position:absolute;inset:5px;border-radius:999px;
+.dial:after{content:"";position:absolute;inset:5px;border-radius:999px;
     border:1px dotted rgba(255,244,228,.30)}
-
-  .transport{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:12px}
-  .tp{width:28px;height:28px;border:0;background:transparent;color:rgba(242,235,224,.8);cursor:pointer}
-  .tp svg{width:17px;height:17px;fill:currentColor}
-  .play{width:38px;height:38px;border-radius:999px;border:0;cursor:pointer;display:grid;
+.transport{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:12px}
+.tp{width:28px;height:28px;border:0;background:transparent;color:rgba(242,235,224,.8);cursor:pointer}
+.tp svg{width:17px;height:17px;fill:currentColor}
+.play{width:38px;height:38px;border-radius:999px;border:0;cursor:pointer;display:grid;
     place-items:center;background:rgba(255,245,232,.90);color:#17110a}
-  .play svg{width:14px;height:14px;fill:currentColor}
-
-  .bar{height:3px;border-radius:999px;background:rgba(255,240,222,.10);margin-top:10px;overflow:hidden}
-  .bar i{display:block;height:100%;border-radius:999px;
-    background:linear-gradient(90deg,var(--amber),var(--amber-hot))}
-
-  .rooms{display:flex;gap:7px;overflow-x:auto;margin:12px -14px 0;padding:0 14px 4px;
+.play svg{width:14px;height:14px;fill:currentColor}
+.rooms{display:flex;gap:7px;overflow-x:auto;margin:12px -14px 0;padding:0 14px 4px;
     scrollbar-width:none}
-  .rooms::-webkit-scrollbar{display:none}
-  .rtab{flex:0 0 auto;padding:8px 14px;border-radius:999px;font-size:12.5px;color:var(--dim);
+.rooms::-webkit-scrollbar{display:none}
+.rtab{flex:0 0 auto;padding:8px 14px;border-radius:999px;font-size:12.5px;color:var(--dim);
     border:0;cursor:pointer;white-space:nowrap;background:rgba(255,240,222,.05);
     box-shadow:inset 0 0 0 1px rgba(255,244,228,.10)}
-  .rtab.on{color:var(--text);background:rgba(255,240,222,.14);
+.rtab.on{color:var(--text);background:rgba(255,240,222,.14);
     box-shadow:inset 0 0 0 1px rgba(255,244,228,.26)}
-  .note{font-size:10.5px;color:var(--faint);text-align:center;margin-top:18px;letter-spacing:.03em}
-
-  @media (prefers-reduced-transparency:reduce){
-    .lg{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(30,24,16,.97)}
-  }
 </style>
 </head>
 <body>
