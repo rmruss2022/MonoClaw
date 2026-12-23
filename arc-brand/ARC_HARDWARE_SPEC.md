@@ -219,7 +219,7 @@ capacitive-confirmation layer, not the primary discriminator.)
 
 ---
 
-## 4. Hardware Design — Form Factor 1: Bench Rig to Prove the Signal (8–16-ch sEMG + IMU, tethered)
+## 4. Hardware Design — Form Factor 1: Buildable MVP (8–16-ch sEMG + IMU, tethered bench rig)
 
 **Target:** prove and lock the per-finger sEMG decode on the **same modality the
 product ships**. This is a bench rig / chunky wristband — *not* the invisible
