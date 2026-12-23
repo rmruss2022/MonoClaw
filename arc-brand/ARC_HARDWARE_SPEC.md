@@ -251,6 +251,119 @@ product, but it runs the **identical signal path**. Budget ~**$120–200**
 **Total: ~$120–200** (ADS1299 eval board dominates). The goal here is *signal
 quality and separability*, not cost — cost comes down at miniaturization (§5).
 
+### 4.1a Part by part — what each piece does
+
+Going piece by piece down the BOM, in plain terms:
+
+- **TI ADS1299 — the biopotential front-end (the ears).** This is the heart of
+  the device. The electrical signal your muscles produce when a finger moves is
+  tiny — microvolts — and buried in noise. The ADS1299 is a precision
+  *analog-front-end (AFE)* built for exactly this: it has 8 channels, each with
+  a low-noise programmable-gain amplifier and a 24-bit analog-to-digital
+  converter, plus a built-in bias/right-leg-drive to cancel common-mode hum
+  (mains, body antenna effects). It turns faint muscle voltages into clean
+  digital numbers. On the bench rig we run all 8 channels wide open to *see*
+  everything before deciding which few the product actually needs.
+- **sEMG electrodes — the skin contacts (the fingertips).** Hydrogel wet
+  Ag·AgCl pads sit on the volar wrist and make the electrical bridge from skin
+  to the AFE. They work in **differential pairs** — the ADS1299 reads the
+  *difference* between two nearby electrodes, which rejects noise common to both
+  and keeps the local muscle signal. Gel keeps contact impedance low and stable;
+  dry electrodes come later once the signal is understood.
+- **ESP32-S3 — the brain.** A small microcontroller with Bluetooth and enough
+  compute to run TinyML. It reads the ADS1299's digital stream over **SPI**,
+  runs the filtering/feature/classifier pipeline, and sends the decoded gesture
+  out over BLE. On the bench it's a dev board; in the product this role shrinks
+  onto a tiny Nordic SoC.
+- **IMU (ICM-42688-P) — the balance organ.** A 6-axis accelerometer+gyro. Two
+  jobs: (1) it feels the mechanical "knock" of a tap, a second independent
+  confirmation that a gesture really happened; (2) it reports **wrist
+  orientation**, because sEMG shifts meaningfully as the wrist rotates — feeding
+  posture into the model is what keeps accuracy from collapsing in real use.
+  This is mandatory fusion, not optional.
+- **FSR402 (optional) — a mechanical doorbell.** A force-sensitive resistor
+  whose resistance drops when pressed. Used *only* as an optional onset gate to
+  confirm "a real press happened," never as a decoder — it can't tell *which*
+  finger, only *that* something was pressed. Present on the bench as a fusion
+  experiment, demoted per the locked architecture.
+- **LiPo + TP4056 — power and charging.** A small lithium-polymer cell plus a
+  charge-management chip. Tethered USB on the bench; the battery is only there
+  for the untethered wristband demo. In the product this becomes a long thin
+  curved pouch cell spread along the strip.
+- **Strap — the fit.** A snug neoprene/silicone cuff. Mundane but critical:
+  sEMG quality lives and dies on *stable, snug electrode contact*. A loose strap
+  = a noisy, drifting signal.
+- **Passives — the plumbing.** SPI wiring, headers, and (if FSR fusion is used)
+  10 kΩ divider resistors. The connective tissue that wires it all together.
+
+### 4.1b How they work together
+
+The whole rig is a short pipeline from skin to decoded intent:
+
+1. **Skin → electrodes.** You move a finger; the flexor muscles in your forearm
+   fire; the differential electrode pairs on the volar wrist pick up the tiny
+   voltage difference.
+2. **Electrodes → ADS1299.** The AFE amplifies each channel, rejects
+   common-mode noise via the driven bias, and digitizes at 24-bit resolution,
+   streaming all channels out over SPI.
+3. **ADS1299 → ESP32-S3.** The MCU clocks the SPI stream in, timestamps it, and
+   runs the signal pipeline: band-pass filter → windowing → feature extraction →
+   classifier (details in §4.1c and §6).
+4. **IMU → ESP32-S3 (in parallel).** The IMU feeds tap-transient + orientation
+   data into the same window, so the classifier sees *muscle signal + motion +
+   posture* together rather than EMG alone. The optional FSR, if present, adds a
+   simple "was there a press" bit.
+5. **ESP32-S3 → phone.** The MCU decides "this window = tap / pinch / index /
+   nothing" and sends only the **decoded gesture** over BLE — not raw data —
+   keeping latency low and the radio quiet.
+
+The key idea: the **ADS1299 is the only part that sees the signal that actually
+carries finger intent.** The IMU and FSR are *confirmation and context* — they
+make the EMG decode robust against false triggers and wrist movement, but they
+never decode fingers themselves. That division is deliberate and is the locked
+architecture.
+
+### 4.1c How the sensing actually works (sEMG)
+
+**What we're measuring.** When a motor neuron fires a muscle fiber, it produces
+a small electrical depolarization. Many fibers firing together create a
+measurable voltage at the skin — **surface electromyography (sEMG)**. The
+forearm flexor muscles that curl and move your fingers sit just under the skin
+of the volar (inner) wrist, so electrodes there can "overhear" the commands your
+brain is already sending to your fingers — *before and during* the movement,
+even for very small or near-isometric gestures.
+
+**Why differential pairs + bias drive.** Each electrode alone picks up the
+muscle signal *plus* a huge amount of shared noise (50/60 Hz mains, your body
+acting as an antenna, motion artifacts). By reading the **difference** between
+two close electrodes, anything common to both cancels and the *local* muscle
+activity survives. The ADS1299's **right-leg / bias drive** actively pushes the
+body's common-mode voltage back to a reference, cutting hum further. This is the
+same principle medical ECG/EEG uses.
+
+**Why many channels on the bench.** Different fingers recruit overlapping but
+spatially distinct muscle compartments. With **8–16 channels** arrayed in a ring
+around the wrist, each finger movement produces a slightly different *spatial
+pattern* across channels. The bench rig's job is to map which electrode
+positions and how many channels are needed to **separate per-finger intent** —
+then the product keeps only the 2–4 that matter.
+
+**From voltage to gesture (the signal pipeline).** Raw sEMG is a noisy ~0–500 Hz
+signal. The MCU: (1) **band-pass filters** (~20–450 Hz) to keep muscle energy
+and drop drift and mains; (2) **windows** it into short overlapping slices
+(tens of ms) because a gesture is a *burst*, not an instant; (3) extracts
+**features** per window (time-domain: RMS, zero-crossings, waveform length;
+frequency-domain: band power) across all channels; (4) feeds those features to a
+small **classifier** that outputs the gesture. The IMU's tap-transient and
+orientation join the feature vector so the decision is posture-aware. Full
+detail is in §6 (signal pipeline) and §7 (ML + gesture set).
+
+**Honest limits.** Ring and little fingers share tendons (juncturae tendinum),
+so they're the hardest to separate — the gesture vocabulary is scoped to a
+strong core (thumb / index / pinch) plus a calibration-gated extended set
+(§7.1). Wrist-posture shifts cause 20–30% accuracy drops, which is exactly why
+the IMU fusion above is mandatory rather than optional (§7.2).
+
 ### 4.2 Wiring / wearable form
 
 - **ADS1299** streams multi-channel sEMG to the **ESP32-S3** over **SPI**;
