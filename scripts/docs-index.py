@@ -34,6 +34,10 @@ SKIP_FILE = re.compile(
 # the narrower one, because "architecture" beats "notes" as a description of the
 # same file almost every time.
 CATS = [
+    ("3d-render", "3D render & modeling", [
+        "blender", "modeling brief", "modelling brief", "3d model", "3d render",
+        "glb", "gltf", "turntable", "mesh", "render brief", "geonodes",
+        "geometry nodes", "bezier", "viewport", "cycles render", "eevee"]),
     ("strategy", "Business strategy", [
         "strategy", "business model", "pricing", "revenue", "monetis", "monetiz",
         "go-to-market", "gtm", "positioning", "competitive advantage", "moat",

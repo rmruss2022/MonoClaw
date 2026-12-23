@@ -373,7 +373,7 @@ body{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
 const $ = (s)=>document.querySelector(s);
 const esc = (s)=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-const CATCOLORS={strategy:"#ffd166",marketing:"#ff6b9d",architecture:"#7c8cff",
+const CATCOLORS={"3d-render":"#b388ff",strategy:"#ffd166",marketing:"#ff6b9d",architecture:"#7c8cff",
   "research-market":"#48e39b","research-tech":"#64d8cb","ideas-future":"#b388ff",
   "ideas-past":"#ff9e6b",implementation:"#4f8cff",notes:"#7d8aa8"};
 
