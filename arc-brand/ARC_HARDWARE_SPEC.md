@@ -233,6 +233,10 @@ product, but it runs the **identical signal path**. Budget ~**$120–200**
 
 ### 4.1 Bill of Materials (bench / early sEMG rig)
 
+**What we are building:** the Arc volar-wrist thin strip. The parts below assemble into a bench rig that proves the sEMG signal before miniaturizing to this.
+
+![Arc realistic buildable thin strip on the volar wrist — translucent shell, matte hydrogel pads, oval pouch-cell bulge, visible flex PCB](renders/arc-strip-realistic.jpg)
+
 | Component | Part number | Qty | Approx unit cost | Image | Purpose |
 |---|---|---|---|---|---|
 | **Biopotential AFE (primary signal)** | **TI ADS1299** eval board (8-ch, 24-bit, low-noise — research gold standard) | 1 | ~$80–150 (eval board) | ![pcb](renders/arc-part-pcb.jpg) | **The per-finger sEMG front-end.** Max channels/SNR to characterize separability before shrinking |
