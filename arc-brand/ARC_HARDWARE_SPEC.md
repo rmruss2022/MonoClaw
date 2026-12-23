@@ -219,7 +219,7 @@ capacitive-confirmation layer, not the primary discriminator.)
 
 ---
 
-## 4. Hardware Design — Form Factor 1: Bench / Early sEMG Rig (sEMG + IMU)
+## 4. Hardware Design — Form Factor 1: Bench Rig to Prove the Signal (8–16-ch sEMG + IMU, tethered)
 
 **Target:** prove and lock the per-finger sEMG decode on the **same modality the
 product ships**. This is a bench rig / chunky wristband — *not* the invisible
@@ -298,7 +298,7 @@ The bench rig is not the stealth target, so power is relaxed:
 
 ---
 
-## 5. Hardware Design — Form Factor 2: Translucent Thin-Strip Product (volar wrist)
+## 5. Hardware Design — Form Factor 2: Shippable Thin-Strip Product (same signal path, 2–4-ch, ~1 mm, self-powered)
 
 **Target:** the **same sEMG signal path** as Form Factor 1, shrunk to 2–4
 channels — a single ultra-thin translucent strip worn flush on the volar wrist,
