@@ -49,14 +49,19 @@
      still have the room under them. This is the single biggest difference
      between the reference and a card list on black. */
   .page-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
-  .page-bg img{width:100%;height:100%;object-fit:cover;transform:scale(1.15)}
+  /* The render is the same aspect as the screen, so object-position does nothing
+     (there is no overflow to position). The scale CREATES the overflow; the
+     translate then chooses which band of the room lands in the hero. Without it
+     the crop centred on the ceiling and the room itself was a thin strip. */
+  .page-bg img{width:100%;height:100%;object-fit:cover;
+    transform:scale(1.34) translateY(-11.5%)}
   /* One scrim for the whole page. The first version drew the photo TWICE - once
      in the hero and once fixed behind - at different scales, which left a hard
      horizontal seam across the screen where the two met. There is one photo. */
   .page-bg:after{content:"";position:absolute;inset:0;
     background:linear-gradient(180deg,
-      rgba(9,7,5,.20) 0%, rgba(9,7,5,.32) 24%,
-      rgba(9,7,5,.72) 42%, rgba(9,7,5,.90) 70%, rgba(9,7,5,.94) 100%)}
+      rgba(9,7,5,.34) 0%, rgba(9,7,5,.26) 20%,
+      rgba(9,7,5,.66) 44%, rgba(9,7,5,.88) 72%, rgba(9,7,5,.94) 100%)}
 
   /* ================= the Liquid Glass primitive ===================== */
   .lg{position:relative;isolation:isolate;
@@ -351,7 +356,9 @@ async function get(p){
 
 let HOME = null, ROOM = null;
 
-const PIN_SPOTS = [[17,60],[75,46],[38,78],[86,68]];   // % left/top over the photo
+// % left/top within the hero, placed against the actual render rather than
+// guessed: the media wall, the floor lamp, the counter run, the island.
+const PIN_SPOTS = [[22,74],[82,60],[41,88],[64,80]];
 
 /* Types a person can actually act on. This house currently has NO lights
    onboarded (the hub only exposes real ESPHome/Matter lights, no demo ones),
