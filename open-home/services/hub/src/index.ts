@@ -77,6 +77,19 @@ const CLIMATE = new URL("../../../apps/app/climate.html", import.meta.url);
 // alongside the existing pages rather than replacing them, so the old control
 // surface keeps working while this one is proven on real rooms.
 const GLASS = new URL("../../../apps/app/glass.html", import.meta.url);
+// Single-page app shell. Served for EVERY in-app route so deep links and
+// refreshes work; the client router reads location.pathname and mounts the
+// matching screen. Each tab used to be its own document, which made switching
+// tabs a full page load - backdrop re-downloaded, state re-fetched, white
+// flash. The -classic routes stay separate documents on purpose.
+const SHELL = new URL("../../../apps/app/shell.html", import.meta.url);
+const SHELL_ROUTES = new Set([
+  "/", "/app", "/control", "/control.html",
+  "/lights", "/lights.html", "/climate", "/climate.html",
+  "/music", "/music.html", "/speakers", "/speakers.html",
+  "/glass", "/glass.html", "/room",
+  "/house", "/house.html", "/tvremote",
+]);
 // The pre-Liquid-Glass climate page, kept reachable at /climate-classic so the
 // redesign never costs a working surface.
 const CLIMATE_CLASSIC = new URL("../../../apps/app/climate-classic.html", import.meta.url);
@@ -505,6 +518,21 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
   }
 
   // Radial gesture control surface
+  // ---- single-page app shell -------------------------------------------
+  // Must come before the individual page routes: those files still exist but
+  // are no longer what the browser is given for a tab.
+  if (SHELL_ROUTES.has(url)) {
+    try {
+      const html = await readFile(SHELL, "utf8");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      res.end(html);
+    } catch {
+      json(res, { error: "shell_not_found" }, 500);
+    }
+    return;
+  }
   if (url === "/control") {
     if (req.method === "POST") {
       const body = await readBody(req);
