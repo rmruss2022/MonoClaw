@@ -1,3 +1,8 @@
+---
+name: activity-tracker
+description: "Activity Tracker background service in the OpenClaw workspace (auto-discovered stub, no port configured). Use when asked about the activity-tracker service."
+---
+
 # Activity Tracker
 
 Type: background-service

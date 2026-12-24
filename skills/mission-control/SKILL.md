@@ -1,3 +1,8 @@
+---
+name: mission-control
+description: "Mission Control background service in the OpenClaw workspace (auto-discovered stub, no port configured). Use when asked about the mission-control service."
+---
+
 # Mission Control
 
 Type: background-service

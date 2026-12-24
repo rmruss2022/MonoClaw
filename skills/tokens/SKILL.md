@@ -1,3 +1,8 @@
+---
+name: tokens
+description: "Tokens node package (SQLite-backed) in the OpenClaw workspace. Use when working with the stored token data."
+---
+
 # Tokens
 
 Type: node-package

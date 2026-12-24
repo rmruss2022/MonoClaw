@@ -1,3 +1,8 @@
+---
+name: token-collector
+description: "Background service for collecting cryptocurrency tokens. Use when asked about token collection runs."
+---
+
 # Token Collector
 
 Type: background-service

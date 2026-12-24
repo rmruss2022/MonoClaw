@@ -1,3 +1,8 @@
+---
+name: activityclaw-usage
+description: "Use the ActivityClaw plugin to see recent agent activity: tool calls, file reads/writes/edits, commands run, web searches, messages sent and sub-agents spawned."
+---
+
 # ActivityClaw Plugin Usage
 
 ## When to Use

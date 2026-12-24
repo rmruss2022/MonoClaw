@@ -1,3 +1,8 @@
+---
+name: job-dashboard
+description: "Job Dashboard web UI (http://127.0.0.1:18791) for tracking and managing OpenClaw tasks and missions."
+---
+
 # Job Dashboard
 
 Type: http-api

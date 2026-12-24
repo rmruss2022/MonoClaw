@@ -1,3 +1,8 @@
+---
+name: twitter-plugin
+description: "Twitter/X node package built on twitter-api-v2. Use when posting to or reading from Twitter/X."
+---
+
 # Twitter Plugin
 
 Type: node-package

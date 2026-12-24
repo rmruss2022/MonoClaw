@@ -1,3 +1,8 @@
+---
+name: docker-agent-system
+description: "Docker container management and orchestration for OpenClaw agents. Use when starting, stopping or inspecting containerized agents."
+---
+
 # Docker Agent System
 
 Type: docker-system

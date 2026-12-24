@@ -1,3 +1,8 @@
+---
+name: matts-claw-blog
+description: "Personal blog system powered by OpenClaw. Use when writing, editing or publishing blog posts."
+---
+
 # Matts Claw Blog
 
 Type: blog

@@ -1,3 +1,8 @@
+---
+name: vm-agents
+description: "Spawn isolated VM agents that run tasks independently, each with dedicated resources and reporting to a central hub. Use when delegating a task to a separate VM agent."
+---
+
 # VM Agents Skill
 
 Manage VM-based agent instances for delegated task execution.

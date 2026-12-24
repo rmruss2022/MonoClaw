@@ -1,3 +1,8 @@
+---
+name: activity-hub
+description: "Activity Hub dashboard (http://127.0.0.1:18796) for real-time status of OpenClaw services, agents and system health. Use when checking what services or agents are running."
+---
+
 # Activity Hub
 
 Type: http-api

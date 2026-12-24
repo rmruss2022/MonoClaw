@@ -1,3 +1,8 @@
+---
+name: jobs
+description: "Background job processing and tracking system for OpenClaw operations (API on port 18791). Use when queuing jobs or checking job status."
+---
+
 # Jobs
 
 Type: http-api

@@ -1,3 +1,8 @@
+---
+name: raves
+description: "Raves: Next.js app (http://127.0.0.1:18800) for discovering and tracking music events. Use when looking up or tracking raves and shows."
+---
+
 # Raves
 
 Type: nextjs-app

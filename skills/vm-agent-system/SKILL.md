@@ -1,3 +1,8 @@
+---
+name: vm-agent-system
+description: "Virtual machine management and provisioning for OpenClaw agents. Use when creating, configuring or tearing down agent VMs."
+---
+
 # Vm Agent System
 
 Type: vm-system

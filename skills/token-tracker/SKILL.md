@@ -1,3 +1,8 @@
+---
+name: token-tracker
+description: "Background service for tracking cryptocurrency token prices and balances. Use when checking token prices or wallet balances."
+---
+
 # Token Tracker
 
 Type: background-service

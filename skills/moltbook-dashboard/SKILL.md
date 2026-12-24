@@ -1,3 +1,8 @@
+---
+name: moltbook-dashboard
+description: "Moltbook Dashboard background service in the OpenClaw workspace (auto-discovered stub, no port configured). Use when asked about the Moltbook dashboard."
+---
+
 # Moltbook Dashboard
 
 Type: background-service

@@ -1,3 +1,8 @@
+---
+name: monoclaw-dashboard
+description: "MonoClaw Dashboard background service in the OpenClaw workspace (auto-discovered stub, no port configured). Use when asked about the MonoClaw dashboard."
+---
+
 # Monoclaw Dashboard
 
 Type: background-service

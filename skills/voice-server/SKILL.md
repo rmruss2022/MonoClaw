@@ -1,3 +1,8 @@
+---
+name: voice-server
+description: "Text-to-speech HTTP API (http://127.0.0.1:18790/speak) that speaks text aloud through the system speakers. Use for spoken announcements."
+---
+
 # Voice Server
 
 Type: http-api

@@ -1,3 +1,8 @@
+---
+name: contextclaw-usage
+description: "Use the ContextClaw plugin to manage sessions: analyze context/token usage and storage per session, prune old sessions and clean up orphaned session files."
+---
+
 # ContextClaw Plugin Usage
 
 ## When to Use

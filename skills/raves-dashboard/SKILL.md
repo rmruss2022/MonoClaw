@@ -1,3 +1,8 @@
+---
+name: raves-dashboard
+description: "Raves Dashboard background service in the OpenClaw workspace (auto-discovered stub, no port configured). Use when asked about the raves dashboard."
+---
+
 # Raves Dashboard
 
 Type: background-service
