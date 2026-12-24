@@ -3561,6 +3561,188 @@ def _agent_call(path, payload, timeout):
 # ------------------------------------------------------------- features ----
 FEATURES_PATH = '/root/atlas/features.json'
 
+# ---------------------------------------------------------------- pulse ----
+# Word cloud of what every agent has actually been working on, from the
+# features registry the dash already maintains. No new collection: each entry
+# is a real commit with a timestamp, so "the last 12 hours" is a fact rather
+# than a vibe.
+PULSE_STOP = set("""
+a an and the to of for in on at by with from into over as is are was were be
+been being it its this that these those or nor but if then than so such not
+no yes do does did doing done can could should would may might must will
+up down out off again further once here there when where why how all any both
+each few more most other some only own same too very s t just now
+change changes chore autopush wip tmp temp misc stuff things update updates
+new via use used using one two three four five six seven eight nine ten
+""".split())
+
+# Housekeeping vocabulary. A janitorial commit is not an idea, and one of them
+# supplied roughly a third of the first cloud on its own.
+PULSE_JUNK = set("""
+gitignore junk re-bloat bloat backup backups cache build-cache corrupt
+prevent cleanup clean lint format whitespace typo rename renamed move moved
+bump deps dependency dependencies lockfile lock node_modules dist vendor
+""".split())
+
+# Scopes that are bookkeeping rather than product work.
+PULSE_SKIP_SCOPE = ("chore/autopush", "chore/gitignore", "chore/deps",
+                    "chore/lint", "chore/format")
+
+# At most this many terms from any one commit, so the longest message does not
+# become the loudest idea.
+PULSE_PER_COMMIT = 5
+
+# Product work outweighs plumbing. Infrastructure still shows - just smaller.
+PULSE_SCOPE_WEIGHT = (
+    (("feat", "app", "hub", "ui", "design", "house", "blog", "post"), 1.75),
+    (("perf", "api", "data", "agent", "skill"), 1.30),
+    (("fix", "test"), 1.00),
+    (("chore", "build", "ci", "infra", "deps"), 0.55),
+)
+
+
+def _pulse_scope_weight(scope):
+    sc = (scope or "").lower()
+    head = sc.split("/")[0].split("(")[0]
+    for keys, w in PULSE_SCOPE_WEIGHT:
+        if head.startswith(keys) or any(k in sc for k in keys):
+            return w
+    return 1.0
+
+
+def _pulse_terms(text, scope=""):
+    """Phrases worth showing, from one feature title."""
+    sc = (scope or "").lower()
+    for bad in PULSE_SKIP_SCOPE:
+        if sc.startswith(bad):
+            return []
+    t = (text or "").strip().lower()
+    if not t or re.match(r"^\d+\s+change", t):
+        return []
+    t = re.sub(r"\[[^\]]*\]", " ", t)
+    t = re.sub(r"\b[0-9a-f]{7,40}\b", " ", t)
+    t = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", t)      # dates are not ideas
+    t = re.sub(r"[^a-z0-9+#. -]", " ", t)                # drops slashes / paths
+    words = [w.strip("-.") for w in t.split()]
+    words = [w for w in words
+             if len(w) > 2 and w not in PULSE_STOP and w not in PULSE_JUNK
+             and not w.isdigit()]
+    if not words:
+        return []
+    grams = []
+    for i in range(len(words) - 1):
+        grams.append(words[i] + " " + words[i + 1])
+    # Specificity order: bigrams carry the idea, then the longest single words.
+    ranked = sorted(grams, key=lambda g: -len(g)) + sorted(words, key=lambda w: -len(w))
+    seen, out = set(), []
+    for g in ranked:
+        if g in seen:
+            continue
+        seen.add(g)
+        out.append(g)
+        if len(out) >= PULSE_PER_COMMIT:      # one commit, one commit's ink
+            break
+    return out
+
+def pulse_payload(hours=24):
+    import time as _t
+    now = int(_t.time())
+    cutoff = now - int(hours) * 3600
+    try:
+        with open(FEATURES_PATH) as f:
+            reg = json.load(f)
+    except Exception as e:
+        return {"error": str(e), "terms": [], "projects": [], "hours": hours}
+
+    projects = reg.get("projects", {}) or {}
+    labels = reg.get("labels", {}) or {}
+    bucket = {}          # (term, project) -> entry
+    proj_counts = {}
+    newest = 0
+    total = 0
+
+    for pname, pdata in projects.items():
+        for f in (pdata.get("features") or []):
+            when = int(f.get("when") or 0)
+            if when < cutoff:
+                continue
+            total += 1
+            newest = max(newest, when)
+            proj_counts[pname] = proj_counts.get(pname, 0) + 1
+            # recency weight: linear within the window, so the last hour reads
+            # louder than the twelfth without erasing it
+            rec = 0.35 + 0.65 * ((when - cutoff) / float(max(1, now - cutoff)))
+            for term in _pulse_terms(f.get("text"), f.get("scope")):
+                k = (term, pname)
+                e = bucket.get(k)
+                if not e:
+                    e = bucket[k] = {"text": term, "project": pname, "weight": 0.0,
+                                     "n": 0, "cat": f.get("cat") or "", "examples": []}
+                e["weight"] += (rec * _pulse_scope_weight(f.get("scope"))
+                                * (1.0 + 0.12 * min(8, int(f.get("files") or 1))))
+                e["n"] += 1
+                if len(e["examples"]) < 3:
+                    e["examples"].append({"text": (f.get("text") or "")[:110],
+                                          "when": when, "scope": f.get("scope") or ""})
+
+    # One entry per TERM. The same word under three projects rendered as three
+    # identical words in three colours, which reads as noise rather than as
+    # "three teams touched this". The owning project is whichever has the most
+    # weight behind it; the others are merged in and shown in the tooltip.
+    merged = {}
+    for e in bucket.values():
+        m = merged.get(e["text"])
+        if not m:
+            merged[e["text"]] = dict(e, alsoIn=[])
+            continue
+        if e["weight"] > m["weight"]:
+            m["alsoIn"].append(m["project"])
+            m["project"], m["cat"] = e["project"], e["cat"]
+        else:
+            m["alsoIn"].append(e["project"])
+        m["weight"] += e["weight"] * 0.45
+        m["n"] += e["n"]
+        for ex in e["examples"]:
+            if len(m["examples"]) < 4:
+                m["examples"].append(ex)
+
+    # A term identical to a project name adds nothing the legend does not say.
+    names = {p.lower() for p in projects}
+    terms = [e for e in merged.values() if e["text"] not in names]
+
+    # Fold a bigram's own halves into it. "multi-view wall" + "multi-view" +
+    # "wall" is one idea rendered three times, and it crowds out others.
+    # A half survives only if it appears in clearly more commits than the
+    # bigram does - that is evidence it stands on its own.
+    bigrams = {e["text"]: e for e in terms if " " in e["text"]}
+    absorbed = set()
+    for bg, be in bigrams.items():
+        for half in bg.split(" "):
+            he = merged.get(half)
+            if not he or half in names:
+                continue
+            if he["n"] <= be["n"]:
+                be["weight"] += he["weight"] * 0.3
+                absorbed.add(half)
+    terms = [e for e in terms if e["text"] not in absorbed]
+
+    terms = sorted(terms, key=lambda e: -e["weight"])
+    # drop single mentions only when there is plenty else to show, so a quiet
+    # window still renders something true rather than an empty page
+    if len(terms) > 90:
+        terms = [t for t in terms if t["n"] > 1 or t["weight"] > 1.1]
+    terms = terms[:120]
+
+    order = sorted(proj_counts.items(), key=lambda kv: -kv[1])
+    return {
+        "hours": int(hours), "generated": now, "newest": newest,
+        "totalFeatures": total,
+        "projects": [{"name": k, "count": v} for k, v in order],
+        "labels": labels,
+        "terms": terms,
+    }
+
+
 # Topics live in their own module because they are a different question with a
 # different method: categories classify the activity against a fixed list,
 # topics mine the subject out of the text. Import failure must not take the
@@ -4798,6 +4980,313 @@ h2{font-size:17px;margin:0 0 10px}
 </body></html>"""
 
 
+PULSE_PAGE = """<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pulse — what the agents are building</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Cpath d='M4 13h3l2-5 3 10 2.5-7 1.5 2h4' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"/>
+<style>
+:root{
+  --bg:#07070b; --ink:#f4f4f7; --dim:#8b8b9c; --faint:#4a4a5a;
+  --line:rgba(255,255,255,.08); --panel:rgba(255,255,255,.035);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,'Inter','SF Pro Text',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+/* aurora: two slow-drifting gradients. Pure CSS, no images, no library. */
+body::before{content:'';position:fixed;inset:-30%;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(38% 32% at 22% 18%,rgba(99,102,241,.20),transparent 70%),
+    radial-gradient(34% 30% at 82% 26%,rgba(236,72,153,.16),transparent 70%),
+    radial-gradient(42% 36% at 50% 88%,rgba(34,211,238,.13),transparent 72%);
+  filter:blur(28px);animation:drift 34s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate3d(-2%,-1%,0) scale(1)}
+                 to{transform:translate3d(2%,2%,0) scale(1.07)}}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:30px 22px 70px}
+
+header{display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.brand{flex:1;min-width:260px}
+h1{margin:0;font-size:30px;letter-spacing:-.025em;font-weight:650;
+  background:linear-gradient(96deg,#fff 10%,#b9bcff 46%,#ffc3e6 86%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--dim);font-size:13.5px;margin-top:6px}
+.live{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:#6ee7a8;
+  padding:4px 10px;border-radius:999px;background:rgba(110,231,168,.08);
+  border:1px solid rgba(110,231,168,.22);vertical-align:middle;margin-left:8px}
+.live i{width:6px;height:6px;border-radius:999px;background:#6ee7a8;
+  box-shadow:0 0 0 0 rgba(110,231,168,.7);animation:ping 2.2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(110,231,168,.55)}
+                70%{box-shadow:0 0 0 7px rgba(110,231,168,0)}
+                100%{box-shadow:0 0 0 0 rgba(110,231,168,0)}}
+
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{padding:11px 15px;border-radius:14px;background:var(--panel);
+  border:1px solid var(--line);min-width:96px}
+.stat b{display:block;font-size:21px;font-weight:650;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums}
+.stat span{font-size:10.5px;color:var(--dim);letter-spacing:.07em;text-transform:uppercase}
+
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:22px}
+.seg{display:flex;gap:3px;padding:4px;border-radius:999px;background:var(--panel);
+  border:1px solid var(--line)}
+.seg button{border:0;background:transparent;color:var(--dim);cursor:pointer;
+  padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:550}
+.seg button.on{color:#0b0b12;background:linear-gradient(140deg,#c7d2fe,#a5b4fc)}
+.hint{color:var(--faint);font-size:11.5px;margin-left:auto}
+
+.cloudwrap{position:relative;margin-top:18px;border-radius:24px;overflow:hidden;
+  border:1px solid var(--line);
+  background:linear-gradient(165deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+  box-shadow:0 30px 80px -40px rgba(0,0,0,.9)}
+#cloud{display:block;width:100%;height:560px;cursor:crosshair}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint);
+  font-size:13px;text-align:center;padding:30px;pointer-events:none}
+
+.tip{position:fixed;z-index:9;pointer-events:none;opacity:0;transform:translateY(5px);
+  transition:opacity .13s,transform .13s;max-width:330px;
+  padding:11px 13px;border-radius:13px;font-size:12.5px;line-height:1.45;
+  background:rgba(14,14,22,.95);border:1px solid var(--line);
+  box-shadow:0 20px 50px -18px rgba(0,0,0,.95);backdrop-filter:blur(10px)}
+.tip.on{opacity:1;transform:translateY(0)}
+.tip b{display:block;font-size:13.5px;margin-bottom:3px}
+.tip .p{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px}
+.tip ul{margin:6px 0 0;padding-left:15px;color:var(--dim)}
+.tip li{margin:2px 0}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+  font-size:12px;cursor:pointer;border:1px solid var(--line);background:var(--panel);
+  color:var(--dim);transition:.15s}
+.chip:hover{border-color:rgba(255,255,255,.22);color:var(--ink)}
+.chip.off{opacity:.33}
+.chip i{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.chip b{color:var(--ink);font-weight:600}
+.chip span{font-variant-numeric:tabular-nums;color:var(--faint)}
+.foot{margin-top:26px;color:var(--faint);font-size:11.5px;line-height:1.7}
+.foot a{color:#a5b4fc;text-decoration:none}
+@media (max-width:640px){ #cloud{height:430px} h1{font-size:24px} }
+</style></head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Pulse</h1>
+      <div class="sub">What every agent has been building<span class="live"><i></i>live</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sIdeas">—</b><span>ideas</span></div>
+      <div class="stat"><b id="sProjects">—</b><span>projects</span></div>
+      <div class="stat"><b id="sCommits">—</b><span>commits</span></div>
+      <div class="stat"><b id="sFresh">—</b><span>latest</span></div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="seg" id="range">
+      <button data-h="6">6h</button>
+      <button data-h="12">12h</button>
+      <button data-h="24" class="on">24h</button>
+      <button data-h="72">3d</button>
+    </div>
+    <div class="hint">size = momentum · colour = project · click a project to isolate</div>
+  </div>
+
+  <div class="cloudwrap">
+    <canvas id="cloud"></canvas>
+    <div class="empty" id="empty" style="display:none"></div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+  <div class="foot">
+    Built from the features registry the dash already keeps &mdash; every word
+    traces to a real commit, with its timestamp. Housekeeping commits
+    (&ldquo;8&nbsp;change(s)&rdquo;) are dropped on purpose: they are bookkeeping, not ideas.
+    <br/>Sources: <a href="/jobs">jobs</a> &middot; <a href="/recent">recent</a> &middot; <a href="/backlog">backlog</a>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const cv = $('cloud'), ctx = cv.getContext('2d');
+let DATA = null, HOURS = 24, HIDDEN = new Set(), PLACED = [], DPR = 1;
+
+/* Distinct, deliberately-ordered hues. Projects keep the same colour across
+   reloads because the index comes from a stable sort (commit count), not from
+   a hash - a cloud whose colours shuffle on refresh teaches you nothing. */
+const PALETTE = ['#818cf8','#f472b6','#22d3ee','#fbbf24','#34d399','#fb7185',
+                 '#a78bfa','#60a5fa','#f59e0b','#4ade80','#e879f9','#2dd4bf',
+                 '#facc15','#f87171','#93c5fd','#c084fc'];
+const colourOf = (name) => {
+  const i = (DATA.projects.findIndex(p => p.name === name));
+  return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
+};
+const ago = (ts) => {
+  const s = Math.max(0, Math.floor(Date.now()/1000) - ts);
+  if (s < 90) return s + 's ago';
+  if (s < 5400) return Math.round(s/60) + 'm ago';
+  if (s < 172800) return Math.round(s/3600) + 'h ago';
+  return Math.round(s/86400) + 'd ago';
+};
+
+function sizeCanvas(){
+  const r = cv.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(r.width * DPR);
+  cv.height = Math.round(r.height * DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  return r;
+}
+
+/* Archimedean-spiral packing with rectangle collision - the classic wordle
+   layout. Done here rather than with a library so the weighting, the collision
+   padding and the bail-out are all visible and tunable. */
+function layout(terms, w, h){
+  const placed = [];
+  const maxW = Math.max(...terms.map(t => t.weight)) || 1;
+  const minW = Math.min(...terms.map(t => t.weight)) || 0;
+  const span = Math.max(0.0001, maxW - minW);
+  const big = Math.min(74, Math.max(40, w / 13));
+
+  for (const t of terms){
+    const norm = (t.weight - minW) / span;
+    const size = Math.max(12, Math.round(12 + Math.pow(norm, 0.62) * (big - 12)));
+    ctx.font = `${size < 20 ? 500 : 650} ${size}px -apple-system,Inter,system-ui,sans-serif`;
+    const m = ctx.measureText(t.text);
+    const bw = m.width + 10, bh = size * 1.22;
+
+    let x = 0, y = 0, hit = true;
+    // start near the centre and spiral outward until it fits
+    for (let a = 0; a < 2200; a++){
+      const ang = a * 0.28;
+      const rad = 3.2 * ang;
+      x = w/2 + rad * Math.cos(ang) - bw/2;
+      y = h/2 + rad * Math.sin(ang) * 0.62 - bh/2;
+      if (x < 4 || y < 4 || x + bw > w - 4 || y + bh > h - 4) continue;
+      hit = placed.some(p => !(x + bw < p.x || p.x + p.w < x ||
+                               y + bh < p.y || p.y + p.h < y));
+      if (!hit) break;
+    }
+    if (hit) continue;                 // no room left: drop it rather than overlap
+    placed.push({ ...t, x, y, w: bw, h: bh, size });
+  }
+  return placed;
+}
+
+function draw(now){
+  const r = sizeCanvas();
+  ctx.clearRect(0,0,r.width,r.height);
+  const t0 = draw._t0 || (draw._t0 = performance.now());
+  const elapsed = performance.now() - t0;
+
+  PLACED.forEach((p, i) => {
+    const delay = i * 11;
+    const k = Math.max(0, Math.min(1, (elapsed - delay) / 420));
+    if (k <= 0) return;
+    const ease = 1 - Math.pow(1 - k, 3);
+    const dim = HIDDEN.size && HIDDEN.has(p.project);
+    ctx.save();
+    ctx.globalAlpha = (dim ? 0.12 : 0.93) * ease;
+    ctx.font = `${p.size < 20 ? 500 : 650} ${p.size}px -apple-system,Inter,system-ui,sans-serif`;
+    ctx.textBaseline = 'top';
+    const c = colourOf(p.project);
+    if (!dim && p.size > 26){
+      ctx.shadowColor = c; ctx.shadowBlur = 18;
+    }
+    ctx.fillStyle = c;
+    const cx = p.x + p.w/2, cy = p.y + p.h/2;
+    ctx.translate(cx, cy); ctx.scale(0.94 + 0.06*ease, 0.94 + 0.06*ease);
+    ctx.fillText(p.text, -p.w/2 + 5, -p.h/2 + p.size*0.08);
+    ctx.restore();
+  });
+  if (elapsed < PLACED.length * 11 + 500) requestAnimationFrame(draw);
+}
+
+function render(){
+  if (!DATA) return;
+  const terms = DATA.terms;
+  $('empty').style.display = terms.length ? 'none' : 'grid';
+  if (!terms.length){
+    $('empty').textContent = 'No commits in this window. Widen the range — the agents sleep too.';
+    ctx.clearRect(0,0,cv.width,cv.height);
+    return;
+  }
+  const r = sizeCanvas();
+  PLACED = layout(terms, r.width, r.height);
+  draw._t0 = null;
+  requestAnimationFrame(draw);
+
+  $('sIdeas').textContent = terms.length;
+  $('sProjects').textContent = DATA.projects.length;
+  $('sCommits').textContent = DATA.totalFeatures;
+  $('sFresh').textContent = DATA.newest ? ago(DATA.newest) : '—';
+
+  $('legend').replaceChildren(...DATA.projects.slice(0,18).map(p => {
+    const el = document.createElement('button');
+    el.className = 'chip' + (HIDDEN.has(p.name) ? ' off' : '');
+    el.innerHTML = `<i style="background:${colourOf(p.name)}"></i>` +
+                   `<b>${p.name}</b><span>${p.count}</span>`;
+    el.onclick = () => {
+      // click isolates; click the isolated one again to clear
+      if (HIDDEN.size === DATA.projects.length - 1 && !HIDDEN.has(p.name)) HIDDEN.clear();
+      else { HIDDEN = new Set(DATA.projects.map(x=>x.name).filter(n => n !== p.name)); }
+      render();
+    };
+    return el;
+  }));
+}
+
+/* hover: find the word under the cursor, show its real commits */
+cv.addEventListener('mousemove', (ev) => {
+  const r = cv.getBoundingClientRect();
+  const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const hit = PLACED.find(p => x >= p.x && x <= p.x+p.w && y >= p.y && y <= p.y+p.h);
+  const tip = $('tip');
+  if (!hit){ tip.classList.remove('on'); cv.style.cursor='crosshair'; return; }
+  cv.style.cursor = 'pointer';
+  tip.innerHTML =
+    `<div class="p" style="color:${colourOf(hit.project)}">${hit.project}</div>` +
+    `<b>${hit.text}</b>` +
+    `<div style="color:var(--dim);font-size:11.5px">${hit.n} mention${hit.n===1?'':'s'}` +
+    `${hit.cat ? ' · ' + (DATA.labels[hit.cat]||hit.cat) : ''}</div>` +
+    `<ul>${(hit.examples||[]).map(e=>`<li>${e.text} <span style="color:var(--faint)">${ago(e.when)}</span></li>`).join('')}</ul>`;
+  tip.style.left = Math.min(window.innerWidth-345, ev.clientX+16) + 'px';
+  tip.style.top  = Math.min(window.innerHeight-170, ev.clientY+16) + 'px';
+  tip.classList.add('on');
+});
+cv.addEventListener('mouseleave', () => $('tip').classList.remove('on'));
+
+async function load(){
+  try{
+    const r = await fetch('/api/pulse?hours=' + HOURS, { credentials:'same-origin' });
+    if (r.status === 401 || r.status === 403){
+      $('empty').style.display='grid';
+      $('empty').textContent = 'Locked. Open the dash with your key first.';
+      return;
+    }
+    DATA = await r.json();
+    HIDDEN.clear();
+    render();
+  }catch(e){
+    $('empty').style.display='grid';
+    $('empty').textContent = 'Could not load: ' + e.message;
+  }
+}
+
+$('range').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  [...$('range').children].forEach(x => x.classList.toggle('on', x === b));
+  HOURS = +b.dataset.h; load();
+});
+addEventListener('resize', () => { if (DATA) render(); });
+load();
+setInterval(load, 120000);
+</script>
+</body></html>
+"""
+
 JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M12%208.4a3.6%203.6%200%201%200%200%207.2%203.6%203.6%200%200%200%200-7.2zm-1.3-6.6h2.6l.4%202.7%202%20.8%202.2-1.6%201.8%201.8-1.6%202.2.8%202%202.7.4v2.6l-2.7.4-.8%202%201.6%202.2-1.8%201.8-2.2-1.6-2%20.8-.4%202.7h-2.6l-.4-2.7-2-.8-2.2%201.6-1.8-1.8%201.6-2.2-.8-2-2.7-.4v-2.6l2.7-.4.8-2-1.6-2.2%201.8-1.8%202.2%201.6%202-.8z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Scheduled jobs · dash</title><style>
@@ -5199,6 +5688,19 @@ class H(BaseHTTPRequestHandler):
                     self._send(r.read(), 'application/json; charset=utf-8')
             except Exception:
                 self._send('{"events":[]}', 'application/json; charset=utf-8')
+        elif p == '/api/pulse':
+            # Same posture as /api/foreman: commit subjects and project
+            # names are internal. Auth required.
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                hrs = int((q.get('hours') or ['24'])[0])
+            except Exception:
+                hrs = 12
+            hrs = max(1, min(168, hrs))
+            self._send(json.dumps(pulse_payload(hrs)),
+                       'application/json; charset=utf-8')
         elif p == '/api/foreman':
             # Leaked 82 internal /root paths, 11 session keys and the full
             # task/result text of every agent job. Not public.
@@ -5700,6 +6202,8 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(b'not found')
         elif p == '/backlog':
             self._send(BACKLOG_PAGE.encode(), 'text/html; charset=utf-8')
+        elif p == '/pulse':
+            self._send(PULSE_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/jobs':
             self._send(JOBS_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/recent':
