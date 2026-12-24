@@ -1,0 +1,35 @@
+# OpenClaw Sentinel — out-of-band watchdog (Layer 2 fallback).
+# Deliberately a SYSTEM unit (not --user) so it survives a user-session restart
+# and can resurrect the --user gateway + the foreman-doctor service. Pure stdlib,
+# never imports OpenClaw. See foreman/sentinel.py.
+[Unit]
+Description=OpenClaw Sentinel — out-of-band watchdog (CPU reaper + gateway/doctor liveness)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/MonoClaw/foreman
+Environment=PATH=/usr/bin:/bin:/usr/local/bin
+# gateway is a root --user unit; reach it from this system-scope process
+Environment=SENTINEL_GW_USER_SCOPE=1
+Environment=SENTINEL_GW_UID=0
+Environment=SENTINEL_GATEWAY_UNIT=openclaw-gateway.service
+Environment=SENTINEL_DOCTOR_UNIT=foreman-doctor.service
+Environment=SENTINEL_GATEWAY_PORT=18789
+# reaper gate (conservative: only orphaned busy-loops older than 10m over 50% CPU)
+Environment=SENTINEL_REAP_ENABLED=1
+Environment=SENTINEL_REAP_LOAD_FACTOR=2.0
+Environment=SENTINEL_REAP_CPU_PCT=50
+Environment=SENTINEL_REAP_MIN_AGE_SEC=600
+Environment=SENTINEL_TICK_SEC=30
+Environment=SENTINEL_FAIL_STREAK=4
+ExecStart=/usr/bin/python3 /root/MonoClaw/foreman/sentinel.py
+Restart=always
+RestartSec=10
+User=root
+# keep the watchdog itself cheap and un-killable-by-OOM
+Nice=-5
+OOMScoreAdjust=-800
+
+[Install]
+WantedBy=multi-user.target
