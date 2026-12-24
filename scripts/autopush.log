@@ -11,3 +11,7 @@ error: Please commit or stash them.
 2026-12-24T09:59:32Z WARN: rebase conflict — aborting rebase, leaving commits local for human review
 2026-12-24T10:00:14Z committed: chore(autopush): 304 change(s) [.gitignore,HEARTBEAT.md,MEMORY.md,agents,appcatalog,artist,core,foreman]
 2026-12-24T10:05:21Z pushed to origin/main (99434b3)
+2026-12-24T10:29:31Z committed: chore(autopush): 9 change(s) [artist,scripts]
+error: cannot rebase: You have unstaged changes.
+error: Please commit or stash them.
+2026-12-24T10:29:31Z WARN: rebase conflict — aborting rebase, leaving commits local for human review
