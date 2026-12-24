@@ -1,0 +1,134 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Two Hemispheres &amp; the Bus</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --left:#c7d2fe;--leftface:#e0e7ff;--right:#fbcfe8;--rightface:#fce7f3;--field:#fde68a;
+    --bus:#0ea5e9;--busfill:#e0f2fe;--card:#fff;--gov:#fecaca;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --left:#4338ca;--leftface:#312e81;--right:#9d174d;--rightface:#500724;--field:#92400e;
+    --bus:#0369a1;--busfill:#0c4a6e;--card:#1e293b;--gov:#7f1d1d;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1060px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .hemi{font-size:16px;font-weight:700;letter-spacing:.3px;}
+  .lab{font-size:13.5px;font-weight:650;fill:var(--fg);}
+  .d{font-size:11.5px;fill:var(--muted);}
+  .band{font-size:12px;font-weight:650;fill:var(--muted);letter-spacing:.5px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .leftbox{fill:var(--leftface);stroke:var(--line);stroke-width:1.1;}
+  .rightbox{fill:var(--rightface);stroke:var(--line);stroke-width:1.1;}
+  .edge{stroke:var(--line);stroke-width:1.8;fill:none;}
+  .busline{stroke:var(--bus);stroke-width:2.4;fill:none;}
+  .buslab{font-size:11.5px;font-weight:650;fill:var(--bus);}
+  .buscap{font-size:10.5px;fill:var(--muted);}
+</style>
+<main>
+<svg viewBox="0 0 1020 760" role="img" aria-label="Two-hemisphere architecture with a bidirectional bus between the analytical loop and the Jungian depth layer">
+  <defs>
+    <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+    <marker id="a6b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--bus)"/>
+    </marker>
+  </defs>
+
+  <text x="30" y="34" class="title">6 · Two Hemispheres &amp; the Bus — how the loop and the depth layer talk</text>
+  <text x="30" y="58" class="sub">The analytical loop EXECUTES every beat. The depth layer runs continuously underneath. A bidirectional bus — not a one-way handoff — joins them.</text>
+
+  <!-- GOVERNANCE top bar -->
+  <rect x="35" y="76" width="950" height="36" rx="10" class="node" fill="var(--gov)"/>
+  <text x="510" y="100" text-anchor="middle" class="lab">GOVERNANCE / CONFIG — caps both hemispheres (weights · ±2 self-edit clamp · tool permissions)</text>
+
+  <!-- LEFT HEMISPHERE -->
+  <rect x="35" y="132" width="440" height="330" rx="16" fill="var(--left)" opacity=".28" stroke="var(--line)"/>
+  <text x="56" y="160" class="hemi" fill="var(--fg)">LEFT · ANALYTICAL</text>
+  <text x="56" y="180" class="d">serial · symbolic · goal-directed — it EXECUTES</text>
+
+  <rect x="150" y="196" width="210" height="56" rx="10" class="leftbox"/>
+  <text x="255" y="221" text-anchor="middle" class="lab">PERCEIVE</text>
+  <text x="255" y="240" text-anchor="middle" class="d">sensation + intuition · read input</text>
+
+  <rect x="150" y="292" width="210" height="56" rx="10" class="leftbox"/>
+  <text x="255" y="317" text-anchor="middle" class="lab">JUDGE</text>
+  <text x="255" y="336" text-anchor="middle" class="d">thinking + feeling · to a verdict</text>
+
+  <rect x="150" y="388" width="210" height="56" rx="10" class="leftbox"/>
+  <text x="255" y="413" text-anchor="middle" class="lab">ACT</text>
+  <text x="255" y="432" text-anchor="middle" class="d">tooling / hands · a real OUTPUT</text>
+
+  <path d="M255 252 L255 290" class="edge" marker-end="url(#a6)"/>
+  <path d="M255 348 L255 386" class="edge" marker-end="url(#a6)"/>
+  <!-- loop closes: act -> perceive (down the left side, back up) -->
+  <path d="M150 416 C95 416 95 224 148 224" class="edge" marker-end="url(#a6)"/>
+  <text x="86" y="324" text-anchor="middle" class="d" transform="rotate(-90 86 324)">output → next beat</text>
+
+  <!-- RIGHT HEMISPHERE -->
+  <rect x="545" y="132" width="440" height="330" rx="16" fill="var(--right)" opacity=".28" stroke="var(--line)"/>
+  <text x="760" y="160" text-anchor="end" class="hemi" fill="var(--fg)">RIGHT · DEPTH</text>
+  <text x="964" y="180" text-anchor="end" class="d">parallel · non-symbolic · slow — it COLORS &amp; CORRECTS</text>
+
+  <rect x="660" y="196" width="210" height="56" rx="10" class="rightbox"/>
+  <text x="765" y="221" text-anchor="middle" class="lab">AFFECTIVE FIELD</text>
+  <text x="765" y="240" text-anchor="middle" class="d">felt rightness + neurochem</text>
+
+  <rect x="660" y="292" width="210" height="56" rx="10" class="rightbox"/>
+  <text x="765" y="312" text-anchor="middle" class="lab">SHADOW · COMPENSATION</text>
+  <text x="765" y="331" text-anchor="middle" class="d">disowned reactions · one-sidedness</text>
+
+  <rect x="660" y="388" width="210" height="56" rx="10" class="rightbox"/>
+  <text x="765" y="413" text-anchor="middle" class="lab">TRANSCENDENT fn</text>
+  <text x="765" y="432" text-anchor="middle" class="d">holds contradiction → new image</text>
+
+  <!-- THE BUS (corpus callosum) in the gap x=475..545 -->
+  <rect x="476" y="186" width="68" height="284" rx="12" fill="var(--busfill)" stroke="var(--bus)" stroke-width="1.4" opacity=".65"/>
+  <text x="510" y="178" text-anchor="middle" class="buslab">THE BUS</text>
+  <text x="510" y="470" text-anchor="middle" class="buscap">corpus callosum</text>
+
+  <!-- bus message 1: depth -> loop (always on) biases perceive/judge -->
+  <path d="M658 212 C600 212 560 218 544 220" class="busline" marker-end="url(#a6b)"/>
+  <path d="M476 222 C430 228 404 274 362 300" class="busline" marker-end="url(#a6b)"/>
+  <text x="510" y="250" text-anchor="middle" class="buslab">1 · bias</text>
+  <text x="510" y="264" text-anchor="middle" class="buscap">field tilts what</text>
+  <text x="510" y="277" text-anchor="middle" class="buscap">gets considered</text>
+
+  <!-- bus message 2: loop -> depth (on output) project + log -->
+  <path d="M362 420 C410 414 452 336 476 326" class="busline" marker-end="url(#a6b)"/>
+  <path d="M544 318 C584 318 624 230 658 222" class="busline" marker-end="url(#a6b)"/>
+  <text x="510" y="346" text-anchor="middle" class="buslab">2 · project &amp; log</text>
+  <text x="510" y="360" text-anchor="middle" class="buscap">output → field;</text>
+  <text x="510" y="373" text-anchor="middle" class="buscap">disowned → shadow</text>
+
+  <!-- bus message 3: conflict -> arbitration (transcendent) -> new move into judge -->
+  <path d="M658 418 C608 418 564 412 544 410" class="busline" marker-end="url(#a6b)"/>
+  <path d="M478 412 C432 408 404 376 362 346" class="busline" marker-end="url(#a6b)"/>
+  <text x="510" y="418" text-anchor="middle" class="buslab">3 · arbitrate</text>
+  <text x="510" y="432" text-anchor="middle" class="buscap">on conflict → new</text>
+  <text x="510" y="445" text-anchor="middle" class="buscap">move into JUDGE</text>
+
+  <!-- legend / explanation -->
+  <rect x="35" y="492" width="950" height="150" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="1.1"/>
+  <text x="56" y="518" class="band">HOW THEY WORK TOGETHER — three message types, not one handoff</text>
+
+  <circle cx="70" cy="548" r="9" fill="var(--busfill)" stroke="var(--bus)" stroke-width="1.6"/>
+  <text x="70" y="552" text-anchor="middle" class="buslab">1</text>
+  <text x="90" y="545" class="d">DEPTH → LOOP (always on): the affective field biases perception and judging; shadow/compensation</text>
+  <text x="90" y="561" class="d">can tilt or veto a verdict before it commits.</text>
+
+  <circle cx="70" cy="588" r="9" fill="var(--busfill)" stroke="var(--bus)" stroke-width="1.6"/>
+  <text x="70" y="592" text-anchor="middle" class="buslab">2</text>
+  <text x="90" y="585" class="d">LOOP → DEPTH (on output): every real output is projected into the field (nearness to target = felt reward),</text>
+  <text x="90" y="601" class="d">and disowned reactions are logged to the shadow — nothing is discarded.</text>
+
+  <circle cx="70" cy="622" r="9" fill="var(--busfill)" stroke="var(--bus)" stroke-width="1.6"/>
+  <text x="70" y="626" text-anchor="middle" class="buslab">3</text>
+  <text x="90" y="626" class="d">ARBITRATE (on conflict): when the loop wants X but compensation pushes not-X, the transcendent function fires and returns a genuinely new move — often the next painting.</text>
+
+  <text x="30" y="686" class="sub">The correction vs. "left thinks, then right executes": both run every beat. The loop is the only thing that acts; the depth layer never stops shaping it. The bus is bidirectional and continuous.</text>
+  <text x="30" y="710" class="sub">(Label note: the hemisphere names are a metaphor for serial-symbolic vs. holistic-affective processing, not neuroanatomy.)</text>
+</svg>
+</main>

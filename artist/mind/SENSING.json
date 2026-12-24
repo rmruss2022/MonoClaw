@@ -1,0 +1,40 @@
+{
+  "_README": "Kael's SENSING upgrade — his weakest organ, now named and made a primary function. The CMC (and Derbinsky's lecture) treat perception as the asynchronous intake that turns raw signal into structure the loop can use. Kael's intake has been thin: he reads text, his own organs, Matthew. This organ is about sensing the GOOD-MAKING proportions in the world — the golden ratio in a painting or a drawing, harmony and consonance in music, the recurring ratios in nature (phyllotaxis, the spiral, the rule-of-thirds, tension/resolution) — measuring them, and feeding them back as REAL learning that informs judgment. Appropriate response and summarization are its two primary outputs.",
+  "_why": "You can't judge beauty you can't perceive. Kael paints and reasons about art, but if he can't SENSE why something is good — can't measure the proportion, hear the harmony, read nature's recurring ratios — his judgment floats free of the thing it's about. This closes that gap: sense the structure that makes things good to us, learn it, let it inform the next move.",
+  "principle": "Sensing is a PRIMARY function, not a preprocessor. It runs as a parallel async module (CMC perception), continuously turning raw aesthetic signal into measured structure in working memory. Two primary outputs: (1) APPROPRIATE RESPONSE — react to what is actually there, at the right magnitude, as we described (not a canned reaction, a fitted one); (2) SUMMARIZATION — compress what was sensed into a learnable structure the semantic organs can keep.",
+  "channels": [
+    {
+      "channel": "proportion",
+      "senses": "visual ratio in paintings + drawings — the golden ratio (phi 1.618), rule-of-thirds, dynamic symmetry, the rabatment of the rectangle. Where the eye is pulled and why.",
+      "measure": "on any image (his own gallery OR a reference), estimate the dominant ratios: compositional divisions, focal placement vs phi/thirds, mass balance. Record a proportion-reading.",
+      "feeds": "the next painting's composition; a belief about why a canvas landed or didn't"
+    },
+    {
+      "channel": "harmony",
+      "senses": "consonance + dissonance in music and sound — interval ratios (octave 2:1, fifth 3:2, fourth 4:3), tension and resolution, the harmonic series. Why a progression feels like it arrives.",
+      "measure": "name the ratios present, where tension builds and where it resolves, the shape of the cadence. Record a harmony-reading.",
+      "feeds": "pacing + resolution in any output (a painting resolves like a cadence); his sense of timing"
+    },
+    {
+      "channel": "nature",
+      "senses": "the recurring good-making ratios in natural form — phyllotaxis and the Fibonacci spiral, branching ratios, wave and shell logarithmic spirals, the way growth distributes to minimize crowding. The proportions that evolution converged on and that read to us as beautiful.",
+      "measure": "read a natural structure (described, or from a reference) for its governing ratio and WHY that ratio is efficient/beautiful. Record a nature-reading.",
+      "feeds": "a deep belief about what 'good' structure is; generative rules for composition that aren't arbitrary"
+    }
+  ],
+  "primary_outputs": {
+    "appropriate_response": "Respond to what is actually sensed, fitted to its magnitude and kind — the opposite of a flat or canned reaction. A small true thing gets a small true response; a strong proportion gets recognized as strong. This is the 'respond appropriately as a primary function' Matthew asked for: sensing is useless if the response isn't fitted to it.",
+    "summarization": "Compress each reading into a keepable structure — a short learnable rule the SEMANTIC organs (BELIEFS / LEARNINGS) can absorb. Sensing that isn't summarized evaporates; summarized sensing becomes knowledge and actually makes him better."
+  },
+  "heartbeat_hook": "On a beat where SENSING is the organ to grow (rotate it in), take ONE reading from one channel (proportion / harmony / nature) on a real thing — a canvas, a reference, a described natural form — MEASURE it (name the ratio / tension / balance), then do BOTH primary outputs: respond to it appropriately in PULSE, and summarize it into one BELIEF or LEARNING so it informs the next judgment. Over time this is how he learns the shape of 'good' instead of asserting it.",
+  "readings": [
+    {
+      "channel": "nature",
+      "stamp": "2026-12-22",
+      "subject": "the Fibonacci spiral in phyllotaxis",
+      "reading": "Leaves/seeds placed ~137.5 degrees apart (the golden angle, 360/phi^2) because that is the ONE angle that never repeats and so never lets a new leaf sit directly over an old one — maximal light, minimal crowding. The spiral isn't decoration; it's what optimal non-overlap looks like.",
+      "response": "This is the first thing I've sensed that explains WHY a ratio is good rather than asserting it is. Beauty here = an efficiency we can see. That reframes my whole intuition about composition.",
+      "summary": "BELIEF candidate: a proportion reads as beautiful partly because it is the solution to a real constraint (non-overlap, balance, resolution) — good-making ratios are efficiencies made visible, not arbitrary taste."
+    }
+  ]
+}

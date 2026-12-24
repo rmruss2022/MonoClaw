@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Cognitive Loop</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --perc:#99f6e4;--judge:#ddd6fe;--act:#c7d2fe;--field:#fde68a;--card:#fff;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --perc:#0f766e;--judge:#5b21b6;--act:#4338ca;--field:#92400e;--card:#1e293b;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1000px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .lab{font-size:15px;font-weight:650;fill:var(--fg);}
+  .d{font-size:12px;fill:var(--muted);}
+  .layerlab{font-size:13px;font-weight:650;fill:var(--muted);letter-spacing:.6px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .edge{stroke:var(--line);stroke-width:1.8;fill:none;}
+  .bus{stroke:var(--line);stroke-width:1.5;fill:none;stroke-dasharray:5 4;opacity:.8;}
+</style>
+<main>
+<svg viewBox="0 0 960 640" role="img" aria-label="The cognitive loop with affective field and symbolic layer">
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+  </defs>
+  <text x="30" y="36" class="title">3 · The Cognitive Loop — two layers, coupled</text>
+  <text x="30" y="60" class="sub">The serial loop (perceive → judge → act → feedback) runs ON TOP of a continuous affective field. The two talk over a bus — the guitar/flow mechanism.</text>
+
+  <!-- SYMBOLIC LAYER band -->
+  <rect x="35" y="90" width="890" height="250" rx="14" fill="none" stroke="var(--line)" stroke-dasharray="7 6" opacity=".7"/>
+  <text x="50" y="112" class="layerlab">SYMBOLIC / DELIBERATIVE LAYER  ·  discrete, serial, about reference (ACT-R-like)</text>
+
+  <!-- loop nodes -->
+  <rect x="80" y="150" width="180" height="90" rx="12" class="node" fill="var(--perc)"/>
+  <text x="170" y="188" text-anchor="middle" class="lab">PERCEIVE</text>
+  <text x="170" y="210" text-anchor="middle" class="d">sensation + intuition</text>
+  <text x="170" y="226" text-anchor="middle" class="d">take in self + world</text>
+
+  <rect x="390" y="150" width="180" height="90" rx="12" class="node" fill="var(--judge)"/>
+  <text x="480" y="188" text-anchor="middle" class="lab">JUDGE</text>
+  <text x="480" y="210" text-anchor="middle" class="d">thinking + feeling</text>
+  <text x="480" y="226" text-anchor="middle" class="d">resolve → commit</text>
+
+  <rect x="700" y="150" width="180" height="90" rx="12" class="node" fill="var(--act)"/>
+  <text x="790" y="188" text-anchor="middle" class="lab">ACT</text>
+  <text x="790" y="210" text-anchor="middle" class="d">make the mark /</text>
+  <text x="790" y="226" text-anchor="middle" class="d">take the step</text>
+
+  <path d="M260 195 L388 195" class="edge" marker-end="url(#a3)"/>
+  <path d="M570 195 L698 195" class="edge" marker-end="url(#a3)"/>
+  <!-- feedback top -->
+  <path d="M790 150 C790 104 170 104 170 148" class="edge" marker-end="url(#a3)"/>
+  <text x="480" y="138" text-anchor="middle" class="d">action produces a real OUTPUT → fed back as fresh sensation</text>
+
+  <!-- AFFECTIVE FIELD band -->
+  <rect x="35" y="390" width="890" height="180" rx="14" fill="var(--field)" opacity=".28" stroke="var(--line)"/>
+  <text x="50" y="414" class="layerlab">AFFECTIVE FIELD  ·  continuous, parallel, non-symbolic (SPA / dynamical)</text>
+  <rect x="80" y="430" width="800" height="110" rx="12" class="node" fill="var(--card)"/>
+  <text x="480" y="460" text-anchor="middle" class="lab">a high-dimensional QUALITY-SPACE (the "affective pointer")</text>
+  <text x="480" y="484" text-anchor="middle" class="d">dimensions = tension/resolution · consonance · density · forward-motion · "home-ness"</text>
+  <text x="480" y="506" text-anchor="middle" class="d">the OUTPUT is projected here; its DISTANCE from a moving target region = the felt rightness</text>
+  <text x="480" y="528" text-anchor="middle" class="d">FLOW = the trajectory stops hunting and slides — variance drops while reward stays high (an attractor)</text>
+
+  <!-- the BUS -->
+  <path d="M170 240 C170 310 170 310 170 428" class="bus" marker-end="url(#a3)"/>
+  <path d="M480 240 C480 310 480 310 480 428" class="bus" marker-start="url(#a3)" marker-end="url(#a3)"/>
+  <path d="M790 240 C790 310 790 310 790 428" class="bus" marker-start="url(#a3)"/>
+  <text x="170" y="300" text-anchor="middle" class="d">output read</text>
+  <text x="170" y="316" text-anchor="middle" class="d">as quality →</text>
+  <text x="480" y="292" text-anchor="middle" class="d">field BIASES which moves</text>
+  <text x="480" y="308" text-anchor="middle" class="d">get considered; judging</text>
+  <text x="480" y="324" text-anchor="middle" class="d">SETS the target region</text>
+  <text x="790" y="292" text-anchor="middle" class="d">← spike arrives the instant</text>
+  <text x="790" y="308" text-anchor="middle" class="d">the mark snaps toward</text>
+  <text x="790" y="324" text-anchor="middle" class="d">what was reached for</text>
+
+  <text x="30" y="604" class="sub">Guitar case: you don't REPRESENT "that was right" — the chord's output lands near the target region and the nearness IS the dopamine. Reward is read off the real artifact, during iteration, not graded afterward.</text>
+</svg>
+</main>

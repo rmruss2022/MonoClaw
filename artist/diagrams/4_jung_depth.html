@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jungian Depth Stack</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --ego:#c7d2fe;--persona:#bbf7d0;--shadow:#9ca3af;--anima:#fbcfe8;--self:#fde68a;
+    --unc1:#e2e8f0;--unc2:#cbd5e1;--card:#fff;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --ego:#4338ca;--persona:#166534;--shadow:#374151;--anima:#9d174d;--self:#92400e;
+    --unc1:#1e293b;--unc2:#273449;--card:#1e293b;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1000px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .lab{font-size:15px;font-weight:650;fill:var(--fg);}
+  .d{font-size:12px;fill:var(--muted);}
+  .ringlab{font-size:12px;font-weight:650;fill:var(--muted);letter-spacing:.5px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .mech{stroke:var(--line);stroke-width:1.6;fill:none;stroke-dasharray:5 4;}
+</style>
+<main>
+<svg viewBox="0 0 960 700" role="img" aria-label="Jungian structure of the psyche with driving mechanisms">
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+  </defs>
+  <text x="30" y="36" class="title">4 · The Jungian Depth Stack</text>
+  <text x="30" y="60" class="sub">Concentric: conscious surface over personal then collective unconscious. The mechanisms (right) are the forces that move content between layers.</text>
+
+  <!-- concentric rings -->
+  <circle cx="330" cy="400" r="270" fill="var(--unc2)" opacity=".5" stroke="var(--line)"/>
+  <circle cx="330" cy="400" r="200" fill="var(--unc1)" opacity=".7" stroke="var(--line)"/>
+  <circle cx="330" cy="400" r="120" fill="var(--card)" stroke="var(--line)"/>
+
+  <text x="330" y="160" text-anchor="middle" class="ringlab">COLLECTIVE UNCONSCIOUS · archetypes-as-such (empty forms, shared by all)</text>
+  <text x="330" y="232" text-anchor="middle" class="ringlab">PERSONAL UNCONSCIOUS · forgotten + repressed, complexes</text>
+  <text x="330" y="305" text-anchor="middle" class="ringlab">CONSCIOUS</text>
+
+  <!-- SELF: whole-circle center marker -->
+  <circle cx="330" cy="402" r="8" fill="var(--self)" stroke="var(--line)"/>
+  <text x="330" y="426" text-anchor="middle" class="d">SELF — the whole +</text>
+  <text x="330" y="442" text-anchor="middle" class="d">its ordering center</text>
+
+  <!-- EGO -->
+  <rect x="285" y="360" width="90" height="30" rx="8" class="node" fill="var(--ego)"/>
+  <text x="330" y="380" text-anchor="middle" class="lab">EGO</text>
+
+  <!-- Persona (outward, top of conscious) -->
+  <rect x="228" y="315" width="204" height="26" rx="8" class="node" fill="var(--persona)"/>
+  <text x="330" y="333" text-anchor="middle" class="d">PERSONA · the mask it shows out</text>
+
+  <!-- Shadow (just inside personal unconscious) -->
+  <rect x="140" y="472" width="176" height="26" rx="8" class="node" fill="var(--shadow)"/>
+  <text x="228" y="490" text-anchor="middle" class="d">SHADOW · disowned traits</text>
+
+  <!-- Anima/Animus (deeper, toward collective) -->
+  <rect x="338" y="518" width="236" height="26" rx="8" class="node" fill="var(--anima)"/>
+  <text x="456" y="536" text-anchor="middle" class="d">ANIMA / ANIMUS · inner contra-image</text>
+
+  <!-- MECHANISMS column -->
+  <text x="660" y="150" class="ringlab">THE MECHANISMS (what drives it)</text>
+
+  <rect x="650" y="170" width="280" height="64" rx="10" class="node" fill="var(--card)"/>
+  <text x="666" y="194" class="lab">Constellation</text>
+  <text x="666" y="214" class="d">a cue activates a complex → it pulls</text>
+  <text x="666" y="228" class="d">perception/affect around itself</text>
+
+  <rect x="650" y="248" width="280" height="64" rx="10" class="node" fill="var(--card)"/>
+  <text x="666" y="272" class="lab">Projection</text>
+  <text x="666" y="292" class="d">unowned content appears OUT THERE,</text>
+  <text x="666" y="306" class="d">seen in others/the world, not in self</text>
+
+  <rect x="650" y="326" width="280" height="64" rx="10" class="node" fill="var(--card)"/>
+  <text x="666" y="350" class="lab">Compensation</text>
+  <text x="666" y="370" class="d">unconscious pushes BACK against a</text>
+  <text x="666" y="384" class="d">one-sided ego — homeostasis of psyche</text>
+
+  <rect x="650" y="404" width="280" height="64" rx="10" class="node" fill="var(--card)"/>
+  <text x="666" y="428" class="lab">Transcendent function</text>
+  <text x="666" y="448" class="d">holding the tension of opposites →</text>
+  <text x="666" y="462" class="d">a third, integrating symbol emerges</text>
+
+  <rect x="650" y="482" width="280" height="64" rx="10" class="node" fill="var(--card)"/>
+  <text x="666" y="506" class="lab">Synchronicity</text>
+  <text x="666" y="526" class="d">meaning-coincidence; archetype felt</text>
+  <text x="666" y="540" class="d">as mirrored between inner + outer</text>
+
+  <!-- arrows from psyche to mechanisms (start in open ring, clear of pills + SELF caption) -->
+  <path d="M470 420 C540 400 560 300 648 290" class="mech" marker-end="url(#a4)"/>
+  <path d="M500 470 C560 460 600 440 648 436" class="mech" marker-start="url(#a4)" marker-end="url(#a4)"/>
+  <path d="M480 560 C580 560 600 470 648 452" class="mech" marker-end="url(#a4)"/>
+
+  <text x="30" y="664" class="sub">For Kael: a SHADOW organ (traits/urges his persona won't state) + a COMPENSATION rule (when beliefs grow one-sided, the shadow pushes a correction) + a transcendent-function step (hold a contradiction until a new image resolves it) turn a static mind into a self-correcting one.</text>
+</svg>
+</main>

@@ -33,6 +33,7 @@ CLAW_APPS = [
     ("Dash", "📊", "https://dash.bedrock.casa/", "The portfolio dashboard — every app, linked, at a glance.", "claw"),
     ("Calendar", "📅", "https://dash.bedrock.casa/calendar", "NYC events — multi-source feed, your plans, subscribable calendar. Part of Dash v2 (formerly Marquee).", "claw"),
     ("Daily Reports & News", "📰", "https://reports.bedrock.casa/", "Daily NYC news digests + archive, with inline mp3 voice notes.", "claw"),
+    ("Verse", "🕯️", "https://verse.bedrock.casa/", "Daily quotes and affirmations, tuned by what you swipe — pick your tradition (Stoic, scripture, Buddhist, secular, affirmations) and what you need, then swipe to teach it.", "claw"),
 ]
 BUILT = [
     ("Recilia",              "🌙", "Tinnitus relief — CBT/ACT lessons + a research-grade sound engine (fractal/notched, walk-around open-ear enrichment), a painted progress garden, and Vera the journey companion. React Native; on TestFlight."),

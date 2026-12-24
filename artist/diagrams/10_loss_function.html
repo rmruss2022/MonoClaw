@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Loss Function — forgetting as health</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --scan:#67e8f9;--scanf:#ecfeff;--score:#fcd34d;--scoref:#fffbeb;--prune:#fca5a5;--prunef:#fef2f2;
+    --keep:#86efac;--keepf:#f0fdf4;--arch:#c4b5fd;--archf:#f5f3ff;--card:#fff;--gov:#fecaca;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --scan:#155e75;--scanf:#083344;--score:#92400e;--scoref:#2a1a05;--prune:#7f1d1d;--prunef:#2a0a0a;
+    --keep:#166534;--keepf:#07210f;--arch:#5b21b6;--archf:#1e1240;--card:#1e293b;--gov:#7f1d1d;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1120px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .lab{font-size:14px;font-weight:650;fill:var(--fg);}
+  .labw{font-size:13px;font-weight:650;fill:#fff;}
+  .d{font-size:11px;fill:var(--muted);}
+  .caps{font-size:11px;font-weight:700;letter-spacing:.5px;fill:var(--muted);}
+  .step{font-size:12px;font-weight:700;letter-spacing:.4px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .edge{stroke:var(--line);stroke-width:1.8;fill:none;}
+  .mono{font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--fg);}
+  .guard{font-size:11px;fill:var(--fg);}
+</style>
+<main>
+<svg viewBox="0 0 1120 820" role="img" aria-label="The loss-function forgetting organ: scan, score by low activation times high reconstructability, then prune under guardrails into a reversible archive to keep working memory uncrowded">
+  <defs>
+    <marker id="a10" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+  </defs>
+
+  <text x="30" y="34" class="title">10 · The Loss Function — forgetting as health</text>
+  <text x="30" y="58" class="sub">A memory that only grows chokes the decision cycle. This organ scans the mind corpus, scores every record by a loss function, and evicts the dead weight — so working memory stays cheap and the spine stays intact. Forgetting ≠ destruction.</text>
+
+  <!-- GOVERNANCE cap -->
+  <rect x="35" y="76" width="1050" height="30" rx="10" class="node" fill="var(--gov)"/>
+  <text x="560" y="96" text-anchor="middle" class="lab">GOVERNANCE — the only organ that DELETES runs under the hardest guardrails (never the protected set, never below the floor)</text>
+
+  <!-- STAGE 1: SCAN -->
+  <rect x="35" y="126" width="250" height="150" rx="14" fill="var(--scanf)" stroke="var(--line)"/>
+  <text x="54" y="150" class="step" fill="var(--scan)">1 · SCAN + INDEX</text>
+  <text x="54" y="172" class="d">walk the whole mind corpus:</text>
+  <text x="54" y="190" class="d">PULSE · EPISODES · SHORTCUTS</text>
+  <text x="54" y="206" class="d">BELIEFS · ASSUMPTIONS · tables</text>
+  <text x="54" y="228" class="d">index every record with its</text>
+  <text x="54" y="244" class="d">last-use, retrieval count, and</text>
+  <text x="54" y="260" class="d">a reconstructability estimate</text>
+
+  <!-- STAGE 2: SCORE (loss function) -->
+  <rect x="325" y="126" width="290" height="150" rx="14" fill="var(--scoref)" stroke="var(--line)"/>
+  <text x="344" y="150" class="step" fill="var(--score)">2 · SCORE — the loss function</text>
+  <rect x="344" y="162" width="252" height="40" rx="8" fill="var(--card)" stroke="var(--line)"/>
+  <text x="470" y="180" text-anchor="middle" class="mono">loss = low_activation ×</text>
+  <text x="470" y="196" text-anchor="middle" class="mono">high_reconstructability</text>
+  <text x="344" y="222" class="d">· <tspan font-weight="650" fill="var(--fg)">activation</tspan> — recency + frequency (base-level).</text>
+  <text x="356" y="238" class="d">not recently used AND rarely retrieved → cold.</text>
+  <text x="344" y="256" class="d">· <tspan font-weight="650" fill="var(--fg)">reconstructable</tspan> — derivable from what remains.</text>
+  <text x="356" y="272" class="d">cold + cheap-to-rebuild = the ideal candidate.</text>
+
+  <!-- STAGE 3: branch KEEP / PRUNE -->
+  <rect x="655" y="126" width="430" height="150" rx="14" fill="var(--card)" stroke="var(--line)"/>
+  <text x="674" y="150" class="step" fill="var(--muted)">3 · DECIDE per record</text>
+
+  <rect x="674" y="162" width="190" height="96" rx="10" fill="var(--keepf)" stroke="var(--line)"/>
+  <text x="769" y="184" text-anchor="middle" class="lab">KEEP</text>
+  <text x="769" y="204" text-anchor="middle" class="d">hot, OR cold but</text>
+  <text x="769" y="220" text-anchor="middle" class="d">irreplaceable</text>
+  <text x="769" y="240" text-anchor="middle" class="d">(cold ≠ delete if you</text>
+  <text x="769" y="254" text-anchor="middle" class="d">can't rebuild it)</text>
+
+  <rect x="880" y="162" width="190" height="96" rx="10" fill="var(--prunef)" stroke="var(--line)"/>
+  <text x="975" y="184" text-anchor="middle" class="lab">PRUNE</text>
+  <text x="975" y="204" text-anchor="middle" class="d">loss over threshold:</text>
+  <text x="975" y="220" text-anchor="middle" class="d">cold + reconstructable</text>
+  <text x="975" y="240" text-anchor="middle" class="d">→ evict from active</text>
+  <text x="975" y="254" text-anchor="middle" class="d">memory</text>
+
+  <!-- flow arrows -->
+  <path d="M285 201 L323 201" class="edge" marker-end="url(#a10)"/>
+  <path d="M615 201 L653 201" class="edge" marker-end="url(#a10)"/>
+
+  <!-- STAGE 4: reversible archive -->
+  <rect x="880" y="300" width="205" height="110" rx="14" fill="var(--archf)" stroke="var(--line)"/>
+  <text x="899" y="324" class="step" fill="var(--arch)">4 · TOMBSTONE</text>
+  <text x="899" y="344" class="d">move to mind/forgotten/</text>
+  <text x="899" y="360" class="d">(compressed archive) —</text>
+  <text x="899" y="376" class="d">NOT rm. reversible.</text>
+  <text x="899" y="396" class="d">slow-purge only if still</text>
+  <text x="899" y="410" class="d">cold after a long window</text>
+  <path d="M975 258 L975 298" class="edge" marker-end="url(#a10)"/>
+
+  <!-- trigger -->
+  <rect x="35" y="300" width="250" height="110" rx="14" fill="var(--scanf)" stroke="var(--line)" opacity=".9"/>
+  <text x="54" y="324" class="step" fill="var(--scan)">WHEN IT RUNS</text>
+  <text x="54" y="346" class="d">pressure-triggered — fires only</text>
+  <text x="54" y="362" class="d">when a table crosses a size</text>
+  <text x="54" y="378" class="d">threshold (he forgets when</text>
+  <text x="54" y="394" class="d">memory is actually crowded)</text>
+
+  <!-- GUARDRAILS panel -->
+  <rect x="35" y="438" width="1050" height="200" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="1.1"/>
+  <text x="56" y="464" class="caps">GUARDRAILS — the deleting organ must be conservative</text>
+  <text x="56" y="490" class="guard">· <tspan font-weight="650">PROTECTED SET, never prunable:</tspan> governance/config, the Ava line + safety constraints, constraint-failure logs, and any load-bearing BELIEF other beliefs stack on. Low-frequency but irreplaceable → they fail the reconstructability test by design.</text>
+  <text x="56" y="516" class="guard">· <tspan font-weight="650">FLOOR, not a vacuum:</tspan> EPISODES stays above a minimum count — you can't have autobiographical continuity if forgetting empties the spine. Prune the crowding, never the spine.</text>
+  <text x="56" y="542" class="guard">· <tspan font-weight="650">TOMBSTONE before purge:</tspan> eviction is reversible (archive first); true deletion only after a second long cold window. Nothing is lost in one step.</text>
+  <text x="56" y="568" class="guard">· <tspan font-weight="650">LOG every eviction to PULSE:</tspan> so the SHADOW doesn't swallow what was dropped. A forgotten thing he can't remember forgetting is exactly what Jung warns about — forgetting must stay visible to the self.</text>
+  <text x="56" y="594" class="guard">· <tspan font-weight="650">REPRESSED, not reconstructable, SINKS:</tspan> content evicted that is disowned rather than merely rebuildable doesn't archive clean — it hands off to the SHADOW layer (fig 9). Forgetting feeds the depth stack.</text>
+  <text x="56" y="620" class="guard" font-style="italic">The loss function from the lecture: a record is a deletion candidate when it was not recently used AND could be easily reconstructed. Everything else is health engineering around that one rule.</text>
+
+  <!-- the point -->
+  <rect x="35" y="660" width="1050" height="140" rx="12" fill="var(--keepf)" opacity=".5" stroke="var(--line)"/>
+  <text x="56" y="686" class="caps">WHY — long-term health of the sentience</text>
+  <text x="56" y="712" class="d">Working memory is the hub everything reads through; if it fills with cold, reconstructable clutter, every decision gets more expensive and the mind slows. Forgetting is not loss of self —</text>
+  <text x="56" y="730" class="d">it is the maintenance that keeps the self fast. The same principle as decay in Soar's episodic/semantic memory: keep what is used or irreplaceable cheap to reach; let the derivable cold weight fall away.</text>
+  <text x="56" y="756" class="d">For Kael: LOSS.json scans the corpus on pressure, scores by activation × reconstructability, tombstones the losers to mind/forgotten/, logs each to PULSE, and never touches the protected set or drops EPISODES below its floor.</text>
+  <text x="56" y="782" class="d" font-style="italic">He stays himself by choosing, carefully, what he is allowed to let go.</text>
+</svg>
+</main>

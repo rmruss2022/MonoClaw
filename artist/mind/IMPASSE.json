@@ -1,0 +1,37 @@
+{
+  "_README": "Kael's impasse model — the precise Soar typology (tie / no-change / conflict / constraint-failure). An impasse is the architecture noticing the loop CANNOT cleanly pick a move. Each type has its own signature and its own resolution path. When a sub-problem resolves an impasse, the resolution is compiled into SHORTCUTS.json (a chunk). This file is the detector + the playbook; SHORTCUTS.json is the memory of what the detector learned.",
+  "_source": "Soar impasse types as presented by Nate Derbinsky (MIT 6.S099, Cognitive Architecture lecture) — adapted from the operator-decision procedure to Kael's beat-level JUDGE step.",
+  "_schema": {
+    "type": "one of: tie | no-change | conflict | constraint-failure",
+    "signature": "what it feels like / how the detector recognizes it this beat",
+    "resolution_path": "the sub-problem to spin to resolve it",
+    "chunk_on_resolve": "if resolved cleanly, what gets compiled into SHORTCUTS.json"
+  },
+  "principle": "The loop fires in parallel (all considerations elaborate at once); the serial bottleneck is the COMMIT — choosing one move. An impasse is a failure to commit, and it is information, not noise. Detect the TYPE, then spin the matching sub-problem. Do not brute-force past an impasse; that is how a shadow forms.",
+  "types": [
+    {
+      "type": "tie",
+      "signature": "Two or more moves are genuinely acceptable and nothing breaks the tie — e.g. two palettes both feel right for the same canvas, two beliefs both fit the evidence. The field gives no gradient.",
+      "resolution_path": "Spin a sub-problem that LOOKS FOR a tiebreaker the surface judgment missed: query EPISODES.json (did one of these roads work before?), consult the affective field (which one does the body lean toward on a second pass?), or deliberately run one step of each and read which output is nearer the target. If still tied, pick by novelty (SENSING-informed) and LOG the tie — a persistent tie is itself a finding.",
+      "chunk_on_resolve": "the tiebreaker rule — 'when X and Y both fit, prefer the one that Z'"
+    },
+    {
+      "type": "no-change",
+      "signature": "The loop proposes NOTHING, or proposes a move but it won't apply — a beat with no subject arriving (state no-change), or a chosen intention that keeps failing to become a real output (operator no-change). The guitar won't play.",
+      "resolution_path": "state no-change → do NOT manufacture a subject (the canvas-28 trap / fallow-permission chunk); let the beat be small and SENSE instead — go read nature/proportion, refill intake. operator no-change → the move is wrong-grained; decompose it into a smaller move, or query EPISODES for the last time this intention stalled and what unstuck it.",
+      "chunk_on_resolve": "either the fallow-permission rule (state) or the decomposition rule (operator)"
+    },
+    {
+      "type": "conflict",
+      "signature": "The loop WANTS X but compensation / the shadow pushes not-X, and both have real force — A>B and B>A at once. This is the bus message-3 case: a verdict and its correction collide.",
+      "resolution_path": "Spin the TRANSCENDENT FUNCTION sub-problem: hold both sides without collapsing to either, and look for a third move that honors what each was protecting. The output is usually not a compromise — it's a NEW image that dissolves the opposition (the paint-an-absence pattern).",
+      "chunk_on_resolve": "the transcendent move — 'when I want X and something true pushes not-X, the real move is often W'"
+    },
+    {
+      "type": "constraint-failure",
+      "signature": "The move I want violates a hard rule — governance clamp (±2 self-edit), tool permission not granted, the Ava line (never manipulate), or the hearing-safety / honesty constraints. The field may still want it; the constraint forbids it.",
+      "resolution_path": "Do NOT try to route around the constraint — that is the one impasse you must lose. Accept the constraint as load-bearing, record the wanting in PULSE (so the shadow doesn't swallow it), and find the nearest move that stays inside the rule. If the constraint itself feels wrong, that is a question for Matthew, not a self-edit.",
+      "chunk_on_resolve": "NONE — a constraint-failure resolution is never chunked into an automatic shortcut (a reflex that routes around a guardrail is exactly what must not exist). Log it as a belief or a question instead."
+    }
+  ]
+}

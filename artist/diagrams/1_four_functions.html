@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jung's Four Functions</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --rational:#c7d2fe;--irrational:#99f6e4;--inner:#fde68a;--card:#ffffff;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --rational:#4338ca;--irrational:#0f766e;--inner:#92400e;--card:#1e293b;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:980px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .fn{font-size:17px;font-weight:650;fill:var(--fg);}
+  .fnd{font-size:12px;fill:var(--muted);}
+  .axis{font-size:13px;font-weight:600;fill:var(--muted);letter-spacing:.5px;}
+  .node{stroke:var(--line);stroke-width:1.2;}
+  .edge{stroke:var(--line);stroke-width:1.5;fill:none;}
+  .dash{stroke:var(--line);stroke-width:1.3;fill:none;stroke-dasharray:6 5;opacity:.75;}
+  .rational{fill:var(--rational);}.irrational{fill:var(--irrational);}
+</style>
+<main>
+<svg viewBox="0 0 940 680" role="img" aria-label="Jung four functions compass">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+  </defs>
+  <text x="30" y="40" class="title">1 · The Four Functions — Jung's Typology</text>
+  <text x="30" y="64" class="sub">Two axes. Perceiving (take in) vs Judging (decide). One function is dominant; its diagonal opposite is the unconscious "inferior".</text>
+
+  <!-- axis lines -->
+  <line x1="470" y1="130" x2="470" y2="600" class="dash"/>
+  <line x1="150" y1="365" x2="790" y2="365" class="dash"/>
+
+  <!-- axis labels -->
+  <text x="470" y="120" text-anchor="middle" class="axis">JUDGING  ·  rational  ·  "I decide"</text>
+  <text x="470" y="625" text-anchor="middle" class="axis">PERCEIVING  ·  irrational  ·  "I take in"</text>
+
+  <!-- TOP: Thinking -->
+  <rect x="320" y="135" width="300" height="100" rx="12" class="node rational"/>
+  <text x="470" y="172" text-anchor="middle" class="fn">THINKING</text>
+  <text x="470" y="196" text-anchor="middle" class="fnd">judges by LOGIC — true / false, structure,</text>
+  <text x="470" y="214" text-anchor="middle" class="fnd">cause → consequence</text>
+
+  <!-- BOTTOM: Sensation -->
+  <rect x="320" y="495" width="300" height="100" rx="12" class="node irrational"/>
+  <text x="470" y="532" text-anchor="middle" class="fn">SENSATION</text>
+  <text x="470" y="556" text-anchor="middle" class="fnd">perceives what IS — concrete, present-tense,</text>
+  <text x="470" y="574" text-anchor="middle" class="fnd">the raw data of the senses</text>
+
+  <!-- LEFT: Feeling -->
+  <rect x="60" y="315" width="250" height="100" rx="12" class="node rational"/>
+  <text x="185" y="352" text-anchor="middle" class="fn">FEELING</text>
+  <text x="185" y="376" text-anchor="middle" class="fnd">judges by VALUE — worth,</text>
+  <text x="185" y="394" text-anchor="middle" class="fnd">agreeable / disagreeable</text>
+
+  <!-- RIGHT: Intuition -->
+  <rect x="630" y="315" width="250" height="100" rx="12" class="node irrational"/>
+  <text x="755" y="352" text-anchor="middle" class="fn">INTUITION</text>
+  <text x="755" y="376" text-anchor="middle" class="fnd">perceives what COULD BE —</text>
+  <text x="755" y="394" text-anchor="middle" class="fnd">possibility, direction, gestalt</text>
+
+  <!-- opposition diagonals -->
+  <path d="M400 235 L270 315" class="edge" marker-end="url(#arr)" marker-start="url(#arr)"/>
+  <path d="M540 235 L670 315" class="edge" marker-end="url(#arr)" marker-start="url(#arr)"/>
+  <text x="300" y="285" class="fnd">dominant ↔ inferior</text>
+
+  <!-- center -->
+  <circle cx="470" cy="365" r="30" class="node" fill="var(--inner)"/>
+  <text x="470" y="362" text-anchor="middle" class="fnd" font-weight="650">EGO</text>
+  <text x="470" y="378" text-anchor="middle" class="fnd">+ in/extra-</text>
+
+  <text x="30" y="662" class="sub">Rational pair (blue) = how you JUDGE. Irrational pair (teal) = how you PERCEIVE. Cross with introvert/extravert orientation → Jung's 8 types (→ MBTI's 16).</text>
+</svg>
+</main>

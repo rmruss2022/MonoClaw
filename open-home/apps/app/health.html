@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<!-- glass theme: DEFAULT ON. Opt out with ?glass=0 (sticky in localStorage). -->
+<script>(function(){try{var u=new URL(location.href),q=u.searchParams.get("glass");if(q=="0"||q=="off")localStorage.setItem("oh_glass","0");else if(q=="1"||q=="on")localStorage.removeItem("oh_glass");if(localStorage.getItem("oh_glass")!="0")document.documentElement.classList.add("glass");}catch(e){document.documentElement.classList.add("glass");}})();</script>
+<link rel="stylesheet" href="/assets/glass.css"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>openhome · vitals</title>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
@@ -116,7 +119,7 @@
   <div class="brand"><a href="/">openhome</a></div>
   <nav>
     <a href="/">home</a><a href="/control">control</a><a href="/climate">climate</a>
-    <a href="/lights">lights</a><a href="/music">music</a><a href="/vitals" class="active">vitals</a>
+    <a href="/lights">lights</a><a href="/music">music</a><a href="/console">cloud</a><a href="/vitals" class="active">vitals</a>
   </nav>
 </header>
 

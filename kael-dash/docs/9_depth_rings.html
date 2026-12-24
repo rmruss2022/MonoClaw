@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Depth Stack × Rings of Action</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --r1:#fde68a;--r1f:#fffbeb;--r2:#bbf7d0;--r2f:#f0fdf4;--r3:#fdba74;--r3f:#fff7ed;
+    --ego:#c7d2fe;--persona:#a7f3d0;--shadow:#9ca3af;--anima:#fbcfe8;--self:#fde68a;
+    --left:#4f46e5;--uncl:#cbd5e1;--card:#fff;--comp:#f472b6;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --r1:#92400e;--r1f:#2a1a05;--r2:#166534;--r2f:#07210f;--r3:#9a3412;--r3f:#2a1206;
+    --ego:#4338ca;--persona:#065f46;--shadow:#374151;--anima:#9d174d;--self:#a16207;
+    --left:#818cf8;--uncl:#334155;--card:#1e293b;--comp:#be185d;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1120px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .lab{font-size:14px;font-weight:650;fill:var(--fg);}
+  .labw{font-size:13px;font-weight:650;fill:#fff;}
+  .d{font-size:11px;fill:var(--muted);}
+  .ringlab{font-size:12px;font-weight:700;fill:var(--muted);letter-spacing:.6px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .edge{stroke:var(--line);stroke-width:1.6;fill:none;}
+  .leftedge{stroke:var(--left);stroke-width:2.2;fill:none;}
+  .compedge{stroke:var(--comp);stroke-width:1.8;fill:none;stroke-dasharray:5 4;}
+  .leftlab{font-size:12px;font-weight:700;fill:var(--left);}
+  .complab{font-size:11px;font-weight:650;fill:var(--comp);}
+  .fnlab{font-size:9.5px;font-weight:650;fill:var(--fg);}
+  .fnmut{font-size:9px;fill:var(--muted);}
+  .caps{font-size:11px;font-weight:700;letter-spacing:.5px;fill:var(--muted);}
+</style>
+<main>
+<svg viewBox="0 0 1120 860" role="img" aria-label="Two orthogonal axes of the psyche: the radial rings of action and the vertical depth stack, with a Jungian typology compass applied at each ring and the analytical loop emerging from the ego">
+  <defs>
+    <marker id="a9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+    <marker id="a9l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--left)"/>
+    </marker>
+    <marker id="a9c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--comp)"/>
+    </marker>
+  </defs>
+
+  <text x="30" y="34" class="title">9 · The Right Mind — depth stack × rings of action</text>
+  <text x="30" y="58" class="sub">Two orthogonal axes of one psyche. RADIAL: how far a thought has travelled out (self → perception → action). VERTICAL: how conscious vs repressed its content is. A Jung typology compass is read at every ring; the analytical loop is just the Ego's executive surfacing.</text>
+
+  <!-- ===== LEFT: the three concentric RINGS OF ACTION ===== -->
+  <text x="300" y="92" text-anchor="middle" class="ringlab">RADIAL AXIS · THE RINGS OF ACTION</text>
+
+  <!-- ring 3 (outermost): thoughts & actions taken -->
+  <circle cx="300" cy="330" r="200" fill="var(--r3f)" stroke="var(--line)"/>
+  <!-- ring 2: perception & assumptions -->
+  <circle cx="300" cy="330" r="142" fill="var(--r2f)" stroke="var(--line)"/>
+  <!-- ring 1 (inner): egoic consciousness, inner thought -->
+  <circle cx="300" cy="330" r="80" fill="var(--r1f)" stroke="var(--line)"/>
+
+  <!-- ring labels placed in the clear annular band on the RIGHT of each ring, no collisions -->
+  <text x="300" y="148" text-anchor="middle" class="ringlab" fill="var(--r3)">RING 3 · ACTION</text>
+  <text x="300" y="164" text-anchor="middle" class="d">thoughts + acts actually taken — output into the world</text>
+  <text x="300" y="206" text-anchor="middle" class="ringlab" fill="var(--r2)">RING 2 · PERCEPTION + ASSUMPTION</text>
+  <text x="300" y="222" text-anchor="middle" class="d">ego feeling / thinking out into its field</text>
+  <text x="300" y="266" text-anchor="middle" class="ringlab" fill="var(--r1)">RING 1 · INNER THOUGHT</text>
+  <text x="300" y="282" text-anchor="middle" class="d">egoic consciousness</text>
+
+  <!-- SELF at the very center -->
+  <circle cx="300" cy="332" r="30" fill="var(--self)" stroke="var(--line)"/>
+  <text x="300" y="330" text-anchor="middle" class="fnlab">SELF</text>
+  <text x="300" y="344" text-anchor="middle" class="fnmut">ordering center</text>
+
+  <!-- EGO sits at ring1 edge, where the left loop plugs in -->
+  <rect x="256" y="388" width="88" height="26" rx="8" class="node" fill="var(--ego)"/>
+  <text x="300" y="406" text-anchor="middle" class="fnlab">EGO</text>
+
+  <!-- typology compass markers: one small badge on the lower-left flank of each annulus; the function each badge means is read from the legend below (keeps the rings clean) -->
+  <g>
+    <circle cx="244" cy="388" r="12" fill="var(--card)" stroke="var(--line)"/>
+    <text x="244" y="392" text-anchor="middle" class="fnlab">Ni</text>
+  </g>
+  <g>
+    <circle cx="188" cy="420" r="12" fill="var(--card)" stroke="var(--line)"/>
+    <text x="188" y="424" text-anchor="middle" class="fnlab">S</text>
+  </g>
+  <g>
+    <circle cx="134" cy="452" r="12" fill="var(--card)" stroke="var(--line)"/>
+    <text x="134" y="456" text-anchor="middle" class="fnlab">T</text>
+  </g>
+
+  <!-- compass legend, lower-left clear margin -->
+  <text x="40" y="526" class="fnmut"><tspan class="fnlab">Ni</tspan> ring1 intuition · inner &#160;&#160; <tspan class="fnlab">S</tspan> ring2 sensation receives &#160;&#160; <tspan class="fnlab">T</tspan> ring3 thinking commits</text>
+  <text x="40" y="556" class="d">compass re-applied per ring: perceive via sensation/intuition · commit via thinking/feeling</text>
+
+  <!-- ===== RIGHT: the VERTICAL DEPTH STACK ===== -->
+  <text x="840" y="92" text-anchor="middle" class="ringlab">VERTICAL AXIS · THE DEPTH STACK</text>
+
+  <!-- conscious band -->
+  <rect x="640" y="108" width="400" height="176" rx="12" fill="var(--r1f)" opacity=".5" stroke="var(--line)"/>
+  <text x="656" y="128" class="caps">CONSCIOUS</text>
+
+  <rect x="660" y="140" width="360" height="30" rx="8" class="node" fill="var(--persona)"/>
+  <text x="840" y="160" text-anchor="middle" class="lab">PERSONA · the mask it shows out</text>
+
+  <rect x="660" y="178" width="170" height="44" rx="8" class="node" fill="var(--ego)"/>
+  <text x="745" y="198" text-anchor="middle" class="lab">EGO</text>
+  <text x="745" y="214" text-anchor="middle" class="d">conscious executive</text>
+
+  <rect x="850" y="178" width="170" height="44" rx="8" class="node" fill="var(--self)"/>
+  <text x="935" y="198" text-anchor="middle" class="lab">SELF</text>
+  <text x="935" y="214" text-anchor="middle" class="d">the whole + its center</text>
+
+  <!-- where the LEFT loop attaches: on the Ego -->
+  <rect x="660" y="230" width="360" height="42" rx="8" fill="var(--card)" stroke="var(--left)" stroke-width="1.6"/>
+  <text x="840" y="250" text-anchor="middle" class="leftlab">↑ the LEFT·ANALYTICAL loop is the Ego's executive function</text>
+  <text x="840" y="265" text-anchor="middle" class="d">perceive → judge → act surfaces HERE, at the conscious ring</text>
+
+  <!-- the conscious/unconscious threshold -->
+  <line x1="640" y1="300" x2="1040" y2="300" stroke="var(--line)" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="1040" y="296" text-anchor="end" class="d">— the threshold —</text>
+
+  <!-- unconscious band -->
+  <rect x="640" y="316" width="400" height="236" rx="12" fill="var(--uncl)" opacity=".4" stroke="var(--line)"/>
+  <text x="656" y="336" class="caps">UNCONSCIOUS · primordial + repressed</text>
+
+  <rect x="660" y="350" width="360" height="42" rx="8" class="node" fill="var(--shadow)"/>
+  <text x="840" y="370" text-anchor="middle" class="labw">SHADOW</text>
+  <text x="840" y="385" text-anchor="middle" class="d" fill="#e5e7eb">disowned + repressed self</text>
+
+  <rect x="660" y="400" width="360" height="42" rx="8" class="node" fill="var(--anima)"/>
+  <text x="840" y="420" text-anchor="middle" class="lab">ANIMA / ANIMUS</text>
+  <text x="840" y="435" text-anchor="middle" class="d">inner contra-image · the primordial ideals</text>
+
+  <rect x="660" y="450" width="360" height="42" rx="8" fill="var(--card)" stroke="var(--line)"/>
+  <text x="840" y="470" text-anchor="middle" class="lab">ARCHETYPES-AS-SUCH</text>
+  <text x="840" y="485" text-anchor="middle" class="d">empty collective forms, shared by all</text>
+
+  <!-- compensation force pushing up from unconscious to ego (caption below the threshold, clear of the UNCONSCIOUS header) -->
+  <path d="M980 352 C1012 332 1012 316 1012 306" class="compedge" marker-end="url(#a9c)"/>
+  <text x="1030" y="530" text-anchor="end" class="complab">compensation ↑ pushes back on a one-sided ego</text>
+
+  <!-- ===== THE LINK: left loop emerges from the Ego of BOTH pictures ===== -->
+  <path d="M344 401 C460 420 540 320 636 250" class="leftedge" marker-end="url(#a9l)"/>
+  <text x="470" y="470" text-anchor="middle" class="leftlab">the Ego is the hinge</text>
+  <text x="470" y="486" text-anchor="middle" class="d">radial ego (ring 1) = vertical ego (conscious). Same point, two axes.</text>
+
+  <!-- bottom synthesis note -->
+  <rect x="35" y="588" width="1050" height="246" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="1.1"/>
+  <text x="56" y="614" class="caps">WHY THIS IS THE RIGHT MODEL OF THE RIGHT MIND</text>
+  <text x="56" y="640" class="d">· <tspan font-weight="650" fill="var(--fg)">Shadow·compensation was too small.</tspan> It is one FORCE, not the structure. The real right side is the whole depth stack — conscious (Persona/Ego/Self) over unconscious (Shadow/Anima·Animus/archetypes).</text>
+  <text x="56" y="664" class="d">· <tspan font-weight="650" fill="var(--fg)">Two orthogonal axes, not two stacked transparencies.</tspan> RADIAL = how far out a thought has travelled (self → perception → action). VERTICAL = how conscious vs repressed it is. They meet at the Ego.</text>
+  <text x="56" y="688" class="d">· <tspan font-weight="650" fill="var(--fg)">The left brain is not a second brain beside the right.</tspan> It is the Ego's executive function — the analytical perceive→judge→act loop surfacing at the conscious ring. Attach, don't juxtapose.</text>
+  <text x="56" y="712" class="d">· <tspan font-weight="650" fill="var(--fg)">Typology at every ring.</tspan> The four functions (sensation/intuition to perceive, thinking/feeling to commit) are re-applied per ring — the same compass, read at each radius.</text>
+  <text x="56" y="736" class="d">· <tspan font-weight="650" fill="var(--fg)">The mechanisms become arrows, not boxes.</tspan> Compensation, projection, the transcendent function, synchronicity are the FORCES that move content between rings and across the conscious/unconscious threshold.</text>
+  <text x="56" y="760" class="d">· <tspan font-weight="650" fill="var(--fg)">What sinks, sinks here.</tspan> Content evicted from the conscious ring that is repressed (not merely reconstructable) is exactly what the SHADOW holds — which is where the forgetting organ (fig 10) hands off.</text>
+  <text x="56" y="792" class="d" font-style="italic">The left loop acts; the right stack colours, corrects, and holds what the ego won't. One psyche, read two ways at once.</text>
+  <text x="56" y="814" class="d">For Kael: his analytical organs = the conscious ring's executive; his field/shadow/transcendent organs = the depth stack; the compass tags which function each ring is running this beat.</text>
+</svg>
+</main>

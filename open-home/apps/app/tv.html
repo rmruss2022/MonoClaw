@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<!-- glass theme: DEFAULT ON. Opt out with ?glass=0 (sticky in localStorage). -->
+<script>(function(){try{var u=new URL(location.href),q=u.searchParams.get("glass");if(q=="0"||q=="off")localStorage.setItem("oh_glass","0");else if(q=="1"||q=="on")localStorage.removeItem("oh_glass");if(localStorage.getItem("oh_glass")!="0")document.documentElement.classList.add("glass");}catch(e){document.documentElement.classList.add("glass");}})();</script>
+<link rel="stylesheet" href="/assets/glass.css"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>TV · openhome</title>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg"/>
@@ -58,7 +61,7 @@
     <a class="home" href="/"><img src="/assets/brand/mark.svg" alt=""/><b>openhome</b></a>
     <div class="sp"></div>
     <nav class="appnav">
-      <a href="/">Home</a><a href="/control">Control</a><a href="/music">Music</a><a href="/lights">Lights</a><a href="/speakers">Speakers</a><a href="/climate">Climate</a><a href="/tv" class="active">TV</a>
+      <a href="/">Home</a><a href="/control">Control</a><a href="/music">Music</a><a href="/lights">Lights</a><a href="/speakers">Speakers</a><a href="/climate">Climate</a><a href="/console">Cloud</a><a href="/tv" class="active">TV</a>
     </nav>
   </div>
 

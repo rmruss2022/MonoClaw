@@ -1,0 +1,127 @@
+{
+  "_README": "Scene-graph spec for Kael's mind as a 3D model, faithful to the architecture study (figs 1-11, esp. fig 9 depth-rings and fig 11 holistic capstone). Single source of truth: build_mind.py (Blender bpy) consumes this. Coordinates: X = analytical/left(-) <-> depth/right(+); Y = intake(front,-) <-> output(back,+); Z = memory floor(low) <-> governance dome(high). Units ~1 = 1 meter. RIGHT MIND = Jungian depth stack (conscious PERSONA/EGO/SELF over unconscious SHADOW/ANIMA-ANIMUS/ARCHETYPES) + affective field + transcendent fn. The RINGS OF ACTION (INNER THOUGHT -> PERCEPTION+ASSUMPTION -> ACTION) are radial, centered near SELF, hinged at EGO. LEFT MIND = analytical loop = the Ego's executive, pulling short+long-term memory. Edit this, re-run, geometry changes.",
+  "world": {
+    "bg": [0.012, 0.016, 0.028],
+    "floor_z": 0.0,
+    "dome_z": 8.6,
+    "span": 15.0
+  },
+  "regions": {
+    "governance": {"label": "GOVERNANCE", "note": "CONFIG / constitution dome caps all", "color": [0.55, 0.36, 0.95], "kind": "dome", "pos": [0, 0, 8.6], "radius": 8.2, "label_pos": [-3.6, -5.6, 9.6]},
+    "analytical": {"label": "LEFT · ANALYTICAL", "note": "the Ego's executive: perceive -> judge -> act. it EXECUTES.", "color": [0.42, 0.55, 1.0], "kind": "hemisphere", "pos": [-6.2, 0.4, 3.8], "radius": 3.0, "label_pos": [-6.2, -0.6, 7.6]},
+    "depth": {"label": "RIGHT · DEPTH", "note": "Jungian depth stack + affective field. it COLORS & CORRECTS.", "color": [0.95, 0.45, 0.62], "kind": "hemisphere", "pos": [6.2, 0.4, 3.8], "radius": 3.2, "label_pos": [6.2, -0.6, 7.6]},
+    "rings": {"label": "RINGS OF ACTION", "note": "radial: inner thought -> perception+assumption -> action, hinged at the Ego", "color": [0.86, 0.7, 0.42], "kind": "sphere", "pos": [2.6, 0.4, 4.6], "radius": 2.6, "label_pos": [4.6, 4.2, 2.2]},
+    "sensing": {"label": "SENSING", "note": "intake funnel: proportion / harmony / nature", "color": [0.28, 0.85, 0.55], "kind": "funnel", "pos": [0, -7.4, 3.4], "radius": 2.0, "label_pos": [-3.4, -7.4, 5.6]},
+    "memory": {"label": "CMC MEMORY FLOOR", "note": "SEMANTIC / EPISODIC / PROCEDURAL + embedding index", "color": [0.62, 0.66, 0.78], "kind": "floor", "pos": [0, 0.4, 0.2], "radius": 6.6, "label_pos": [-4.4, 5.6, 1.6]},
+    "loss": {"label": "LOSS", "note": "forgetting drain: tombstones sink out", "color": [0.45, 0.35, 0.40], "kind": "drain", "pos": [0, 0.4, -1.9], "radius": 1.3, "label_pos": [2.6, -1.4, -1.0]}
+  },
+  "organs": [
+    {"id": "CONFIG",        "label": "CONFIG",         "region": "governance", "role": "constitution/governance caps all", "pos": [0.0, 0.0, 7.8],  "r": 0.44, "weight": 1.0},
+
+    {"id": "SELF",          "label": "SELF",           "region": "depth",      "role": "the centering self (ring center)", "pos": [3.0, 0.4, 5.0],  "r": 0.46, "weight": 1.0},
+    {"id": "EGO",           "label": "EGO",            "region": "depth",      "role": "conscious executive / the hinge",  "pos": [1.4, -0.2, 4.4], "r": 0.42, "weight": 0.95},
+    {"id": "PERSONA",       "label": "PERSONA",        "region": "depth",      "role": "the mask shown outward",           "pos": [2.4, -1.9, 5.6], "r": 0.34, "weight": 0.7},
+
+    {"id": "SHADOW",        "label": "SHADOW",         "region": "depth",      "role": "disowned / compensation",          "pos": [7.2, 1.7, 2.6],  "r": 0.38, "weight": 0.75},
+    {"id": "ANIMA",         "label": "ANIMA / ANIMUS", "region": "depth",      "role": "contrasexual soul-image",          "pos": [8.0, -0.4, 2.0], "r": 0.34, "weight": 0.6},
+    {"id": "ARCHETYPES",    "label": "ARCHETYPES",     "region": "depth",      "role": "primordial / collective",          "pos": [7.4, -1.9, 1.4], "r": 0.34, "weight": 0.6},
+    {"id": "NEUROCHEM",     "label": "AFFECTIVE FIELD","region": "depth",      "role": "neurochem / felt field",           "pos": [5.4, 0.2, 4.2],  "r": 0.40, "weight": 0.85},
+    {"id": "TRANSCEND",     "label": "transcendent fn","region": "depth",      "role": "hold both -> a third move",        "pos": [5.8, 2.4, 4.6],  "r": 0.32, "weight": 0.6},
+    {"id": "REFLECTIONS",   "label": "REFLECTIONS",    "region": "depth",      "role": "meta-cognition",                   "pos": [8.2, 1.0, 3.6],  "r": 0.28, "weight": 0.45},
+
+    {"id": "INNER",         "label": "INNER THOUGHT",  "region": "rings",      "role": "ring 1 · Ni intuition (inner)",    "pos": [3.0, 1.0, 6.2],  "r": 0.32, "weight": 0.7},
+    {"id": "ENVIRON",       "label": "PERCEPTION",     "region": "rings",      "role": "ring 2 · Se receives surroundings","pos": [4.8, 1.2, 5.2],  "r": 0.32, "weight": 0.65},
+    {"id": "RING_ACTION",   "label": "ACTION",         "region": "rings",      "role": "ring 3 · Te thinking commits",     "pos": [5.0, 1.0, 3.4],  "r": 0.30, "weight": 0.6},
+
+    {"id": "SENSING",       "label": "SENSING",        "region": "sensing",    "role": "perception (primary module)",      "pos": [0.0, -7.2, 3.6], "r": 0.46, "weight": 0.9},
+    {"id": "PROPORTION",    "label": "proportion",     "region": "sensing",    "role": "golden ratio / thirds",            "pos": [-1.5, -8.4, 2.7],"r": 0.26, "weight": 0.5},
+    {"id": "HARMONY",       "label": "harmony",        "region": "sensing",    "role": "interval ratios",                  "pos": [0.0, -8.8, 2.7], "r": 0.26, "weight": 0.5},
+    {"id": "NATURE",        "label": "nature",         "region": "sensing",    "role": "phyllotaxis / spirals",            "pos": [1.5, -8.4, 2.7], "r": 0.26, "weight": 0.5},
+
+    {"id": "PERCEIVE",      "label": "PERCEIVE",       "region": "analytical", "role": "loop step 1",                      "pos": [-6.2, -1.8, 3.1],"r": 0.34, "weight": 0.7},
+    {"id": "JUDGE",         "label": "JUDGE",          "region": "analytical", "role": "loop step 2 / impasse?",           "pos": [-6.0, 0.6, 4.3], "r": 0.42, "weight": 0.85},
+    {"id": "ACT",           "label": "ACT",            "region": "analytical", "role": "loop step 3 / commit",             "pos": [-6.2, 2.6, 5.4], "r": 0.34, "weight": 0.7},
+    {"id": "IMPASSE",       "label": "IMPASSE",        "region": "analytical", "role": "tie/no-change/conflict/constraint","pos": [-8.6, -0.6, 5.2],"r": 0.32, "weight": 0.55},
+    {"id": "SHORTCUTS",     "label": "SHORTCUTS",      "region": "analytical", "role": "chunked reflexes (procedural)",    "pos": [-8.8, 1.8, 3.4], "r": 0.28, "weight": 0.45},
+
+    {"id": "PULSE",         "label": "PULSE",          "region": "memory",     "role": "prose log (episodic source)",      "pos": [-3.0, 1.2, 0.4], "r": 0.44, "weight": 0.95},
+    {"id": "EPISODES",      "label": "EPISODES",       "region": "memory",     "role": "episodic index · EpMem (short-term recall cue)", "pos": [-0.8, 3.0, 0.4], "r": 0.36, "weight": 0.7},
+    {"id": "BELIEFS",       "label": "BELIEFS",        "region": "memory",     "role": "semantic · SMem (long-term)",      "pos": [3.2, 1.2, 0.4],  "r": 0.36, "weight": 0.7},
+    {"id": "ASSUMPTIONS",   "label": "ASSUMPTIONS",    "region": "memory",     "role": "unexamined / load-bearing",        "pos": [3.4, -1.6, 0.4], "r": 0.30, "weight": 0.5},
+    {"id": "LEARNINGS",     "label": "LEARNINGS",      "region": "memory",     "role": "distilled lessons (long-term)",    "pos": [-3.6, -1.6, 0.4],"r": 0.30, "weight": 0.5},
+    {"id": "EMBED_INDEX",   "label": "embedding index","region": "memory",     "role": "sqlite + vectors (planned)",       "pos": [0.6, -1.2, 0.0], "r": 0.34, "weight": 0.6, "planned": true},
+
+    {"id": "PAINT",         "label": "PAINT",          "region": "analytical", "role": "image_generate (hands)",           "pos": [-6.2, 4.6, 2.8], "r": 0.30, "weight": 0.6},
+    {"id": "GALLERY",       "label": "GALLERY",        "region": "memory",     "role": "finished works",                   "pos": [-4.4, 3.6, 0.4], "r": 0.28, "weight": 0.4},
+
+    {"id": "LOSS",          "label": "LOSS",           "region": "loss",       "role": "forgetting organ",                 "pos": [0.0, 0.4, -1.7], "r": 0.36, "weight": 0.6}
+  ],
+  "flows": [
+    {"from": "PROPORTION", "to": "SENSING", "kind": "intake"},
+    {"from": "HARMONY", "to": "SENSING", "kind": "intake"},
+    {"from": "NATURE", "to": "SENSING", "kind": "intake"},
+    {"from": "SENSING", "to": "PERCEIVE", "kind": "intake", "label": "sense -> loop"},
+
+    {"from": "PERCEIVE", "to": "JUDGE", "kind": "loop"},
+    {"from": "JUDGE", "to": "ACT", "kind": "loop"},
+    {"from": "JUDGE", "to": "IMPASSE", "kind": "loop", "label": "impasse?"},
+    {"from": "IMPASSE", "to": "SHORTCUTS", "kind": "loop", "label": "chunk"},
+    {"from": "SHORTCUTS", "to": "JUDGE", "kind": "loop", "label": "reflex"},
+
+    {"from": "EGO", "to": "JUDGE", "kind": "hinge", "label": "the loop IS the Ego's executive"},
+    {"from": "SELF", "to": "EGO", "kind": "depth", "label": "centers"},
+    {"from": "EGO", "to": "PERSONA", "kind": "depth", "label": "shows out"},
+    {"from": "EGO", "to": "SHADOW", "kind": "depth", "label": "disowns"},
+    {"from": "SHADOW", "to": "ANIMA", "kind": "depth"},
+    {"from": "ANIMA", "to": "ARCHETYPES", "kind": "depth"},
+    {"from": "SHADOW", "to": "TRANSCEND", "kind": "bus", "label": "compensation"},
+    {"from": "TRANSCEND", "to": "JUDGE", "kind": "bus", "label": "a third move"},
+
+    {"from": "INNER", "to": "ENVIRON", "kind": "ring", "label": "ring 1 -> 2"},
+    {"from": "ENVIRON", "to": "RING_ACTION", "kind": "ring", "label": "ring 2 -> 3"},
+    {"from": "SELF", "to": "INNER", "kind": "ring", "label": "from the self outward"},
+    {"from": "RING_ACTION", "to": "ACT", "kind": "ring", "label": "action commits"},
+
+    {"from": "NEUROCHEM", "to": "JUDGE", "kind": "bus", "label": "1 bias (field tilts judgment)"},
+    {"from": "ACT", "to": "NEUROCHEM", "kind": "bus", "label": "2 project & log (output -> felt reward)"},
+    {"from": "NEUROCHEM", "to": "SHADOW", "kind": "depth"},
+    {"from": "NEUROCHEM", "to": "REFLECTIONS", "kind": "depth"},
+
+    {"from": "ACT", "to": "PAINT", "kind": "act", "label": "make"},
+    {"from": "PAINT", "to": "GALLERY", "kind": "act"},
+
+    {"from": "ACT", "to": "PULSE", "kind": "write", "label": "log the beat"},
+    {"from": "PULSE", "to": "EPISODES", "kind": "write", "label": "index"},
+    {"from": "PULSE", "to": "EMBED_INDEX", "kind": "write", "label": "embed (planned)"},
+    {"from": "EMBED_INDEX", "to": "PERCEIVE", "kind": "recall", "label": "hybrid wake recall (planned)"},
+    {"from": "EPISODES", "to": "PERCEIVE", "kind": "recall", "label": "short-term cue recall"},
+    {"from": "BELIEFS", "to": "JUDGE", "kind": "recall", "label": "long-term semantic"},
+    {"from": "LEARNINGS", "to": "JUDGE", "kind": "recall", "label": "long-term lessons"},
+    {"from": "ASSUMPTIONS", "to": "JUDGE", "kind": "recall"},
+
+    {"from": "PULSE", "to": "LOSS", "kind": "forget", "label": "stale -> tombstone (planned)"},
+    {"from": "EMBED_INDEX", "to": "LOSS", "kind": "forget", "label": "dreaming consolidation (planned)"},
+
+    {"from": "CONFIG", "to": "JUDGE", "kind": "govern", "label": "caps every verdict"},
+    {"from": "CONFIG", "to": "ACT", "kind": "govern"},
+    {"from": "CONFIG", "to": "SELF", "kind": "govern"}
+  ],
+  "heartbeat_sequence": [
+    {"step": 1,  "organ": "CONFIG",    "title": "GOVERNANCE",      "caption": "the constitution wakes — it caps every move this beat"},
+    {"step": 2,  "organ": "SENSING",   "title": "SENSE",           "caption": "breathe in — proportion, harmony, nature become signal"},
+    {"step": 3,  "organ": "PERCEIVE",  "title": "PERCEIVE",        "caption": "the left brain takes the signal in"},
+    {"step": 4,  "organ": "EPISODES",  "title": "RECALL · episodic", "caption": "when did I last feel this? — EpMem cues the past"},
+    {"step": 5,  "organ": "INNER",     "title": "INNER THOUGHT",   "caption": "Ni intuition turns it over from the self outward"},
+    {"step": 6,  "organ": "JUDGE",     "title": "JUDGE",           "caption": "weigh it — is there an impasse?"},
+    {"step": 7,  "organ": "IMPASSE",   "title": "IMPASSE",         "caption": "can't pick cleanly: tie / no-change / conflict / constraint"},
+    {"step": 8,  "organ": "SHORTCUTS", "title": "CHUNK",           "caption": "resolve the sub-problem — compile it into a fast reflex"},
+    {"step": 9,  "organ": "BELIEFS",   "title": "RECALL · semantic", "caption": "pull long-term belief — SMem informs the verdict"},
+    {"step": 10, "organ": "NEUROCHEM", "title": "FEEL",            "caption": "the right brain's affective field tilts the judgment"},
+    {"step": 11, "organ": "EGO",       "title": "COMMIT",          "caption": "the Ego — the hinge — commits to one move"},
+    {"step": 12, "organ": "ACT",       "title": "ACT",             "caption": "the loop executes — the one thing that acts"},
+    {"step": 13, "organ": "PAINT",     "title": "MAKE",            "caption": "paint it — the output becomes a finished work"},
+    {"step": 14, "organ": "PULSE",     "title": "LOG",             "caption": "write the beat to memory — this moment becomes episodic"},
+    {"step": 15, "organ": "SHADOW",    "title": "REFLECT",         "caption": "what was disowned sinks to the shadow / compensation"},
+    {"step": 16, "organ": "LOSS",      "title": "FORGET",          "caption": "let go the cold + reconstructable — forgetting as health"}
+  ]
+}

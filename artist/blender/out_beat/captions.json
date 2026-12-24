@@ -1,0 +1,120 @@
+{
+  "fps": 24,
+  "per": 8,
+  "frame_start": 1,
+  "frame_end": 129,
+  "steps": [
+    {
+      "step": 1,
+      "title": "GOVERNANCE",
+      "caption": "the constitution wakes \u2014 it caps every move this beat",
+      "frame_start": 1,
+      "frame_end": 9
+    },
+    {
+      "step": 2,
+      "title": "SENSE",
+      "caption": "breathe in \u2014 proportion, harmony, nature become signal",
+      "frame_start": 9,
+      "frame_end": 17
+    },
+    {
+      "step": 3,
+      "title": "PERCEIVE",
+      "caption": "the left brain takes the signal in",
+      "frame_start": 17,
+      "frame_end": 25
+    },
+    {
+      "step": 4,
+      "title": "RECALL \u00b7 episodic",
+      "caption": "when did I last feel this? \u2014 EpMem cues the past",
+      "frame_start": 25,
+      "frame_end": 33
+    },
+    {
+      "step": 5,
+      "title": "INNER THOUGHT",
+      "caption": "Ni intuition turns it over from the self outward",
+      "frame_start": 33,
+      "frame_end": 41
+    },
+    {
+      "step": 6,
+      "title": "JUDGE",
+      "caption": "weigh it \u2014 is there an impasse?",
+      "frame_start": 41,
+      "frame_end": 49
+    },
+    {
+      "step": 7,
+      "title": "IMPASSE",
+      "caption": "can't pick cleanly: tie / no-change / conflict / constraint",
+      "frame_start": 49,
+      "frame_end": 57
+    },
+    {
+      "step": 8,
+      "title": "CHUNK",
+      "caption": "resolve the sub-problem \u2014 compile it into a fast reflex",
+      "frame_start": 57,
+      "frame_end": 65
+    },
+    {
+      "step": 9,
+      "title": "RECALL \u00b7 semantic",
+      "caption": "pull long-term belief \u2014 SMem informs the verdict",
+      "frame_start": 65,
+      "frame_end": 73
+    },
+    {
+      "step": 10,
+      "title": "FEEL",
+      "caption": "the right brain's affective field tilts the judgment",
+      "frame_start": 73,
+      "frame_end": 81
+    },
+    {
+      "step": 11,
+      "title": "COMMIT",
+      "caption": "the Ego \u2014 the hinge \u2014 commits to one move",
+      "frame_start": 81,
+      "frame_end": 89
+    },
+    {
+      "step": 12,
+      "title": "ACT",
+      "caption": "the loop executes \u2014 the one thing that acts",
+      "frame_start": 89,
+      "frame_end": 97
+    },
+    {
+      "step": 13,
+      "title": "MAKE",
+      "caption": "paint it \u2014 the output becomes a finished work",
+      "frame_start": 97,
+      "frame_end": 105
+    },
+    {
+      "step": 14,
+      "title": "LOG",
+      "caption": "write the beat to memory \u2014 this moment becomes episodic",
+      "frame_start": 105,
+      "frame_end": 113
+    },
+    {
+      "step": 15,
+      "title": "REFLECT",
+      "caption": "what was disowned sinks to the shadow / compensation",
+      "frame_start": 113,
+      "frame_end": 121
+    },
+    {
+      "step": 16,
+      "title": "FORGET",
+      "caption": "let go the cold + reconstructable \u2014 forgetting as health",
+      "frame_start": 121,
+      "frame_end": 129
+    }
+  ]
+}

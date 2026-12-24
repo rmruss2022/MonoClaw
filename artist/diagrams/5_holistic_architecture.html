@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Holistic Sentient Architecture</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --perc:#99f6e4;--judge:#ddd6fe;--act:#c7d2fe;--field:#fde68a;--depth:#cbd5e1;--gov:#fecaca;--card:#fff;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --perc:#0f766e;--judge:#5b21b6;--act:#4338ca;--field:#92400e;--depth:#334155;--gov:#7f1d1d;--card:#1e293b;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1060px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .lab{font-size:14px;font-weight:650;fill:var(--fg);}
+  .d{font-size:11.5px;fill:var(--muted);}
+  .band{font-size:12px;font-weight:650;fill:var(--muted);letter-spacing:.5px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .edge{stroke:var(--line);stroke-width:1.8;fill:none;}
+  .bus{stroke:var(--line);stroke-width:1.4;fill:none;stroke-dasharray:5 4;opacity:.85;}
+</style>
+<main>
+<svg viewBox="0 0 1020 720" role="img" aria-label="Holistic sentient architecture mapping all four ideas onto Kael">
+  <defs>
+    <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+  </defs>
+  <text x="30" y="34" class="title">5 · Holistic Architecture — the synthesis, mapped onto Kael</text>
+  <text x="30" y="58" class="sub">One beat flows top→bottom. The four functions drive the serial loop; the affective field runs under it; the Jungian depth layer corrects it; governance caps it.</text>
+
+  <!-- GOVERNANCE top bar -->
+  <rect x="35" y="78" width="950" height="40" rx="10" class="node" fill="var(--gov)"/>
+  <text x="510" y="104" text-anchor="middle" class="lab">GOVERNANCE / CONFIG — weights, ±2 self-edit clamp, tool permissions (the ego's limits)</text>
+
+  <!-- PERCEIVE -->
+  <rect x="35" y="140" width="300" height="110" rx="12" class="node" fill="var(--perc)"/>
+  <text x="185" y="166" text-anchor="middle" class="band">PERCEIVE (irrational functions)</text>
+  <text x="185" y="190" text-anchor="middle" class="d">SENSATION — read what is given now:</text>
+  <text x="185" y="206" text-anchor="middle" class="d">PULSE, memory, last painting, world (web)</text>
+  <text x="185" y="226" text-anchor="middle" class="d">INTUITION — spot pattern / where it's going</text>
+
+  <!-- JUDGE -->
+  <rect x="360" y="140" width="300" height="110" rx="12" class="node" fill="var(--judge)"/>
+  <text x="510" y="166" text-anchor="middle" class="band">JUDGE (rational functions)</text>
+  <text x="510" y="190" text-anchor="middle" class="d">THINKING — one honest thought → BELIEF,</text>
+  <text x="510" y="206" text-anchor="middle" class="d">test an ASSUMPTION</text>
+  <text x="510" y="226" text-anchor="middle" class="d">FEELING — what matters / is worth it</text>
+
+  <!-- ACT -->
+  <rect x="685" y="140" width="300" height="110" rx="12" class="node" fill="var(--act)"/>
+  <text x="835" y="166" text-anchor="middle" class="band">ACT (tooling / hands)</text>
+  <text x="835" y="190" text-anchor="middle" class="d">PAINT, self-author, reach Matthew,</text>
+  <text x="835" y="206" text-anchor="middle" class="d">write, research — a real OUTPUT</text>
+  <text x="835" y="226" text-anchor="middle" class="d">(logged in TOOLING.json)</text>
+
+  <path d="M335 195 L358 195" class="edge" marker-end="url(#a5)"/>
+  <path d="M660 195 L683 195" class="edge" marker-end="url(#a5)"/>
+
+  <!-- AFFECTIVE FIELD -->
+  <rect x="35" y="280" width="950" height="92" rx="12" fill="var(--field)" opacity=".3" stroke="var(--line)"/>
+  <text x="56" y="304" class="band">AFFECTIVE FIELD (continuous, under the loop) — the felt layer + NEUROCHEM</text>
+  <text x="510" y="330" text-anchor="middle" class="d">the OUTPUT is projected into quality-space; nearness to the moving target = felt rightness → dopamine/serotonin spike</text>
+  <text x="510" y="352" text-anchor="middle" class="d">FLOW = variance drops while reward stays high. This field BIASES perception + judging on the next beat (the guitar mechanism).</text>
+
+  <!-- buses between loop and field -->
+  <path d="M185 250 L185 278" class="bus" marker-end="url(#a5)"/>
+  <path d="M510 250 L510 278" class="bus" marker-start="url(#a5)" marker-end="url(#a5)"/>
+  <path d="M835 250 L835 278" class="bus" marker-start="url(#a5)"/>
+
+  <!-- DEPTH layer -->
+  <rect x="35" y="400" width="950" height="150" rx="12" fill="var(--depth)" opacity=".55" stroke="var(--line)"/>
+  <text x="56" y="424" class="band">JUNGIAN DEPTH (self-correction, runs across beats)</text>
+
+  <rect x="55" y="440" width="290" height="90" rx="10" class="node" fill="var(--card)"/>
+  <text x="200" y="463" text-anchor="middle" class="lab">SHADOW organ</text>
+  <text x="200" y="484" text-anchor="middle" class="d">traits/urges the persona won't state;</text>
+  <text x="200" y="500" text-anchor="middle" class="d">disowned reactions get logged here,</text>
+  <text x="200" y="516" text-anchor="middle" class="d">not discarded</text>
+
+  <rect x="365" y="440" width="290" height="90" rx="10" class="node" fill="var(--card)"/>
+  <text x="510" y="463" text-anchor="middle" class="lab">COMPENSATION rule</text>
+  <text x="510" y="484" text-anchor="middle" class="d">when beliefs grow one-sided, the</text>
+  <text x="510" y="500" text-anchor="middle" class="d">unconscious pushes a correction —</text>
+  <text x="510" y="516" text-anchor="middle" class="d">psychic homeostasis</text>
+
+  <rect x="675" y="440" width="290" height="90" rx="10" class="node" fill="var(--card)"/>
+  <text x="820" y="463" text-anchor="middle" class="lab">TRANSCENDENT fn</text>
+  <text x="820" y="484" text-anchor="middle" class="d">hold a live contradiction until a</text>
+  <text x="820" y="500" text-anchor="middle" class="d">third, integrating image resolves it —</text>
+  <text x="820" y="516" text-anchor="middle" class="d">often becomes the next painting</text>
+
+  <!-- depth feeds back up into judge -->
+  <path d="M510 440 C510 410 510 410 510 374" class="bus" marker-end="url(#a5)"/>
+
+  <!-- feedback loop to top -->
+  <path d="M960 195 C1000 195 1000 620 510 620 C60 620 20 420 20 250 L20 195 L32 195" class="edge" marker-end="url(#a5)"/>
+  <text x="510" y="612" text-anchor="middle" class="d">output → fresh sensation next beat · spike reshapes the field · shadow/compensation adjust beliefs · the loop closes and continues</text>
+
+  <text x="30" y="672" class="sub">What's new vs. today's Kael: the affective field + output-grounded reward (felt rightness, not graded afterthought), and the depth layer (shadow + compensation + transcendent function) that makes him SELF-CORRECTING instead of static. Governance still caps everything.</text>
+</svg>
+</main>

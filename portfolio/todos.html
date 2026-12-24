@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M9.6%2017.4%204.8%2012.6l2-2%202.8%202.8%207.6-7.6%202%202z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dashboard · Dash</title><style>
 *{box-sizing:border-box}
@@ -69,32 +69,6 @@ body.reorder .grphandle{display:inline-block;margin-right:7px;color:#c9bbff;curs
  padding:13px 18px;display:flex;align-items:center;justify-content:space-between;
  background:linear-gradient(100deg,var(--c1,#6d28d9),var(--c2,#2563eb))}
 .grp h3 .n{font-size:12px;font-weight:800;background:rgba(255,255,255,.22);border-radius:999px;padding:2px 10px}
-.grprep{margin-left:auto;margin-right:4px;background:rgba(255,255,255,.16);border:0;color:#fff;cursor:pointer;
-  width:28px;height:28px;border-radius:9px;font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;
-  transition:background .15s,transform .15s}
-.grprep:hover{background:rgba(255,255,255,.3);transform:scale(1.08)}
-.grprep.playing{background:#fff;color:#1a1140;animation:repPulse 1.3s ease-in-out infinite}
-@keyframes repPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.55)}50%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}
-#repModal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;
-  background:rgba(6,7,18,.62);backdrop-filter:blur(6px)}
-#repModal.open{display:flex}
-.repSheet{width:100%;max-width:560px;margin:0 12px 12px;background:linear-gradient(170deg,#161830,#0e0f22);
-  border:1px solid rgba(255,255,255,.1);border-radius:22px 22px 18px 18px;padding:20px 22px 24px;
-  box-shadow:0 -10px 60px rgba(0,0,0,.5);color:#eef0ff}
-.repSheet .bar{width:46px;height:5px;border-radius:999px;background:rgba(255,255,255,.22);margin:0 auto 14px}
-.repHead{display:flex;align-items:center;gap:10px;margin-bottom:4px}
-.repHead h2{margin:0;font-size:17px;font-weight:800;flex:1}
-.repHead .x{background:none;border:0;color:#9aa0c0;font-size:22px;cursor:pointer;line-height:1}
-.repMeta{font-size:12.5px;color:#9aa0c0;margin-bottom:14px}
-.repBody{font-size:15px;line-height:1.65;color:#dfe2fb;max-height:40vh;overflow:auto;margin-bottom:16px;
-  white-space:pre-wrap}
-.repPlay{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
-  border-radius:14px;padding:12px 14px;cursor:pointer;user-select:none}
-.repPlay:hover{background:rgba(255,255,255,.1)}
-.repPlay .ic{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#5BC8FF,#2E7BF0);
-  display:flex;align-items:center;justify-content:center;font-size:16px;color:#061024;flex:0 0 auto}
-.repPlay .lbl{font-weight:700;font-size:14px}
-.repPlay .sub{font-size:12px;color:#9aa0c0}
 .grp .body{padding:6px 18px 10px}
 .it{display:flex;gap:11px;align-items:flex-start;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.07)}
 .it:last-child{border-bottom:0}
@@ -257,17 +231,6 @@ details[open] summary:before{content:"\25BE "}
   </form>
 </div>
 
-<div id="repModal">
-  <div class="repSheet">
-    <div class="bar"></div>
-    <div class="repHead"><h2 id="repTitle">What is going on</h2><button class="x" id="repClose" aria-label="Close">&times;</button></div>
-    <div class="repMeta" id="repMeta"></div>
-    <div class="repBody" id="repBody">Loading…</div>
-    <div class="repPlay" id="repPlay"><div class="ic" id="repIc">▶</div><div><div class="lbl" id="repLbl">Play the report</div><div class="sub" id="repSub">Hear what is going on</div></div></div>
-    <audio id="repAudio" preload="none"></audio>
-  </div>
-</div>
-
 <script>
 var D = {};
 var IMGV = Date.now();
@@ -376,7 +339,7 @@ function draw(){
       ? '<span class="grpimg" style="background-image:url(/api/proj/img?name=' + encodeURIComponent(k) + '&v=' + IMGV + ')"></span>' : '';
     return '<div class="grp' + (isC?' collapsed':'') + '" data-grp="' + esc(k) + '">' +
            '<h3 data-act="collapse" data-grp="' + esc(k) + '" style="--c1:' + gr[0] + ';--c2:' + gr[1] + '">' +
-           '<span class="grphandle">\u2630</span>' + hdrImg + esc(k) + '<span class="n">' + items.length + '</span>' + (view()==="project"?('<button class="grprep" data-act="report" data-grp="'+esc(k)+'" title="What is going on - play the report">\uD83D\uDD0A</button>'):'') + '<span class="caret">&#9660;</span></h3>' +
+           '<span class="grphandle">\u2630</span>' + hdrImg + esc(k) + '<span class="n">' + items.length + '</span><span class="caret">&#9660;</span></h3>' +
            '<div class="body">' + body + '</div></div>';
   }).join("");
   if(_reorder) enableDrag();
@@ -520,72 +483,7 @@ document.addEventListener("click", function(e){
   if (a === "rmperson")  { post("/api/shared/person/delete",  { name: el.dataset.name }); }
   if (a === "collapse")  { var c = toggleCollapsed(el.dataset.grp);
     var grp = el.closest(".grp"); if (grp) grp.classList.toggle("collapsed", c); }
-  if (a === "report")    { e.preventDefault(); e.stopPropagation(); openReport(el.dataset.grp, el); }
 });
-
-// ---- Project report + voice ("what is going on") ----
-var _repSynthText = "", _repAudioEl = null, _repBtnEl = null;
-function _stopSpeech(){ try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(_){} }
-function _repSetPlaying(on){
-  var ic=document.getElementById("repIc"),lbl=document.getElementById("repLbl");
-  ic.textContent = on ? "❚❚" : "▶";
-  lbl.textContent = on ? "Pause" : "Play the report";
-  if(_repBtnEl) _repBtnEl.classList.toggle("playing", on);
-}
-function openReport(name, btn){
-  _repBtnEl = btn || null;
-  _stopSpeech();
-  var m=document.getElementById("repModal");
-  document.getElementById("repTitle").textContent = name + " — what is going on";
-  document.getElementById("repMeta").textContent = "";
-  document.getElementById("repBody").textContent = "Loading…";
-  m.classList.add("open");
-  var a=document.getElementById("repAudio"); _repAudioEl=a;
-  fetch("/api/proj-report?name="+encodeURIComponent(name),{cache:"no-store"})
-   .then(function(r){return r.json();})
-   .then(function(rp){
-      document.getElementById("repBody").textContent = rp.text || "No activity on this project yet.";
-      var mt=[]; if(rp.items_open!=null) mt.push(rp.items_open+" open");
-      if(rp.items_done) mt.push(rp.items_done+" done");
-      if(rp.people && rp.people.length) mt.push(rp.people.length+" "+(rp.people.length===1?"person":"people"));
-      document.getElementById("repMeta").textContent = mt.join(" · ");
-      _repSynthText = rp.text || "";
-      document.getElementById("repSub").textContent = rp.audio ? "Narrated report" : "Spoken on your device";
-      // audio source: pre-rendered mp3 if present, else browser speech synthesis
-      a.pause(); a.removeAttribute("src");
-      a.dataset.mode = rp.audio ? "mp3" : "speech";
-      if(rp.audio){ a.src = "/report-audio/"+rp.audio; }
-      _repSetPlaying(false);
-   }).catch(function(){ document.getElementById("repBody").textContent = "Could not load the report."; });
-}
-(function(){
-  var a=document.getElementById("repAudio");
-  a.addEventListener("play", function(){ _repSetPlaying(true); });
-  a.addEventListener("pause", function(){ _repSetPlaying(false); });
-  a.addEventListener("ended", function(){ _repSetPlaying(false); });
-  document.getElementById("repPlay").addEventListener("click", function(){
-    var a=document.getElementById("repAudio");
-    if(a.dataset.mode==="mp3"){
-      if(a.paused){ a.play(); } else { a.pause(); }
-      return;
-    }
-    // speech-synthesis mode
-    var synth=window.speechSynthesis;
-    if(!synth){ document.getElementById("repSub").textContent="Voice not supported on this browser"; return; }
-    if(synth.speaking && !synth.paused){ synth.pause(); _repSetPlaying(false); return; }
-    if(synth.paused){ synth.resume(); _repSetPlaying(true); return; }
-    if(!_repSynthText){ return; }
-    var u=new SpeechSynthesisUtterance(_repSynthText);
-    u.rate=1.0; u.pitch=1.0;
-    u.onend=function(){ _repSetPlaying(false); };
-    u.onerror=function(){ _repSetPlaying(false); };
-    _repSetPlaying(true); synth.cancel(); synth.speak(u);
-  });
-  function closeRep(){ document.getElementById("repModal").classList.remove("open");
-    var a=document.getElementById("repAudio"); a.pause(); _stopSpeech(); _repSetPlaying(false); }
-  document.getElementById("repClose").addEventListener("click", closeRep);
-  document.getElementById("repModal").addEventListener("click", function(e){ if(e.target===this) closeRep(); });
-})();
 
 // ---- Priority + Due segmented pickers ----
 var selPrio = 0, selDueDays = null;

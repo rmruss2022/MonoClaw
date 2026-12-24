@@ -2372,78 +2372,6 @@ def shared_state():
             "open_count": len(items)})
 
 
-def _proj_slug(name):
-    """Filesystem-safe slug for a project name -> proj-<slug>.mp3."""
-    s = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
-    return s or "untagged"
-
-
-def proj_report(proj):
-    """Build a spoken-friendly 'what's going on' report for one project from
-    its shared todos. Returns {project, title, text, items_open, items_done,
-    audio}. audio is the mp3 filename under media/tts if one has been rendered,
-    else None (the client falls back to browser speech synthesis)."""
-    st = shared_state()
-    allitems = st.get("items", [])
-    # shared_state() already drops done items in the cache path; pull the full
-    # list so the report can speak completed work too.
-    full = _shared_load()
-    if full:
-        allitems = full
-    key = (proj or "").lower()
-    items = [i for i in allitems if (i.get("project") or "").lower() == key]
-    disp = proj
-    for i in items:
-        if (i.get("project") or ""):
-            disp = i.get("project"); break
-    open_items = [i for i in items if not i.get("done")]
-    done_items = [i for i in items if i.get("done")]
-    # group open work by bucket
-    by_bucket = {}
-    for i in open_items:
-        by_bucket.setdefault(i.get("bucket") or SHARED_BUCKETS[0], []).append(i)
-    people = sorted({p for i in open_items for p in (i.get("people") or [])})
-
-    def _oneline(it):
-        who = ", ".join(it.get("people") or []) or "someone"
-        return it.get("text", "").rstrip(".") + " (" + who + ")"
-
-    parts = []
-    if not open_items:
-        parts.append("Here's where %s stands. Nothing is open right now" % disp +
-                     (", and %d item%s %s already done." % (
-                         len(done_items), "" if len(done_items) == 1 else "s",
-                         "is" if len(done_items) == 1 else "are")
-                      if done_items else ". The board is clear."))
-    else:
-        lead = ("Here's what's going on with %s. There %s %d open item%s"
-                % (disp, "is" if len(open_items) == 1 else "are",
-                   len(open_items), "" if len(open_items) == 1 else "s"))
-        if people:
-            lead += " across " + ("%d people: " % len(people) + ", ".join(people)
-                                  if len(people) > 1 else "just " + people[0])
-        parts.append(lead + ".")
-        order = ["Waiting on them", "Owe them", "Next time we talk"]
-        labels = {"Waiting on them": "Waiting on others for",
-                  "Owe them": "We owe",
-                  "Next time we talk": "To raise next time"}
-        for b in order + [k for k in by_bucket if k not in order]:
-            its = by_bucket.get(b)
-            if not its:
-                continue
-            lbl = labels.get(b, b)
-            parts.append(lbl + ": " + "; ".join(_oneline(i) for i in its) + ".")
-        if done_items:
-            parts.append("Already done: %d item%s wrapped up." % (
-                len(done_items), "" if len(done_items) == 1 else "s"))
-    text = " ".join(parts)
-    mp3 = "proj-" + _proj_slug(disp) + ".mp3"
-    audio = mp3 if os.path.exists(os.path.join("/root/MonoClaw/media/tts", mp3)) else None
-    return {"project": disp, "title": disp + " — what's going on",
-            "text": text, "items_open": len(open_items),
-            "items_done": len(done_items), "people": people, "audio": audio}
-
-
 # ----------------------------------------------------- public share pages ----
 import html as _html
 
@@ -2813,7 +2741,7 @@ def _reach_out_page(email):
     return _pub_shell("Account exists · Dash", inner)
 
 
-TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+TODOS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M9.6%2017.4%204.8%2012.6l2-2%202.8%202.8%207.6-7.6%202%202z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shared todos &middot; Dash</title><style>
 *{box-sizing:border-box}
@@ -4749,7 +4677,7 @@ def jobs_payload():
     return data
 
 
-RECENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+RECENT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M13.4%202%204.6%2013.4h5.6L8.8%2022l9-11.8h-5.6z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Recent work</title><style>
 :root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
@@ -4870,7 +4798,7 @@ h2{font-size:17px;margin:0 0 10px}
 </body></html>"""
 
 
-JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+JOBS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M12%208.4a3.6%203.6%200%201%200%200%207.2%203.6%203.6%200%200%200%200-7.2zm-1.3-6.6h2.6l.4%202.7%202%20.8%202.2-1.6%201.8%201.8-1.6%202.2.8%202%202.7.4v2.6l-2.7.4-.8%202%201.6%202.2-1.8%201.8-2.2-1.6-2%20.8-.4%202.7h-2.6l-.4-2.7-2-.8-2.2%201.6-1.8-1.8%201.6-2.2-.8-2-2.7-.4v-2.6l2.7-.4.8-2-1.6-2.2%201.8-1.8%202.2%201.6%202-.8z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Scheduled jobs · dash</title><style>
 /* Lifted from /v2 rather than re-invented: same tokens, same card, same
@@ -5007,7 +4935,7 @@ h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)
 </body></html>"""
 
 
-BACKLOG_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+BACKLOG_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M12%202.4%201.8%207.2%2012%2012l10.2-4.8zM3.6%2011.2%201.8%2012%2012%2016.8%2022.2%2012l-1.8-.8L12%2015.2zM3.6%2015.6%201.8%2016.4%2012%2021.2l10.2-4.8-1.8-.8L12%2019.6z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Backlog</title><style>
 :root{--ink:#141720;--muted:#6b7280;--line:#e6e4ef;--bg:#f7f6fb;
@@ -5198,6 +5126,8 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self):
+        if self._proxy_dispatch():
+            return
         p = self._route()
         # Marquee is deprecated -> its hostname now redirects into Dash v2's
         # Calendar page (the events engine still runs internally on loopback).
@@ -5361,14 +5291,6 @@ class H(BaseHTTPRequestHandler):
             except Exception:
                 pass
             self._send(json.dumps(_st), 'application/json; charset=utf-8')
-        elif p == '/api/proj-report':
-            qs = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
-            nm = (qs.get('name') or [''])[0]
-            try:
-                self._send(json.dumps(proj_report(nm)), 'application/json; charset=utf-8')
-            except Exception as e:
-                self._send(json.dumps({"error": str(e), "text": "", "audio": None}),
-                           'application/json; charset=utf-8')
         elif p == '/api/todo/history':
             self._send(json.dumps({"days": todo_history()}), 'application/json; charset=utf-8')
         elif p == '/api/todo/stats':
@@ -5673,6 +5595,63 @@ class H(BaseHTTPRequestHandler):
             except OSError:
                 self.send_response(404); self.end_headers()
                 self.wfile.write(b'not found')
+        elif p.startswith('/atlas/render/'):
+            # /atlas/render/<name>.(png|jpg|mp4) - stills and turntables shown
+            # in library docs. Same gate and the same strict-name rule as
+            # /atlas/model/ below: unreleased hardware, and a name joined onto
+            # a path is a traversal waiting to happen.
+            if not _authorised(self):
+                return _deny(self)
+            name = p[len('/atlas/render/'):]
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.(png|jpg|mp4)', name):
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            fp = os.path.join(ATLAS_DIR, 'renders', name)
+            try:
+                with open(fp, 'rb') as f:
+                    body = f.read()
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            ctype = {'png': 'image/png', 'jpg': 'image/jpeg',
+                     'mp4': 'video/mp4'}[name.rsplit('.', 1)[1]]
+            self.send_response(200)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'private, max-age=3600')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        elif p.startswith('/atlas/model/'):
+            # /atlas/model/<name>.glb - 3D models embedded in library docs.
+            #
+            # Gated like /atlas/img/ rather than like /api/todo: these are
+            # unreleased hardware geometry, which is the most sensitive thing
+            # the library carries. The name is matched against a strict
+            # pattern instead of being joined straight onto a path, because
+            # os.path.join with '../..' happily escapes ATLAS_DIR.
+            if not _authorised(self):
+                return _deny(self)
+            name = p[len('/atlas/model/'):]
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.glb', name):
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            fp = os.path.join(ATLAS_DIR, 'models', name)
+            try:
+                with open(fp, 'rb') as f:
+                    body = f.read()
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'not found'); return
+            self.send_response(200)
+            self.send_header('Content-Type', 'model/gltf-binary')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'private, max-age=3600')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         elif p.startswith('/atlas/img/'):
             # /atlas/img/<t|l>/<id>.webp
             parts = p.split('/')
@@ -5790,6 +5769,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
 
     def do_OPTIONS(self):
+        if self._proxy_dispatch():
+            return
         self.send_response(204); self._cors(); self.end_headers()
 
     def _body(self):
@@ -5800,6 +5781,8 @@ class H(BaseHTTPRequestHandler):
             return {}
 
     def do_POST(self):
+        if self._proxy_dispatch():
+            return
         p = urllib.parse.urlparse(self.path).path
         if p.startswith('/api/cal/'):
             # Dash v2 Calendar write-through to the internal Marquee engine.
@@ -6329,6 +6312,90 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(json.dumps({"error": str(e)}).encode())
         else:
             self.send_response(404); self.end_headers(); self.wfile.write(b'not found')
+
+    # --- reverse proxy: Jellyfin (loopback) + qBittorrent (mullvad netns) ---
+    def _proxy_dispatch(self):
+        p = self.path.split('?', 1)[0]
+        if p == '/jellyfin' or p.startswith('/jellyfin/') or p == '/qbit' or p.startswith('/qbit/'):
+            if p == '/qbit' or p.startswith('/qbit/'):
+                self._proxy_loopback('10.200.200.2', 8080, 'qbit', strip_prefix='/qbit')
+            else:
+                self._proxy_loopback('127.0.0.1', 8096, 'jellyfin')
+            return True
+        return False
+
+    def _proxy_loopback(self, host_ip, host_port, err_label, strip_prefix=None):
+        # Gate behind the dash unlock, same as the rest of the dashboard.
+        if not _authorised(self):
+            self.send_response(302)
+            self.send_header('Location', '/unlock')
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            return
+        import http.client
+        upstream_path = self.path
+        if strip_prefix:
+            if upstream_path == strip_prefix:
+                upstream_path = '/'
+            elif upstream_path.startswith(strip_prefix + '/'):
+                upstream_path = upstream_path[len(strip_prefix):]
+            elif upstream_path.startswith(strip_prefix + '?'):
+                upstream_path = '/' + upstream_path[len(strip_prefix):]
+        # Read request body (if any) before opening upstream.
+        try:
+            clen = int(self.headers.get('Content-Length') or 0)
+        except Exception:
+            clen = 0
+        body = self.rfile.read(clen) if clen > 0 else None
+        hop = {'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+               'te', 'trailers', 'transfer-encoding', 'upgrade', 'host'}
+        fwd = {}
+        for k, v in self.headers.items():
+            if k.lower() in hop:
+                continue
+            fwd[k] = v
+        fwd['Host'] = '%s:%d' % (host_ip, host_port)
+        fwd['X-Forwarded-Proto'] = 'https'
+        fwd['X-Forwarded-Host'] = (self.headers.get('Host') or 'dash.bedrock.casa')
+        fwd['X-Forwarded-For'] = (self.client_address[0] if self.client_address else '127.0.0.1')
+        try:
+            conn = http.client.HTTPConnection(host_ip, host_port, timeout=30)
+            conn.request(self.command, upstream_path, body=body, headers=fwd)
+            resp = conn.getresponse()
+            data = resp.read()
+            self.send_response(resp.status)
+            for k, v in resp.getheaders():
+                if k.lower() in hop or k.lower() == 'content-length':
+                    continue
+                self.send_header(k, v)
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            if self.command != 'HEAD':
+                self.wfile.write(data)
+            conn.close()
+        except Exception as e:
+            try:
+                self.send_response(502)
+                self.send_header('Content-Type', 'text/plain; charset=utf-8')
+                self.end_headers()
+                self.wfile.write(('%s upstream unreachable: %s' % (err_label, str(e)[:200])).encode())
+            except Exception:
+                pass
+
+    def do_HEAD(self):
+        if self._proxy_dispatch():
+            return
+        self.send_response(404); self.end_headers()
+
+    def do_PUT(self):
+        if self._proxy_dispatch():
+            return
+        self.send_response(404); self.end_headers(); self.wfile.write(b'not found')
+
+    def do_DELETE(self):
+        if self._proxy_dispatch():
+            return
+        self.send_response(404); self.end_headers(); self.wfile.write(b'not found')
 
 if __name__ == '__main__':
     print(f"App Hub on :{PORT} base='{BASE or '/'}'")

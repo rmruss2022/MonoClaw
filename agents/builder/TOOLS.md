@@ -89,3 +89,49 @@ Add whatever helps you do your job. This is your cheat sheet.
 ### Lumen deploy (Railway)
 - **Prod:** `https://lumen-production-a8c6.up.railway.app` · project `lumen` (`railway status`).
 - ⚠️ **`git push` does NOT auto-deploy.** Railway here is manual — after committing + pushing, run `railway up --detach` from `/root/MonoClaw/lumen` to actually ship. Verify with `railway deployment list` (new SUCCESS row) and by hitting a new endpoint on prod. A push with no `railway up` leaves prod on the old build even though code is on GitHub.
+
+### iOS: bootstrap a NEW app to TestFlight without interactive Apple login
+Problem: `eas build -p ios --non-interactive` for a brand-new bundle id fails with
+"Distribution Certificate is not validated for non-interactive builds... Run this command again in interactive mode."
+EAS only auto-creates signing creds interactively. Workaround (no Apple UI login needed):
+1. Reuse an existing TEAM distribution cert. openhome's is at
+   `open-home/apps/mobile/credentials/dist.p12` (password in its `credentials.json`,
+   openssl needs `-legacy`). Cert serial `7E48DD55...` = ASC API cert id `2ZUJ62JYJ7`, team 5RDPA99DY5.
+2. Via ASC API (key `/root/.lumen-asc-api-key.p8`, kid 4M5SWS426L, issuer 182c0a6f-...):
+   `POST /v1/bundleIds` (identifier, name, platform IOS) then
+   `POST /v1/profiles` (profileType IOS_APP_STORE, relationships→bundleId + certificates:[2ZUJ62JYJ7]).
+   Response `data.attributes.profileContent` = base64 .mobileprovision.
+3. In the app's mobile dir: copy dist.p12 + the .mobileprovision into `credentials/`,
+   write `credentials.json` (provisioningProfilePath + distributionCertificate{path,password}),
+   set eas.json `build.production.ios.credentialsSource="local"`,
+   add app.json `ios.infoPlist.ITSAppUsesNonExemptEncryption=false`.
+4. `eas build -p ios --profile production --non-interactive --no-wait` → "Using local iOS credentials". Builds server-side.
+5. `eas submit` with the ASC key auto-creates the App Store Connect app record.
+
+GOTCHA: if the app uses expo-notifications, the minted profile fails the build with
+"doesn't include the Push Notifications capability / aps-environment entitlement." Fix via API:
+`POST /v1/bundleIdCapabilities` {capabilityType:"PUSH_NOTIFICATIONS", bundleId rel}, then
+DELETE the old profile + re-create it (profiles can't be edited; new one inherits the capability),
+copy the new .mobileprovision in, rebuild. Favorly bundle id=4AYGD7K5D2.
+
+### Favorly iOS — SILENT INGESTION FAILURE solved 2026-11-26 (ITMS-90725)
+- **Symptom:** `eas build` + `eas submit` both report success ("uploaded to App Store
+  Connect"), but ASC shows **0 builds, ever** — binary vanishes silently at Apple
+  ingestion. ASC API never shows it; the ONLY signal is an email to the account-holder
+  Apple ID: **"Action needed … one or more issues"** → `ITMS-90725: SDK version issue`.
+- **Cause:** Favorly is Expo **SDK 51 (RN 0.74)**. With no `image` pin, EAS defaults to
+  `auto` → an OLD Xcode → **iOS 17.5 SDK**. As of late 2026 Apple REQUIRES iOS 26 SDK
+  (Xcode 26) minimum, so it rejects the upload at ingestion (silently, email only).
+- **Fix:** pin the build image to **Xcode 26** in `apps/mobile/eas.json`
+  → `build.production.ios.image = "macos-sequoia-15.6-xcode-26.0"`.
+  Do NOT use `latest`/`sdk-58` — those are **Xcode 27** (iOS 27 SDK) which breaks RN 0.74
+  pods (deployment-target). Xcode **26.0** satisfies Apple's minimum AND is the least-new
+  toolchain for old RN. Other valid Xcode-26 images: 26.1/26.2(sdk-55)/26.4(sdk-56)/26.6(sdk-57).
+- openhome works because it's SDK 58 + `image:"latest"` (Xcode 27) — different SDK, no pod issue.
+- Real long-term fix: upgrade Favorly off SDK 51. Until then, keep the Xcode-26 pin.
+
+### Favorly iOS — shipped to TestFlight 2026-11-24 (build #8)
+- ASC app id **6838915218** ("Favorly, Favors from Neighbors"), bundle **app.favorly.mobile**, EAS project @tigertroll14/favorly.
+- eas.json submit.production.ios now has `ascAppId: "6838915218"` → `eas submit -p ios --profile production --id <buildId> --non-interactive` works directly.
+- KEY LESSON: the ASC API CANNOT create an app record (`'apps' does not allow 'CREATE'`, 403). First-ever submit of a new bundle needs the owner to create the app shell once in the ASC web UI (Apple ID + 2FA); after that it's fully automatable.
+- Bug chain that blocked builds #1-7 (all distinct, all fixed): (1) iOS signing creds via ASC API + reused team dist cert; (2) push-notifications capability on bundle; (3) removed forced `image: latest` (iOS27 SDK rejected RN0.74 pods' 13.4 target) → SDK-matched image; (4) src/App.tsx font require `./assets` → `../assets`; (5) `@favorly/types` workspace pkg unbuilt on EAS → added `react-native`/`source` fields pointing to src/index.ts so Metro bundles TS source (no dist needed).

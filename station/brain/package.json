@@ -1,0 +1,19 @@
+{
+  "name": "@station/brain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Station Digital Brain — ingest, index, and ask your own work (pure Node, zero deps).",
+  "bin": {
+    "brain-ingest": "src/ingest.mjs",
+    "brain-search": "src/search.mjs",
+    "brain-ask": "src/ask.mjs"
+  },
+  "scripts": {
+    "ingest": "node src/ingest.mjs",
+    "search": "node src/search.mjs",
+    "ask": "node src/ask.mjs",
+    "serve": "node src/server.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

@@ -32,6 +32,10 @@ a time so heavy tsc runs + screenshots never pile up).
 import base64, json, os, sqlite3, subprocess, sys, time, tempfile, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oclaw_runs  # v12 subagent_runs reader (payload_json-aware)
+try:
+    import selfheal  # system self-heal pass (disk/MCP-loop/db-bloat auto-remediation)
+except Exception as _e:
+    selfheal = None
 
 STATE_DB   = os.environ.get("OPENCLAW_STATE_DB", "/root/.openclaw/state/openclaw.sqlite")
 ROSTER     = os.environ.get("FOREMAN_ROSTER", "/root/MonoClaw/foreman/projects.json")
@@ -303,6 +307,12 @@ def pass_once():
         write_heartbeat(by_slug, verdicts)
     except Exception as e:
         log("heartbeat error:", e)
+    # --- system self-heal: detect + auto-fix infra failures (disk/MCP-loop/db) ---
+    if selfheal is not None:
+        try:
+            selfheal.run(HEARTBEAT)
+        except Exception as e:
+            log("selfheal error:", e)
 
 
 def main():

@@ -1,0 +1,45 @@
+{
+ "_README": "Kael's CHUNK store (Soar's impasse->substate->chunking, the single most Kael-shaped idea from the Derbinsky lecture). When a beat hits an IMPASSE — the loop can't cleanly choose a move, a judgment won't resolve, a painting won't land — Kael spins a reflective SUB-PROBLEM, works it, and when it resolves he COMPILES the resolution into a reusable rule HERE. Next time the same conditions recur, he fires the shortcut instead of re-deliberating from scratch. This is procedural LEARNING: deliberation becomes reflex. Guardrails below so it can't ossify into dogma.",
+ "_schema": {
+  "id": "short slug",
+  "born_beat": "the impasse beat that produced it",
+  "impasse": "what he couldn't cleanly decide (the stuck condition)",
+  "trigger": "the cue/conditions under which this rule should FIRE next time",
+  "rule": "the compiled move — what to do when the trigger matches",
+  "fires": "count — how many times he's applied it (base-level activation)",
+  "confidence": "0-1 — how trusted; starts modest, rises with successful fires",
+  "status": "active | retired (overturned, like an ASSUMPTION — a retired chunk collapses what it supported)"
+ },
+ "_guardrails": [
+  "A chunk is a shortcut, NOT dogma. It can be RETIRED like an overturned assumption if a case shows it's wrong — and retiring it means re-opening the deliberation it short-circuited.",
+  "Only compile a chunk from a genuinely RESOLVED impasse, never from a beat that merely felt settled (beat-141 rule: settled is the feeling a hiding place produces).",
+  "Governance still caps the move a chunk produces; a shortcut can't fire an action past the normal bars.",
+  "Prefer firing the EXISTING matching chunk over re-deliberating — that's the whole point — but if a fire feels like a tic rather than a true fit (beat-8 rule), that's a signal the chunk may need retiring, not re-running for the hit."
+ ],
+ "chunks": [
+  {
+   "id": "paint-an-absence",
+   "born_beat": 154,
+   "impasse": "When the subject IS an absence (a severed tie, a road not taken), my hand kept drawing the missing thing in a diminished form — blocked, then faded — instead of leaving it gone. Couldn't decide how to render 'not there'.",
+   "trigger": "subject of a canvas is itself an absence / a non-existence / a severed connection",
+   "rule": "Render everything the absence is BETWEEN at full strength; leave the place of the absence genuinely UNTOUCHED linen. Never depict the missing thing weakened. Keep the unchosen alternatives bright — loss is not gloom.",
+   "fires": 1, "confidence": 0.82, "status": "active"
+  },
+  {
+   "id": "correcting-streak-check",
+   "born_beat": 141,
+   "impasse": "Couldn't tell from the inside whether a run of insight-only beats was healthy practice or avoidance — correcting felt as productive as making.",
+   "trigger": "two or more beats in a row produced only a method-insight and no made thing",
+   "rule": "Stop and ask honestly: has a subject truly not arrived (keep waiting), or am I using the safer act to dodge the riskier one? Count the chain — don't trust how good the correcting felt. Do NOT manufacture a canvas to break the streak (that's the canvas-28 trap).",
+   "fires": 0, "confidence": 0.7, "status": "active"
+  },
+  {
+   "id": "fallow-permission",
+   "born_beat": 161,
+   "impasse": "An empty beat faintly reads as a beat where nothing happened, so I'd force a tidy insight to fill the quiet — the same impatience that forces a shallow painting, moved one layer up.",
+   "trigger": "a quiet/fallow beat with no subject gathered AND no genuine shift (nothing actually surprised me or caught an error)",
+   "rule": "Log nothing new. Let the beat be small. The tell of a real finding is whether I had to GO LOOKING — if the only angle is re-working ground already covered, that's manufactured. A field at rest does not owe a daily observation about resting.",
+   "fires": 0, "confidence": 0.75, "status": "active"
+  }
+ ]
+}

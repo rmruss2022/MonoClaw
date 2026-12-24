@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M3%2021V11h4.2v10zM9.2%2021V5h5.6v16zM16.8%2021v-7H21v7z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dash · Activity City</title>
 <style>
@@ -72,6 +72,58 @@
 
   /* ---- commit carousel ---- */
   #feed{position:fixed;right:24px;top:104px;width:360px;z-index:6;pointer-events:none}
+
+  /* ---- selected-tower spotlight column (right side, full height) ---- */
+  #spot{position:fixed;right:0;top:0;bottom:0;width:360px;z-index:8;pointer-events:auto;
+    display:flex;flex-direction:column;
+    background:linear-gradient(180deg,rgba(9,14,22,.94),rgba(5,9,15,.92));
+    border-left:1px solid #16263b;
+    backdrop-filter:blur(18px);box-shadow:-26px 0 60px -30px rgba(0,0,0,.9);
+    opacity:0;transform:translateX(8px);transition:opacity .4s ease,transform .4s ease}
+  #spot.on{opacity:1;transform:none}
+  #spotHead{padding:18px 20px 14px;border-bottom:1px solid #12202f;position:relative;flex:0 0 auto}
+  #spotEye{font-size:9px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800;
+    color:#475569;display:flex;align-items:center;gap:7px}
+  #spotEye .dot{width:7px;height:7px;border-radius:50%;background:#38bdf8;
+    box-shadow:0 0 10px currentColor}
+  #spotBldg{font-size:10.5px;letter-spacing:.3px;color:#64748b;margin-left:auto;
+    font-weight:700;text-transform:none}
+  #spotName{font-size:21px;font-weight:800;letter-spacing:-.5px;margin-top:9px;
+    line-height:1.1;color:#eef4ff}
+  #spotMeta{font-size:11px;color:#64748b;margin-top:5px}
+  /* live 3D stage -- the actual Three.js tower, rendered into its own canvas */
+  #spotStage3d{position:relative;flex:1 1 auto;min-height:160px;
+    background:radial-gradient(120% 90% at 50% 15%,rgba(56,189,248,.05),transparent 70%)}
+  #spotCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #spotStage3d::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;
+    background:linear-gradient(transparent,rgba(5,9,15,.92));pointer-events:none}
+  #spotBody{padding:15px 20px 16px;flex:0 0 auto}
+  #spotKick{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;font-weight:800;
+    color:#64748b;margin-bottom:5px}
+  #spotFeat{font-size:16px;font-weight:700;line-height:1.35;color:#eaf2ff;
+    letter-spacing:-.2px}
+  #spotDesc{font-size:12.5px;line-height:1.55;color:#9fb0c9;margin-top:9px}
+  #spotStage{display:inline-flex;align-items:center;gap:7px;margin-top:12px;
+    font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:800;
+    padding:5px 11px;border-radius:999px;border:1px solid currentColor}
+  #spotStage .pip{width:6px;height:6px;border-radius:50%;background:currentColor;
+    box-shadow:0 0 8px currentColor}
+  #spotTopics{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+  #spotTopics .tp{font-size:9.5px;letter-spacing:.5px;color:#9fb0c9;font-weight:700;
+    padding:3px 8px;border-radius:999px;background:#0e1a28;border:1px solid #1b2c40}
+  #spotBar{height:2px;background:#0f1b2a;position:relative;overflow:hidden}
+  #spotBar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#38bdf8;
+    box-shadow:0 0 10px currentColor}
+  #spotFoot{display:flex;align-items:center;gap:10px;padding:9px 17px 11px;
+    border-top:1px solid #12202f;font-size:10px;color:#475569;font-weight:700;
+    letter-spacing:.4px}
+  #spotFoot .pos{margin-left:auto;font-variant-numeric:tabular-nums}
+  #spotFoot button{background:none;border:1px solid #1e2f44;color:#94a3b8;font:inherit;
+    font-size:9.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
+    padding:4px 9px;border-radius:999px;cursor:pointer}
+  #spotFoot button:hover{color:#fff;border-color:#38bdf8}
+  #spotFoot button.paused{color:#fbbf24;border-color:#fbbf2466}
+  @media(max-width:1240px){#spot{display:none}}
   #feedHd{display:flex;align-items:center;gap:8px;margin-bottom:8px;pointer-events:auto}
   #feedHd b{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:#475569;
     font-weight:800}
@@ -248,7 +300,28 @@
   <div id="featCats"></div>
   <div id="featList"></div>
 </div>
-<div class="hud" id="feed">
+<div id="spot" aria-hidden="true">
+  <div id="spotHead">
+    <div id="spotEye"><span class="dot"></span>Now building<span id="spotBldg"></span></div>
+    <div id="spotName">—</div>
+    <div id="spotMeta"></div>
+  </div>
+  <div id="spotStage3d"><canvas id="spotCanvas"></canvas></div>
+  <div id="spotBody">
+    <div id="spotKick">Newest feature</div>
+    <div id="spotFeat">—</div>
+    <div id="spotDesc"></div>
+    <div id="spotStage"><span class="pip"></span><span class="txt"></span></div>
+    <div id="spotTopics"></div>
+  </div>
+  <div id="spotBar"><i></i></div>
+  <div id="spotFoot">
+    <button id="spotPause" title="Pause / resume the cycle">‖ pause</button>
+    <span>auto-cycling</span>
+    <span class="pos" id="spotPos"></span>
+  </div>
+</div>
+<div class="hud" id="feed" style="top:104px;right:384px">
   <div id="feedHd"><span class="live"></span><b>Latest commits</b>
     <span class="nav"><button id="feedPrev">‹</button>
       <button id="feedPause">‖</button>
@@ -1647,6 +1720,16 @@ function buildCity(data) {
   // azimuth is what made the one-sided haze measurable instead of a
   // matter of opinion.
   window.__city = { towers };
+  // Spotlight handles for headless verification: advance the cycle and read
+  // the shown tower without waiting out the dwell timer.
+  window.__spot = { SPOT,
+    advance: (s) => spotAdvance(s || 1),
+    next: () => spotAdvance(1), prev: () => spotAdvance(-1),
+    sync: () => spotSync(),
+    // Force one paint of the spotlight 3D stage -- used by the headless check,
+    // which stubs requestAnimationFrame and so freezes the stage loop.
+    render: () => { try { if (STAGE.ren && !STAGE.lost) STAGE.ren.render(STAGE.scene, STAGE.cam); } catch (e) {} },
+    cur: () => (SPOT.cur != null ? towers[SPOT.cur].data.name : null) };
   window.__cityCam = CAM;
   // Testable click path: project a tower to screen space, and run the same
   // raycast the click handler uses. Guessing screen coordinates from outside
@@ -2565,7 +2648,346 @@ function paintTowerFeatures() {
     slot.innerHTML = '<span style="color:' + (FCOL[top.cat] || "#38bdf8") + '">' +
       (FEAT.labels[top.cat] || top.cat) + "</span>" + escHtml(top.text);
   });
+  spotSync();
 }
+
+/* ------------------------------------------------------------------ *
+ * SPOTLIGHT: the right-side column that shows one selected tower, what
+ * it is currently building and where that work is in its arc, then
+ * cycles to the next tower. Dwell time is proportional to how much
+ * there is to read -- a tower with a long description earns more time
+ * on screen than one with a one-liner.
+ * ------------------------------------------------------------------ */
+const SPOT = {
+  order: [],      // tower indices with real features, in rank order
+  i: -1,          // position within order
+  timer: null,
+  raf: null,
+  paused: false,
+  hover: false,
+  t0: 0,
+  dwell: 0,
+  cur: null,
+};
+
+/* A tower is worth spotlighting only once it has described features. The
+ * order follows the rank (towers[] is already sorted by last-touched). */
+function spotEligible() {
+  const out = [];
+  towers.forEach((t, i) => {
+    const p = FEAT.projects[t.data.name];
+    if (p && p.features && p.features.length) out.push(i);
+  });
+  return out;
+}
+
+/* "Where it is in the process", honestly derived from the real signals we
+ * have -- how fresh the newest feature is, how much is in flight, and how
+ * much history sits behind it. No fake status field. */
+function spotStage(t, p) {
+  const feats = p.features || [];
+  const top = feats[0] || {};
+  const now = Date.now() / 1000;
+  const ageH = Math.max(0, (now - (top.when || t.data.last || now)) / 3600);
+  const total = p.total || feats.length;
+  // features landed in the last 72h = "in flight right now"
+  const recent = feats.filter((f) => (now - (f.when || 0)) < 72 * 3600).length;
+  const topic = (p.topics || []).find((x) => !x.other) || (p.topics || [])[0];
+  const thread = topic ? topic.label : null;
+
+  let stage, color, line;
+  if (ageH < 24 && recent >= 3) {
+    stage = "Shipping now"; color = "#22d3ee";
+    line = recent + " features landed in the last few days" +
+      (thread ? ", mostly around “" + thread + "”" : "") + ".";
+  } else if (ageH < 72) {
+    stage = "In progress"; color = "#38bdf8";
+    line = "Actively in the build — last touched " + fmtAgo(ageH * 3600) +
+      (thread ? ", working the “" + thread + "” thread" : "") + ".";
+  } else if (ageH < 24 * 14) {
+    stage = "Refining"; color = "#a78bfa";
+    line = "Between pushes — " + total + " feature" + (total === 1 ? "" : "s") +
+      " in, last change " + fmtAgo(ageH * 3600) + ".";
+  } else {
+    stage = "Settled"; color = "#94a3b8";
+    line = "Mature — " + total + " feature" + (total === 1 ? "" : "s") +
+      " of history, quiet since " + fmtAgo(ageH * 3600) + ".";
+  }
+  return { stage, color, line };
+}
+
+/* The spotlight stage: a dedicated little Three.js renderer that shows the
+ * ACTUAL tower -- the real built group, cloned out of the main scene -- slowly
+ * turning on a pedestal, instead of a flat bar glyph. Lazily constructed on
+ * first use so the extra GL context only exists once the column is shown. */
+const STAGE = { ren: null, scene: null, cam: null, pivot: null, model: null,
+                key: null, rim: null, amb: null, spin: 0, lastT: 0,
+                failed: false, lost: false };
+
+function stageInit() {
+  if (STAGE.ren || STAGE.failed) return STAGE.ren ? STAGE : null;
+  const cv = document.getElementById("spotCanvas");
+  if (!cv) return null;
+  let ren;
+  try {
+    // low-power + a dedicated small context so the stage never competes with
+    // the main city renderer for the high-performance GPU context.
+    ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true,
+                                    powerPreference: "low-power",
+                                    preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false });
+  } catch (e) {
+    // If the browser refuses a second GL context, fall back gracefully: the
+    // spotlight keeps all its text, it just shows no 3D model. The main city
+    // scene must never be affected by this.
+    STAGE.failed = true;
+    return null;
+  }
+  ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+  ren.toneMapping = THREE.NeutralToneMapping;
+  ren.toneMappingExposure = 1.25;
+  ren.setClearColor(0x000000, 0);
+  const sc = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 500);
+  const pivot = new THREE.Group(); sc.add(pivot);
+  const amb = new THREE.AmbientLight(0x4a6a8a, 1.9); sc.add(amb);
+  const key = new THREE.DirectionalLight(0xbcd8ff, 1.1); key.position.set(-14, 20, 12); sc.add(key);
+  const rim = new THREE.DirectionalLight(0x38bdf8, 0.9); rim.position.set(14, 6, -14); sc.add(rim);
+  Object.assign(STAGE, { ren, scene: sc, cam, pivot, amb, key, rim });
+  // If the stage context is ever lost, mark it dead so we never touch it again.
+  cv.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); STAGE.lost = true; }, false);
+  stageResize();
+  addEventListener("resize", stageResize);
+  // NOTE: no private rAF loop. The stage is advanced from the main frame()
+  // loop via stageTick(dt), right after composer.render(), so the two
+  // renderers are serialised on a single animation frame and can never starve
+  // or thrash each other's GL context.
+  return STAGE;
+}
+
+/* Advance + draw the spotlight tower. Called once per main frame AFTER the
+ * city composer renders. Cheap no-op until a model is mounted and the column
+ * is visible. */
+function stageTick(dt) {
+  if (!STAGE.ren || STAGE.lost || !STAGE.model) return;
+  const host = document.getElementById("spot");
+  if (!host || !host.classList.contains("on")) return;
+  if (!(SPOT.paused || SPOT.hover)) STAGE.spin += dt * 0.38;
+  STAGE.pivot.rotation.y = STAGE.spin;
+  try { STAGE.ren.render(STAGE.scene, STAGE.cam); } catch (e) { STAGE.lost = true; }
+}
+
+function stageResize() {
+  if (!STAGE.ren) return;
+  const st = document.getElementById("spotStage3d");
+  const w = Math.max(10, st ? st.clientWidth : 320);
+  const h = Math.max(10, st ? st.clientHeight : 320);
+  STAGE.ren.setSize(w, h, false);
+  STAGE.cam.aspect = w / h; STAGE.cam.updateProjectionMatrix();
+}
+
+/* Mount the selected tower: clone the real built group (geometry + materials),
+ * lock every floor fully grown and lit, drop the halo/pick helpers, centre it
+ * on the pedestal and frame the camera to its true height. */
+function stageShow(t, col) {
+  const S = stageInit();
+  if (!S || !t || !t.group) return;
+  if (S.model) { S.pivot.remove(S.model); disposeTree(S.model); S.model = null; }
+
+  const m = t.group.clone(true);
+  m.position.set(0, 0, 0);
+  m.rotation.set(0, 0, 0);
+  m.scale.set(1, 1, 1);
+  m.visible = true;
+  // Strip the city-only helpers (invisible hit cylinder + ground glow disc),
+  // force every floor fully grown, make the crown show, and give each material
+  // its own lit copy so the stage is bright regardless of the main tick wave.
+  const drop = [];
+  m.traverse((o) => {
+    if (o === m) return;
+    if (o.userData && o.userData.pick) { drop.push(o); return; }   // hit cylinder
+    o.visible = true;
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const lit = mats.map((mm) => {
+        // Drop the flat ground-glow disc (basic, depthWrite off, no emissive).
+        if (mm && mm.isMeshBasicMaterial && mm.depthWrite === false &&
+            mm.transparent && (mm.opacity || 0) <= 0.12) return null;
+        const c = mm.clone(); c.__spotClone = true;
+        if ("emissiveIntensity" in c) c.emissiveIntensity = Math.max(c.emissiveIntensity || 0, 0.9);
+        return c;
+      });
+      if (lit.some((x) => x === null)) { drop.push(o); return; }    // the glow disc
+      o.material = Array.isArray(o.material) ? lit : lit[0];
+    }
+    // Floors spawn at scale 0.001 and grow in tick(); force any un-grown axis
+    // to full so a freshly-selected tower is whole on the stage.
+    if (o.isMesh && o.scale)
+      o.scale.set(Math.abs(o.scale.x) < 0.5 ? 1 : o.scale.x,
+                  Math.abs(o.scale.y) < 0.5 ? 1 : o.scale.y,
+                  Math.abs(o.scale.z) < 0.5 ? 1 : o.scale.z);
+  });
+  drop.forEach((o) => o.parent && o.parent.remove(o));
+
+  // Centre on its bounding box and frame the camera to fit.
+  const box = new THREE.Box3().setFromObject(m);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const ctr = new THREE.Vector3(); box.getCenter(ctr);
+  m.position.sub(ctr);                       // pivot about the model centre
+  S.pivot.add(m);
+  S.model = m;
+
+  const h = Math.max(1, size.y);
+  const r = Math.max(size.x, size.z, h) * 0.5;
+  const fov = S.cam.fov * Math.PI / 180;
+  const dist = (r / Math.tan(fov / 2)) * 1.65;
+  S.cam.position.set(dist * 0.42, h * 0.22, dist);
+  S.cam.lookAt(0, 0, 0);
+  S.rim.color.set(col || "#38bdf8");
+  STAGE.spin = 0.2;
+  stageResize();
+}
+
+function disposeTree(root) {
+  root.traverse((o) => {
+    if (o.geometry) { /* geometry is shared with the live scene -- do not dispose */ }
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((mm) => { if (mm && mm.__spotClone) mm.dispose(); });
+    }
+  });
+}
+
+function spotRender(idx) {
+  const el = document.getElementById("spot");
+  if (!el) return 0;
+  const t = towers[idx];
+  const p = t && FEAT.projects[t.data.name];
+  if (!t || !p || !p.features || !p.features.length) { el.classList.remove("on"); return 0; }
+  SPOT.cur = idx;
+  const col = "#" + t.color.getHexString();
+  const top = p.features[0];
+  const g = spotStage(t, p);
+
+  el.style.setProperty("--c", col);
+  const head = document.getElementById("spotHead");
+  head.style.borderBottomColor = col + "33";
+  document.getElementById("spotEye").querySelector(".dot").style.color = col;
+  document.getElementById("spotBldg").textContent = t.arch ? t.arch.name : "";
+  const nm = document.getElementById("spotName");
+  nm.textContent = t.data.label || t.data.name;
+  nm.style.color = col;
+  document.getElementById("spotMeta").textContent =
+    (t.data.commits || 0) + " commits · " + (p.total || p.features.length) +
+    " features · last " + fmtAgo(Math.max(0, Date.now() / 1000 - (t.data.last || 0)));
+
+  // Mount the real 3D tower into the spotlight stage.
+  stageShow(t, col);
+
+  document.getElementById("spotKick").innerHTML =
+    '<span style="color:' + (FCOL[top.cat] || col) + '">' +
+    escHtml(FEAT.labels[top.cat] || top.cat) + "</span> · newest feature";
+  document.getElementById("spotFeat").textContent = top.text;
+
+  // The description: what it's building + where that is in the process.
+  const desc = document.getElementById("spotDesc");
+  desc.textContent = g.line;
+
+  const st = document.getElementById("spotStage");
+  st.style.color = g.color;
+  st.querySelector(".txt").textContent = g.stage;
+
+  // A couple of live threads give texture to "what it's building".
+  const tps = (p.topics || []).filter((x) => !x.other).slice(0, 3);
+  document.getElementById("spotTopics").innerHTML =
+    tps.map((x) => '<span class="tp">' + escHtml(x.label) +
+      (x.n ? ' · ' + x.n : "") + "</span>").join("");
+
+  const bar = document.querySelector("#spotBar i");
+  bar.style.color = col; bar.style.background = col;
+
+  el.classList.add("on");
+  el.setAttribute("aria-hidden", "false");
+
+  // Dwell proportional to how much there is to read: feature + description +
+  // topic labels. ~42ms per character, clamped to a civilised 4.5–13s.
+  const chars = (top.text || "").length + g.line.length +
+    tps.reduce((a, x) => a + (x.label || "").length, 0);
+  const dwell = Math.max(4500, Math.min(13000, 2200 + chars * 42));
+  return dwell;
+}
+
+function spotAdvance(step) {
+  if (!SPOT.order.length) { document.getElementById("spot").classList.remove("on"); return; }
+  SPOT.i = ((SPOT.i + (step || 1)) % SPOT.order.length + SPOT.order.length) % SPOT.order.length;
+  const dwell = spotRender(SPOT.order[SPOT.i]);
+  document.getElementById("spotPos").textContent =
+    (SPOT.i + 1) + " / " + SPOT.order.length;
+  SPOT.dwell = dwell || 6000;
+  SPOT.t0 = performance.now();
+  spotArm();
+}
+
+/* One timer for the hop, one rAF purely to paint the progress bar. Both
+ * respect pause and hover so a tower you are reading does not slide away. */
+function spotArm() {
+  clearTimeout(SPOT.timer);
+  cancelAnimationFrame(SPOT.raf);
+  const bar = document.querySelector("#spotBar i");
+  const held = () => SPOT.paused || SPOT.hover;
+  const tickBar = (now) => {
+    if (!held()) {
+      const e = Math.min(1, (now - SPOT.t0) / SPOT.dwell);
+      if (bar) bar.style.width = (e * 100).toFixed(1) + "%";
+      if (e >= 1) { spotAdvance(1); return; }
+    } else {
+      // freeze the clock while held so the remaining time is preserved
+      SPOT.t0 = now - Math.min(SPOT.dwell, (bar ? parseFloat(bar.style.width) || 0 : 0) / 100 * SPOT.dwell);
+    }
+    SPOT.raf = requestAnimationFrame(tickBar);
+  };
+  SPOT.raf = requestAnimationFrame(tickBar);
+}
+
+/* Called whenever the feature data (re)lands. Rebuilds the cycle order,
+ * keeping the currently shown tower in place if it is still eligible. */
+function spotSync() {
+  const el = document.getElementById("spot");
+  if (!el) return;
+  const order = spotEligible();
+  if (!order.length) { el.classList.remove("on"); clearTimeout(SPOT.timer);
+    cancelAnimationFrame(SPOT.raf); SPOT.order = []; SPOT.i = -1; return; }
+  const prevTower = (SPOT.cur != null) ? towers[SPOT.cur] : null;
+  SPOT.order = order;
+  if (prevTower) {
+    const keep = order.findIndex((k) => towers[k] === prevTower);
+    if (keep >= 0) { SPOT.i = keep; return; }   // still showing it, leave the clock
+  }
+  SPOT.i = -1;
+  spotAdvance(1);
+}
+
+(function wireSpot() {
+  const el = document.getElementById("spot");
+  if (!el) return;
+  el.addEventListener("mouseenter", () => { SPOT.hover = true; });
+  el.addEventListener("mouseleave", () => { SPOT.hover = false; SPOT.t0 = performance.now() -
+    (document.querySelector("#spotBar i") ? (parseFloat(document.querySelector("#spotBar i").style.width) || 0) / 100 * SPOT.dwell : 0); });
+  // Click the spotlight to fly into that project.
+  el.addEventListener("click", (e) => {
+    if (e.target.closest("#spotPause")) return;
+    const t = towers[SPOT.cur];
+    if (t && !DRILL) drillInto(t);
+  });
+  const pb = document.getElementById("spotPause");
+  pb.addEventListener("click", (e) => {
+    e.stopPropagation();
+    SPOT.paused = !SPOT.paused;
+    pb.textContent = SPOT.paused ? "▸ play" : "‖ pause";
+    pb.classList.toggle("paused", SPOT.paused);
+    if (!SPOT.paused) SPOT.t0 = performance.now() -
+      (document.querySelector("#spotBar i") ? (parseFloat(document.querySelector("#spotBar i").style.width) || 0) / 100 * SPOT.dwell : 0);
+  });
+})();
 
 function escHtml(x) {
   return String(x == null ? "" : x).replace(/[&<>"']/g,
@@ -2674,6 +3096,9 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!paused) tick(dt);
+  // Draw the spotlight tower on the same frame, after the city has rendered,
+  // so one renderer never starves the other.
+  if (typeof stageTick === "function") stageTick(paused ? 0 : dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

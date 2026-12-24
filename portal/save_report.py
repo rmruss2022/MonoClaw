@@ -32,6 +32,16 @@ def newest_recent_mp3(max_age_s=600):
 def main():
     title = sys.argv[1] if len(sys.argv) > 1 else "Report"
     text  = sys.stdin.read().strip()
+    # argv[2]: the short spoken version, which the generator already produces
+    # for the voice note. It used to be discarded, so anything reading the
+    # report out loud had to use the full written briefing and would drone
+    # through every transit bullet.
+    spoken = ""
+    if len(sys.argv) > 2 and sys.argv[2] and os.path.exists(sys.argv[2]):
+        try:
+            spoken = open(sys.argv[2]).read().strip()
+        except Exception:
+            spoken = ""
     if not text:
         print("no report text on stdin", file=sys.stderr)
         sys.exit(1)
@@ -39,10 +49,11 @@ def main():
     now = datetime.now(timezone.utc)
     rid = now.strftime("%Y-%m-%d")
     date_label = now.strftime("%Y-%m-%d · %A")
-    rec = {"date": date_label, "title": title, "text": text, "audio": newest_recent_mp3()}
+    rec = {"date": date_label, "title": title, "text": text,
+           "spoken": spoken, "audio": newest_recent_mp3()}
     with open(os.path.join(REPORTS, rid + ".json"), "w") as f:
         json.dump(rec, f, indent=1)
-    print(f"saved report {rid}.json (audio={rec['audio']})")
+    print(f"saved report {rid}.json (audio={rec['audio']}, spoken={len(spoken)} chars)")
 
 if __name__ == "__main__":
     main()

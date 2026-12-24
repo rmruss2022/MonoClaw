@@ -1,0 +1,6 @@
+[phases.setup]
+nixPkgs = ["nodejs_22"]
+[phases.install]
+cmds = ["echo no-install"]
+[start]
+cmd = "node --experimental-strip-types services/hub/src/index.ts"

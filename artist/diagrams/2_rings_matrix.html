@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rings × Functions — the Run</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --self:#fde68a;--env:#bfdbfe;--act:#c7d2fe;--head:#e2e8f0;--perc:#99f6e4;--judge:#ddd6fe;--card:#fff;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --self:#92400e;--env:#1d4ed8;--act:#4338ca;--head:#334155;--perc:#0f766e;--judge:#5b21b6;--card:#1e293b;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1060px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .col{font-size:14px;font-weight:650;fill:var(--fg);}
+  .colt{font-size:11px;fill:var(--muted);}
+  .ring{font-size:14px;font-weight:650;fill:var(--fg);}
+  .ringt{font-size:11px;fill:var(--muted);}
+  .cell{font-size:12px;fill:var(--fg);}
+  .node{stroke:var(--line);stroke-width:1;}
+  .edge{stroke:var(--line);stroke-width:1.6;fill:none;}
+</style>
+<main>
+<svg viewBox="0 0 1040 740" role="img" aria-label="Rings by functions matrix of a run">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+  </defs>
+  <text x="30" y="36" class="title">2 · Where to run — 4 Functions × 3 Rings</text>
+  <text x="30" y="60" class="sub">Same four functions operate at every ring. Teal = PERCEIVE (take in) · Violet = JUDGE (decide). Note how SENSING differs from THINKING in each ring.</text>
+
+  <!-- column headers -->
+  <g>
+    <rect x="235" y="78" width="180" height="46" rx="8" class="node" fill="var(--perc)"/>
+    <text x="325" y="100" text-anchor="middle" class="col">SENSATION</text><text x="325" y="117" text-anchor="middle" class="colt">what IS (present)</text>
+    <rect x="425" y="78" width="180" height="46" rx="8" class="node" fill="var(--perc)"/>
+    <text x="515" y="100" text-anchor="middle" class="col">INTUITION</text><text x="515" y="117" text-anchor="middle" class="colt">what COULD BE</text>
+    <rect x="615" y="78" width="180" height="46" rx="8" class="node" fill="var(--judge)"/>
+    <text x="705" y="100" text-anchor="middle" class="col">THINKING</text><text x="705" y="117" text-anchor="middle" class="colt">logic / consequence</text>
+    <rect x="805" y="78" width="180" height="46" rx="8" class="node" fill="var(--judge)"/>
+    <text x="895" y="100" text-anchor="middle" class="col">FEELING</text><text x="895" y="117" text-anchor="middle" class="colt">value / worth</text>
+  </g>
+
+  <!-- ROW 1: SELF -->
+  <rect x="35" y="134" width="190" height="150" rx="10" class="node" fill="var(--self)"/>
+  <text x="130" y="200" text-anchor="middle" class="ring">INNER RING</text>
+  <text x="130" y="220" text-anchor="middle" class="ringt">the self as data</text>
+  <text x="130" y="236" text-anchor="middle" class="ringt">"how am I today?"</text>
+  <g font-size="12">
+    <rect x="235" y="134" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="246" y="162" class="cell">interoception:</text><text x="246" y="182" class="cell">heavy legs, breath,</text><text x="246" y="202" class="cell">tight left calf,</text><text x="246" y="222" class="cell">sleep still in body</text>
+    <rect x="425" y="134" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="436" y="162" class="cell">"something in me</text><text x="436" y="182" class="cell">needs a long one</text><text x="436" y="202" class="cell">today" — a pull,</text><text x="436" y="222" class="cell">no reason yet</text>
+    <rect x="615" y="134" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="626" y="162" class="cell">"3 days straight,</text><text x="626" y="182" class="cell">logically I'm due</text><text x="626" y="202" class="cell">a recovery pace"</text>
+    <rect x="805" y="134" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="816" y="162" class="cell">"I WANT to feel</text><text x="816" y="182" class="cell">strong — I value</text><text x="816" y="202" class="cell">pushing today"</text>
+  </g>
+
+  <!-- ROW 2: ENV -->
+  <rect x="35" y="294" width="190" height="150" rx="10" class="node" fill="var(--env)"/>
+  <text x="130" y="360" text-anchor="middle" class="ring">MIDDLE RING</text>
+  <text x="130" y="380" text-anchor="middle" class="ringt">the world / location</text>
+  <text x="130" y="396" text-anchor="middle" class="ringt">"what's out there?"</text>
+  <g font-size="12">
+    <rect x="235" y="294" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="246" y="322" class="cell">cold bite, wet</text><text x="246" y="342" class="cell">pavement sheen,</text><text x="246" y="362" class="cell">grey light, smell</text><text x="246" y="382" class="cell">of just-past rain</text>
+    <rect x="425" y="294" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="436" y="322" class="cell">"today's shape is</text><text x="436" y="342" class="cell">slow + exploratory</text><text x="436" y="362" class="cell">— head toward</text><text x="436" y="382" class="cell">the water"</text>
+    <rect x="615" y="294" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="626" y="322" class="cell">"40°F + wet →</text><text x="626" y="342" class="cell">trail = muddy →</text><text x="626" y="362" class="cell">roots → ankle →</text><text x="626" y="382" class="cell">take paved loop"</text>
+    <rect x="805" y="294" width="180" height="150" rx="8" class="node" fill="var(--card)"/>
+    <text x="816" y="322" class="cell">"river would feel</text><text x="816" y="342" class="cell">nourishing; busy</text><text x="816" y="362" class="cell">track feels</text><text x="816" y="382" class="cell">oppressive"</text>
+  </g>
+
+  <!-- ROW 3: ACT -->
+  <rect x="35" y="454" width="190" height="130" rx="10" class="node" fill="var(--act)"/>
+  <text x="130" y="512" text-anchor="middle" class="ring">OUTER RING</text>
+  <text x="130" y="532" text-anchor="middle" class="ringt">decision &amp; action</text>
+  <text x="130" y="548" text-anchor="middle" class="ringt">judging resolves it</text>
+  <g font-size="12">
+    <rect x="235" y="454" width="370" height="130" rx="8" class="node" fill="var(--perc)"/>
+    <text x="420" y="500" text-anchor="middle" class="cell" font-weight="650">perceiving GATHERED the options</text>
+    <text x="420" y="522" text-anchor="middle" class="cell">(sensation + intuition fed the rings above)</text>
+    <path d="M605 519 L613 519" class="edge"/>
+    <rect x="615" y="454" width="370" height="130" rx="8" class="node" fill="var(--judge)"/>
+    <text x="800" y="490" text-anchor="middle" class="cell" font-weight="650">judging COMMITS the choice</text>
+    <text x="800" y="512" text-anchor="middle" class="cell">Thinking + Feeling resolve →</text>
+    <text x="800" y="534" text-anchor="middle" class="cell" font-weight="650">"Riverside loop · 5 mi · easy"</text>
+  </g>
+
+  <!-- feedback loop -->
+  <path d="M985 519 C1020 519 1020 170 1000 170 L990 170" class="edge" marker-end="url(#a2)"/>
+  <text x="1010" y="345" class="sub" transform="rotate(90 1010 345)">action → fresh SENSATION → feeds inner ring again</text>
+
+  <text x="30" y="715" class="sub">Answer to your question: SENSING the location = the wet pavement arriving in you (reception, present). THINKING it = "wet → slick → flat route" (operation on that data, inference, verdict). Same place, two different cognitive organs.</text>
+</svg>
+</main>

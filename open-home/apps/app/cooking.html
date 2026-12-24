@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<!-- glass theme: DEFAULT ON. Opt out with ?glass=0 (sticky in localStorage). -->
+<script>(function(){try{var u=new URL(location.href),q=u.searchParams.get("glass");if(q=="0"||q=="off")localStorage.setItem("oh_glass","0");else if(q=="1"||q=="on")localStorage.removeItem("oh_glass");if(localStorage.getItem("oh_glass")!="0")document.documentElement.classList.add("glass");}catch(e){document.documentElement.classList.add("glass");}})();</script>
+<link rel="stylesheet" href="/assets/glass.css"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>openhome — Cook</title>
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
+<style>
+  :root{--bg:#0b0a12;--panel:#181527;--panel2:#1b1730;--line:#2a2540;--text:#ece9f5;--muted:#9a93b8;--accent:#f5c977;--accent-dim:#b78a2e;--mint:#44e0a1;--danger:#ef5350;--radius:16px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.5;padding-bottom:84px}
+  a{color:inherit}
+  .wrap{max-width:860px;margin:0 auto;padding:0 18px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px}
+  .brand img{height:26px}
+  h1{font-size:26px;margin:4px 0 2px;letter-spacing:-.01em}
+  h2{font-size:17px;margin:0}
+  .sub{color:var(--muted);font-size:14px}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:14px 0}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .between{justify-content:space-between}
+  label.fld{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:6px}
+  input,select{background:#120f1e;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;font-size:15px;font-family:inherit}
+  input[type=number]{width:72px}
+  .chip{border:1px solid var(--line);background:#120f1e;color:var(--muted);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;user-select:none}
+  .chip.on{border-color:var(--accent-dim);color:var(--accent);background:rgba(245,201,119,.1)}
+  button{font-family:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:#1d1930;color:var(--text);font-weight:700;font-size:14px;padding:10px 18px}
+  button.primary{background:linear-gradient(180deg,#fadfa6,#e9bd66);color:#2a2008;border:none}
+  button.ghost{background:transparent}
+  button.danger{border-color:#5c2626;color:#ff9b9b;background:transparent}
+  button:disabled{opacity:.45;cursor:default}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .rc{border:1px solid var(--line);background:#141022;border-radius:14px;padding:14px;cursor:pointer;transition:.15s}
+  .rc:hover{border-color:var(--accent-dim);transform:translateY(-2px)}
+  .rc h3{margin:0 0 4px;font-size:16px}
+  .rc .meta{color:var(--muted);font-size:12.5px}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .tag{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mint);border:1px solid rgba(68,224,161,.35);border-radius:5px;padding:1px 6px}
+  .ing{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:7px 0;font-size:14.5px}
+  .ing .q{color:var(--accent);font-weight:600;white-space:nowrap;margin-left:12px}
+  ol.steps{margin:6px 0 0;padding-left:20px} ol.steps li{margin:7px 0;font-size:14.5px}
+  .hide{display:none}
+  /* cooking mode */
+  .prog{height:7px;border-radius:5px;background:#241f38;overflow:hidden;margin:12px 0}
+  .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-dim));transition:width .3s}
+  .stepnow{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  .steptext{font-size:22px;line-height:1.3;margin:8px 0 4px;font-weight:600}
+  .timer{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);background:#141022;border-radius:12px;padding:11px 14px;margin-top:8px}
+  .timer.done{border-color:var(--mint);background:rgba(68,224,161,.08)}
+  .timer .t{font-variant-numeric:tabular-nums;font-size:19px;font-weight:700}
+  .orb{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff4dc,#ffcf87 45%,#f0a94e 80%);display:inline-block;vertical-align:-10px;margin-right:8px;box-shadow:0 0 16px rgba(255,190,110,.5)}
+  .stat{display:inline-flex;gap:6px;align-items:baseline;margin-right:16px}
+  .stat b{font-size:20px;color:var(--accent)}
+  /* bottom tabs */
+  .oh-tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:rgba(14,12,22,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+  .oh-tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);text-decoration:none;font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px}
+  .oh-tabbar a.active{color:var(--accent)}
+  .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#1d1930;border:1px solid var(--accent-dim);color:var(--text);padding:12px 18px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:.3s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><a href="/"><img src="/assets/brand/favicon.svg" alt="openhome"/></a> openhome</div>
+    <div class="sub">Kitchen</div>
+  </header>
+
+  <!-- DISCOVER -->
+  <section id="discover">
+    <h1>What should we cook?</h1>
+    <div class="sub">Tell me who's eating and any dietary needs — I'll suggest something.</div>
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <div><label class="fld">People</label><input type="number" id="people" min="1" max="12" value="2"/></div>
+        <div style="flex:1;min-width:180px"><label class="fld">Search</label><input id="q" placeholder="chicken, pasta, thai…" style="width:100%"/></div>
+        <div><label class="fld">Max time</label>
+          <select id="max"><option value="">any</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option></select>
+        </div>
+        <button class="primary" onclick="runSuggest()">Suggest</button>
+      </div>
+      <div style="margin-top:12px"><label class="fld">Dietary</label>
+        <div class="row" id="diet"></div>
+      </div>
+    </div>
+    <div class="grid" id="results"></div>
+  </section>
+
+  <!-- RECIPE DETAIL -->
+  <section id="detail" class="hide">
+    <div class="card">
+      <div class="row between"><h2 id="dTitle"></h2><button class="ghost" onclick="backToList()">← Back</button></div>
+      <div class="sub" id="dMeta" style="margin-top:4px"></div>
+      <div class="tags" id="dTags" style="margin-top:8px"></div>
+      <div class="row" style="margin:14px 0 4px"><label class="fld" style="margin:0">Ingredients for</label>
+        <input type="number" id="dServ" min="1" max="12" style="width:64px" onchange="reloadDetail()"/> <span class="sub">servings</span></div>
+      <div id="dIng"></div>
+      <h2 style="margin:16px 0 4px">Steps</h2>
+      <ol class="steps" id="dSteps"></ol>
+      <div class="row" style="margin-top:16px"><button class="primary" onclick="startCook()">Start cooking →</button></div>
+    </div>
+  </section>
+
+  <!-- COOKING MODE -->
+  <section id="cook" class="hide">
+    <div class="card">
+      <div class="row between"><h2 id="cTitle"></h2><button class="danger" onclick="abandon()">Stop</button></div>
+      <div class="prog"><i id="cBar"></i></div>
+      <div class="stepnow" id="cStepNo"></div>
+      <div class="steptext" id="cStep"></div>
+      <div class="row" style="margin-top:10px">
+        <button onclick="nav('prev')" id="bPrev">← Previous</button>
+        <button class="primary" onclick="nav('next')" id="bNext">Next step →</button>
+        <button class="ghost" onclick="startStepTimer()">＋ Timer</button>
+      </div>
+      <div id="cTimers" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section id="statsBox">
+    <div class="card">
+      <h2>Your kitchen</h2>
+      <div class="sub" style="margin-top:6px" id="statsLine">No recipes cooked yet.</div>
+    </div>
+  </section>
+</div>
+
+<nav class="oh-tabbar">
+  <a href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg><span>Home</span></a>
+  <a href="/cooking" class="active"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v7M10 2v7a3 3 0 0 1-6 0M8.5 9v13M17 2c-1.7 0-3 2-3 5s1.3 4 3 4v11"/></svg><span>Cook</span></a>
+  <a href="/music"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg><span>Music</span></a>
+  <a href="/lights"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.5 14a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2H9.5c0-.8-.4-1.5-1-2Z"/></svg><span>Lights</span></a>
+  <a href="/climate"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z"/></svg><span>Climate</span></a><a href="/console"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M7 9l2.5 2L7 13"/><path d="M12 13h4"/></svg><span>Cloud</span></a>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const DIETS=["vegetarian","vegan","gluten-free","dairy-free","nut-free","pescatarian","keto"];
+let diet=new Set(), curRecipe=null, tick=null;
+
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
+async function api(path,opts){const r=await fetch(path,opts);return r.json();}
+function fmtT(s){const m=Math.floor(s/60),x=s%60;return m+":"+String(x).padStart(2,"0");}
+
+// ---- discover ----
+function renderDiet(){$("diet").innerHTML=DIETS.map(d=>`<span class="chip${diet.has(d)?' on':''}" onclick="toggleDiet('${d}')">${d}</span>`).join("");}
+function toggleDiet(d){diet.has(d)?diet.delete(d):diet.add(d);renderDiet();runSuggest();}
+async function runSuggest(){
+  const p=new URLSearchParams();
+  if($("people").value)p.set("people",$("people").value);
+  if(diet.size)p.set("diet",[...diet].join(","));
+  if($("max").value)p.set("max",$("max").value);
+  if($("q").value.trim())p.set("q",$("q").value.trim());
+  const {recipes}=await api("/recipes/suggest?"+p.toString());
+  $("results").innerHTML=(recipes||[]).map(r=>`
+    <div class="rc" onclick="openRecipe('${r.id}')">
+      <h3>${r.title}</h3>
+      <div class="meta">${r.cuisine} · ${r.totalMin} min · ${r.difficulty} · serves ${r.servings}</div>
+      <div class="tags">${r.dietary.slice(0,3).map(d=>`<span class="tag">${d}</span>`).join("")}</div>
+    </div>`).join("")||'<div class="sub">No matches — loosen the filters.</div>';
+}
+
+// ---- detail ----
+async function openRecipe(id){
+  $("dServ").value=$("people").value||2;
+  curRecipe=id; await reloadDetail();
+  $("discover").classList.add("hide"); $("statsBox").classList.add("hide"); $("detail").classList.remove("hide");
+  window.scrollTo(0,0);
+}
+async function reloadDetail(){
+  const serv=$("dServ").value||2;
+  const {recipe:r}=await api(`/recipes/${curRecipe}?servings=${serv}`);
+  if(!r)return;
+  $("dTitle").textContent=r.title;
+  $("dMeta").textContent=`${r.cuisine} · ${r.totalMin} min (prep ${r.prepMin} + cook ${r.cookMin}) · ${r.difficulty}${r.calories?` · ~${r.calories} cal`:""}`;
+  $("dTags").innerHTML=r.dietary.map(d=>`<span class="tag">${d}</span>`).join("");
+  $("dIng").innerHTML=r.ingredients.map(i=>`<div class="ing"><span>${i.item}${i.note?` <span class="sub">(${i.note})</span>`:""}</span><span class="q">${i.qty??""} ${i.unit||""}</span></div>`).join("");
+  $("dSteps").innerHTML=r.steps.map(s=>`<li>${s.text}${s.durationSec?` <span class="sub">(~${Math.round(s.durationSec/60)} min)</span>`:""}</li>`).join("");
+}
+function backToList(){$("detail").classList.add("hide");$("discover").classList.remove("hide");$("statsBox").classList.remove("hide");loadStats();}
+
+// ---- cooking ----
+async function startCook(){
+  const res=await api("/cooking/start",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({recipeId:curRecipe,servings:Number($("dServ").value)||undefined})});
+  if(!res.ok){toast("Couldn't start.");return;}
+  enterCook(res.session);
+}
+function enterCook(s){
+  $("detail").classList.add("hide");$("discover").classList.add("hide");$("statsBox").classList.add("hide");
+  $("cook").classList.remove("hide");renderCook(s);window.scrollTo(0,0);
+  if(tick)clearInterval(tick); tick=setInterval(tickTimers,1000);
+}
+function renderCook(s){
+  if(!s){leaveCook();return;}
+  $("cTitle").textContent=s.recipeTitle;
+  $("cStepNo").textContent=`Step ${s.currentStep} of ${s.totalSteps}`;
+  $("cStep").textContent=s.step?s.step.text:"";
+  $("cBar").style.width=Math.round((s.currentStep/s.totalSteps)*100)+"%";
+  $("bPrev").disabled=s.currentStep<=1;
+  $("bNext").textContent=s.currentStep>=s.totalSteps?"Finish ✓":"Next step →";
+  renderTimers(s.timers||[]);
+}
+function renderTimers(ts){
+  $("cTimers").innerHTML=ts.map(t=>`<div class="timer${t.done?' done':''}" data-end="${t.endsAt}"><span>${t.done?'<span class="orb"></span>':''}${t.label}</span><span class="t">${t.done?"done":fmtT(t.remainingSec)}</span></div>`).join("");
+}
+function tickTimers(){
+  document.querySelectorAll("#cTimers .timer").forEach(el=>{
+    if(el.classList.contains("done"))return;
+    const end=Number(el.dataset.end),rem=Math.max(0,Math.round((end-Date.now())/1000));
+    el.querySelector(".t").textContent=fmtT(rem);
+    if(rem<=0){el.classList.add("done");el.querySelector(".t").textContent="done";el.querySelector("span").innerHTML='<span class="orb"></span>'+el.querySelector("span").textContent;toast("⏰ Timer done!");}
+  });
+}
+async function nav(dir){
+  const res=await api("/cooking/"+dir,{method:"POST"});
+  if(res.done){toast("Recipe complete — nice work! 🎉");leaveCook();return;}
+  if(res.session)renderCook(res.session);
+}
+async function startStepTimer(){
+  const res=await api("/cooking/timer",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({})});
+  if(!res.ok){const secs=prompt("Timer length in minutes?","10");if(secs){const r2=await api("/cooking/timer",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({seconds:Math.round(Number(secs)*60)})});refreshCook();}return;}
+  refreshCook();toast("Timer started");
+}
+async function refreshCook(){const {session}=await api("/cooking/state");if(session)renderCook(session);else leaveCook();}
+async function abandon(){if(!confirm("Stop cooking this recipe?"))return;await api("/cooking/abandon",{method:"POST"});leaveCook();}
+function leaveCook(){if(tick)clearInterval(tick);$("cook").classList.add("hide");$("discover").classList.remove("hide");$("statsBox").classList.remove("hide");loadStats();}
+
+// ---- stats ----
+async function loadStats(){
+  const {stats}=await api("/cooking/stats");
+  if(!stats||!stats.started){$("statsLine").textContent="No recipes cooked yet — pick one above!";return;}
+  $("statsLine").innerHTML=`<span class="stat"><b>${stats.started}</b> started</span><span class="stat"><b>${stats.finished}</b> finished</span><span class="stat"><b>${Math.round(stats.completionRate*100)}%</b> completion</span>`;
+}
+
+// ---- boot: resume an active session if one exists ----
+(async function(){
+  renderDiet();await runSuggest();await loadStats();
+  const {session}=await api("/cooking/state");
+  if(session&&session.status==="active")enterCook(session);
+})();
+</script>
+</body>
+</html>

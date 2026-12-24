@@ -3,12 +3,12 @@
   "reports": [
     {
       "id": "nyc-digest",
-      "title": "NYC Daily Digest",
+      "title": "NYC Pulse",
       "enabled": true,
       "greeting": "Good morning, Matthew",
-      "deliver_hour_et": 8,
-      "tone": "tight, skimmable, and friendly — a real morning briefing, not a wall of text",
-      "intro": "Use web search for live, current data (today's real date, NYC).",
+      "deliver_hour_et": 7,
+      "tone": "street-level and specific - punchy, no filler. Real specifics only, never generic headlines. If something is interesting, say why. Skip anything boring and never pad a section to fill it. Matthew lives in Bushwick, Brooklyn; write for someone standing there.",
+      "intro": "Use web search for live, current data (today's real date, NYC). Search Bushwick and Brooklyn specifically, not just Manhattan.",
       "spoken": true,
       "sections": [
         {
@@ -16,37 +16,45 @@
           "icon": "🌤️",
           "label": "Weather",
           "enabled": true,
-          "want": "NYC today: current temp, high/low, rain/snow chance, and a one-line 'what to wear/bring'."
+          "want": "NYC today in 2-3 short lines: temp and high/low, conditions, and what it actually changes about the day - what to wear, whether today is the dry one this weekend. Live weather facts are supplied below - use them and never say you could not get the weather."
         },
         {
-          "key": "headlines",
+          "key": "stories",
           "icon": "🗞️",
-          "label": "Headlines",
+          "label": "Top stories",
           "enabled": true,
-          "want": "4-5 top stories (US/world + anything major NYC-specific), one line each, as '• ' bullets."
+          "want": "3-4 real NYC stories today as bullets, with actual detail - names, numbers, places. One or two sentences each, and say why it matters rather than restating the headline."
+        },
+        {
+          "key": "brooklyn",
+          "icon": "📍",
+          "label": "Brooklyn / Bushwick",
+          "enabled": true,
+          "want": "1-2 things specific to Brooklyn or Bushwick - local news, a closure, an opening, something changing within walking distance. Skip the section if there is genuinely nothing real."
         },
         {
           "key": "transit",
           "icon": "🚇",
           "label": "Getting around",
           "enabled": true,
-          "want": "any notable MTA subway service changes/major delays today (skip if nothing notable)."
+          "want": "ONLY genuinely disruptive MTA changes affecting today, with the J, M, Z and L weighted first since those are his lines. Max 2 short bullets. If nothing is truly disruptive, say Nothing unusual and move on."
         },
         {
-          "key": "nyc",
-          "icon": "🎉",
-          "label": "NYC today",
+          "key": "tonight",
+          "icon": "🌃",
+          "label": "Tonight",
           "enabled": true,
-          "want": "one or two notable things happening in the city today."
+          "want": "1-2 things happening tonight - music, culture, scene. Walking distance from Bushwick beats Midtown; a small room he would actually go to beats a big listing. Name the venue and the time."
         },
         {
           "key": "nugget",
           "icon": "💡",
           "label": "Nugget",
           "enabled": true,
-          "want": "one useful/interesting thing to start the day."
+          "want": "one useful or genuinely interesting thing to start the day."
         }
-      ]
+      ],
+      "signoff": "Have a great day, Matthew!"
     }
   ]
 }

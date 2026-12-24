@@ -46,14 +46,28 @@ export default function MusicScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Optimistic now-playing: paint the track we just acted on immediately so the
+  // card doesn't lag a 6s poll behind the tap, then let the real state override.
+  const [optimistic, setOptimistic] = useState<NowPlaying | null>(null);
 
   const rooms = (state?.rooms ?? []).filter((r) => r.online);
-  const np = state?.nowPlaying;
+  // The server state wins the moment it arrives; optimistic only fills the gap.
+  const np = state?.nowPlaying ?? optimistic;
+
+  // After any playback action the server state takes a beat to reflect it; poll a
+  // short burst so the card catches up in ~1s instead of waiting out the interval.
+  const refreshBurst = useCallback(() => {
+    [250, 700, 1500, 2800].forEach((ms) => setTimeout(() => refreshState(), ms));
+  }, [refreshState]);
 
   const transport = useCallback(async (action: string) => {
+    if (action === "play" || action === "pause") {
+      setOptimistic((prev) => (prev ? { ...prev, playing: action === "play" } : prev));
+    }
     await run("/audio/command", { cmd: "transport", action });
     refreshState();
-  }, [run, refreshState]);
+    refreshBurst();
+  }, [run, refreshState, refreshBurst]);
   // Default to the only room rather than making the user pick in a one-room home.
   useEffect(() => {
     if (!room && rooms.length) setRoom(rooms[0].name);
@@ -90,18 +104,24 @@ export default function MusicScreen() {
     key: string,
     body: { uris?: string[]; contextUri?: string },
     label: string,
+    meta?: { title?: string; artist?: string; image?: string },
   ) => {
     if (!room) { flash("Pick a room first"); return; }
     setBusy(key);
+    // Paint the tapped track instantly so the now-playing card doesn't trail the
+    // 6s poll; the real /audio/state overrides it the moment it lands.
+    if (meta) setOptimistic({ title: meta.title, artist: meta.artist, image: meta.image, playing: true });
     try {
       const r: any = await run("/audio/command", { cmd: "spotify-play", room, ...body });
       flash(r?.hint || `Playing ${label} in ${room}`);
+      refreshBurst();
     } catch (e) {
       flash((e as Error).message || "Couldn't start playback");
+      setOptimistic(null);
     } finally {
       setBusy(null);
     }
-  }, [room, run]);
+  }, [room, run, refreshBurst]);
 
   if (!home && !picks) return <Loading />;
 
@@ -213,7 +233,7 @@ export default function MusicScreen() {
                 key={(t.id ?? "") + i}
                 track={t}
                 busy={busy === `s${i}`}
-                onPlay={() => play(`s${i}`, { uris: [t.uri!] }, t.title ?? "track")}
+                onPlay={() => play(`s${i}`, { uris: [t.uri!] }, t.title ?? "track", { title: t.title, artist: t.artist, image: t.image })}
               />
             ))}
           </>
@@ -227,7 +247,7 @@ export default function MusicScreen() {
               {picks.map((p, i) => (
                 <Pressable
                   key={(p.label ?? "") + i}
-                  onPress={() => play(`p${i}`, { uris: p.uris }, p.label ?? "mix")}
+                  onPress={() => play(`p${i}`, { uris: p.uris }, p.label ?? "mix", { title: p.label, artist: p.vibe, image: p.image })}
                   disabled={!p.uris?.length || busy === `p${i}`}
                   accessibilityRole="button"
                   accessibilityLabel={`Play ${p.label}`}
@@ -252,7 +272,7 @@ export default function MusicScreen() {
                   key={(p.id ?? "") + i}
                   playlist={p}
                   busy={busy === `pl${i}`}
-                  onPlay={() => play(`pl${i}`, { contextUri: p.uri }, p.name ?? "playlist")}
+                  onPlay={() => play(`pl${i}`, { contextUri: p.uri }, p.name ?? "playlist", { title: p.name, image: p.image })}
                 />
               ))}
             </ScrollView>
@@ -268,7 +288,7 @@ export default function MusicScreen() {
                   key={(p.id ?? "") + i}
                   playlist={p}
                   busy={busy === `mx${i}`}
-                  onPlay={() => play(`mx${i}`, { contextUri: p.uri }, p.name ?? "mix")}
+                  onPlay={() => play(`mx${i}`, { contextUri: p.uri }, p.name ?? "mix", { title: p.name, image: p.image })}
                 />
               ))}
             </ScrollView>
@@ -286,7 +306,7 @@ export default function MusicScreen() {
                 busy={busy === `l${i}`}
                 // Start from this track but hand Spotify the rest of the liked
                 // list, so playback keeps going instead of stopping after one song.
-                onPlay={() => play(`l${i}`, { uris: home.liked.slice(i).map((x) => x.uri!).filter(Boolean) }, t.title ?? "track")}
+                onPlay={() => play(`l${i}`, { uris: home.liked.slice(i).map((x) => x.uri!).filter(Boolean) }, t.title ?? "track", { title: t.title, artist: t.artist, image: t.image })}
               />
             ))}
           </>
@@ -300,7 +320,7 @@ export default function MusicScreen() {
                 key={(t.id ?? "") + i}
                 track={t}
                 busy={busy === `t${i}`}
-                onPlay={() => play(`t${i}`, { uris: home.top.slice(i).map((x) => x.uri!).filter(Boolean) }, t.title ?? "track")}
+                onPlay={() => play(`t${i}`, { uris: home.top.slice(i).map((x) => x.uri!).filter(Boolean) }, t.title ?? "track", { title: t.title, artist: t.artist, image: t.image })}
               />
             ))}
           </>

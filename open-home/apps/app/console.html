@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Cloud Console · open home</title>
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
+<link rel="stylesheet" href="/assets/glass.css" />
+<script>
+  // glass theme bootstrap — before paint
+  (function(){
+    try{
+      var p=new URLSearchParams(location.search), g=p.get("glass");
+      if(g==="0"||g==="off") localStorage.setItem("oh_glass","0");
+      else if(g==="1"||g==="on") localStorage.removeItem("oh_glass");
+      if(localStorage.getItem("oh_glass")!=="0") document.documentElement.classList.add("glass");
+    }catch(e){document.documentElement.classList.add("glass");}
+  })();
+</script>
+<style>
+  :root{
+    --bg:#0c0b0a; --bg2:#141210; --panel:#17140f; --panel2:#1d1913;
+    --text:#f3ece0; --muted:#9b9488; --line:rgba(245,201,119,.12);
+    --amber:#f5c977; --amber2:#e6b25c; --glow:rgba(245,201,119,.22);
+    --ok:#7fd6a0; --warn:#e8b765; --bad:#e08a7a;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  /* solid dark fill lives on html so it covers the FULL document height */
+  html{background:var(--bg);min-height:100%}
+  body{margin:0;min-height:100vh;position:relative;background:transparent;
+    color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  /* fixed glow layer, viewport-pinned, always behind everything */
+  body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+    radial-gradient(1200px 700px at 78% -8%, rgba(245,201,119,.08), transparent 60%),
+    radial-gradient(900px 600px at 8% 110%, rgba(245,201,119,.05), transparent 55%)}
+  a{color:inherit}
+  .brand a{color:var(--text);text-decoration:none;display:flex;align-items:center;gap:10px;font-weight:700}
+  h1,h2,h3,.brand b{font-family:var(--serif);letter-spacing:.2px;font-weight:600}
+  header.top{display:flex;align-items:center;gap:18px;padding:16px 22px;position:sticky;top:0;z-index:30;
+    background:linear-gradient(180deg, rgba(12,11,10,.92), rgba(12,11,10,.55));
+    backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
+    border-bottom:1px solid var(--line)}
+  nav{display:flex;gap:2px;flex-wrap:wrap}
+  nav a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:11px;
+    display:inline-flex;align-items:center;transition:.16s}
+  nav a:hover{color:var(--text);background:rgba(245,201,119,.06)}
+  nav a.active{color:var(--amber);background:rgba(245,201,119,.09);
+    box-shadow:0 0 0 1px rgba(245,201,119,.18),0 6px 24px var(--glow)}
+  nav a .i{width:16px;height:16px;vertical-align:-3px;margin-right:6px;stroke-width:1.9}
+  .small{font-size:12.5px} .muted{color:var(--muted)}
+  main{max-width:1180px;margin:0 auto;padding:26px 22px 90px}
+  .pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:6px 2px 22px}
+  .pagehead h1{font-size:30px;margin:0 0 4px}
+  .pagehead .sub{color:var(--muted);font-size:14.5px;max-width:560px}
+  .live{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted)}
+  .live .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(127,214,160,.5);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(127,214,160,.45)}70%{box-shadow:0 0 0 7px rgba(127,214,160,0)}100%{box-shadow:0 0 0 0 rgba(127,214,160,0)}}
+
+  .grid{display:grid;gap:18px;align-items:start}
+  .cols2{grid-template-columns:1fr 1fr}
+  @media (max-width:860px){.cols2{grid-template-columns:1fr}}
+
+  .card{position:relative;border-radius:20px;padding:20px 20px 18px;
+    background:linear-gradient(180deg, rgba(29,25,19,.72), rgba(20,18,14,.72));
+    border:1px solid var(--line);
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 20px 50px rgba(0,0,0,.4);
+    backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);overflow:hidden}
+  .card::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;
+    background:linear-gradient(90deg, transparent, rgba(245,201,119,.35), transparent)}
+  .card h2{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber2);margin:0 0 15px;
+    display:flex;align-items:center;gap:9px;font-family:var(--sans);font-weight:700}
+  .card h2 .i{width:16px;height:16px;stroke:var(--amber);stroke-width:1.9}
+
+  .rows{display:flex;flex-direction:column;gap:0}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid rgba(245,201,119,.08)}
+  .row:first-child{border-top:0}
+  .row .k{color:var(--muted);font-size:13.5px;display:flex;align-items:center;gap:9px}
+  .row .v{font-weight:600;font-size:14px;text-align:right;font-variant-numeric:tabular-nums;max-width:62%;word-break:break-word}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;
+    border:1px solid var(--line);background:rgba(245,201,119,.05)}
+  .badge.ok{color:var(--ok);border-color:rgba(127,214,160,.3);background:rgba(127,214,160,.08)}
+  .badge.warn{color:var(--warn);border-color:rgba(232,183,101,.3);background:rgba(232,183,101,.08)}
+  .badge.off{color:var(--muted)}
+  .badge .d{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+  /* hub tile */
+  .hubtile{display:flex;gap:16px;align-items:center;padding:4px 0 6px}
+  .hubtile .ico{flex:0 0 auto;width:52px;height:52px;border-radius:15px;display:grid;place-items:center;
+    background:radial-gradient(circle at 30% 25%, rgba(245,201,119,.22), rgba(245,201,119,.04));
+    border:1px solid rgba(245,201,119,.22);box-shadow:0 0 22px rgba(245,201,119,.12) inset}
+  .hubtile .ico svg{width:26px;height:26px;stroke:var(--amber);stroke-width:1.8;fill:none}
+  .hubtile .meta .nm{font-size:17px;font-weight:700;font-family:var(--serif)}
+  .hubtile .meta .id{font-size:12px}
+  .statline{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:4px}
+  .stat{border-radius:14px;padding:12px 13px;background:rgba(0,0,0,.22);border:1px solid rgba(245,201,119,.08)}
+  .stat .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+  .stat .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:5px}
+
+  /* network addresses */
+  .addr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 13px;border-radius:14px;
+    background:rgba(0,0,0,.2);border:1px solid rgba(245,201,119,.08);margin-top:10px}
+  .addr:first-of-type{margin-top:4px}
+  .addr .l{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .addr .kind{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber2);font-weight:700}
+  .addr .u{font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+  .addr .u.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--muted)}
+
+  /* energy */
+  .energyhead{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap;margin-bottom:4px}
+  .bignum{display:flex;align-items:baseline;gap:7px}
+  .bignum .n{font-size:46px;font-weight:700;font-family:var(--serif);line-height:.9;
+    background:linear-gradient(180deg,#ffe6ab,#e6b25c);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .bignum .u{font-size:15px;color:var(--muted);font-weight:600}
+  .bignum.sm .n{font-size:28px}
+  .chart{margin-top:16px;position:relative}
+  .chart svg{display:block;width:100%;height:120px;overflow:visible}
+  .chart .axis{font-size:10px;fill:var(--muted)}
+  .brk{margin-top:16px;display:flex;flex-direction:column;gap:11px}
+  .brkrow .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+  .brkrow .t .nm{color:var(--text);font-weight:600;text-transform:capitalize}
+  .brkrow .t .w{color:var(--muted);font-variant-numeric:tabular-nums}
+  .bar{height:9px;border-radius:999px;background:rgba(255,255,255,.05);overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--amber),var(--amber2));
+    box-shadow:0 0 14px var(--glow);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+  .estnote{margin-top:14px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
+  .estnote svg{width:14px;height:14px;stroke:var(--amber);flex:0 0 auto}
+
+  .empty{color:var(--muted);font-size:13.5px;padding:8px 0}
+  .skel{color:var(--muted)}
+
+  /* mobile bottom nav */
+  .appnav{display:none}
+  @media (max-width:720px){
+    header.top nav{display:none}
+    .appnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:40;justify-content:space-around;
+      padding:9px 6px calc(9px + env(safe-area-inset-bottom));
+      background:linear-gradient(0deg, rgba(12,11,10,.96), rgba(12,11,10,.7));
+      backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line)}
+    .appnav a{color:var(--muted);text-decoration:none;font-size:10.5px;font-weight:600;display:flex;flex-direction:column;
+      align-items:center;gap:3px;padding:4px 7px;border-radius:10px}
+    .appnav a.active{color:var(--amber)}
+    .appnav a svg{width:21px;height:21px;stroke-width:1.9}
+    main{padding-bottom:84px}
+  }
+</style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><a href="/"><img src="/assets/brand/logo.svg" alt="open home" height="24"/></a></div>
+    <nav>
+      <a href="/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a>
+      <a href="/control"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>Control</a>
+      <a href="/music"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.4"/><circle cx="18" cy="16" r="2.4"/><path d="M9.4 18V6l11-2v10"/></svg>Music</a>
+      <a href="/lights"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5"/><path d="M10 21h4"/><path d="M8 11a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5z"/></svg>Lights</a>
+      <a href="/climate"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 1 2 2v9a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg>Climate</a>
+      <a href="/console" class="active"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M7 9l2.5 2L7 13"/><path d="M12 13h4"/></svg>Cloud</a>
+      <a href="/docs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg>Docs</a>
+    </nav>
+    <div style="flex:1"></div>
+    <span class="live" id="liveState"><span class="dot"></span><span id="liveLabel">connecting…</span></span>
+  </header>
+
+  <main>
+    <div class="pagehead">
+      <div>
+        <h1>Cloud Console</h1>
+        <div class="sub">Your hubs, how the house reaches the cloud, and what it's drawing right now.</div>
+      </div>
+    </div>
+
+    <div class="grid cols2">
+      <!-- HUBS -->
+      <section class="card" id="hubsCard">
+        <h2><svg class="i" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>Hubs</h2>
+        <div id="hubs"><div class="empty skel">Loading hub…</div></div>
+      </section>
+
+      <!-- NETWORKING -->
+      <section class="card" id="netCard">
+        <h2><svg class="i" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Networking</h2>
+        <div id="net"><div class="empty skel">Loading network…</div></div>
+      </section>
+    </div>
+
+    <!-- ENERGY -->
+    <section class="card" id="energyCard" style="margin-top:18px">
+      <h2><svg class="i" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>House Energy</h2>
+      <div id="energy"><div class="empty skel">Estimating draw…</div></div>
+    </section>
+  </main>
+
+  <nav class="appnav">
+    <a href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a>
+    <a href="/control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>Control</a>
+    <a href="/music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.4"/><circle cx="18" cy="16" r="2.4"/><path d="M9.4 18V6l11-2v10"/></svg>Music</a>
+    <a href="/console" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M7 9l2.5 2L7 13"/><path d="M12 13h4"/></svg>Cloud</a>
+    <a href="/docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg>Docs</a>
+  </nav>
+
+<script>
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  function fmtUptime(sec){
+    sec = Math.max(0, Math.round(sec||0));
+    const d = Math.floor(sec/86400), h = Math.floor((sec%86400)/3600), m = Math.floor((sec%3600)/60);
+    if (d) return `${d}d ${h}h`;
+    if (h) return `${h}h ${m}m`;
+    if (m) return `${m}m`;
+    return `${sec}s`;
+  }
+  function timeAgo(v){
+    if(v==null) return "—";
+    let t;
+    if (typeof v === "number") t = v;
+    else if (typeof v === "object" && v.at != null) t = +v.at;
+    else t = Date.parse(v);
+    if(isNaN(t)) return "—";
+    const s = Math.round((Date.now()-t)/1000);
+    if (s<60) return `${s}s ago`;
+    if (s<3600) return `${Math.round(s/60)}m ago`;
+    if (s<86400) return `${Math.round(s/3600)}h ago`;
+    return `${Math.round(s/86400)}d ago`;
+  }
+  const KIND_LABEL = { tunnel:"Cloud tunnel", tailnet:"Tailnet", lan:"Local network", custom:"Custom URL" };
+
+  function renderHub(h){
+    const paired = h.paired;
+    return `
+      <div class="hubtile">
+        <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><line x1="7" y1="7.5" x2="7.01" y2="7.5"/><line x1="7" y1="16.5" x2="7.01" y2="16.5"/></svg></div>
+        <div class="meta">
+          <div class="nm">${esc(h.name||"open-home hub")}</div>
+          <div class="id muted mono">${esc(h.id||"—")}</div>
+        </div>
+        <div style="flex:1"></div>
+        <span class="badge ${paired?'ok':'warn'}"><span class="d"></span>${paired?'Paired':'Unpaired'}</span>
+      </div>
+      <div class="statline">
+        <div class="stat"><div class="n">${h.devices??'—'}</div><div class="l">Devices</div></div>
+        <div class="stat"><div class="n">${h.rooms??'—'}</div><div class="l">Rooms</div></div>
+        <div class="stat"><div class="n">${fmtUptime(h.uptimeSec)}</div><div class="l">Uptime</div></div>
+        <div class="stat"><div class="n" style="font-size:14px;font-weight:600;color:var(--amber2)">${esc(h.tts&&h.tts!=='none'?h.tts:'local')}</div><div class="l">Voice</div></div>
+      </div>
+      <div class="rows" style="margin-top:14px">
+        <div class="row"><span class="k">Agent model</span><span class="v">${esc(h.model||'—')}</span></div>
+      </div>`;
+  }
+
+  function renderNet(n){
+    const addrs = (n.addresses||[]).slice().sort((a,b)=>(a.priority||99)-(b.priority||99));
+    const addrHtml = addrs.length ? addrs.map(a=>{
+      const kind = esc(a.kind||"");
+      const label = KIND_LABEL[a.kind] || (kind.charAt(0).toUpperCase()+kind.slice(1)) || "Address";
+      return `<div class="addr">
+        <div class="l"><span class="kind">${esc(label)}</span><span class="u ${a.kind==='lan'||a.kind==='tailnet'?'mono':''}">${esc(a.url||'—')}</span></div>
+        <span class="badge off small">p${a.priority??'—'}</span>
+      </div>`;
+    }).join("") : `<div class="empty">No reachable addresses yet.</div>`;
+
+    const pub = n.publishing;
+    const lr = n.lastRegister || null;
+    const lrOk = lr && lr.ok === true;
+    const lrAgo = lr ? timeAgo(lr) : "—";
+    const lrDetail = lr && lr.detail ? ` · ${esc(lr.detail)}` : "";
+    return `
+      <div class="rows">
+        <div class="row"><span class="k">Cloud publishing</span>
+          <span class="v"><span class="badge ${pub?'ok':'off'}"><span class="d"></span>${pub?'On':'Off'}</span></span></div>
+        <div class="row"><span class="k">Cloud URL</span><span class="v mono">${n.cloudUrl?esc(n.cloudUrl):'—'}</span></div>
+        <div class="row"><span class="k">Last registered</span>
+          <span class="v"><span class="badge ${lrOk?'ok':'warn'} small"><span class="d"></span>${lrOk?'OK':'Pending'}</span> <span class="muted small">${esc(lrAgo)}</span></span></div>
+        ${lrDetail?`<div class="row"><span class="k">Detail</span><span class="v muted small">${esc(lr.detail)}</span></div>`:''}
+      </div>
+      <div style="margin-top:6px">${addrHtml}</div>`;
+  }
+
+  function sparkline(hourly){
+    const pts = hourly||[];
+    if(!pts.length) return "";
+    const W=560, H=120, P=6;
+    const max = Math.max(...pts, 0.001);
+    const step = (W-2*P)/(pts.length-1);
+    const X = i => P + i*step;
+    const Y = v => H-14 - (v/max)*(H-30);
+    let d = "", area = "";
+    pts.forEach((v,i)=>{ const x=X(i).toFixed(1), y=Y(v).toFixed(1); d += (i?`L${x} ${y}`:`M${x} ${y}`); });
+    area = `M${X(0).toFixed(1)} ${(H-14).toFixed(1)} ` + pts.map((v,i)=>`L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(" ") + ` L${X(pts.length-1).toFixed(1)} ${(H-14).toFixed(1)} Z`;
+    const nowH = new Date().getHours();
+    const nx = X(nowH).toFixed(1), ny = Y(pts[nowH]||0).toFixed(1);
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="eg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="rgba(245,201,119,.32)"/><stop offset="1" stop-color="rgba(245,201,119,0)"/>
+        </linearGradient>
+      </defs>
+      <path d="${area}" fill="url(#eg)"/>
+      <path d="${d}" fill="none" stroke="var(--amber)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${nx}" cy="${ny}" r="4" fill="var(--amber)" stroke="#0c0b0a" stroke-width="2"/>
+      <text class="axis" x="${P}" y="${H-1}">12a</text>
+      <text class="axis" x="${(W/2-10)}" y="${H-1}">12p</text>
+      <text class="axis" x="${W-26}" y="${H-1}">11p</text>
+    </svg></div>`;
+  }
+
+  function renderEnergy(e){
+    const bd = e.breakdown||{};
+    const order = ["lights","media","climate","hub","always_on"];
+    const LABEL = { always_on:"always on" };
+    const total = Object.values(bd).reduce((a,b)=>a+(+b||0),0) || 1;
+    const bars = order.filter(k=>k in bd).map(k=>{
+      const w = +bd[k]||0, pct = Math.max(2, Math.round(w/total*100));
+      return `<div class="brkrow">
+        <div class="t"><span class="nm">${esc(LABEL[k]||k)}</span><span class="w">${w} W · ${pct}%</span></div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+      </div>`;
+    }).join("");
+    return `
+      <div class="energyhead">
+        <div class="bignum"><span class="n">${e.watts??'—'}</span><span class="u">W&nbsp;now</span></div>
+        <div class="bignum sm"><span class="n">${e.kwhDay??'—'}</span><span class="u">kWh&nbsp;/&nbsp;day</span></div>
+      </div>
+      ${sparkline(e.hourly)}
+      <div class="brk">${bars}</div>
+      <div class="estnote">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+        Estimated from live device state — not a metered reading. Updated ${esc(timeAgo(e.ts))}.
+      </div>`;
+  }
+
+  async function load(){
+    try{
+      const r = await fetch("/console/status", { credentials:"same-origin" });
+      if(!r.ok) throw new Error("status "+r.status);
+      const d = await r.json();
+      $("#hubs").innerHTML = renderHub(d.hub||{});
+      $("#net").innerHTML = renderNet(d.network||{});
+      $("#energy").innerHTML = renderEnergy(d.energy||{});
+      $("#liveLabel").textContent = "live";
+      $("#liveState .dot").style.background = "var(--ok)";
+    }catch(err){
+      $("#liveLabel").textContent = "offline";
+      $("#liveState .dot").style.background = "var(--bad)";
+      ["#hubs","#net","#energy"].forEach(s=>{ const el=$(s); if(el&&el.querySelector('.skel')) el.innerHTML = `<div class="empty">Couldn't reach the hub.</div>`; });
+    }
+  }
+  load();
+  setInterval(load, 15000);
+</script>
+</body>
+</html>

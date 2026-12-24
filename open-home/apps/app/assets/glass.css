@@ -1,0 +1,253 @@
+/* ============================================================================
+   open-home · Liquid Glass theme  (Zoya-inspired)
+   ----------------------------------------------------------------------------
+   OPT-IN. Nothing here applies unless <html class="glass"> is set. The tiny
+   bootstrap in each page toggles that class from ?glass=1 / localStorage, so
+   the default UI is 100% untouched until the flag is on.
+
+   Technique (sourced, verified): Apple "Liquid Glass" = 5 stacked layers
+     1. tint        faint wash so a pane reads as a material, not a hole
+     2. blur+sat    backdrop-filter: blur() saturate(180%)  (saturation sells it)
+     3. specular    bright top rim ~2x the sides (asymmetric = lit from above)
+     4. sheen       diagonal ::after gradient, mix-blend-mode:screen
+     5. refraction  SVG feDisplacementMap fed into backdrop-filter (Chromium only;
+                    @supports-gated, static fallback everywhere else)
+   Plus the Zoya hero: dot-matrix numerals (radial-gradient dot mask over text,
+   pure CSS, no font), amber arc meters (conic-gradient), ruler-tick sliders.
+   ========================================================================== */
+
+html.glass{
+  /* Warm-black night palette layered over the existing amber tokens. The base
+     pages define --accent:#f5c977 etc.; we only retune backgrounds + glass. */
+  --g-accent:   #f5c977;
+  --g-accent-2: #e8a94b;              /* deeper amber for arc gradients */
+  --g-text:     #f4f0e8;
+  --g-muted:    #a99f8d;
+
+  /* warm near-black, slightly brown — the Zoya bedroom-at-night base */
+  --g-bg0:  #0c0a08;
+  --g-bg1:  #15110c;
+  --g-bg2:  #1b1510;
+
+  /* the glass material itself (warm amber-tinted smoke, not cold white).
+     Brighter + more translucent than the old flat --panel so the frost is
+     visibly a *material*, not just another dark box. */
+  --g-tint:   rgba(96, 82, 62, 0.30);
+  --g-tint-2: rgba(48, 38, 26, 0.40);
+  --g-blur:   26px;
+  --g-sat:    200%;
+  --g-rim:    rgba(255, 244, 222, 0.80);   /* warm specular highlight */
+  --g-rim-lo: rgba(255, 238, 210, 0.22);
+  --g-hair:   rgba(255, 236, 202, 0.18);   /* hairline border */
+  --g-radius: 26px;
+}
+
+/* -- Page base ------------------------------------------------------------- */
+html.glass, html.glass body{
+  background:
+    radial-gradient(130% 90% at 50% -10%, var(--g-bg2) 0%, var(--g-bg1) 45%, var(--g-bg0) 100%)
+    fixed;
+  color: var(--g-text);
+}
+/* Warm blooms behind the cards — these give backdrop-filter something to
+   actually blur, which is what sells the frosted-glass look. Without colour
+   behind the panes the blur is invisible and the UI reads as flat. */
+html.glass body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(60% 44% at 48% 2%,   rgba(245,201,119,0.34), transparent 66%),
+    radial-gradient(54% 42% at 88% 20%,  rgba(232,169,75,0.26),  transparent 68%),
+    radial-gradient(58% 46% at 8% 64%,   rgba(118,150,220,0.24), transparent 70%),
+    radial-gradient(46% 38% at 82% 86%,  rgba(220,118,92,0.18),  transparent 70%),
+    radial-gradient(40% 34% at 30% 96%,  rgba(150,120,210,0.14), transparent 72%);
+}
+html.glass header, html.glass main, html.glass .topbar,
+html.glass .stage, html.glass #houseIso{ position:relative; z-index:1; }
+
+/* ============================================================================
+   1–4) THE GLASS MATERIAL  (works in every current browser)
+   Applied to the existing structural classes so both pages get it for free.
+   ========================================================================== */
+html.glass .card,
+html.glass .spk,
+html.glass .zone,
+html.glass .glass,
+html.glass .wizcard,
+html.glass .np-card,
+html.glass .player{
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--g-radius);
+  /* 1. tint — a translucent warm wash so the coloured blooms behind read
+     THROUGH the pane; keep it light or the frost looks like a solid box. */
+  background:
+    linear-gradient(135deg, rgba(255,246,228,0.10), rgba(255,246,228,0.02) 42%, transparent 60%),
+    var(--g-tint);
+  /* 2. frost — blur + saturation + a touch of brightness */
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)) brightness(1.08);
+          backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)) brightness(1.08);
+  /* 3. specular rim — strong top, softer sides (asymmetric = lit from above) */
+  border: 1px solid var(--g-hair);
+  box-shadow:
+    0 22px 60px rgba(0,0,0,0.50),            /* lift */
+    inset 0  1px 1px var(--g-rim),            /* top    */
+    inset 0 -1px 1px var(--g-rim-lo),         /* bottom */
+    inset  1px 0 1px var(--g-rim-lo),         /* left   */
+    inset -1px 0 1px var(--g-rim-lo);         /* right  */
+}
+/* 4. sheen — diagonal gloss */
+html.glass .card::after,
+html.glass .spk::after,
+html.glass .zone::after,
+html.glass .glass::after,
+html.glass .wizcard::after,
+html.glass .np-card::after{
+  content:""; position:absolute; inset:0; z-index:-1;
+  border-radius:inherit; pointer-events:none;
+  background: linear-gradient(135deg,
+    rgba(255,245,225,0.40) 0%,
+    rgba(255,245,225,0.08) 28%,
+    transparent 58%);
+  mix-blend-mode: screen;
+}
+
+/* 5) REFRACTION — only where supported; static warm gradient otherwise */
+@supports ((backdrop-filter: url('#lg-refract')) or (-webkit-backdrop-filter: url('#lg-refract'))){
+  html.glass .np-card,
+  html.glass .zone{
+    -webkit-backdrop-filter: blur(calc(var(--g-blur) - 4px)) saturate(var(--g-sat)) brightness(1.06) url('#lg-refract');
+            backdrop-filter: blur(calc(var(--g-blur) - 4px)) saturate(var(--g-sat)) brightness(1.06) url('#lg-refract');
+  }
+}
+/* Apple's private material, if the browser is modern WebKit */
+@supports (-apple-visual-effect: -apple-system-glass-material){
+  html.glass .np-card,
+  html.glass .wizcard{ -apple-visual-effect: -apple-system-glass-material; }
+}
+
+/* -- rounder, frostier controls ------------------------------------------- */
+html.glass button{
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--g-hair);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+          backdrop-filter: blur(10px) saturate(150%);
+  color: var(--g-text); border-radius: 14px;
+}
+html.glass button:hover{ border-color: rgba(245,201,119,0.45); }
+html.glass button.icon{ border-radius:50%; background:rgba(255,255,255,0.06); }
+html.glass button.primary,
+html.glass button.play{
+  background: linear-gradient(180deg, var(--g-accent), var(--g-accent-2));
+  color:#140f08; border-color:transparent;
+  box-shadow: 0 6px 20px rgba(245,201,119,0.35), inset 0 1px 1px rgba(255,255,255,0.5);
+}
+html.glass nav a.active,
+html.glass .appnav a.active{
+  color: var(--g-accent);
+  background: rgba(245,201,119,0.10);
+  border-color: rgba(245,201,119,0.35);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+html.glass header{
+  background: linear-gradient(180deg, rgba(27,21,16,0.6), transparent);
+  border-bottom: 1px solid var(--g-hair);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+          backdrop-filter: blur(14px) saturate(160%);
+}
+
+/* ============================================================================
+   DOT-MATRIX NUMERALS  (the Zoya hero move — pure CSS, no font, works anywhere)
+   Mask the text with a tiny repeating radial-gradient of holes, so only the
+   dots of the glyph shine through. Apply class .dotmatrix to the text node.
+   Size the dot grid with --dm (cell) and --dmr (dot radius).
+   ========================================================================== */
+html.glass .dotmatrix{
+  --dm: 0.14em;          /* dot-grid cell */
+  --dmr: 0.052em;        /* lit dot radius */
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--g-accent);
+  /* the light itself: amber dots with a soft bloom behind */
+  background:
+    radial-gradient(circle at center,
+      rgba(245,201,119,0.9) 0, rgba(245,201,119,0.9) var(--dmr),
+      rgba(232,169,75,0.35) calc(var(--dmr) + 0.012em), transparent calc(var(--dmr) + 0.03em));
+  background-size: var(--dm) var(--dm);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  /* punch the same dot grid as a mask so between-dot gaps stay dark */
+  -webkit-mask-image: radial-gradient(circle at center, #000 0, #000 var(--dmr), transparent calc(var(--dmr) + 0.02em));
+          mask-image: radial-gradient(circle at center, #000 0, #000 var(--dmr), transparent calc(var(--dmr) + 0.02em));
+  -webkit-mask-size: var(--dm) var(--dm);
+          mask-size: var(--dm) var(--dm);
+  filter: drop-shadow(0 0 0.06em rgba(245,201,119,0.6));
+}
+/* big hero readout size helper */
+html.glass .dm-xl{ font-size: 3.2rem; line-height:1; }
+html.glass .dm-lg{ font-size: 1.9rem; line-height:1; }
+
+/* ============================================================================
+   AMBER ARC METER  (conic-gradient ring + hole; .arc with --pct 0..100)
+   <div class="arc" style="--pct:67"><span class="arc-val dotmatrix">67</span></div>
+   ========================================================================== */
+html.glass .arc{
+  --pct: 0; --arc-size: 160px; --arc-thick: 10px;
+  position:relative; width:var(--arc-size); height:var(--arc-size);
+  border-radius:50%;
+  background:
+    conic-gradient(var(--g-accent) calc(var(--pct) * 1%), rgba(255,255,255,0.07) 0);
+  display:grid; place-items:center;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(50% - var(--arc-thick)), #000 calc(50% - var(--arc-thick) + 1px));
+          mask: radial-gradient(farthest-side, transparent calc(50% - var(--arc-thick)), #000 calc(50% - var(--arc-thick) + 1px));
+  filter: drop-shadow(0 0 8px rgba(245,201,119,0.35));
+}
+/* value sits in a sibling because the mask hides the ring interior */
+html.glass .arc-wrap{ position:relative; width:var(--arc-size,160px); height:var(--arc-size,160px); display:grid; place-items:center; }
+html.glass .arc-wrap .arc{ position:absolute; inset:0; }
+html.glass .arc-wrap .arc-val{ position:relative; z-index:2; }
+
+/* ============================================================================
+   RULER-TICK SLIDER  (progress bar + volume) — amber fill, tick texture
+   ========================================================================== */
+html.glass .player .prog,
+html.glass input[type=range]{
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.12) 0 1px, transparent 1px 7px),
+    rgba(255,255,255,0.06);
+  border-radius: 999px;
+}
+html.glass .player .prog{ height:7px; }
+html.glass .player .prog>i{
+  background: linear-gradient(90deg, var(--g-accent-2), var(--g-accent));
+  box-shadow: 0 0 10px rgba(245,201,119,0.5);
+  border-radius: 999px;
+}
+html.glass input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--g-accent) 60%, var(--g-accent-2));
+  box-shadow: 0 0 10px rgba(245,201,119,0.6); cursor:pointer;
+}
+
+/* the fixed bottom now-playing bar reads as one floating glass pill */
+html.glass .player{
+  border-radius: 22px;
+  margin: 0 10px calc(10px + env(safe-area-inset-bottom,0px));
+  background: var(--g-tint-2);
+}
+
+/* seconds readout in the player, dotted + amber (opt-in via .dotmatrix on #pos/#dur) */
+html.glass .player .time{ color: var(--g-accent); font-variant-numeric:tabular-nums; }
+
+/* round the big image art + room photos more, Zoya-style */
+html.glass .np-art,
+html.glass .pcard .cov{ border-radius: 20px; }
+
+/* respect reduced motion / data-saver: drop the heaviest blur */
+@media (prefers-reduced-transparency: reduce){
+  html.glass .card, html.glass .spk, html.glass .zone,
+  html.glass .np-card, html.glass .player{
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+    background: var(--g-bg2);
+  }
+}

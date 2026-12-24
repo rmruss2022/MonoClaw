@@ -286,7 +286,12 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
     // read or change anything in the house. Claiming a code links an app to a
     // home; it does not grant device control, which still needs the home token.
     const PUBLIC_PATHS = ["/health", "/hub/pair", "/hub/pair/claim", "/hub/connectivity"];
-    if (!PUBLIC_PATHS.includes(url.split("?")[0]) && !auth.cookieAuthed(req)) {
+    const publicBase = url.split("?")[0];
+    // Static assets (CSS, icons, brand) carry no private data and must load even
+    // without a cookie — otherwise a missing cookie on an asset request leaves
+    // the page unstyled (the "flat UI" bug). The /login page is also public.
+    const isPublicAsset = publicBase.startsWith("/assets/") || publicBase === "/login" || publicBase === "/favicon.ico";
+    if (!PUBLIC_PATHS.includes(publicBase) && !isPublicAsset && !auth.cookieAuthed(req)) {
       const accept = req.headers.accept ?? "";
       if (accept.includes("text/html")) {
         res.statusCode = 302;

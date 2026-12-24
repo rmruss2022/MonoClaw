@@ -1449,6 +1449,63 @@ const server = http.createServer(async (req, res) => {
             res.writeHead(500, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: error.message }));
         }
+    } else if (req.url === '/api/foreman' && req.method === 'GET') {
+        // Combined foreman doctor state: heartbeat + verdicts + jobs
+        try {
+            const foremanDir = '/root/MonoClaw/foreman/data';
+            const readJson = (name) => {
+                try {
+                    const fp = path.join(foremanDir, name);
+                    if (!fs.existsSync(fp)) return {};
+                    return JSON.parse(fs.readFileSync(fp, 'utf-8'));
+                } catch (e) { return {}; }
+            };
+            const payload = {
+                heartbeat: readJson('heartbeat.json'),
+                verdicts: readJson('verdicts.json'),
+                jobs: readJson('jobs.json'),
+                ts: Date.now()
+            };
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+            res.end(JSON.stringify(payload));
+        } catch (error) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: error.message }));
+        }
+    } else if (req.url.startsWith('/api/foreman/evidence') && req.method === 'GET') {
+        // Securely serve an evidence image from /root/MonoClaw/foreman/data/evidence/
+        try {
+            const url = new URL(req.url, `http://${req.headers.host}`);
+            const f = url.searchParams.get('f') || '';
+            // Security: reject traversal and absolute paths outright
+            if (!f || f.includes('..') || f.startsWith('/') || f.startsWith('\\')) {
+                res.writeHead(400); res.end('Invalid file'); return;
+            }
+            const evidenceDir = path.resolve('/root/MonoClaw/foreman/data/evidence');
+            const resolved = path.resolve(path.join(evidenceDir, f));
+            // Resolved path must stay under the evidence dir
+            if (resolved !== evidenceDir && !resolved.startsWith(evidenceDir + path.sep)) {
+                res.writeHead(403); res.end('Forbidden'); return;
+            }
+            if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+                res.writeHead(404); res.end('Not found'); return;
+            }
+            const ext = path.extname(resolved).toLowerCase();
+            const mimeMap = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.svg': 'image/svg+xml' };
+            const contentType = mimeMap[ext] || 'application/octet-stream';
+            const stat = fs.statSync(resolved);
+            res.writeHead(200, { 'Content-Type': contentType, 'Content-Length': stat.size, 'Cache-Control': 'max-age=60' });
+            fs.createReadStream(resolved).pipe(res);
+        } catch (error) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: error.message }));
+        }
+    } else if (req.url === '/jobs' || req.url === '/jobs.html') {
+        try {
+            const html = fs.readFileSync(path.join(__dirname, 'jobs.html'), 'utf-8');
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(html);
+        } catch(e) { res.writeHead(404); res.end('Not found'); }
     } else if (req.url === '/cron-calendar.html') {
         // Legacy calendar route - redirect to unified /cron page
         res.writeHead(302, { 'Location': '/cron' });

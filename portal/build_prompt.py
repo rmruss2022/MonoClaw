@@ -61,10 +61,16 @@ def build(r):
         want = (s.get("want") or "").strip()
         head = f"{icon} {label}".strip()
         lines.append(f"- {head} — {want}")
+    signoff = (r.get("signoff") or "").strip()
+    if signoff:
+        lines.append(f'- End with exactly this line, on its own: "{signoff}"')
     if want_spoken:
         lines.append("")
         lines.append('The "spoken" field: a natural spoken summary of the most important items '
-                     "above — plain prose a person would say out loud, ~20-30 seconds.")
+                     "above — plain prose a person would say out loud, ~20-30 seconds. "
+                     "Weather, the two biggest headlines, one NYC thing. Skip transit "
+                     "unless it genuinely disrupts today."
+                     + (f' End with "{signoff}"' if signoff else ""))
     lines.append("")
     lines.append("Return ONLY the JSON object. No preamble.")
     return "\n".join(lines)

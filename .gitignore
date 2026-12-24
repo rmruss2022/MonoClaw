@@ -108,3 +108,17 @@ agents/*/openclaw-workspace-state.json.migrated.*
 
 # Kael mind-state backup snapshots
 artist/mind/*.bak_*
+
+# --- auto-push safety (added 2026-12-24) ---
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite.bak
+*.sqlite.*.bak
+credentials/
+creds/
+*credential*.json
+*.key
+openclaw-workspace-state.json.migrated.*
+openclaw-media-persistence-recovery-*
+*.reindex-lock.sqlite

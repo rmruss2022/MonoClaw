@@ -1,0 +1,7 @@
+node_modules
+**/node_modules
+apps/mobile
+.git
+services/cloud/public/assets/products
+certs
+**/.data

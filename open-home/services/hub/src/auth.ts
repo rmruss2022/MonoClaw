@@ -177,20 +177,21 @@ export function loginPage(msg = ""): string {
     <div class="brand"><span class="dot"></span>openhome</div>
     <p class="sub">Sign in to your home.</p>
 
-    <div id="account">
+    <div id="account" style="display:none">
       <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="username" autocapitalize="none" autofocus/>
+      <input id="email" type="email" autocomplete="username" autocapitalize="none"/>
       <label for="password" style="margin-top:12px">Password</label>
       <input id="password" type="password" autocomplete="current-password"/>
       <button type="button" onclick="signIn()">Sign in</button>
-      <div class="err" id="err">${msg ? msg.replace(/</g, "&lt;") : ""}</div>
+      <div class="err" id="err"></div>
       <div class="foot"><a href="#" id="toPass" style="color:var(--muted)">Use home passphrase instead</a></div>
     </div>
 
-    <form id="passphrase" method="POST" action="/login" style="display:none">
+    <form id="passphrase" method="POST" action="/login">
       <label for="pp">Passphrase</label>
-      <input id="pp" name="password" type="password" autocomplete="current-password"/>
+      <input id="pp" name="password" type="password" autocomplete="current-password" autofocus/>
       <button type="submit">Unlock</button>
+      <div class="err" id="pperr">${msg ? msg.replace(/</g, "&lt;") : ""}</div>
       <div class="foot"><a href="#" id="toAcct" style="color:var(--muted)">Use account sign-in</a></div>
     </form>
 

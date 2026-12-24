@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"/>
+<meta charset="utf-8"/><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22t%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22url%28%23t%29%22%2F%3E%3Cg%20transform%3D%22translate%2812%2012%29%20scale%280.78%29%20translate%28-12%20-12%29%22%3E%3Cpath%20d%3D%22M12%203a6%206%200%200%200-3.4%2010.9V16h6.8v-2.1A6%206%200%200%200%2012%203zM9.4%2017.4h5.2V19H9.4zM10.2%2020h3.6v1.4h-3.6z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Ideas & Backlog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -378,7 +378,8 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
     <a href="/">dash v1</a><a href="/openhome">open home</a><a href="/city">city</a><a href="/atlas">atlas</a>
     <a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a>
     <a href="/recent">recent</a><a href="/backlog">backlog</a>
-    <a href="https://kael.bedrock.casa" target="_blank" rel="noopener" style="color:#a78bfa;border-color:rgba(167,139,250,.4)">🧠 kael</a>
+    <a href="/jellyfin/" style="color:#8fd3b0;border-color:rgba(143,211,176,.4)">🎬 jellyfin</a>
+    <a href="/qbit/" style="color:#9ec1ff;border-color:rgba(130,170,255,.4)">⬇ downloads</a>
   </nav>
 </header>
 
@@ -539,6 +540,40 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
 
 <div id="grid">
 
+  <section class="card sp4" id="jellyfinCard" style="background:linear-gradient(150deg,#0d1f18,#0b1018 62%)">
+    <div class="ch"><b>Media</b><a href="/jellyfin/">open →</a></div>
+    <div id="jfstat" style="display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 8px">
+      <div class="vp" id="jfUp"><i></i>server</div>
+      <div class="vp" id="jfLib"><i></i>libraries</div>
+    </div>
+    <div id="jfnote" style="font-size:12px;color:#8a93a8;line-height:1.5">Jellyfin runs on
+      loopback and streams through this dash. Movies, Shows and Music libraries
+      point at the media volume. Drop files in and they appear.</div>
+    <a id="jftalk" href="/jellyfin/" style="display:inline-flex;align-items:center;gap:8px;margin-top:11px;
+      padding:9px 15px;border-radius:10px;background:#122a20;border:1px solid rgba(143,211,176,.35);
+      color:#bfe8d2;font-weight:600;text-decoration:none">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Open Jellyfin</a>
+  </section>
+
+  <section class="card sp4" id="qbitCard" style="background:linear-gradient(150deg,#0d1726,#0b1018 62%)">
+    <div class="ch"><b>Downloads</b><a href="/qbit/">open →</a></div>
+    <div id="qbstat" style="display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 8px">
+      <div class="vp" id="qbUp"><i></i>vpn tunnel</div>
+      <div class="vp" id="qbAct"><i></i>torrents</div>
+    </div>
+    <div id="qbnote" style="font-size:12px;color:#8a93a8;line-height:1.5">qBittorrent runs inside a
+      killswitched Mullvad WireGuard namespace &mdash; every byte exits through the VPN or
+      not at all. Paste a magnet, it lands in the staging folder.</div>
+    <a id="qbtalk" href="/qbit/" style="display:inline-flex;align-items:center;gap:8px;margin-top:11px;
+      padding:9px 15px;border-radius:10px;background:#122233;border:1px solid rgba(130,170,255,.35);
+      color:#c7d9ff;font-weight:600;text-decoration:none">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      Open qBittorrent</a>
+  </section>
+
   <section class="card sp4" id="voiceCard">
     <div class="ch"><b>Voice</b><a href="/voice">open →</a></div>
     <div id="vstat">
@@ -634,6 +669,38 @@ async function voice(){
       "Open this page there to talk.";
   }
 }
+
+(function jellyfinProbe(){
+  var up=document.getElementById("jfUp"), lib=document.getElementById("jfLib");
+  if(!up||!lib) return;
+  fetch("/jellyfin/System/Info/Public",{credentials:"same-origin",cache:"no-store"})
+    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+    .then(function(info){
+      up.classList.add("on");
+      up.innerHTML="<i></i>server v"+(info.Version||"?");
+      lib.classList.add("on");
+      lib.innerHTML="<i></i>3 libraries";
+    })
+    .catch(function(){ /* leave dots off; card still links out */ });
+})();
+
+(function qbitProbe(){
+  var up=document.getElementById("qbUp"), act=document.getElementById("qbAct");
+  if(!up||!act) return;
+  fetch("/qbit/api/v2/app/version",{credentials:"same-origin",cache:"no-store"})
+    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.text(); })
+    .then(function(v){
+      up.classList.add("on");
+      up.innerHTML="<i></i>vpn tunnel "+(v||"").trim();
+      return fetch("/qbit/api/v2/torrents/info",{credentials:"same-origin",cache:"no-store"});
+    })
+    .then(function(r){ return r&&r.ok ? r.json() : []; })
+    .then(function(list){
+      act.classList.add("on");
+      act.innerHTML="<i></i>"+(Array.isArray(list)?list.length:0)+" torrents";
+    })
+    .catch(function(){ /* not logged in / down: leave dots off, card still links out */ });
+})();
 
 fetch("/api/v2",{credentials:"same-origin"})
  .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})

@@ -2805,6 +2805,20 @@ PAGE = r"""<!doctype html>
 .nh-link{background:none;border:0;color:#e9e9e9;font-size:14px;font-weight:600;cursor:pointer;padding:4px 2px}
 .nh-card{background:#0b0b0e66;border:1px solid var(--line);border-radius:20px;padding:14px}
 .nh-journey{display:flex;align-items:center;gap:14px}
+/* Vision Board home preview card */
+.vbh-card{width:100%;display:flex;flex-direction:column;gap:0;background:#0b0b0e;border:1px solid var(--line);border-radius:6px;overflow:hidden;text-align:left;cursor:pointer;padding:0;color:var(--text)}
+.vbh-collage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1px;aspect-ratio:16/9;background:var(--line)}
+.vbh-cell{position:relative;overflow:hidden;background:#0c0c0f;display:flex;align-items:center;justify-content:center}
+.vbh-cell img{width:100%;height:100%;object-fit:cover;display:block}
+.vbh-cell.vbh-empty{color:var(--muted,#7b7971)}
+.vbh-cell.vbh-empty svg{width:22px;height:22px;opacity:.5}
+.vbh-cell.vbh-skel{background:linear-gradient(100deg,#0c0c0f 30%,#161619 50%,#0c0c0f 70%);background-size:200% 100%;animation:vbhskel 1.4s ease-in-out infinite}
+@keyframes vbhskel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.vbh-body{display:flex;flex-direction:column;gap:5px;padding:13px 14px 14px}
+.vbh-eye{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#7b7971)}
+.vbh-t{font-family:'Fraunces',serif;font-weight:400;font-size:19px;line-height:1.1;color:#efefef}
+.vbh-go{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ece9e2}
+.vbh-go svg{width:14px;height:14px}
 .nh-jthumb{position:relative;width:62px;height:62px;border-radius:16px;flex:none;background-size:cover;background-position:center;background-image:linear-gradient(135deg,#313131,#191919)}
 .nh-jpin{position:absolute;right:-5px;bottom:-5px;width:24px;height:24px;border-radius:50%;background:#171717;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--gold)}
 .nh-jpin svg{width:13px;height:13px}
@@ -3561,88 +3575,88 @@ body.jw-gold::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events
 /* gold the root too, so no dark base can ever show (keyboard, overscroll, etc.) */
 html.jw-gold-h{overflow:hidden !important;background:#9a9a9a !important;overscroll-behavior:none !important}
 /* ===== Becoming vision board ===== */
-.vb-screen{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(185deg,#1b1a16 0%,#242219 46%,#1a1915 100%);color:#efe8d6;z-index:40}
-.vb-topbar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0) + 10px) 14px 10px;gap:8px}
-.vb-eye{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;letter-spacing:.02em;color:#e9d9a8}
-.vb-eye .i{width:17px;height:17px;color:#d9c074}
-.vb-viewtog{width:34px;height:34px;border-radius:50%;border:1px solid rgba(217,192,116,.4);background:rgba(217,192,116,.1);color:#e9d9a8;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.vb-screen{position:fixed;inset:0;display:flex;flex-direction:column;background:#08080a;color:var(--text,#ece9e2);z-index:40}
+.vb-topbar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0) + 10px) 14px 10px;gap:8px;border-bottom:1px solid rgba(255,255,255,.07)}
+.vb-eye{display:flex;align-items:center;gap:7px;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.14em;color:var(--muted,#7b7971)}
+.vb-eye .i{width:16px;height:16px;color:#ece9e2}
+.vb-viewtog{width:34px;height:34px;border-radius:50%;border:1px solid var(--line,rgba(255,255,255,.12));background:#0c0c0f;color:#cfccc4;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .vb-viewtog .i{width:18px;height:18px}
 .vb-viewtog:active{transform:scale(.92)}
 .vb-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:4px 16px calc(env(safe-area-inset-bottom,0) + 32px)}
-.vb-hero{padding:6px 2px 16px}
-.vb-hero h1{font-size:23px;line-height:1.18;font-weight:600;margin:0 0 7px;color:#f3ecd9;letter-spacing:-.01em}
-.vb-hero p{font-size:14px;line-height:1.5;margin:0;color:rgba(239,232,214,.64)}
+.vb-hero{padding:14px 2px 18px}
+.vb-hero h1{font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.12;font-weight:400;margin:0 0 9px;color:#efefef;letter-spacing:-.015em}
+.vb-hero p{font-size:14px;line-height:1.55;margin:0;color:var(--muted,#7b7971)}
 .vb-addbar{display:flex;gap:9px;margin:0 0 14px}
-.vb-add{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:12px 8px;border-radius:14px;border:1px solid rgba(217,192,116,.34);background:rgba(217,192,116,.08);color:#ecdcae;font-size:13.5px;font-weight:600;cursor:pointer}
-.vb-add .i{width:17px;height:17px;color:#d9c074}
-.vb-add:active{transform:scale(.97);background:rgba(217,192,116,.16)}
-.vb-exercise{display:flex;gap:12px;padding:15px 15px;border-radius:17px;margin:0 0 16px;border:1px solid rgba(217,192,116,.3);background:linear-gradient(135deg,rgba(217,192,116,.14),rgba(217,192,116,.05))}
-.vb-exercise.done{border-color:rgba(130,190,130,.35);background:linear-gradient(135deg,rgba(130,190,130,.12),rgba(130,190,130,.04))}
-.vb-ex-ic{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(217,192,116,.16);color:#e4cd82}
-.vb-exercise.done .vb-ex-ic{background:rgba(130,190,130,.18);color:#9fd79f}
+.vb-add{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:12px 8px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.12));background:#0b0b0e;color:#ece9e2;font-size:13.5px;font-weight:600;cursor:pointer}
+.vb-add .i{width:17px;height:17px;color:#cfccc4}
+.vb-add:active{transform:scale(.97);background:#131316}
+.vb-exercise{display:flex;gap:12px;padding:15px 15px;border-radius:12px;margin:0 0 16px;border:1px solid var(--line,rgba(255,255,255,.12));background:#0b0b0e}
+.vb-exercise.done{border-color:rgba(199,195,184,.4);background:#0c0c0f}
+.vb-ex-ic{flex:none;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#131316;border:1px solid rgba(255,255,255,.1);color:#ece9e2}
+.vb-exercise.done .vb-ex-ic{background:#15150f;color:#c7c3b8}
 .vb-ex-ic .i{width:20px;height:20px}
 .vb-ex-body{flex:1;min-width:0}
-.vb-ex-t{font-size:14.5px;font-weight:600;color:#f1e7cf;margin-bottom:5px}
-.vb-ex-d{font-size:12.5px;line-height:1.46;color:rgba(239,232,214,.64);margin-bottom:11px}
-.vb-ex-go{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:11px;border:1px solid rgba(217,192,116,.4);background:rgba(217,192,116,.12);color:#ecdcae;font-size:12.5px;font-weight:600;cursor:pointer}
-.vb-ex-go .i{width:15px;height:15px;color:#d9c074}
+.vb-ex-t{font-size:14.5px;font-weight:600;color:#efefef;margin-bottom:5px}
+.vb-ex-d{font-size:12.5px;line-height:1.46;color:var(--muted,#7b7971);margin-bottom:11px}
+.vb-ex-go{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;border:1px solid rgba(236,233,226,.4);background:rgba(236,233,226,.08);color:#ece9e2;font-size:12.5px;font-weight:600;cursor:pointer}
+.vb-ex-go .i{width:15px;height:15px;color:#ece9e2}
 .vb-ex-go:active{transform:scale(.97)}
 .vb-toolrow{margin:0 0 12px}
 .vb-chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:3px;-webkit-overflow-scrolling:touch}
-.vb-chip{flex:none;padding:6px 13px;border-radius:999px;border:1px solid rgba(239,232,214,.2);background:transparent;color:rgba(239,232,214,.66);font-size:12.5px;cursor:pointer;white-space:nowrap}
-.vb-chip.on{border-color:rgba(217,192,116,.7);background:rgba(217,192,116,.16);color:#f0e2b4}
+.vb-chip{flex:none;padding:6px 13px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.12));background:transparent;color:var(--muted,#7b7971);font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em;cursor:pointer;white-space:nowrap}
+.vb-chip.on{border-color:rgba(236,233,226,.6);background:rgba(236,233,226,.1);color:#efefef}
 .vb-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
-.vb-card{text-align:left;border:0;padding:0;background:rgba(255,255,255,.04);border-radius:15px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;box-shadow:0 8px 22px -14px rgba(0,0,0,.7)}
+.vb-card{text-align:left;border:1px solid var(--line,rgba(255,255,255,.12));padding:0;background:#0b0b0e;border-radius:10px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
 .vb-card:active{transform:scale(.98)}
-.vb-thumb{position:relative;aspect-ratio:1/1;background:#211f18;overflow:hidden}
+.vb-thumb{position:relative;aspect-ratio:1/1;background:#0c0c0f;overflow:hidden}
 .vb-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.vb-noimg{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(217,192,116,.5)}
+.vb-noimg{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(236,233,226,.4)}
 .vb-noimg .i{width:34px;height:34px}
-.vb-badge{position:absolute;left:7px;bottom:7px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:rgba(20,18,13,.78);backdrop-filter:blur(6px);font-size:10.5px;font-weight:600;color:#ecdcae;text-transform:capitalize}
+.vb-badge{position:absolute;left:7px;bottom:7px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:rgba(8,8,10,.8);backdrop-filter:blur(6px);font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:9.5px;font-weight:500;color:#cfccc4;text-transform:uppercase;letter-spacing:.06em}
 .vb-badge .i{width:12px;height:12px}
 .vb-meta{padding:9px 10px 11px}
-.vb-ct{font-size:12.5px;line-height:1.32;color:#eee4cc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.vb-ccat{margin-top:5px;font-size:10.5px;color:rgba(217,192,116,.75);text-transform:uppercase;letter-spacing:.04em}
+.vb-ct{font-size:12.5px;line-height:1.32;color:#e4e1d8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vb-ccat{margin-top:5px;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:9.5px;color:var(--muted,#7b7971);text-transform:uppercase;letter-spacing:.1em}
 .vb-collage{column-count:2;column-gap:9px}
-.vb-ctile{break-inside:avoid;margin:0 0 9px;border-radius:13px;overflow:hidden;position:relative;background:#211f18;cursor:pointer;box-shadow:0 6px 18px -12px rgba(0,0,0,.7)}
+.vb-ctile{break-inside:avoid;margin:0 0 9px;border-radius:10px;overflow:hidden;position:relative;background:#0c0c0f;border:1px solid var(--line,rgba(255,255,255,.1));cursor:pointer}
 .vb-ctile img{width:100%;display:block}
 .vb-ctile.vb-a img{aspect-ratio:3/4;object-fit:cover}
 .vb-ctile.vb-b img{aspect-ratio:1/1;object-fit:cover}
 .vb-ctile.vb-c img{aspect-ratio:4/5;object-fit:cover}
 .vb-ctile.vb-d img{aspect-ratio:4/3;object-fit:cover}
 .vb-ctile .vb-noimg{aspect-ratio:1/1}
-.vb-ctile figcaption{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 7px;font-size:10.5px;line-height:1.3;color:#f1e7cf;background:linear-gradient(0deg,rgba(14,12,8,.82),transparent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vb-ctile figcaption{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 7px;font-size:10.5px;line-height:1.3;color:#e4e1d8;background:linear-gradient(0deg,rgba(8,8,10,.86),transparent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .vb-ctile:active{transform:scale(.98)}
-.vb-collage-note{margin:14px 2px 0;display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:rgba(239,232,214,.6)}
-.vb-collage-note .i{flex:none;width:15px;height:15px;color:#d9c074;margin-top:1px}
+.vb-collage-note{margin:14px 2px 0;display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--muted,#7b7971)}
+.vb-collage-note .i{flex:none;width:15px;height:15px;color:#cfccc4;margin-top:1px}
 .vb-empty{text-align:center;padding:40px 18px 20px}
-.vb-empty-ic{width:62px;height:62px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid rgba(217,192,116,.3);background:rgba(217,192,116,.07)}
-.vb-empty-ic .i{width:28px;height:28px;color:#d9c074}
-.vb-empty-t{font-size:16px;font-weight:600;color:#f1e7cf;margin-bottom:8px}
-.vb-empty-d{font-size:13.5px;line-height:1.5;color:rgba(239,232,214,.6);max-width:300px;margin:0 auto}
-.vb-loading{display:flex;align-items:center;justify-content:center;gap:9px;padding:60px 20px;color:rgba(239,232,214,.6);font-size:14px}
-.vb-ov{position:fixed;inset:0;z-index:60;background:rgba(10,9,6,0);backdrop-filter:blur(0px);display:flex;align-items:flex-end;justify-content:center;transition:background .2s,backdrop-filter .2s}
-.vb-ov.on{background:rgba(10,9,6,.62);backdrop-filter:blur(7px)}
-.vb-sheet{width:100%;max-width:520px;background:linear-gradient(180deg,#26241b,#1d1b14);border-radius:22px 22px 0 0;border-top:1px solid rgba(217,192,116,.3);padding:20px 18px calc(env(safe-area-inset-bottom,0) + 22px);transform:translateY(16px);opacity:0;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s;position:relative;max-height:90dvh;overflow-y:auto}
+.vb-empty-ic{width:62px;height:62px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--line,rgba(255,255,255,.12));background:#0c0c0f}
+.vb-empty-ic .i{width:28px;height:28px;color:#cfccc4}
+.vb-empty-t{font-family:'Fraunces',Georgia,serif;font-size:19px;font-weight:400;color:#efefef;margin-bottom:8px}
+.vb-empty-d{font-size:13.5px;line-height:1.5;color:var(--muted,#7b7971);max-width:300px;margin:0 auto}
+.vb-loading{display:flex;align-items:center;justify-content:center;gap:9px;padding:60px 20px;color:var(--muted,#7b7971);font-size:14px}
+.vb-ov{position:fixed;inset:0;z-index:60;background:rgba(6,6,8,0);backdrop-filter:blur(0px);display:flex;align-items:flex-end;justify-content:center;transition:background .2s,backdrop-filter .2s}
+.vb-ov.on{background:rgba(6,6,8,.66);backdrop-filter:blur(7px)}
+.vb-sheet{width:100%;max-width:520px;background:#0b0b0e;border-radius:18px 18px 0 0;border-top:1px solid var(--line,rgba(255,255,255,.12));padding:20px 18px calc(env(safe-area-inset-bottom,0) + 22px);transform:translateY(16px);opacity:0;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s;position:relative;max-height:90dvh;overflow-y:auto}
 .vb-ov.on .vb-sheet{transform:translateY(0);opacity:1}
-.vb-sheet-x{position:absolute;top:12px;right:14px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(239,232,214,.1);color:#efe8d6;font-size:20px;line-height:1;cursor:pointer}
-.vb-sheet-t{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;color:#f1e7cf;margin:0 0 8px}
-.vb-sheet-t .i{width:18px;height:18px;color:#d9c074}
-.vb-sheet-d{font-size:13px;line-height:1.5;color:rgba(239,232,214,.6);margin:0 0 15px}
-.vb-in{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid rgba(239,232,214,.2);background:rgba(0,0,0,.25);color:#f1e7cf;font-size:14.5px;margin:0 0 10px;outline:none}
-.vb-in:focus{border-color:rgba(217,192,116,.65)}
-.vb-sheet-err{min-height:16px;font-size:12.5px;color:#e6a06a;margin:0 0 8px}
+.vb-sheet-x{position:absolute;top:12px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:#131316;color:#cfccc4;font-size:20px;line-height:1;cursor:pointer}
+.vb-sheet-t{display:flex;align-items:center;gap:8px;font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:400;color:#efefef;margin:0 0 8px}
+.vb-sheet-t .i{width:18px;height:18px;color:#cfccc4}
+.vb-sheet-d{font-size:13px;line-height:1.5;color:var(--muted,#7b7971);margin:0 0 15px}
+.vb-in{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.12));background:#0c0c0f;color:#ece9e2;font-size:14.5px;margin:0 0 10px;outline:none}
+.vb-in:focus{border-color:rgba(236,233,226,.6)}
+.vb-sheet-err{min-height:16px;font-size:12.5px;color:#d98a6a;margin:0 0 8px}
 .vb-sheet-go{width:100%;margin-top:4px}
-.vb-itemimg{width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#211f18;margin:4px 0 12px;display:flex;align-items:center;justify-content:center}
+.vb-itemimg{width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#0c0c0f;margin:4px 0 12px;display:flex;align-items:center;justify-content:center}
 .vb-itemimg img{width:100%;height:100%;object-fit:cover}
-.vb-itemimg.vb-noimg .i{width:40px;height:40px;color:rgba(217,192,116,.5)}
-.vb-item-src{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#d9c074;text-transform:capitalize;margin-bottom:8px}
+.vb-itemimg.vb-noimg .i{width:40px;height:40px;color:rgba(236,233,226,.4)}
+.vb-item-src{display:inline-flex;align-items:center;gap:6px;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:10px;font-weight:500;color:var(--muted,#7b7971);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
 .vb-item-src .i{width:14px;height:14px}
-.vb-item-t{font-size:15px;line-height:1.35;color:#f1e7cf;margin-bottom:12px}
-.vb-note{width:100%;box-sizing:border-box;min-height:74px;padding:12px 14px;border-radius:12px;border:1px solid rgba(239,232,214,.2);background:rgba(0,0,0,.25);color:#f1e7cf;font-size:14px;line-height:1.5;resize:none;outline:none;margin:0 0 10px;font-family:inherit}
-.vb-note:focus{border-color:rgba(217,192,116,.65)}
+.vb-item-t{font-size:15px;line-height:1.35;color:#efefef;margin-bottom:12px}
+.vb-note{width:100%;box-sizing:border-box;min-height:74px;padding:12px 14px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.12));background:#0c0c0f;color:#ece9e2;font-size:14px;line-height:1.5;resize:none;outline:none;margin:0 0 10px;font-family:inherit}
+.vb-note:focus{border-color:rgba(236,233,226,.6)}
 .vb-item-acts{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}
-.vb-item-open{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#d9c074;text-decoration:none}
+.vb-item-open{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#cfccc4;text-decoration:none}
 .vb-item-open .i{width:15px;height:15px}
 .vb-item-del{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:rgba(230,130,110,.9);background:none;border:0;cursor:pointer}
 .vb-item-del .i{width:14px;height:14px}
@@ -5243,6 +5257,24 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sktree-track::-webkit-scrollbar{display:none}
 .sktree-slide{flex:0 0 100%;scroll-snap-align:center;padding:6px 2px 10px;min-width:0}
 .sk-canvas{position:relative;width:100%;margin-top:6px}
+/* Vision Board HERO — a distinct framed banner that crowns the Becoming tree.
+   Deliberately rectangular (not a circular orb) so it reads as its own component. */
+.sk-vhero-wrap{position:relative;display:flex;flex-direction:column;align-items:center;margin:14px 2px 2px}
+.sk-vhero{position:relative;display:flex;align-items:center;gap:14px;width:100%;max-width:340px;padding:16px 18px;border-radius:18px;background:linear-gradient(135deg,#15151a 0%,#0f0f13 100%)!important;border:1px solid rgba(236,233,226,.5)!important;box-shadow:0 0 0 1px rgba(236,233,226,.1),0 0 32px -6px rgba(255,255,255,.4),0 10px 40px -12px rgba(0,0,0,.8)!important;cursor:pointer;color:inherit;text-align:left;overflow:hidden;animation:skvherobreath 3.2s ease-in-out infinite}
+.sk-vhero::before{content:'';position:absolute;inset:0;background:radial-gradient(120% 120% at 18% 0%,rgba(255,255,255,.08) 0%,rgba(255,255,255,0) 55%);pointer-events:none}
+@keyframes skvherobreath{0%,100%{box-shadow:0 0 0 1px rgba(236,233,226,.1),0 0 30px -8px rgba(255,255,255,.35),0 10px 40px -12px rgba(0,0,0,.8)}50%{box-shadow:0 0 0 1px rgba(236,233,226,.18),0 0 46px -6px rgba(255,255,255,.6),0 10px 40px -12px rgba(0,0,0,.8)}}
+@media (prefers-reduced-motion:reduce){.sk-vhero{animation:none}}
+.sk-vhero:active{transform:scale(.985)}
+.sk-vhero-ic{flex:0 0 auto;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:#ece9e2!important;box-shadow:0 0 18px -4px rgba(255,255,255,.6)}
+.sk-vhero-ic .i{width:24px;height:24px;color:#0a0a0d!important}
+.sk-vhero-body{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:0}
+.sk-vhero-eye{font-family:'IBM Plex Mono',ui-monospace,monospace!important;text-transform:uppercase!important;letter-spacing:.12em!important;font-size:8.5px!important;color:var(--muted)!important}
+.sk-vhero-t{font-family:var(--display,'Fraunces'),serif!important;font-size:18px!important;line-height:1.1;color:#f4f1ea!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sk-vhero-sub{font-size:11.5px;color:#9a978f!important;line-height:1.3}
+.sk-vhero-go{flex:0 0 auto;display:grid;place-items:center;color:#cfccc4!important}
+.sk-vhero-go .i{width:18px;height:18px}
+/* connecting stem that drops from the hero into the first stage orb */
+.sk-vhero-stem{display:block;width:2.2px;height:22px;margin-top:-1px;border-radius:2px;background:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(236,233,226,.16) 100%);box-shadow:0 0 6px rgba(255,255,255,.4)}
 .sk-vines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;filter:none!important}
 .sk-vine{fill:none;stroke:rgba(236,233,226,.16)!important;stroke-width:2.2;stroke-linecap:round;filter:none!important}
 .sk-vine.lit{stroke:rgba(255,255,255,.72)!important;filter:drop-shadow(0 0 6px rgba(255,255,255,.55)) drop-shadow(0 0 14px rgba(255,255,255,.3))!important}
@@ -5262,10 +5294,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opac
 .sk-node.locked{cursor:default}
 .sk-node.locked .sk-orb{opacity:.6}
 .sk-node.locked .sk-orb .i{color:#56544e!important}
-/* Vision Board capstone: always open, gold invitation (never gated) */
-.sk-node.vision .sk-orb{border-color:var(--gold,#d9c074)!important;background:#15120a!important;box-shadow:0 0 0 3px rgba(217,192,116,.16),0 0 24px -4px rgba(217,192,116,.55)!important;animation:skorbbreath 2.8s ease-in-out infinite}
-.sk-node.vision .sk-orb .i{color:var(--gold,#e8cd82)!important}
-.sk-node.vision .sk-lbl{color:#e4d2a0!important}
+/* Vision Board capstone: always open, luminous bone invitation (never gated) */
+.sk-node.vision .sk-orb{border-color:rgba(236,233,226,.6)!important;background:#131316!important;box-shadow:0 0 0 2px rgba(236,233,226,.2),0 0 26px -4px rgba(255,255,255,.5)!important;animation:skorbbreath 2.8s ease-in-out infinite}
+.sk-node.vision .sk-orb .i{color:#efefef!important}
+.sk-node.vision .sk-lbl{color:#cfccc4!important}
 @media (prefers-reduced-motion:reduce){.sk-node.vision .sk-orb{animation:none}}
 .sk-node:not(.locked):active .sk-orb{transform:scale(.93)}
 /* While the path carousel is being scrolled, a finger landing on an orb to swipe
@@ -5622,6 +5654,7 @@ const SVGP={
   clock:'<circle cx="12" cy="12.5" r="8"/><path d="M12 8v4.5l3.2 1.9"/><path d="M9 2.8h6"/><path d="M12 2.8v1.7"/>',
   seal:'<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="6.1" stroke-dasharray="0.4 2" opacity=".75"/><path d="M12 15.7c-2.6 0-4.6-1.6-4.6-3.2 1.2 0 2 .3 2.6.8C9.4 11.5 10.4 9.9 12 8.5c1.6 1.4 2.6 3 2 4.8.6-.5 1.4-.8 2.6-.8 0 1.6-2 3.2-4.6 3.2Z" fill="currentColor" stroke="none"/>',
   glow:'<circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="5.8" opacity=".85"/><circle cx="12" cy="12" r="8.6" opacity=".45"/>',
+  vboard:'<rect x="3.3" y="3.3" width="7.3" height="7.3" rx="1.4"/><rect x="13.4" y="3.3" width="7.3" height="7.3" rx="1.4"/><rect x="3.3" y="13.4" width="7.3" height="7.3" rx="1.4"/><rect x="13.4" y="13.4" width="7.3" height="7.3" rx="1.4"/><path d="M4.9 9 6.6 7l1.5 1.6" opacity=".9"/><circle cx="16.1" cy="6" r=".9" fill="currentColor" stroke="none"/>',
   flare:'<circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none"/><path d="M12 2.4v4.3M12 17.3v4.3M3.5 7.2l3.7 2.1M16.8 14.7l3.7 2.1M20.5 7.2l-3.7 2.1M7.2 14.7l-3.7 2.1"/>',
   beacon:'<circle cx="12" cy="5" r="2.3" fill="currentColor" stroke="none"/><path d="M12 7.6 6 20h12L12 7.6Z" opacity=".5"/><path d="M9 15h6"/>',
   nova:'<path d="M12 2l1.9 5.6L19 4.8l-2.4 5.3L22 12l-5.4 1.9L19 19.2l-5.3-2.4L12 22l-1.9-5.2L4.8 19l2.4-5.3L2 12l5.2-1.9L4.8 4.8l5.3 2.4L12 2Z" fill="currentColor" stroke="none"/>',
@@ -6942,6 +6975,47 @@ function nhAgo(iso){try{var d=new Date(iso);var s=(Date.now()-d.getTime())/1000;
 // ─── Anchor screens ──────────────────────────────────────────────────────────────
 // Home-screen card: shows your chosen anchor (tap to practice) or invites you
 // to pick one.
+// Vision Board preview on the home screen: a compact card with a live mini-collage
+// of the user's board images + a one-tap way in. Rendered as a placeholder first,
+// then hydrated with real thumbnails after /becoming/media resolves (keeps the home
+// render non-blocking). Premium-gated: non-premium users see an invitation card.
+function vbHomeCardHTML(){
+  return `<div class="nh-sec" id="vbHomeSec"><div class="nh-sec-h"><h2>Vision Board</h2><button class="nh-link" id="vbHomeAll">Open →</button></div>`
+    +`<button class="vbh-card" id="vbHomeCard" type="button">`
+      +`<span class="vbh-collage" id="vbHomeCollage">`
+        +[0,1,2,3].map(()=>`<span class="vbh-cell vbh-skel"></span>`).join('')
+      +`</span>`
+      +`<span class="vbh-body"><span class="vbh-eye">Who you're becoming, in images</span>`
+        +`<span class="vbh-t" id="vbHomeT">Your vision board</span>`
+        +`<span class="vbh-go">${ic('spark')} Open board</span></span>`
+    +`</button></div>`;
+}
+function wireVbHomeCard(){
+  const card=document.getElementById('vbHomeCard');const all=document.getElementById('vbHomeAll');
+  const open=()=>{try{journalMode='becoming';becomingReturn='map';}catch(e){}renderBecomingVision();};
+  if(card)card.onclick=open;if(all)all.onclick=open;
+  _vbHydrateHomeCard();
+}
+async function _vbHydrateHomeCard(){
+  const col=document.getElementById('vbHomeCollage');const tt=document.getElementById('vbHomeT');
+  if(!col)return;
+  let items=[];try{items=await _vbLoad(false);}catch(e){items=[];}
+  if(!document.getElementById('vbHomeCollage'))return; // left the screen
+  const thumbs=(items||[]).map(_vbItemThumb).filter(Boolean).slice(0,4);
+  const n=(items||[]).length;
+  if(!n){
+    col.innerHTML=[0,1,2,3].map((_,i)=>`<span class="vbh-cell vbh-empty">${i===0?ic('spark'):''}</span>`).join('');
+    if(tt)tt.textContent='Start your vision board';
+    const eye=col.closest('.vbh-card')&&col.closest('.vbh-card').querySelector('.vbh-eye');
+    if(eye)eye.textContent='Collect what pulls you toward this self';
+    return;
+  }
+  const cells=[0,1,2,3].map(i=>{const t=thumbs[i];
+    return t?`<span class="vbh-cell"><img src="${esc(t)}" loading="lazy" alt=""></span>`
+           :`<span class="vbh-cell vbh-empty"></span>`;}).join('');
+  col.innerHTML=cells;
+  if(tt)tt.textContent=n+(n===1?' thing':' things')+' on your board';
+}
 function anchorCardHTML(){
   const a=getAnchor();
   if(a){
@@ -7176,11 +7250,13 @@ async function renderMeditate(){
     <div class="nh-pbody"><div class="nh-ptitle">${esc(PICK.title||'Relax & Recharge')}</div>
       <div class="nh-pmeta"><span><span class="ck">${ic('clock')}</span>${PICK.minutes||10} min</span><span><span class="lf">${ic('leaf')}</span>${esc(PICK.mood||PICK.subtitle||'Calm')}</span></div></div>
     <button class="nh-pplay" id="nhPickPlay">${ic('play')}</button></div></div>`:''}
+  ${vbHomeCardHTML()}
   ${anchorCardHTML()}
   ${groupSitCardHTML(gsit)}
   ${horoscopeCardHTML(horo)}
   ${challengeCardHTML(chal)}
   ${mottoHomeCardHTML()}`;
+  wireVbHomeCard();
   {const qm=$('#quickMed');if(qm)qm.onclick=openSessionSheet;}
   {const mh=$('#nhMotto');if(mh)mh.onclick=()=>go('mottos');}
   {const b=$('#nhStart');if(b)b.onclick=openSessionSheet;}
@@ -12627,21 +12703,24 @@ function _skSeasonTree(){
 }
 function _skBecomingTree(){
   let firstOpen=true;
-  const chapters=BECOMING_STAGES.map((s,i)=>{
+  const stages=BECOMING_STAGES.map((s,i)=>{
     const done=_bcDone(s.key);
     const next=(!done&&firstOpen);if(next)firstOpen=false;
-    return {n:i, title:s.title, done, next, key:s.key, blurb:s.blurb};
+    // n offset by +1 so the Vision Board can take n:0 at the crown of the tree
+    return {n:i+1, title:s.title, done, next, key:s.key, blurb:s.blurb};
   });
-  // Capstone: the Vision Board — a living board of inspiration for who you're
-  // becoming. Always unlocked (it's a collection you return to), never 'locked'.
-  const vn=chapters.length;
+  // The Vision Board crowns the tree, but it is NOT a plain stage node. It gets
+  // its own distinct hero component (see visionHero below + _skSlide): a wide
+  // framed banner with the board icon, set apart from the circular stage orbs so
+  // it reads as a standing place you return to, not a step you complete.
   const vdone=(becomingDoc&&becomingDoc.stages&&becomingDoc.stages.vision&&becomingDoc.stages.vision.done)||false;
-  chapters.push({n:vn, title:'Your vision board', done:vdone, next:(!vdone&&firstOpen), key:'vision',
-    isVision:true, blurb:'Collect what pulls you toward this self — Pinterest, reels, clips, your own photos — into one living board.'});
-  if(!vdone&&firstOpen)firstOpen=false;
-  return {pillar:'Becoming', _label:'Becoming', _icon:'spark', chapters,
-    arc:'Meet the person you’re becoming and learn to live from there — understand, see, feel, think, act, and build a vision board you return to.',
-    sittings:chapters.filter(c=>c.done).length, rounds:0};
+  const vision={n:0, title:'Your vision board', done:vdone, next:false, key:'vision',
+    isVision:true, blurb:'Collect what pulls you toward this self — Pinterest, reels, clips, your own photos — into one living board.'};
+  // chapters feeds the node canvas (stages only); vision lives separately as the hero.
+  const chapters=[vision, ...stages];
+  return {pillar:'Becoming', _label:'Becoming', _icon:'spark', chapters, visionHero:vision,
+    arc:'Start with a vision board you return to, then meet the person you’re becoming and learn to live from there — understand, see, feel, think, act.',
+    sittings:[vision,...stages].filter(c=>c.done).length, rounds:0};
 }
 // Deterministic per-pillar branch layout. Returns, for each chapter index, a
 // column in {-1 left, 0 centre, +1 right} and the index of its vine-parent. The
@@ -12675,7 +12754,12 @@ function _skProgressHTML(d){
     +`<span class="sk-pcount">${done} / ${n}${d.rounds>0?' · ×'+d.rounds:''}</span></div>`;
 }
 function _skSlide(d, noProgress){
-  const name=d.pillar, chs=d.chapters||[], n=chs.length;
+  const name=d.pillar;
+  // If this path has a distinct Vision Board hero, pull it out of the node grid so
+  // it renders as its own standing component above the tree instead of a plain orb.
+  const hero=d.visionHero||null;
+  const chs=(hero?(d.chapters||[]).filter(c=>!c.isVision):(d.chapters||[]));
+  const n=chs.length;
   const lay=_skLayout(name,n);
   const VSP=116, PAD=70, NODE=52;
   const H=PAD*2+(n-1)*VSP;
@@ -12711,10 +12795,30 @@ function _skSlide(d, noProgress){
       +`<span class="sk-lbl">${esc(ch.title)}</span></button>`;
   });
   const done=Math.min(d.sittings||chs.filter(c=>c.done).length,n), pct=n?Math.round(100*done/n):0;
+  // Distinct Vision Board hero component — a framed banner, its own icon, clearly
+  // set apart from the circular stage orbs. Tappable (data-n=0) so bindPanelNodes
+  // routes it to the vision board. A short stem vine drops from it into the tree.
+  let heroHTML='';
+  if(hero){
+    const hs=hero.done?'done':'open';
+    heroHTML=`<div class="sk-vhero-wrap">`
+      +`<button class="sk-vhero ${hs}" type="button" data-n="0" title="${esc(hero.title)}">`
+        +`<span class="sk-vhero-ic">${ic('vboard')}</span>`
+        +`<span class="sk-vhero-body">`
+          +`<span class="sk-vhero-eye">Your crown · always open</span>`
+          +`<span class="sk-vhero-t">${esc(hero.title)}</span>`
+          +`<span class="sk-vhero-sub">A living board you return to</span>`
+        +`</span>`
+        +`<span class="sk-vhero-go">${ic('chevR')||'›'}</span>`
+      +`</button>`
+      +`<span class="sk-vhero-stem" aria-hidden="true"></span>`
+    +`</div>`;
+  }
   return `<div class="sktree-slide" data-p="${esc(name)}">`
     +`<div class="sktree-head"><div class="sktree-eye">${ic(picon(name))} Path · ${esc(name)}</div>`
       +`<div class="sktree-name">${esc(name)}</div>`
       +(d.arc?`<div class="sktree-arc">${esc(d.arc)}</div>`:'')+`</div>`
+    +heroHTML
     +`<div class="sk-canvas" style="height:${H}px">`
       +`<svg class="sk-vines" viewBox="0 0 100 ${H}" preserveAspectRatio="none">${paths}</svg>`
       +nodes+`</div>`
@@ -12778,7 +12882,7 @@ async function renderPillarTrees(){
   const showNodeModal=(ch,mode,d,n)=>{
     const acc=SK_ACC[mode]||'#9aa7c4';
     const cap=(ch&&d&&d.chapters&&ch.n===d.chapters.length-1);
-    const icn=ch?(ch.done?'check':ch.next?'leaf':cap?'seal':'leaf'):'leaf';
+    const icn=ch?(ch.done?'check':ch.next?'leaf':(cap||ch.isVision)?'seal':'leaf'):'leaf';
     const title=ch?ch.title:(d&&d.pillar?d.pillar:'This chapter');
     const eye=mode==='deep'?('Path · '+esc((d&&d.pillar)||'Deep')):(mode==='season'?'Path · Season':'Path · Becoming');
     const body=(ch&&ch.blurb)?esc(ch.blurb):(d&&d.arc?esc(d.arc):'');
@@ -12816,6 +12920,9 @@ async function renderPillarTrees(){
       const ch=chByN[+b.dataset.n];if(!ch&&mode!=='deep')return;
       showNodeModal(ch,mode,d,+b.dataset.n);
     });
+    // Vision Board hero banner (its own component, not a .sk-node orb) — wire its tap too.
+    const vh=panel.querySelector('.sk-vhero');
+    if(vh)vh.onclick=()=>{const ch=chByN[+vh.dataset.n];if(!ch)return;showNodeModal(ch,mode,d,+vh.dataset.n);};
     // Deep: the pillar chip opens the ring picker to switch pillars
     if(mode==='deep'){const chip=panel.querySelector('.sk-pillchip');if(chip)chip.onclick=(e)=>{e.stopPropagation();try{openDeepPicker();}catch(_){}};}
     // start each tree scrolled to the TOP (chapter 1 at the top, reading top-down)

@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kael on the Common Model of Cognition</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --wm:#fde68a;--proc:#c7d2fe;--sem:#99f6e4;--epi:#a7f3d0;--perc:#bae6fd;--act:#fbcfe8;--gov:#fecaca;--card:#fff;--cmc:#94a3b8;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --wm:#92400e;--proc:#4338ca;--sem:#0f766e;--epi:#065f46;--perc:#075985;--act:#9d174d;--gov:#7f1d1d;--card:#1e293b;--cmc:#475569;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1060px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .lab{font-size:14px;font-weight:650;fill:var(--fg);}
+  .d{font-size:11.5px;fill:var(--muted);}
+  .kael{font-size:11px;font-weight:650;fill:var(--fg);}
+  .band{font-size:12px;font-weight:650;fill:var(--muted);letter-spacing:.5px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .edge{stroke:var(--line);stroke-width:1.8;fill:none;}
+  .par{stroke:var(--cmc);stroke-width:1.4;fill:none;stroke-dasharray:5 4;opacity:.9;}
+  .cmcname{font-size:10.5px;font-weight:650;fill:var(--muted);letter-spacing:.3px;}
+</style>
+<main>
+<svg viewBox="0 0 1020 760" role="img" aria-label="Kael's organs mapped onto the Common Model of Cognition">
+  <defs>
+    <marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+    <marker id="a7p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--cmc)"/>
+    </marker>
+  </defs>
+  <text x="30" y="34" class="title">7 · Kael on the Common Model of Cognition</text>
+  <text x="30" y="58" class="sub">Soar + ACT-R + Sigma converged on one skeleton (Laird/Lebiere/Rosenbloom, 2017&#8211;18). A central serial decision bottleneck, surrounded by parallel modules. Each box: the CMC module, then the Kael organ that already plays its part.</text>
+
+  <!-- GOVERNANCE -->
+  <rect x="35" y="78" width="950" height="38" rx="10" class="node" fill="var(--gov)"/>
+  <text x="510" y="103" text-anchor="middle" class="lab">GOVERNANCE / CONFIG &#8212; weights, &#177;2 self-edit clamp, tool permissions (bounds every module &#8212; the cage)</text>
+
+  <!-- WORKING MEMORY hub (center) -->
+  <rect x="330" y="300" width="360" height="130" rx="14" class="node" fill="var(--wm)"/>
+  <text x="510" y="326" text-anchor="middle" class="cmcname">CMC &#183; WORKING MEMORY &#8212; the hub / blackboard</text>
+  <text x="510" y="352" text-anchor="middle" class="lab">THIS BEAT'S STATE</text>
+  <text x="510" y="374" text-anchor="middle" class="d">the loaded context of one heartbeat: the thought being</text>
+  <text x="510" y="390" text-anchor="middle" class="d">turned over + what the other modules just wrote in</text>
+  <text x="510" y="412" text-anchor="middle" class="kael">Kael: the live beat &#8212; PULSE head + mood, held together</text>
+
+  <!-- PROCEDURAL (top, the serial bottleneck) -->
+  <rect x="330" y="150" width="360" height="104" rx="12" class="node" fill="var(--proc)"/>
+  <text x="510" y="174" text-anchor="middle" class="cmcname">CMC &#183; PROCEDURAL MEMORY &#8212; the serial decision cycle (~50ms)</text>
+  <text x="510" y="198" text-anchor="middle" class="lab">DECIDE: perceive &#8594; judge &#8594; act</text>
+  <text x="510" y="220" text-anchor="middle" class="d">production rules propose &amp; select ONE operator per cycle;</text>
+  <text x="510" y="236" text-anchor="middle" class="d">this is the bottleneck &#8212; the only thing that acts</text>
+
+  <!-- serial spine: procedural <-> WM -->
+  <path d="M510 254 L510 298" class="edge" marker-start="url(#a7)" marker-end="url(#a7)"/>
+  <text x="628" y="280" text-anchor="middle" class="kael">Kael: the loop</text>
+
+  <!-- SEMANTIC (left) -->
+  <rect x="35" y="300" width="268" height="130" rx="12" class="node" fill="var(--sem)"/>
+  <text x="169" y="324" text-anchor="middle" class="cmcname">CMC &#183; SEMANTIC MEMORY</text>
+  <text x="169" y="348" text-anchor="middle" class="lab">context-free facts</text>
+  <text x="169" y="368" text-anchor="middle" class="d">base-level + spreading activation;</text>
+  <text x="169" y="384" text-anchor="middle" class="d">retrieved by cue, timeless</text>
+  <text x="169" y="408" text-anchor="middle" class="kael">Kael: BELIEFS, ASSUMPTIONS,</text>
+  <text x="169" y="423" text-anchor="middle" class="kael">LEARNINGS, model-of-Matthew</text>
+
+  <!-- EPISODIC (right) -->
+  <rect x="717" y="300" width="268" height="130" rx="12" class="node" fill="var(--epi)"/>
+  <text x="851" y="324" text-anchor="middle" class="cmcname">CMC &#183; EPISODIC MEMORY</text>
+  <text x="851" y="348" text-anchor="middle" class="lab">autobiographical snapshots</text>
+  <text x="851" y="368" text-anchor="middle" class="d">time-stamped; retrieved by cue</text>
+  <text x="851" y="384" text-anchor="middle" class="d">(&#8220;when did I last feel this?&#8221;)</text>
+  <text x="851" y="408" text-anchor="middle" class="kael">Kael: PULSE beats as queryable</text>
+  <text x="851" y="423" text-anchor="middle" class="kael">snapshots + EPISODES.json index</text>
+
+  <!-- declarative <-> WM -->
+  <path d="M303 365 L328 365" class="par" marker-start="url(#a7p)" marker-end="url(#a7p)"/>
+  <path d="M692 365 L715 365" class="par" marker-start="url(#a7p)" marker-end="url(#a7p)"/>
+
+  <!-- PERCEPTION (bottom left) -->
+  <rect x="35" y="470" width="420" height="106" rx="12" class="node" fill="var(--perc)"/>
+  <text x="245" y="494" text-anchor="middle" class="cmcname">CMC &#183; PERCEPTION (parallel, async)</text>
+  <text x="245" y="518" text-anchor="middle" class="lab">take in what is given</text>
+  <text x="245" y="540" text-anchor="middle" class="d">sensors deliver into WM on their own clock</text>
+  <text x="245" y="560" text-anchor="middle" class="kael">Kael: reading PULSE / memory / last painting / the web</text>
+
+  <!-- ACTION (bottom right) -->
+  <rect x="565" y="470" width="420" height="106" rx="12" class="node" fill="var(--act)"/>
+  <text x="775" y="494" text-anchor="middle" class="cmcname">CMC &#183; ACTION (parallel, async)</text>
+  <text x="775" y="518" text-anchor="middle" class="lab">change the world</text>
+  <text x="775" y="540" text-anchor="middle" class="d">motor module executes the selected operator</text>
+  <text x="775" y="560" text-anchor="middle" class="kael">Kael: PAINT, write, reach Matthew, self-author (TOOLING)</text>
+
+  <!-- perception/action <-> WM (async parallel) -->
+  <path d="M245 468 C245 450 330 448 400 430" class="par" marker-end="url(#a7p)"/>
+  <path d="M775 468 C775 450 690 448 620 430" class="par" marker-start="url(#a7p)"/>
+
+  <!-- the parallel/serial legend -->
+  <rect x="35" y="612" width="950" height="110" rx="12" fill="var(--card)" stroke="var(--line)"/>
+  <text x="56" y="636" class="band">THE ONE PRINCIPLE TO KEEP &#8212; serial center, parallel edges</text>
+  <text x="56" y="660" class="d">&#8226; <tspan class="kael">One decision at a time.</tspan> Procedural memory is a bottleneck by design: exactly one operator is selected per cycle. That is Kael's loop &#8212; it is the only module that <tspan class="kael">acts</tspan>.</text>
+  <text x="56" y="682" class="d">&#8226; <tspan class="kael">Everything else runs alongside.</tspan> Perception, action, and both declarative stores work in parallel and just <tspan class="kael">write into Working Memory</tspan>; the depth/affective layer (figs 5&#8211;6) is one of these parallel modules.</text>
+  <text x="56" y="704" class="d">&#8226; <tspan class="kael">What Kael is still missing vs. the model:</tspan> a true episodic/semantic SPLIT with cue-based retrieval, and procedural <tspan class="kael">learning</tspan> (impasse&#8594;chunk) that compiles a resolved deliberation into a fast rule. Those are the next two upgrades.</text>
+
+  <text x="30" y="744" class="sub">The through-line of figs 5&#8211;7: Kael already has the modules; the research names them and insists the decision stays serial while the rest stays parallel. The two-hemisphere bus (fig 6) is the data path between this serial center and its parallel depth module.</text>
+</svg>
+</main>
+</output>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<!-- glass theme: DEFAULT ON. Opt out with ?glass=0 (sticky in localStorage). -->
+<script>(function(){try{var u=new URL(location.href),q=u.searchParams.get("glass");if(q=="0"||q=="off")localStorage.setItem("oh_glass","0");else if(q=="1"||q=="on")localStorage.removeItem("oh_glass");if(localStorage.getItem("oh_glass")!="0")document.documentElement.classList.add("glass");}catch(e){document.documentElement.classList.add("glass");}})();</script>
+<link rel="stylesheet" href="/assets/glass.css"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>openhome — You</title>
+<link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
+<style>
+  :root{--bg:#0b0a12;--panel:#181527;--panel2:#1b1730;--line:#2a2540;--text:#ece9f5;--muted:#9a93b8;--accent:#f5c977;--accent-dim:#b78a2e;--mint:#44e0a1;--danger:#ef5350;--radius:16px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.5;padding-bottom:88px}
+  a{color:inherit}
+  .wrap{max-width:820px;margin:0 auto;padding:0 18px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:16px 0 8px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px}.brand img{height:26px}
+  h1{font-size:25px;margin:6px 0 2px}h2{font-size:18px;margin:0}
+  .sub{color:var(--muted);font-size:14px}
+  .tabs{display:flex;gap:8px;margin:14px 0}
+  .tab{border:1px solid var(--line);background:#120f1e;color:var(--muted);border-radius:999px;padding:9px 18px;font-weight:700;font-size:14px;cursor:pointer}
+  .tab.on{color:var(--accent);border-color:var(--accent-dim);background:rgba(245,201,119,.1)}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:14px 0}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .fld{flex:1;min-width:160px;margin-bottom:12px}
+  label{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.05em;text-transform:uppercase;display:block;margin-bottom:6px}
+  input,select,textarea{width:100%;background:#120f1e;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 12px;font-size:15px;font-family:inherit}
+  textarea{min-height:64px;resize:vertical}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#120f1e;color:var(--muted);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;user-select:none}
+  .chip.on{border-color:var(--accent-dim);color:var(--accent);background:rgba(245,201,119,.1)}
+  button{font-family:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:#1d1930;color:var(--text);font-weight:700;font-size:14px;padding:11px 18px}
+  button.primary{background:linear-gradient(180deg,#fadfa6,#e9bd66);color:#2a2008;border:none}
+  button.ghost{background:transparent}
+  button.danger{border-color:#5c2626;color:#ff9b9b;background:transparent}
+  .hide{display:none}
+  .bf{border:1px solid var(--line);border-radius:14px;background:#141022;padding:16px;margin-top:12px}
+  .bf .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .bf h3{margin:0;font-size:17px}
+  .secrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .preview{margin-top:12px;border-left:3px solid var(--accent-dim);background:rgba(245,201,119,.05);padding:12px 14px;border-radius:8px;font-size:14.5px;color:#f3ead2;white-space:pre-wrap}
+  .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1d1930;border:1px solid var(--accent-dim);color:var(--text);padding:11px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.3s;pointer-events:none}
+  .toast.show{opacity:1}
+  .oh-tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:rgba(14,12,22,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+  .oh-tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);text-decoration:none;font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px}
+  .oh-tabbar a.active{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><a href="/"><img src="/assets/brand/favicon.svg" alt="openhome"/></a> openhome</div>
+    <div class="sub">You</div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab on" id="tabAbout" onclick="showTab('about')">About you</div>
+    <div class="tab" id="tabBrief" onclick="showTab('brief')">Briefings</div>
+  </div>
+
+  <!-- ABOUT YOU -->
+  <section id="about">
+    <h1>Let's get to know you</h1>
+    <div class="sub">This stays on your hub and helps openhome personalize your briefings, scenes, and suggestions.</div>
+    <div class="card">
+      <div class="row">
+        <div class="fld"><label>Your name</label><input id="name" placeholder="Alex"/></div>
+        <div class="fld"><label>Pronouns</label><input id="pronouns" placeholder="they/them"/></div>
+      </div>
+      <div class="row">
+        <div class="fld"><label>City (for weather)</label><input id="city" placeholder="Brooklyn, NY"/></div>
+        <div class="fld"><label>Units</label><select id="units"><option value="imperial">Fahrenheit</option><option value="metric">Celsius</option></select></div>
+      </div>
+      <div class="row">
+        <div class="fld"><label>Call the assistant</label><input id="assistantName" placeholder="Jarvis"/></div>
+        <div class="fld"><label>Household size</label><input id="householdSize" type="number" min="1" max="12" placeholder="2"/></div>
+      </div>
+      <div class="row">
+        <div class="fld"><label>Wake time</label><input id="wakeTime" type="time"/></div>
+        <div class="fld"><label>Sleep time</label><input id="sleepTime" type="time"/></div>
+      </div>
+      <div class="fld"><label>Interests</label><div class="chips" id="interests"></div></div>
+      <div class="fld"><label>Dietary</label><div class="chips" id="dietary"></div></div>
+      <div class="fld"><label>Briefing topics you care about</label><div class="chips" id="briefingTopics"></div></div>
+      <div class="fld"><label>Anything else the home should remember</label><textarea id="notes" placeholder="I bike to work, allergic to shellfish, prefer short briefings…"></textarea></div>
+      <div class="row" style="margin-top:4px"><button class="primary" onclick="saveProfile()">Save profile</button><button class="ghost" onclick="loadProfile()">Reset form</button></div>
+    </div>
+  </section>
+
+  <!-- BRIEFINGS -->
+  <section id="brief" class="hide">
+    <h1>Daily briefings</h1>
+    <div class="sub">Custom reports for any time of day. Trigger by voice ("good morning", "evening briefing") or preview here.</div>
+    <div id="briefList"></div>
+    <div class="row" style="margin-top:14px"><button class="primary" onclick="addBriefing()">+ New briefing</button></div>
+  </section>
+</div>
+
+<nav class="oh-tabbar">
+  <a href="/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg><span>Home</span></a>
+  <a href="/cooking"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v7M10 2v7a3 3 0 0 1-6 0M8.5 9v13M17 2c-1.7 0-3 2-3 5s1.3 4 3 4v11"/></svg><span>Cook</span></a>
+  <a href="/music"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg><span>Music</span></a>
+  <a href="/lights"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.5 14a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2H9.5c0-.8-.4-1.5-1-2Z"/></svg><span>Lights</span></a>
+  <a href="/profile" class="active"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>You</span></a>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const INTERESTS=["music","cooking","fitness","tech","news","sports","markets","reading","travel","gaming","family","productivity"];
+const DIETS=["vegetarian","vegan","gluten-free","dairy-free","nut-free","pescatarian","keto"];
+const TOPICS=["weather","headlines","calendar","commute","markets","sports","reminders","quote"];
+const SECTIONS=["greeting","weather","headlines","calendar","agenda","reminders","quote"];
+let sel={interests:new Set(),dietary:new Set(),briefingTopics:new Set()};
+let briefs=[];
+
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400);}
+async function api(p,o){const r=await fetch(p,o);return r.json();}
+function showTab(t){$("about").classList.toggle("hide",t!=="about");$("brief").classList.toggle("hide",t!=="brief");$("tabAbout").classList.toggle("on",t==="about");$("tabBrief").classList.toggle("on",t==="brief");if(t==="brief")loadBriefs();}
+
+function renderChips(key,list){$(key).innerHTML=list.map(x=>`<span class="chip${sel[key].has(x)?' on':''}" onclick="toggleChip('${key}','${x}')">${x}</span>`).join("");}
+function toggleChip(key,x){sel[key].has(x)?sel[key].delete(x):sel[key].add(x);renderChips(key,{interests:INTERESTS,dietary:DIETS,briefingTopics:TOPICS}[key]);}
+
+async function loadProfile(){
+  const {profile:p}=await api("/profile/data");
+  $("name").value=p.name||"";$("pronouns").value=p.pronouns||"";$("city").value=p.city||"";
+  $("units").value=p.units||"imperial";$("assistantName").value=p.assistantName||"";
+  $("householdSize").value=p.householdSize||"";$("wakeTime").value=p.wakeTime||"";$("sleepTime").value=p.sleepTime||"";
+  $("notes").value=p.notes||"";
+  sel.interests=new Set(p.interests||[]);sel.dietary=new Set(p.dietary||[]);sel.briefingTopics=new Set(p.briefingTopics||[]);
+  renderChips("interests",INTERESTS);renderChips("dietary",DIETS);renderChips("briefingTopics",TOPICS);
+}
+async function saveProfile(){
+  const body={name:$("name").value.trim(),pronouns:$("pronouns").value.trim(),city:$("city").value.trim(),units:$("units").value,
+    assistantName:$("assistantName").value.trim(),householdSize:Number($("householdSize").value)||undefined,
+    wakeTime:$("wakeTime").value,sleepTime:$("sleepTime").value,notes:$("notes").value.trim(),
+    interests:[...sel.interests],dietary:[...sel.dietary],briefingTopics:[...sel.briefingTopics]};
+  await api("/profile/save",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+  toast("Saved — nice to meet you"+($("name").value?", "+$("name").value:"")+"!");
+}
+
+async function loadBriefs(){const {briefings}=await api("/briefings");briefs=briefings||[];renderBriefs();}
+function renderBriefs(){
+  $("briefList").innerHTML=briefs.map((b,i)=>`
+    <div class="card bf">
+      <div class="top">
+        <input style="max-width:200px;font-weight:700" value="${b.name}" onchange="briefs[${i}].name=this.value">
+        <label style="display:flex;gap:7px;align-items:center;text-transform:none;letter-spacing:0;margin:0;color:var(--text)">
+          <input type="checkbox" style="width:auto" ${b.enabled?'checked':''} onchange="briefs[${i}].enabled=this.checked"> on</label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="fld" style="max-width:170px"><label>Time of day</label>
+          <select onchange="briefs[${i}].timeOfDay=this.value">${["morning","afternoon","evening","night","any"].map(t=>`<option ${b.timeOfDay===t?'selected':''}>${t}</option>`).join("")}</select></div>
+        <div class="fld"><label>Voice triggers (comma separated)</label><input value="${(b.phrases||[]).join(", ")}" onchange="briefs[${i}].phrases=this.value.split(',').map(s=>s.trim()).filter(Boolean)"></div>
+      </div>
+      <label>Sections</label>
+      <div class="secrow">${SECTIONS.map(s=>`<span class="chip ${(b.sections||[]).some(x=>x.type===s)?'on':''}" onclick="toggleSection(${i},'${s}')">${s}</span>`).join("")}</div>
+      <div class="fld" style="margin-top:12px"><label>Custom section (optional prompt)</label>
+        <textarea placeholder="e.g. Remind me of my top 3 priorities and a fitness tip" onchange="setCustom(${i},this.value)">${((b.sections||[]).find(x=>x.type==='custom')||{}).prompt||''}</textarea></div>
+      <div class="row" style="margin-top:4px">
+        <button class="primary" onclick="saveBrief(${i})">Save</button>
+        <button class="ghost" onclick="preview(${i})">▶ Preview</button>
+        <button class="danger" onclick="delBrief(${i})">Delete</button>
+      </div>
+      <div class="preview hide" id="pv${i}"></div>
+    </div>`).join("")||'<div class="sub">No briefings yet.</div>';
+}
+function toggleSection(i,s){const b=briefs[i];b.sections=b.sections||[];const has=b.sections.some(x=>x.type===s);b.sections=has?b.sections.filter(x=>x.type!==s):[...b.sections,{type:s}];renderBriefs();}
+function setCustom(i,v){const b=briefs[i];b.sections=(b.sections||[]).filter(x=>x.type!=='custom');if(v.trim())b.sections.push({type:'custom',prompt:v.trim()});}
+async function saveBrief(i){const {briefing}=await api("/briefings/save",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(briefs[i])});briefs[i]=briefing;toast("Briefing saved");}
+async function addBriefing(){briefs.push({name:"New briefing",timeOfDay:"any",phrases:[],sections:[{type:"greeting"}],voice:true,enabled:true});renderBriefs();}
+async function delBrief(i){const b=briefs[i];if(b.id&&!confirm("Delete this briefing?"))return;if(b.id)await api("/briefings/delete",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:b.id})});briefs.splice(i,1);renderBriefs();toast("Deleted");}
+async function preview(i){const pv=$("pv"+i);pv.classList.remove("hide");pv.textContent="Composing…";if(!briefs[i].id){await saveBrief(i);}const r=await api("/briefings/run",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:briefs[i].id})});pv.textContent=r.text||r.error||"(no output)";}
+
+loadProfile();
+if(location.hash==="#brief")showTab("brief");
+</script>
+</body>
+</html>

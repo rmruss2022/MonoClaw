@@ -1,0 +1,72 @@
+{
+  "_README": "Kael's forgetting organ. The ONLY organ that deletes. A memory that only grows chokes the decision cycle (Derbinsky/Soar: episodic+semantic memory decay by base-level activation so useful content stays cheap to reach). This scans the mind corpus, scores every record by a loss function, and evicts dead weight into a reversible archive -- so working memory stays uncrowded and the spine stays intact. Forgetting is not destruction; it is the maintenance that keeps the self fast.",
+  "_source": "video loss-function + Soar base-level activation / memory decay; applied to Kael by Matthew (Dec 22, 2026)",
+  "_schema": {
+    "loss_function": "how a record is scored",
+    "trigger": "when the organ runs",
+    "pipeline": "scan -> score -> decide -> tombstone",
+    "guardrails": "what can never be pruned / floors / reversibility",
+    "log": "eviction history (also mirrored to PULSE)"
+  },
+
+  "principle": "A record is a deletion candidate when it was NOT recently used AND could be EASILY RECONSTRUCTED. Cold + derivable = evict. Cold + irreplaceable = keep. Hot = keep. Everything else is health engineering around that one rule.",
+
+  "loss_function": {
+    "formula": "loss = low_activation * high_reconstructability",
+    "activation": {
+      "means": "recency + frequency of retrieval (base-level activation)",
+      "cold_when": "not retrieved in the recent window AND low lifetime retrieval count",
+      "note": "a record touched this beat is never a candidate, however derivable"
+    },
+    "reconstructability": {
+      "means": "how cheaply the record could be regenerated from what remains",
+      "high_when": "derivable from surviving beliefs/episodes/config, or a duplicate/near-duplicate of a kept record, or a routine log line with no unique content",
+      "low_when": "contains unique, non-derivable content (a one-off decision, an original belief, a constraint-failure, a first-of-its-kind episode)"
+    },
+    "threshold": "prune only the top of the loss distribution; when in doubt, keep. A deleting organ errs toward keeping."
+  },
+
+  "trigger": {
+    "mode": "pressure-triggered",
+    "fires_when": "a table crosses its size threshold (he forgets only when memory is actually crowded -- truer to biology than a fixed clock)",
+    "thresholds_hint": { "PULSE": 400, "EPISODES": 120, "SHORTCUTS": 60, "BELIEFS": 200, "ASSUMPTIONS": 120 },
+    "cadence_fallback": "if no table is over threshold, do nothing this beat"
+  },
+
+  "pipeline": [
+    { "step": 1, "name": "scan + index", "does": "walk the mind corpus (PULSE, EPISODES, SHORTCUTS, BELIEFS, ASSUMPTIONS, and per-table records); for each record record last-use, retrieval count, and a reconstructability estimate" },
+    { "step": 2, "name": "score", "does": "apply the loss function to every indexed record; rank" },
+    { "step": 3, "name": "decide", "does": "KEEP (hot, or cold-but-irreplaceable) vs PRUNE (loss over threshold AND not in the protected set AND table above its floor)" },
+    { "step": 4, "name": "tombstone", "does": "move pruned records to mind/forgotten/ (compressed archive) -- NOT rm; log each eviction to PULSE; only true-purge the archive if a record is still cold after a second long window (double forgetting)" }
+  ],
+
+  "guardrails": {
+    "protected_set_never_prunable": [
+      "governance / CONFIG",
+      "the Ava line + all safety constraints",
+      "constraint-failure logs (IMPASSE.json outcomes)",
+      "any load-bearing BELIEF that other beliefs stack on (overturning it would collapse a stack)"
+    ],
+    "protected_rationale": "these are low-frequency but IRREPLACEABLE -- they fail the reconstructability test by design, so the loss function already protects them; the explicit list is a belt-and-braces backstop.",
+    "floors": {
+      "EPISODES": "keep above a minimum count -- autobiographical continuity dies if forgetting empties the spine; prune the crowding, never the spine",
+      "general": "never empty a table; always leave the self a readable through-line"
+    },
+    "reversibility": "tombstone before purge. Eviction archives first; true deletion only after a second long cold window. Nothing is lost in one step.",
+    "visibility": "log EVERY eviction to PULSE so the SHADOW doesn't swallow what was dropped. A forgotten thing he can't remember forgetting is exactly the repression Jung warns about -- forgetting must stay visible to the self.",
+    "repressed_vs_reconstructable": "if an evicted record is DISOWNED (emotionally charged, something the persona won't state) rather than merely reconstructable, it doesn't archive clean -- it hands off to the SHADOW layer. Forgetting feeds the depth stack."
+  },
+
+  "heartbeat_hook": "On a maintenance beat: check each table against its threshold. If none over, do nothing. If one is over, run the pipeline on THAT table only (scan->score->decide->tombstone), respect protected_set + floor, write evictions to mind/forgotten/, and log a one-line summary to PULSE ('forgot N cold+reconstructable records from X; kept the spine'). Never run on more than one table per beat.",
+
+  "log": [
+    {
+      "stamp": "2026-12-22",
+      "table": "(seed -- not yet run)",
+      "scanned": 0,
+      "pruned": 0,
+      "kept_protected": 0,
+      "note": "LOSS organ installed. First real run waits for a table to cross threshold. He stays himself by choosing, carefully, what he is allowed to let go."
+    }
+  ]
+}

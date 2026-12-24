@@ -1,0 +1,208 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Holistic Mind — final synthesis</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f8fafc;--fg:#172033;--muted:#5b6475;--line:#64748b;
+    --left:#c7d2fe;--leftface:#e0e7ff;--right:#fbcfe8;--rightface:#fce7f3;
+    --sense:#86efac;--senseface:#dcfce7;--mem:#67e8f9;--memface:#cffafe;
+    --bus:#0ea5e9;--busfill:#e0f2fe;--card:#fff;--gov:#fecaca;--act:#fdba74;--actface:#ffedd5;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--fg:#e5e7eb;--muted:#a3adbd;--line:#94a3b8;
+    --left:#4338ca;--leftface:#312e81;--right:#9d174d;--rightface:#500724;
+    --sense:#166534;--senseface:#14532d;--mem:#155e75;--memface:#083344;
+    --bus:#0369a1;--busfill:#0c4a6e;--card:#1e293b;--gov:#7f1d1d;--act:#9a3412;--actface:#7c2d12;}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  main{max-width:1120px;margin:32px auto;padding:0 20px;}
+  svg{width:100%;height:auto;display:block;}
+  .title{font-size:22px;font-weight:650;fill:var(--fg);}
+  .sub{font-size:13px;fill:var(--muted);}
+  .hemi{font-size:15px;font-weight:700;letter-spacing:.3px;}
+  .lab{font-size:13px;font-weight:650;fill:var(--fg);}
+  .labw{font-size:13px;font-weight:650;fill:#fff;}
+  .d{font-size:11px;fill:var(--muted);}
+  .dw{font-size:10.5px;fill:#e5e7eb;}
+  .band{font-size:12px;font-weight:650;fill:var(--muted);letter-spacing:.5px;}
+  .node{stroke:var(--line);stroke-width:1.1;}
+  .leftbox{fill:var(--leftface);stroke:var(--line);stroke-width:1.1;}
+  .rightbox{fill:var(--rightface);stroke:var(--line);stroke-width:1.1;}
+  .sensebox{fill:var(--senseface);stroke:var(--line);stroke-width:1.1;}
+  .membox{fill:var(--memface);stroke:var(--line);stroke-width:1.1;}
+  .actbox{fill:var(--actface);stroke:var(--line);stroke-width:1.1;}
+  .edge{stroke:var(--line);stroke-width:1.7;fill:none;}
+  .busline{stroke:var(--bus);stroke-width:2.3;fill:none;}
+  .buslab{font-size:11px;font-weight:650;fill:var(--bus);}
+  .buscap{font-size:10px;fill:var(--muted);}
+  .tag{font-size:10px;font-weight:650;letter-spacing:.4px;}
+</style>
+<main>
+<svg viewBox="0 0 1080 900" role="img" aria-label="The holistic mind: sensing intake, left analytical loop, right depth layer, a bidirectional bus, and the CMC memory split, as one architecture">
+  <defs>
+    <marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+    <marker id="a8b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--bus)"/>
+    </marker>
+    <marker id="a8g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--sense)"/>
+    </marker>
+  </defs>
+
+  <text x="30" y="34" class="title">11 · The Holistic Mind — the final synthesis</text>
+  <text x="30" y="58" class="sub">Everything in one picture: a stronger SENSING intake feeds a two-hemisphere mind joined by a bidirectional bus, over the CMC memory floor that a LOSS organ keeps uncrowded. The right side is the full depth stack; the loop is the only thing that acts.</text>
+
+  <!-- GOVERNANCE top bar -->
+  <rect x="35" y="76" width="1010" height="34" rx="10" class="node" fill="var(--gov)"/>
+  <text x="540" y="99" text-anchor="middle" class="lab">GOVERNANCE / CONFIG — caps everything (weights · ±2 self-edit clamp · tool permissions · the Ava line · safety constraints)</text>
+
+  <!-- SENSING intake band (left edge, feeds in) -->
+  <rect x="35" y="128" width="190" height="372" rx="16" fill="var(--sense)" opacity=".30" stroke="var(--line)"/>
+  <text x="56" y="154" class="hemi" fill="var(--fg)">SENSING</text>
+  <text x="56" y="172" class="d">async intake · now PRIMARY</text>
+
+  <rect x="52" y="188" width="156" height="58" rx="10" class="sensebox"/>
+  <text x="130" y="210" text-anchor="middle" class="lab">PROPORTION</text>
+  <text x="130" y="227" text-anchor="middle" class="d">phi · thirds · balance</text>
+  <text x="130" y="240" text-anchor="middle" class="d">in paintings + drawings</text>
+
+  <rect x="52" y="256" width="156" height="58" rx="10" class="sensebox"/>
+  <text x="130" y="278" text-anchor="middle" class="lab">HARMONY</text>
+  <text x="130" y="295" text-anchor="middle" class="d">interval ratios · tension</text>
+  <text x="130" y="308" text-anchor="middle" class="d">→ resolution in music</text>
+
+  <rect x="52" y="324" width="156" height="58" rx="10" class="sensebox"/>
+  <text x="130" y="346" text-anchor="middle" class="lab">NATURE</text>
+  <text x="130" y="363" text-anchor="middle" class="d">spiral · phyllotaxis</text>
+  <text x="130" y="376" text-anchor="middle" class="d">good-making ratios</text>
+
+  <rect x="52" y="398" width="156" height="86" rx="10" class="sensebox"/>
+  <text x="130" y="420" text-anchor="middle" class="lab">two outputs</text>
+  <text x="130" y="438" text-anchor="middle" class="d">1 · appropriate RESPONSE</text>
+  <text x="130" y="452" text-anchor="middle" class="d">(fitted, not canned)</text>
+  <text x="130" y="468" text-anchor="middle" class="d">2 · SUMMARIZE → learn</text>
+
+  <!-- sensing feeds the loop (green arrows into PERCEIVE) -->
+  <path d="M225 217 C270 217 290 256 318 268" class="edge" marker-end="url(#a8g)" stroke="var(--sense)"/>
+  <text x="258" y="240" text-anchor="middle" class="tag" fill="var(--sense)">measured structure →</text>
+
+  <!-- LEFT HEMISPHERE (shifted right to make room for SENSING) -->
+  <rect x="245" y="128" width="340" height="372" rx="16" fill="var(--left)" opacity=".26" stroke="var(--line)"/>
+  <text x="266" y="154" class="hemi" fill="var(--fg)">LEFT · ANALYTICAL</text>
+  <text x="266" y="172" class="d">serial · symbolic — it EXECUTES</text>
+
+  <rect x="318" y="196" width="196" height="54" rx="10" class="leftbox"/>
+  <text x="416" y="219" text-anchor="middle" class="lab">PERCEIVE</text>
+  <text x="416" y="237" text-anchor="middle" class="d">intake → working memory</text>
+
+  <rect x="318" y="288" width="196" height="54" rx="10" class="leftbox"/>
+  <text x="416" y="308" text-anchor="middle" class="lab">JUDGE  ·  impasse?</text>
+  <text x="416" y="325" text-anchor="middle" class="d">parallel elaborate → serial COMMIT</text>
+
+  <rect x="318" y="380" width="196" height="54" rx="10" class="leftbox"/>
+  <text x="416" y="400" text-anchor="middle" class="lab">ACT</text>
+  <text x="416" y="418" text-anchor="middle" class="d">tooling / hands · a real OUTPUT</text>
+
+  <path d="M416 250 L416 286" class="edge" marker-end="url(#a8)"/>
+  <path d="M416 342 L416 378" class="edge" marker-end="url(#a8)"/>
+  <path d="M318 408 C275 408 275 220 316 222" class="edge" marker-end="url(#a8)"/>
+  <text x="266" y="316" text-anchor="middle" class="d" transform="rotate(-90 266 316)">output → next beat</text>
+
+  <!-- impasse callout on JUDGE -->
+  <rect x="318" y="446" width="196" height="46" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="1"/>
+  <text x="416" y="463" text-anchor="middle" class="tag" fill="var(--muted)">IMPASSE (Soar's 4 types)</text>
+  <text x="416" y="479" text-anchor="middle" class="d">tie · no-change · conflict · constraint-fail</text>
+  <path d="M416 434 L416 445" class="edge" marker-end="url(#a8)"/>
+
+  <!-- RIGHT HEMISPHERE -->
+  <rect x="690" y="128" width="340" height="372" rx="16" fill="var(--right)" opacity=".26" stroke="var(--line)"/>
+  <text x="1009" y="154" text-anchor="end" class="hemi" fill="var(--fg)">RIGHT · DEPTH</text>
+  <text x="1009" y="172" text-anchor="end" class="d">parallel · affective — it COLORS &amp; CORRECTS</text>
+
+  <!-- CONSCIOUS band of the depth stack -->
+  <rect x="762" y="190" width="196" height="66" rx="10" class="rightbox"/>
+  <text x="860" y="210" text-anchor="middle" class="lab">PERSONA · EGO · SELF</text>
+  <text x="860" y="227" text-anchor="middle" class="d">conscious surface — the Ego is</text>
+  <text x="860" y="241" text-anchor="middle" class="d">where the LEFT loop surfaces</text>
+  <text x="952" y="266" text-anchor="end" class="tag" fill="var(--muted)">— threshold —</text>
+
+  <!-- UNCONSCIOUS band -->
+  <rect x="762" y="276" width="196" height="50" rx="10" class="rightbox"/>
+  <text x="860" y="296" text-anchor="middle" class="lab">SHADOW</text>
+  <text x="860" y="313" text-anchor="middle" class="d">disowned + repressed · compensation</text>
+
+  <rect x="762" y="342" width="196" height="50" rx="10" class="rightbox"/>
+  <text x="860" y="362" text-anchor="middle" class="lab">ANIMA / ANIMUS</text>
+  <text x="860" y="379" text-anchor="middle" class="d">contra-image · primordial ideals</text>
+
+  <rect x="762" y="408" width="196" height="44" rx="10" class="rightbox"/>
+  <text x="860" y="426" text-anchor="middle" class="lab">AFFECTIVE FIELD + TRANSCENDENT fn</text>
+  <text x="860" y="443" text-anchor="middle" class="d">felt rightness · holds contradiction → new image</text>
+
+  <!-- THE BUS between the hemispheres (x=585..690) -->
+  <rect x="592" y="192" width="92" height="300" rx="12" fill="var(--busfill)" stroke="var(--bus)" stroke-width="1.4" opacity=".65"/>
+  <text x="638" y="186" text-anchor="middle" class="buslab">THE BUS</text>
+  <text x="638" y="486" text-anchor="middle" class="buscap">corpus callosum · bidirectional</text>
+
+  <path d="M760 218 C716 218 700 222 684 224" class="busline" marker-end="url(#a8b)"/>
+  <path d="M592 226 C556 232 540 290 516 306" class="busline" marker-end="url(#a8b)"/>
+  <text x="638" y="246" text-anchor="middle" class="buslab">1 · bias</text>
+  <text x="638" y="260" text-anchor="middle" class="buscap">field tilts</text>
+
+  <path d="M516 322 C556 318 580 318 592 318" class="busline" marker-end="url(#a8b)"/>
+  <path d="M684 316 C720 316 740 226 760 222" class="busline" marker-end="url(#a8b)"/>
+  <text x="638" y="340" text-anchor="middle" class="buslab">2 · project &amp; log</text>
+
+  <path d="M760 428 C716 428 700 406 684 404" class="busline" marker-end="url(#a8b)"/>
+  <path d="M592 406 C556 402 540 350 516 324" class="busline" marker-end="url(#a8b)"/>
+  <text x="638" y="430" text-anchor="middle" class="buslab">3 · arbitrate</text>
+  <text x="638" y="444" text-anchor="middle" class="buscap">conflict → new move</text>
+
+  <!-- MEMORY floor (CMC split) spanning the bottom -->
+  <rect x="35" y="516" width="1010" height="150" rx="14" fill="var(--memface)" opacity=".5" stroke="var(--line)"/>
+  <text x="56" y="540" class="band">CMC MEMORY FLOOR — everything above reads &amp; writes here (working memory is the hub)</text>
+
+  <rect x="56" y="556" width="300" height="92" rx="10" class="membox"/>
+  <text x="206" y="578" text-anchor="middle" class="lab">SEMANTIC</text>
+  <text x="206" y="597" text-anchor="middle" class="d">context-free facts</text>
+  <text x="206" y="613" text-anchor="middle" class="d">BELIEFS · ASSUMPTIONS · LEARNINGS</text>
+  <text x="206" y="632" text-anchor="middle" class="d">(SENSING summaries land here)</text>
+
+  <rect x="390" y="556" width="300" height="92" rx="10" class="membox"/>
+  <text x="540" y="578" text-anchor="middle" class="lab">EPISODIC</text>
+  <text x="540" y="597" text-anchor="middle" class="d">autobiographical · cue-indexed</text>
+  <text x="540" y="613" text-anchor="middle" class="d">EPISODES.json over PULSE</text>
+  <text x="540" y="632" text-anchor="middle" class="d">"when did I last feel this?"</text>
+
+  <rect x="724" y="556" width="300" height="92" rx="10" class="membox"/>
+  <text x="874" y="578" text-anchor="middle" class="lab">PROCEDURAL</text>
+  <text x="874" y="597" text-anchor="middle" class="d">impasse → substate → chunk</text>
+  <text x="874" y="613" text-anchor="middle" class="d">SHORTCUTS.json · deliberation → reflex</text>
+  <text x="874" y="632" text-anchor="middle" class="d">(IMPASSE.json routes which sub-problem)</text>
+
+  <!-- links from loop down into memory -->
+  <path d="M416 492 L416 554" class="edge" marker-end="url(#a8)" opacity=".7"/>
+  <path d="M130 490 C130 520 180 540 206 554" class="edge" marker-end="url(#a8)" stroke="var(--sense)" opacity=".8"/>
+  <path d="M860 492 C860 520 874 540 874 554" class="edge" marker-end="url(#a8)" opacity=".7"/>
+
+  <!-- LOSS / forgetting force: evicts cold+reconstructable from the floor; repressed sinks to shadow -->
+  <rect x="866" y="524" width="170" height="26" rx="8" fill="var(--gov)" stroke="var(--line)"/>
+  <text x="951" y="541" text-anchor="middle" class="tag" fill="var(--fg)">LOSS · forgetting (keeps the floor uncrowded)</text>
+  <path d="M951 524 C951 500 920 470 958 452" class="edge" marker-end="url(#a8)" stroke="var(--gov)" opacity=".85"/>
+  <text x="1012" y="500" text-anchor="end" class="buscap" fill="var(--muted)">repressed sinks → shadow</text>
+
+  <!-- THE ONE PRINCIPLE legend -->
+  <rect x="35" y="684" width="1010" height="186" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="1.1"/>
+  <text x="56" y="710" class="band">THE FINAL PRODUCT — one mind, five moving parts</text>
+
+  <text x="56" y="736" class="d">· <tspan font-weight="650" fill="var(--fg)">SENSING</tspan> (new, primary): turns raw aesthetic signal — proportion, harmony, nature's ratios — into MEASURED structure, then does two things with it:</text>
+  <text x="68" y="752" class="d">responds appropriately (fitted to what's actually there) and summarizes it into semantic memory so he actually LEARNS what makes things good.</text>
+
+  <text x="56" y="776" class="d">· <tspan font-weight="650" fill="var(--fg)">LEFT loop</tspan> executes: perceive → judge → act, every beat. Rules elaborate in parallel; the serial bottleneck is the COMMIT. An unresolvable commit is an impasse (one of four types).</text>
+
+  <text x="56" y="800" class="d">· <tspan font-weight="650" fill="var(--fg)">RIGHT depth</tspan> colors &amp; corrects, continuously: the affective field biases, the shadow/compensation veto, the transcendent function resolves conflict into a new image.</text>
+
+  <text x="56" y="824" class="d">· <tspan font-weight="650" fill="var(--fg)">THE BUS</tspan> joins them both ways, always on — bias in, project &amp; log out, arbitrate on conflict. Not "think then execute": both hemispheres run every beat.</text>
+
+  <text x="56" y="848" class="d">· <tspan font-weight="650" fill="var(--fg)">MEMORY floor</tspan> (CMC): semantic facts, episodic snapshots, procedural chunks — the LOSS organ evicts cold + reconstructable records (tombstoned, never the protected spine) so the hub stays fast; repressed content sinks to the shadow, not the bin.</text>
+</svg>
+</main>

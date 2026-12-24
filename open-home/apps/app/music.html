@@ -6,6 +6,10 @@
 <title>openhome · music</title>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
 <meta name="theme-color" content="#0b0a12" />
+<!-- glass theme: opt-in via ?glass=1 (sticky in localStorage). Set the class
+     BEFORE paint so there is no flash of the default theme. -->
+<script>(function(){try{var u=new URL(location.href),q=u.searchParams.get("glass");if(q=="0"||q=="off")localStorage.setItem("oh_glass","0");else if(q=="1"||q=="on")localStorage.removeItem("oh_glass");if(localStorage.getItem("oh_glass")!="0")document.documentElement.classList.add("glass");}catch(e){document.documentElement.classList.add("glass");}})();</script>
+<link rel="stylesheet" href="/assets/glass.css" />
 <style>
   :root{--bg:#0b0a12;--panel:#181527;--panel2:#1b1730;--line:#2a2540;--text:#ece9f5;--muted:#9a93b8;--accent:#f5c977;--accent-dim:#b78a2e;--warn:#f0b429;--danger:#ef5350;--radius:14px}
   *{box-sizing:border-box}
@@ -136,12 +140,15 @@ h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spa
 </style>
 </head>
 <body>
+<!-- Liquid Glass refraction filter (Chromium feeds this into backdrop-filter;
+     elsewhere the @supports fallback in glass.css uses a static gradient). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-refract" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="noise"/><feGaussianBlur in="noise" stdDeviation="1.4" result="soft"/><feDisplacementMap in="SourceGraphic" in2="soft" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <canvas class="stars" style="position:fixed;inset:0;z-index:-1;pointer-events:none"></canvas>
   <header>
     <div class="brand"><a href="/"><img src="/assets/brand/logo.svg" alt="openhome" height="24"/></a></div>
     <nav>
       <a href="/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a><a href="/control"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>Control</a>
-      <a href="/music" class="active"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.4"/><circle cx="18" cy="16" r="2.4"/><path d="M9.4 18V6l11-2v10"/></svg>Music</a><a href="/lights"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5"/><path d="M10 21h4"/><path d="M8 11a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5z"/></svg>Lights</a><a href="/speakers"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7" r="1"/></svg>Speakers</a><a href="/climate"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 1 2 2v9a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg>Climate</a><a href="/tv"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>TV</a><a href="/docs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg>Docs</a>
+      <a href="/music" class="active"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.4"/><circle cx="18" cy="16" r="2.4"/><path d="M9.4 18V6l11-2v10"/></svg>Music</a><a href="/lights"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5"/><path d="M10 21h4"/><path d="M8 11a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5z"/></svg>Lights</a><a href="/speakers"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7" r="1"/></svg>Speakers</a><a href="/climate"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 1 2 2v9a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg>Climate</a><a href="/console"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M7 9l2.5 2L7 13"/><path d="M12 13h4"/></svg>Cloud</a><a href="/tv"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>TV</a><a href="/docs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg>Docs</a>
     </nav>
     <div style="flex:1"></div>
     <span class="row small muted"><span class="dot on" id="hubdot"></span><span id="counts">…</span></span>
@@ -191,7 +198,7 @@ h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spa
     <button class="icon" onclick="tx('prev')">⏮</button>
     <button class="icon play primary" id="playBtn" onclick="togglePlay()">▶</button>
     <button class="icon" onclick="tx('next')">⏭</button>
-    <span class="time" id="pos">0:00</span><span class="prog" id="progWrap" onclick="seekAt(event)"><i id="progBar"></i></span><span class="time" id="dur">0:00</span>
+    <span class="time dotmatrix" id="pos">0:00</span><span class="prog" id="progWrap" onclick="seekAt(event)"><i id="progBar"></i></span><span class="time dotmatrix" id="dur">0:00</span>
     <span class="row roompick">
       <span class="small muted">Room</span>
       <select id="outDev" onchange="onDevPick()" title="Which room playback goes to"></select>
@@ -224,6 +231,50 @@ h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spa
 const $=(id)=>document.getElementById(id);
 let S=null, editingVol=false, spotifyReady=false; const sel=new Set();
 const fmt=(ms)=>{const s=Math.floor((ms||0)/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+// ---- smooth now-playing clock: interpolate position between 3s polls ----
+let NP=null;
+console.log("[openhome music] build smoothclock-v3 "+new Date().toISOString());  // if you don't see this in the console, the browser is serving a cached OLD page
+// Current interpolated position (ms) from the last server anchor.
+function curPos(){
+  if(!NP)return 0;
+  let pos=NP.positionMs;
+  if(NP.playing)pos+=performance.now()-NP.at;           // advance by wall-clock while playing
+  if(NP.durationMs>0&&pos>NP.durationMs)pos=NP.durationMs;
+  return pos;
+}
+// SLIDER: rAF for sub-second smoothness.
+function paintBar(pos,dur){
+  if(dur>0&&pos>dur)pos=dur;
+  $("progBar").style.width=(dur?100*pos/dur:0)+"%";
+}
+// NUMERIC readout: driven by a dedicated 1 Hz tick so mm:ss reliably advances one
+// second at a time regardless of how the browser schedules/throttles rAF (rAF
+// coalescing is what made the seconds look like they skipped).
+let _lastPos="",_lastDur="";
+function paintClock(pos,dur){
+  if(dur>0&&pos>dur)pos=dur;
+  const p=fmt(pos),d=fmt(dur);
+  if(p!==_lastPos){$("pos").textContent=p;_lastPos=p;}
+  if(d!==_lastDur){$("dur").textContent=d;_lastDur=d;}
+}
+// paintProgress updates BOTH at once (used by render/seek/optimistic paths).
+function paintProgress(pos,dur){ paintBar(pos,dur); paintClock(pos,dur); }
+// Bar: every animation frame.
+(function barLoop(){
+  if(NP)paintBar(curPos(),NP.durationMs);
+  requestAnimationFrame(barLoop);
+})();
+// Clock: exactly once per second, re-aligned to the next whole-second boundary
+// so the digit flips on the second, not on a drifting rAF cadence.
+(function clockTick(){
+  if(NP)paintClock(curPos(),NP.durationMs);
+  const now=performance.now();
+  setTimeout(clockTick, 1000-(now%1000)+5);
+})();
+// After a play/transport command, the server's returned state can still show the
+// OLD track until Spotify catches up, so poll a quick burst to pull the new
+// now-playing in fast. (Fixes "lags to update when I change songs".)
+function refreshBurst(){[150,450,900,1600,2600].forEach(ms=>setTimeout(refresh,ms));}
 const esc=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3200);}
 async function api(cmd,payload={}){const r=await fetch("/audio/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cmd,...payload})});const j=await r.json();
@@ -257,8 +308,11 @@ function render(state){
   $("plTitle").textContent=np.title||"Nothing playing";
   $("plSub").textContent=[np.artist,np.device?("· "+np.device):""].filter(Boolean).join(" ");
   $("playBtn").textContent=np.playing?"⏸":"▶";
-  $("pos").textContent=fmt(np.positionMs);$("dur").textContent=fmt(np.durationMs);
-  $("progBar").style.width=(np.durationMs?100*np.positionMs/np.durationMs:0)+"%";
+  // Anchor the smooth local clock to this fresh server reading; the rAF ticker
+  // below interpolates between 3s polls so the time counts up second-by-second
+  // instead of jumping in 3s steps. (Fixes "skips second by second".)
+  NP={positionMs:np.positionMs||0, durationMs:np.durationMs||0, playing:!!np.playing, at:performance.now()};
+  paintProgress(NP.positionMs, NP.durationMs);
   if(np.art){$("plArt").src=np.art;$("plArt").style.display="";$("plArtFallback").style.display="none";}else{$("plArt").style.display="none";$("plArtFallback").style.display="";}
   // zone selectors
   const zopts=state.zones.map(z=>`<option value="${z.id}">${esc(z.name)}</option>`).join("");
@@ -359,7 +413,7 @@ function mixTrackRow(t,mix,idx){const img=t.image?`<img src="${t.image}">`:"";
     <button class="small primary" onclick='playMixAt(${mix},${idx},${JSON.stringify({title:t.title,artist:t.artist,album:"",image:t.image,durationMs:t.durationMs}).replace(/'/g,"&#39;")})'>play</button></div>`;}
 // play a mix starting at a given song so next/prev walk the rest of the mix
 function playMixAt(mix,idx,meta){const p=PICKS[mix];if(!p||!p.uris||!p.uris.length)return;
-  warmTab();toast("▶ "+meta.title);api('spotify-play',{uris:p.uris,offset:idx,meta:meta,zoneId:currentZone(),room:targetRoom()});closePl();}
+  warmTab();toast("▶ "+meta.title);optimisticNP(meta);api('spotify-play',{uris:p.uris,offset:idx,meta:meta,zoneId:currentZone(),room:targetRoom()}).then(refreshBurst);closePl();}
 let PLMAP={};
 function pcard(pl){PLMAP[pl.id]=pl; const cov=pl.image?`<img class="cov" src="${pl.image}">`:`<div class="cov">🎵</div>`;
   return `<div class="pcard" onclick="openPl('${pl.id}')">${cov}<div class="nm">${esc(pl.name)}</div><div class="sub">${pl.tracks} tracks</div></div>`;}
@@ -375,19 +429,30 @@ async function openPl(id){const pl=PLMAP[id];if(!pl)return;
 }
 function closePl(){$("plModal").classList.remove("show");}
 function seekAt(e){if(!S)return;const rect=e.currentTarget.getBoundingClientRect();const frac=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));const ms=Math.round(frac*(S.nowPlaying.durationMs||0));
-  if(webPlayer&&webDeviceId&&tabIsTarget())webPlayer.seek(ms);else api('transport',{action:'seek',ms});$("progBar").style.width=(frac*100)+"%";}
+  if(NP){NP.positionMs=ms;NP.at=performance.now();}            // move the smooth clock to the seek point now
+  if(webPlayer&&webDeviceId&&tabIsTarget())webPlayer.seek(ms);else api('transport',{action:'seek',ms});paintProgress(ms,(S.nowPlaying.durationMs||0));refreshBurst();}
 function trackRow(t){const img=t.image?`<img src="${t.image}">`:"";
   return `<div class="item"><span class="tr">${img}<span class="t">${esc(t.title)} <span class="muted small">— ${esc(t.artist)}</span></span></span>
     <button class="small primary" onclick='playTrack(${JSON.stringify(t).replace(/'/g,"&#39;")})'>play</button></div>`;}
-function playCtx(uri){ warmTab(); api('spotify-play',{contextUri:uri,zoneId:currentZone(),room:targetRoom()}); }
-function playTrack(t){ warmTab(); api('spotify-play',{uri:t.uri,meta:{title:t.title,artist:t.artist,album:t.album,image:t.image,durationMs:t.durationMs},zoneId:currentZone(),room:targetRoom()}); }
+function playCtx(uri){ warmTab(); api('spotify-play',{contextUri:uri,zoneId:currentZone(),room:targetRoom()}).then(refreshBurst); }
+function playTrack(t){ warmTab(); optimisticNP({title:t.title,artist:t.artist,image:t.image,durationMs:t.durationMs}); api('spotify-play',{uri:t.uri,meta:{title:t.title,artist:t.artist,album:t.album,image:t.image,durationMs:t.durationMs},zoneId:currentZone(),room:targetRoom()}).then(refreshBurst); }
 // A song tapped inside a playlist plays the playlist *in context* at that
 // track's position, so next/prev walk the playlist instead of replaying it.
 function plTrackRow(t,ctx,pos){const img=t.image?`<img src="${t.image}">`:"";
   return `<div class="item"><span class="tr">${img}<span class="t">${esc(t.title)} <span class="muted small">— ${esc(t.artist)}</span></span></span>
     <button class="small primary" onclick='playInCtx(${JSON.stringify(ctx)},${pos},${JSON.stringify({title:t.title,artist:t.artist,album:t.album,image:t.image,durationMs:t.durationMs}).replace(/'/g,"&#39;")})'>play</button></div>`;}
 function playInCtx(ctx,pos,meta){ warmTab();
-  toast("▶ "+meta.title); api('spotify-play',{contextUri:ctx,offset:pos,meta:meta,zoneId:currentZone(),room:targetRoom()}); closePl(); }
+  toast("▶ "+meta.title); optimisticNP(meta); api('spotify-play',{contextUri:ctx,offset:pos,meta:meta,zoneId:currentZone(),room:targetRoom()}).then(refreshBurst); closePl(); }
+// Paint the tapped track into the now-playing bar instantly (0:00 / its duration)
+// so the UI reflects the new song the moment you tap, before the server confirms.
+function optimisticNP(meta){ try{
+  if(meta.title!=null)$("plTitle").textContent=meta.title;
+  if(meta.artist!=null)$("plSub").textContent=meta.artist;
+  if(meta.image){$("plArt").src=meta.image;$("plArt").style.display="";$("plArtFallback").style.display="none";}
+  $("playBtn").textContent="⏸";
+  NP={positionMs:0,durationMs:meta.durationMs||0,playing:true,at:performance.now()};
+  paintProgress(0,meta.durationMs||0);
+}catch(_){} }
 async function search(){const q=$("q").value;const r=await (await fetch("/audio/spotify/search?q="+encodeURIComponent(q))).json();
   $("results").innerHTML=(r.tracks||[]).map(t=>t.uri?trackRow(t):`<div class="item"><span>${esc(t.title)} <span class="muted small">— ${esc(t.artist)}</span></span><button class="small primary" onclick="api('spotify-play',{trackId:'${t.id}',room:targetRoom()})">play</button></div>`).join("")||'<div class="note">No results.</div>';}
 
@@ -395,8 +460,10 @@ async function search(){const q=$("q").value;const r=await (await fetch("/audio/
 function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);render(S);}
 function togglePlay(){tx(S&&S.nowPlaying.playing?"pause":"play");}
 function tx(action){
-  if(webPlayer&&webDeviceId&&tabIsTarget()){ if(action==='play'||action==='pause')webPlayer.togglePlay(); else if(action==='next')webPlayer.nextTrack(); else if(action==='prev')webPlayer.previousTrack(); return; }
-  api("transport",{action});
+  // reflect play/pause in the smooth clock immediately
+  if(NP&&(action==='play'||action==='pause')){ if(action==='play'){NP.playing=true;NP.at=performance.now();} else {NP.positionMs+=performance.now()-NP.at;NP.playing=false;} }
+  if(webPlayer&&webDeviceId&&tabIsTarget()){ if(action==='play'||action==='pause')webPlayer.togglePlay(); else if(action==='next')webPlayer.nextTrack(); else if(action==='prev')webPlayer.previousTrack(); refreshBurst(); return; }
+  api("transport",{action}).then(refreshBurst);
 }
 function vol(id,v){ const sid=id||roomSpeakerId(); if(sid)api("volume",{id:sid,volume:Number(v)}); }
 function playZone(z){api("play-in-zone",{zoneId:z});}

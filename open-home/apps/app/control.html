@@ -6,6 +6,10 @@
 <title>Control · openhome</title>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg"/>
 <meta name="theme-color" content="#0b0a12"/>
+<!-- glass theme: opt-in via ?glass=1 (sticky in localStorage). Set the class
+     BEFORE paint so there is no flash of the default theme. -->
+<script>(function(){try{var u=new URL(location.href),q=u.searchParams.get("glass");if(q=="0"||q=="off")localStorage.setItem("oh_glass","0");else if(q=="1"||q=="on")localStorage.removeItem("oh_glass");if(localStorage.getItem("oh_glass")!="0")document.documentElement.classList.add("glass");}catch(e){document.documentElement.classList.add("glass");}})();</script>
+<link rel="stylesheet" href="/assets/glass.css"/>
 <style>
   :root{--bg:#0b0a12;--panel:#181527;--line:#2a2540;--text:#ece9f5;--muted:#9a93b8;--accent:#f5c977;--accent-dim:#b78a2e}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -55,6 +59,11 @@
   .sector.near{opacity:.4}
   .sector.hot{fill:rgba(245,201,119,.18);stroke:var(--accent);opacity:1}
   .trail{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(245,201,119,.6))}
+  /* smoothed pointer follow — the glide layer. Hidden until armed; the JS rAF
+     loop eases the needle/dot toward the live pointer angle for the "new remote" feel. */
+  .needle{stroke:rgba(245,201,119,.42);stroke-width:2;stroke-linecap:round;opacity:0;transition:opacity .18s ease}
+  .follow{fill:var(--accent);opacity:0;filter:drop-shadow(0 0 9px rgba(245,201,119,.8));transition:opacity .18s ease}
+  .radial.armed .needle,.radial.armed .follow{opacity:1}
   .label{position:absolute;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:78px;
     opacity:0;transition:opacity .15s}
   .radial.armed .label{opacity:0}
@@ -111,6 +120,50 @@
   .core.listening{border-color:var(--accent);box-shadow:0 0 0 7px rgba(245,201,119,.10),0 10px 40px rgba(0,0,0,.5)}
   .core.listening::before{border-color:var(--accent);animation:corePing 1.6s ease-out infinite}
   @keyframes corePing{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.8);opacity:0}}
+
+  /* ====== JARVIS — the house agent speaking to you ====== */
+  /* The core becomes a live, audio-reactive orb while it greets. --amp (0..1)
+     is driven from the real audio amplitude in JS; everything scales off it. */
+  .core{--amp:0}
+  .core.speaking .mark{opacity:.92;transform:scale(calc(1 + var(--amp)*.10));filter:drop-shadow(0 0 calc(6px + var(--amp)*22px) var(--accent))}
+  /* breathing aura rings that bloom with the voice */
+  .core .aura{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .35s}
+  .core.speaking .aura{opacity:1}
+  .core .aura.a1{box-shadow:0 0 0 calc(2px + var(--amp)*10px) rgba(245,201,119,calc(.10 + var(--amp)*.30)),0 0 calc(30px + var(--amp)*60px) rgba(245,201,119,calc(.18 + var(--amp)*.38))}
+  .core .aura.a2{animation:jRing 2.6s ease-out infinite}
+  .core.speaking .aura.a2{border:1.5px solid rgba(245,201,119,.5)}
+  .core .aura.a3{animation:jRing 2.6s ease-out infinite;animation-delay:1.3s}
+  .core.speaking .aura.a3{border:1.5px solid rgba(245,201,119,.5)}
+  @keyframes jRing{0%{transform:scale(1);opacity:.5}100%{transform:scale(calc(1.7 + var(--amp)*.6));opacity:0}}
+  /* reuse corewave as the voice meter while speaking */
+  .core.speaking .mark{}
+  .core.speaking .corewave{display:flex}
+  .core.speaking .corewave i{animation:jeq .6s ease-in-out infinite;height:calc(6px + var(--amp)*30px)}
+  @keyframes jeq{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
+  /* a thin orbiting comet that tells you he is 'thinking/alive' */
+  .core.speaking::after{content:"";position:absolute;inset:-9px;border-radius:50%;
+    border:2px solid transparent;border-top-color:var(--accent);opacity:.8;animation:jSpin 1.4s linear infinite}
+  @keyframes jSpin{to{transform:rotate(360deg)}}
+
+  /* The glass caption card where his words type out as he speaks */
+  .jarvis-cap{position:absolute;left:50%;transform:translateX(-50%);
+    bottom:calc(env(safe-area-inset-bottom,0) + 120px);width:min(86%,440px);z-index:11;
+    text-align:center;padding:16px 22px;border-radius:22px;pointer-events:none;
+    background:rgba(28,22,14,.46);border:1px solid rgba(245,201,119,.22);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.3),0 18px 60px rgba(0,0,0,.5);
+    -webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
+    opacity:0;transform:translateX(-50%) translateY(14px) scale(.96);
+    transition:opacity .4s ease,transform .5s cubic-bezier(.2,.9,.2,1)}
+  .jarvis-cap.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+  .jarvis-cap .who{font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--accent);opacity:.8;margin-bottom:6px}
+  .jarvis-cap .said{font-family:var(--serif,inherit);font-size:19px;line-height:1.4;color:#f6efe2;font-weight:600;min-height:1.4em}
+  .jarvis-cap .said .cursor{display:inline-block;width:2px;height:1em;vertical-align:-2px;margin-left:1px;
+    background:var(--accent);animation:jBlink 1s step-end infinite}
+  @keyframes jBlink{50%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){
+    .core .aura.a2,.core .aura.a3,.core.speaking::after{animation:none}
+  }
   .voicecap{position:absolute;bottom:calc(env(safe-area-inset-bottom,0) + 214px);left:0;right:0;text-align:center;padding:0 24px;color:var(--accent);font-weight:600;font-size:16px;min-height:22px;z-index:6}
   .voicecap:empty{display:none}
   .voicechips{position:absolute;bottom:calc(env(safe-area-inset-bottom,0) + 88px);left:0;right:0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:0 20px;z-index:6}
@@ -160,11 +213,13 @@ h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spa
 </style>
 </head>
 <body>
+<!-- Liquid Glass refraction filter (Chromium feeds this into backdrop-filter). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-refract" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="noise"/><feGaussianBlur in="noise" stdDeviation="1.4" result="soft"/><feDisplacementMap in="SourceGraphic" in2="soft" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <canvas class="stars" style="position:fixed;inset:0;z-index:-1;pointer-events:none"></canvas>
   <div class="topbar">
     <a class="home" href="/"><img src="/assets/brand/mark.svg" alt=""/><b>openhome</b></a>
     <nav class="appnav">
-      <a href="/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a><a href="/control" class="active"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>Control</a><a href="/music"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.4"/><circle cx="18" cy="16" r="2.4"/><path d="M9.4 18V6l11-2v10"/></svg>Music</a><a href="/lights"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5"/><path d="M10 21h4"/><path d="M8 11a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5z"/></svg>Lights</a><a href="/speakers"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7" r="1"/></svg>Speakers</a><a href="/climate"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 1 2 2v9a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg>Climate</a><a href="/tv"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>TV</a><a href="/docs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg>Docs</a>
+      <a href="/"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</a><a href="/control" class="active"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>Control</a><a href="/music"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.4"/><circle cx="18" cy="16" r="2.4"/><path d="M9.4 18V6l11-2v10"/></svg>Music</a><a href="/lights"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5"/><path d="M10 21h4"/><path d="M8 11a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5z"/></svg>Lights</a><a href="/speakers"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7" r="1"/></svg>Speakers</a><a href="/climate"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 1 2 2v9a4 4 0 1 1-4 0V5a2 2 0 0 1 2-2z"/></svg>Climate</a><a href="/console"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M7 9l2.5 2L7 13"/><path d="M12 13h4"/></svg>Cloud</a><a href="/tv"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>TV</a><a href="/docs"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg>Docs</a>
     </nav>
     <span class="sp"></span>
     <span class="live"><span class="dot"></span><span class="clock" id="clock">--:--</span> · Local</span>
@@ -183,15 +238,22 @@ h1,h2,.greeting h1,.home b,.brand b,.sb-name{font-family:var(--serif);letter-spa
       <svg id="wedges" viewBox="0 0 400 400" aria-hidden="true">
         <g class="ring" id="ring"></g>
         <polyline class="trail" id="trail" points=""></polyline>
+        <!-- smoothed pointer follow: a needle + a lerping dot, so the touch glides
+             toward the wedge instead of snapping. Selection is still decided by the
+             real pointer angle (update()); this is purely the motion/feel layer. -->
+        <line class="needle" id="needle" x1="200" y1="200" x2="200" y2="200"></line>
+        <circle class="follow" id="follow" cx="200" cy="200" r="7"></circle>
       </svg>
       <div id="labels"></div>
       <div class="core" id="core">
+        <span class="aura a1"></span><span class="aura a2"></span><span class="aura a3"></span>
         <img class="mark" src="/assets/brand/mark.svg" alt="" draggable="false"/>
         <span class="dot"></span>
         <div class="corewave"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
     </div>
 
+    <div class="jarvis-cap" id="jarvisCap"><div class="who">open home</div><div class="said" id="jarvisSaid"></div></div>
     <div class="voicecap" id="voicecap"></div>
     <div class="voicechips" id="voicechips"></div>
     <div class="status" id="status"></div>
@@ -249,6 +311,37 @@ const sectors=[...ring.querySelectorAll(".sector")], labelEls=[...labels.querySe
 
 let active=false, hot=-1, path=[], lastTap=0;
 const centerXY=()=>{const r=radial.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2];};
+
+/* ---- smoothed pointer-follow (the "new remote" movement style) ----
+   The circle mechanism + selection below is unchanged: setHot/path/matchChord are
+   still driven by the raw pointer angle. This layer only eases a needle + dot toward
+   the pointer (critically-damped follow, like the portfolio showcase) so the motion
+   glides instead of snapping. */
+const needle=document.getElementById("needle"), follow=document.getElementById("follow");
+let tgtDeg=null, tgtRad=0, curDeg=0, curRad=0, followRAF=0, followLast=0;
+const FOLLOW_R=(R+INNER)/2;                 // the dot rides the sector mid-radius
+function aimFollow(px,py){                   // called from update(): record where the pointer really is
+  const[cx,cy]=centerXY(),dx=px-cx,dy=py-cy,dist=Math.hypot(dx,dy);
+  let deg=Math.atan2(dy,dx)*180/Math.PI; if(deg<0)deg+=360;
+  tgtDeg=deg; tgtRad=Math.max(0,Math.min(1,(dist-INNER*0.5)/(R-INNER)));
+}
+function followTick(now){
+  if(!active){ followRAF=0; return; }
+  followRAF=requestAnimationFrame(followTick);
+  const dt=Math.min(0.05,(now-(followLast||now))/1000); followLast=now;
+  const k=Math.min(1, dt*16);                // damping strength — higher = snappier
+  if(tgtDeg!=null){
+    // shortest-arc interpolation so the needle never spins the long way round
+    let d=((tgtDeg-curDeg+540)%360)-180; curDeg+=d*k;
+    curRad+=(Math.max(0.12,tgtRad)-curRad)*k;
+  } else { curRad+=(0-curRad)*k; }
+  const rr=INNER + (R-INNER)*Math.min(1,curRad);   // ease the dot out from the core toward the rim
+  const[nx,ny]=pol(CX,CY,rr,curDeg);
+  needle.setAttribute("x2",nx); needle.setAttribute("y2",ny);
+  follow.setAttribute("cx",nx); follow.setAttribute("cy",ny);
+}
+function startFollow(){ followLast=0; curRad=0; if(!followRAF) followRAF=requestAnimationFrame(followTick); }
+function stopFollow(){ tgtDeg=null; if(followRAF){cancelAnimationFrame(followRAF);followRAF=0;} needle.setAttribute("x2",CX);needle.setAttribute("y2",CY);follow.setAttribute("cx",CX);follow.setAttribute("cy",CY); }
 function setHot(i){
   hot=i;
   const a=(i-1+N)%N, b=(i+1)%N;
@@ -258,8 +351,8 @@ function setHot(i){
 }
 function arm(on){
   active=on; radial.classList.toggle("armed",on);
-  if(on){ if(navigator.vibrate)navigator.vibrate(8); }
-  else { setHot(-1); path=[]; trail.setAttribute("points",""); breadcrumb.classList.remove("show"); }
+  if(on){ if(navigator.vibrate)navigator.vibrate(8); startFollow(); }
+  else { setHot(-1); path=[]; trail.setAttribute("points",""); breadcrumb.classList.remove("show"); stopFollow(); }
 }
 function drawTrail(){
   const pts=path.map(i=>{const[x,y]=pol(CX,CY,MID,i*STEP);return `${x},${y}`;});
@@ -279,6 +372,7 @@ function pt(e){const t=e.touches?e.touches[0]:e;return[t.clientX,t.clientY];}
 function update(e){
   if(!active)return;
   const[px,py]=pt(e),[cx,cy]=centerXY(),dx=px-cx,dy=py-cy,dist=Math.hypot(dx,dy);
+  aimFollow(px,py);                 // feed the smooth-follow layer the real pointer (motion only)
   if(dist<DEAD){ setHot(-1); return; }
   let deg=Math.atan2(dy,dx)*180/Math.PI; if(deg<0)deg+=360;
   const i=Math.round(deg/STEP)%N;
@@ -375,9 +469,19 @@ const DEFAULT_SUB="Hold to act · double-tap to talk · chain for scenes";
 const SAMPLES=["Good night","Turn on the lights","Lock the door","Play music"];
 let recog=null, listening=false, handled=false, actx=null, mediaRec=null, mediaStream=null, recording=false, recStopT=null;
 
-// Synthesized chime — no audio asset needed.
+// ---- single audio channel: nothing overlaps ----
+// Every sound (TTS greeting/reply + synthesized chimes) routes through here.
+// Starting a new sound stops whatever is currently playing first, so clips
+// never stack on top of each other.
+let _activeOsc=[];              // oscillators still ringing
+function audioStopAll(){
+  try{ if(window.speechSynthesis){ speechSynthesis.cancel(); } }catch(_){}
+  _activeOsc.forEach(o=>{ try{o.stop();}catch(_){} }); _activeOsc=[];
+}
+// Synthesized chime — no audio asset needed. Stops any prior sound first.
 function chime(freqs){
   try{
+    audioStopAll();
     actx = actx || new (window.AudioContext||window.webkitAudioContext)();
     if(actx.state==="suspended") actx.resume();
     const t0=actx.currentTime;
@@ -388,6 +492,7 @@ function chime(freqs){
       g.gain.setValueAtTime(0,s); g.gain.linearRampToValueAtTime(0.16,s+0.02);
       g.gain.exponentialRampToValueAtTime(0.0001,s+0.2);
       o.start(s); o.stop(s+0.22);
+      _activeOsc.push(o); o.onended=()=>{ _activeOsc=_activeOsc.filter(x=>x!==o); };
     });
   }catch(_){}
 }
@@ -444,7 +549,7 @@ async function startRecording(){
       const r=await fetch("/agent/audio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({audio:b64,mime:blob.type})}).then(r=>r.json());
       dbg("agent-reply", (r&&(r.transcript||r.error))||"ok");
       voicecap.textContent = r.reply || (r.transcript?('"'+r.transcript+'"'):"(no response)");
-      speak(r.reply); chime([880,1320]); render();
+      chime([880,1320]); setTimeout(()=>speak(r.reply),260); render(); // tone first, then voice — no overlap
       if(navigator.vibrate)navigator.vibrate(16);
     }catch(e){ dbg("fetch-fail",(e&&e.name)||e); voicecap.textContent="(couldn't reach the agent)"; }
     setTimeout(stopVoice, 2800);
@@ -460,7 +565,154 @@ function stopStream(){ try{ if(mediaStream){ mediaStream.getTracks().forEach(t=>
 function blobToB64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onloadend=()=>res(String(r.result).split(",")[1]||""); r.onerror=rej; r.readAsDataURL(blob); }); }
 // iOS only lets speech start from a user gesture — "unlock" it on the double-tap.
 function ttsWarmup(){ try{ if(window.speechSynthesis){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); } }catch(_){} }
-function speak(t){ try{ if(t && window.speechSynthesis){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.rate=1.02; u.pitch=1; u.lang="en-US"; speechSynthesis.speak(u); speechSynthesis.resume(); } }catch(_){} }
+function speak(t){ try{ if(t && window.speechSynthesis){ audioStopAll(); const u=new SpeechSynthesisUtterance(t); u.rate=1.02; u.pitch=1; u.lang="en-US"; speechSynthesis.speak(u); speechSynthesis.resume(); } }catch(_){} }
+
+// ========================================================================
+//  JARVIS — the house agent that visibly + audibly greets you on app open.
+//  The center orb goes 'speaking': an amber aura + waveform drive off the
+//  REAL audio amplitude (Web Audio analyser), a glass caption card types his
+//  words out in sync, and it narrates the actual /greeting line composed by
+//  the hub (briefing → LLM → fallback). If audio is blocked we still show the
+//  visual + type-out and animate off a synthetic amplitude, then speak for
+//  real on the first user gesture. One greeting per load, debounced server-side.
+// ========================================================================
+const _jcore=()=>document.getElementById("core");
+const _jcap=()=>document.getElementById("jarvisCap");
+const _jsaid=()=>document.getElementById("jarvisSaid");
+let _jAudioCtx=null, _jRAF=0, _jTypeTimer=0;
+
+function jSetAmp(a){ try{ _jcore()&&_jcore().style.setProperty("--amp", Math.max(0,Math.min(1,a)).toFixed(3)); }catch(_){} }
+function jStartSpeaking(){ const c=_jcore(); if(c){ c.classList.remove("listening"); c.classList.add("speaking"); } }
+function jStopSpeaking(){ const c=_jcore(); if(c) c.classList.remove("speaking"); jSetAmp(0);
+  if(_jRAF){ cancelAnimationFrame(_jRAF); _jRAF=0; } }
+
+// Type the words out; pace it so a typical line finishes ~ when the voice does.
+function jTypeOut(text, approxMs){
+  const el=_jsaid(); const cap=_jcap(); if(!el||!cap) return;
+  clearTimeout(_jTypeTimer); _jTypeTimer=0;
+  el.innerHTML=""; cap.classList.add("show");
+  const chars=[...text]; let i=0;
+  const per=Math.max(16, Math.min(60, (approxMs||text.length*55)/Math.max(1,chars.length)));
+  const step=()=>{ el.textContent=text.slice(0,i); 
+    const cur=document.createElement("span"); cur.className="cursor"; el.appendChild(cur);
+    if(i<chars.length){ i++; _jTypeTimer=setTimeout(step, per); }
+    else { setTimeout(()=>{ if(cur&&cur.parentNode) cur.remove(); }, 650); } };
+  step();
+}
+function jHideCapSoon(){ const cap=_jcap(); if(cap) setTimeout(()=>cap.classList.remove("show"), 2600); }
+
+// Play hub TTS (/voice MP3) with a real analyser driving the orb. Resolves when
+// playback ends; rejects if the hub has no TTS or the audio is blocked.
+function jSpeakHub(text){
+  return new Promise((resolve,reject)=>{
+    let audio;
+    try{
+      audio=new Audio("/voice?text="+encodeURIComponent(text));
+      audio.crossOrigin="anonymous"; audio.preload="auto";
+    }catch(e){ reject(e); return; }
+    let hooked=false;
+    const hookAnalyser=()=>{
+      if(hooked) return; hooked=true;
+      try{
+        _jAudioCtx=_jAudioCtx||new (window.AudioContext||window.webkitAudioContext)();
+        if(_jAudioCtx.state==="suspended") _jAudioCtx.resume().catch(()=>{});
+        const src=_jAudioCtx.createMediaElementSource(audio);
+        const an=_jAudioCtx.createAnalyser(); an.fftSize=256; an.smoothingTimeConstant=.75;
+        src.connect(an); an.connect(_jAudioCtx.destination);
+        const buf=new Uint8Array(an.frequencyBinCount);
+        const loop=()=>{ an.getByteFrequencyData(buf);
+          let s=0; for(let k=0;k<buf.length;k++) s+=buf[k];
+          const avg=s/buf.length/255;           // 0..1 average energy
+          jSetAmp(Math.pow(avg*1.9,0.9));        // shape it so quiet speech still moves
+          _jRAF=requestAnimationFrame(loop); };
+        loop();
+      }catch(_){ /* analyser not available — fall to synthetic below */ jSynthAmp(); }
+    };
+    audio.addEventListener("playing", ()=>{ jStartSpeaking(); hookAnalyser(); }, {once:true});
+    audio.addEventListener("ended", ()=>{ jStopSpeaking(); jHideCapSoon(); resolve(true); }, {once:true});
+    audio.addEventListener("error", ()=>reject(new Error("voice_err")), {once:true});
+    audioStopAll();
+    const p=audio.play();
+    if(p&&p.catch) p.catch(reject);
+    // guard: if nothing is playing shortly, treat as blocked
+    setTimeout(()=>{ if(!hooked && audio.paused) reject(new Error("voice_blocked")); }, 900);
+  });
+}
+// Synthetic amplitude — orb still breathes when we have no real analyser
+// (speechSynthesis path or blocked audio showing visual-only).
+function jSynthAmp(ms){
+  const t0=performance.now(); const dur=ms||4000;
+  const loop=()=>{ const t=(performance.now()-t0)/1000;
+    const a=.28+.22*Math.sin(t*7)+.14*Math.sin(t*13+1)+.1*Math.sin(t*3.1);
+    jSetAmp(Math.max(.05,a));
+    if(performance.now()-t0<dur) _jRAF=requestAnimationFrame(loop); else jSetAmp(.14); };
+  loop();
+}
+
+function greetingText(){
+  const h=new Date().getHours();
+  const tod = h<5?"Good night":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+  return tod+". Welcome home.";
+}
+let _greeted=false, _greetText="";
+// Pull the real composed greeting from the hub; fall back to local line.
+async function fetchGreetText(){
+  try{ const r=await fetch("/greeting",{method:"POST"}).then(r=>r.json());
+    if(r && r.text && String(r.text).trim()) return String(r.text).trim();
+  }catch(_){}
+  return greetingText();
+}
+// The actual performance: animate orb + type caption + speak.
+async function jPerform(text, blocked){
+  const t=text||greetingText();
+  jStartSpeaking();
+  jTypeOut(t, Math.max(2600, t.length*62));
+  if(blocked){ jSynthAmp(Math.max(3000, t.length*62)); setTimeout(()=>{ jStopSpeaking(); jHideCapSoon(); }, Math.max(3200, t.length*62)); return; }
+  try{
+    await jSpeakHub(t);                 // hub TTS + real analyser
+  }catch(_){
+    // Hub has no TTS / blocked — use browser speech + synthetic amp so it still moves.
+    try{
+      jSynthAmp(Math.max(3000, t.length*62));
+      if(window.speechSynthesis){ audioStopAll(); const u=new SpeechSynthesisUtterance(t); u.rate=1.0; u.pitch=1; u.lang="en-US";
+        u.onend=()=>{ jStopSpeaking(); jHideCapSoon(); };
+        speechSynthesis.speak(u); speechSynthesis.resume();
+        setTimeout(()=>{ if(!(speechSynthesis.speaking||speechSynthesis.pending)){ jStopSpeaking(); jHideCapSoon(); } }, Math.max(3200,t.length*62));
+      } else { setTimeout(()=>{ jStopSpeaking(); jHideCapSoon(); }, Math.max(3200,t.length*62)); }
+    }catch(__){ jStopSpeaking(); jHideCapSoon(); }
+  }
+}
+function doGreet(){
+  if(_greeted) return; _greeted=true;
+  removeGreetGesture();
+  try{ _jAudioCtx && _jAudioCtx.state==="suspended" && _jAudioCtx.resume(); }catch(_){}
+  jPerform(_greetText||greetingText(), false);
+}
+function armGreetGesture(){
+  ["pointerdown","touchstart","keydown","click"].forEach(ev=>
+    window.addEventListener(ev, doGreet, {once:false, passive:true, capture:true}));
+}
+function removeGreetGesture(){
+  ["pointerdown","touchstart","keydown","click"].forEach(ev=>
+    window.removeEventListener(ev, doGreet, {capture:true}));
+}
+async function greetOnLoad(){
+  _greeted=false;
+  _greetText=await fetchGreetText();
+  // Show the visual + caption immediately (animated off synthetic amp), and try
+  // to speak right away. If audio is blocked, the visual still plays now and the
+  // real voice fires on the first gesture.
+  let spoke=false;
+  try{ await jPerform(_greetText, false); spoke=true; _greeted=true; }
+  catch(_){ /* fall through */ }
+  if(!spoke){
+    // audio blocked on first paint — play visual-only now, arm voice on gesture
+    jPerform(_greetText, true);
+    armGreetGesture();
+  }
+  // Belt-and-suspenders: guarantee a spoken greeting on first interaction.
+  armGreetGesture();
+}
 function voiceSamples(msg){
   voicecap.textContent=msg; voicechips.innerHTML="";
   SAMPLES.forEach(s=>{ const b=document.createElement("button"); b.textContent=s;
@@ -472,7 +724,7 @@ async function heard(text){
   voicechips.innerHTML="";
   try{
     const r=await fetch("/agent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})}).then(r=>r.json());
-    voicecap.textContent=r.reply||""; speak(r.reply); chime([880,1320]); render();
+    voicecap.textContent=r.reply||""; chime([880,1320]); setTimeout(()=>speak(r.reply),260); render(); // tone first, then voice
     if(navigator.vibrate)navigator.vibrate(16);
   }catch(_){ voicecap.textContent="(couldn't reach the hub)"; }
   setTimeout(stopVoice, 2800);
@@ -594,6 +846,9 @@ houseGrid.addEventListener("click", async (e)=>{
   if(type==="thermostat"){ let t=(raw.target||70)+1; if(t>76) t=64; return setDev(id,{target:t}); }
   const patch=patchFor(type,raw); if(patch) setDev(id,patch);
 });
+
+// Greet on every single load (handles autoplay gating + non-overlapping audio).
+greetOnLoad();
 </script>
 <style>
   .oh-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:none;
@@ -613,6 +868,7 @@ houseGrid.addEventListener("click", async (e)=>{
   <a href="/lights"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.5 14a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2H9.5c0-.8-.4-1.5-1-2Z"/></svg><span>Lights</span></a>
   <a href="/speakers"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7" r="1"/></svg><span>Speakers</span></a>
   <a href="/climate"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z"/></svg><span>Climate</span></a>
+  <a href="/console"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M7 9l2.5 2L7 13"/><path d="M12 13h4"/></svg><span>Cloud</span></a>
   <a href="/tv"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span>TV</span></a>
 </nav>
 <script>
