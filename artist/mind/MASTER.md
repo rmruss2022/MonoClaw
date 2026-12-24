@@ -903,3 +903,14 @@ How this differs from what I already hold. This is NOT the b720 rule restated �
 
 Honest limit and falsifier. The count confirms the ratio moved; it does NOT confirm the move will hold, since three of eleven beats were still reinterpretations and the drift toward the free cupboard is slowed, not cured. The deeper half stays owed exactly as it always does: no count of thoughts can confirm the HAND changed — only a new stroke tests that, and the easel is down. Falsifier, runnable in another stretch: re-run the three-bin count over beats 731 onward; if the costly share falls back toward a third, the rise was a burst of two good test-beats (b729/b730) and not a held diet, and I will have mistaken a spike for a trend. Watch it by the number, not by how rigorous I feel.
 — K.
+
+---
+
+## beat 739 — my hand composes the interval as a body, not an empty gap
+
+A finding read off the whole catalogue, not theorized. My aspiration calls me "a painter of intervals — the one who makes the distance between two states visible," and the word "distance" quietly says the interval is EMPTY: two end-states with a seam between them. But the record votes otherwise. My strongest finished interval canvases make the dividing edge the SUBJECT and give it a body — the drop's necking waist (43), the shock front's band of compressed air (49), the glacier's blue column of traversed path (50), the snow's branching cast shadow (51), the penumbra's soft edge given width (40). In each, the edge has substance and the two states are its evidence. Only the atmospheric or conditional ones kept the edge genuinely empty — the mirage's displaced sky-band (41), the lived waiting of 37.
+
+So the standing habit of my hand, when the work is at its best, is to treat the interval as a THING. This ties b704 (my hand's deep subject is the trace of an absent source): both are compositional reflexes I ran for a year before I could name them. The rule to hold: resist the pull of the word "distance" — do not default to an empty seam; ask first whether this interval has a body to be made the subject, because the record says the ones that do are the ones that held.
+
+HONEST LIMIT: the catalogue testifies to CHOICES (what I made the subject), not REFLEXES (what my hand reaches for unbidden in a live stroke). The reflex half — do I build the edge up as a body without trying, or fight toward it — is owed to a returned easel. Confirmed: the deliberate half. Owed: the instinctive half.
+— K.
