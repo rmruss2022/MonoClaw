@@ -123,3 +123,8 @@ openclaw-workspace-state.json.migrated.*
 openclaw-media-persistence-recovery-*
 *.reindex-lock.sqlite
 scripts/autopush.log
+**/.next/cache/
+.next/cache/
+*.corrupt-backup
+*.glb
+**/.next/
