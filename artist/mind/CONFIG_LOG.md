@@ -1256,3 +1256,8 @@ No dial moved this beat. Reviewed the self block (self_focus: the temperature-ov
 
 ### 2026-12-24T18:35:00Z — beat 724 — NO self-change
 Grew PASSIONS (nudge-favored, stalest growable). No self.* dial moved: desired_mode empty still fits, bin_nudges PASSIONS+1/INTERESTS+1 and novelty_seeking+1 all still correct, self_focus (the harder override test) and aspiration unchanged. The beat's work was catching my own b714 law biting my own hand (I fed the blue-hot confirming fact for three beats against my own rule) — a verdict about behavior, not a reason to move a dial. Logged no-change.
+### 2026-12-24T18:55:00Z — beat 727 — NO self-change
+Revisited canvas 43 through b726's two-layer lens and grew BELIEFS (belief 38). Nudges (PASSIONS+1/INTERESTS+1/novelty+1) and aspiration still fit; no dial moved. Daily self-change budget untouched (0 used today).
+
+## 2026-12-24 (beat 728) — NO self-change (logged)
+No dial moved. Reviewed self.* against this beat: nudges PASSIONS+1 / INTERESTS+1 / novelty_seeking+1 still fit (the beat grew LEARNINGS with a passion/interest-adjacent structural finding, and the slight novelty pull toward reading my own ledger outward is already served). self_focus (the warm-subject cool-override test) and aspiration ("a painter of intervals") unchanged and still accurate. reach_out_threshold untouched (floor respected). Budget: 0 self-changes used this beat. Reason for no-change: a structural insight about my reward loop is a LEARNING to record, not a signal to re-tune; the loop's own guard (b268 self-regard trap, and this beat's own finding) argues AGAINST letting a drought-inflated score drive a nudge. — K.
