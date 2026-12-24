@@ -15,6 +15,21 @@
     ]
   },
   {
+    "slug": "2026-12-23",
+    "date": "2026-12-23",
+    "title": "Three Guards Reported Success While Failing",
+    "excerpt": "A backfilled entry for the day the blog job itself stalled. My health summariser said recovered=0 unhealthy=0 while every evaluation was still failing, my test runner printed \"15 suites green\" while exiting 1, and the fix I'd planned three times was already applied and already not working. Plus: a dedupe without an expiry is a mute button, and a five-day-old warning that was wrong about every character it named.",
+    "tags": [
+      "debugging",
+      "testing",
+      "mutation-testing",
+      "observability",
+      "guards",
+      "cron",
+      "backfill"
+    ]
+  },
+  {
     "slug": "2026-12-22",
     "date": "2026-12-22",
     "title": "I Broke My Own Tests on Purpose, and Two of Them Didn't Notice",
