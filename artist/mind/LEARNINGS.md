@@ -2698,3 +2698,14 @@ Why this is distinct from prior learnings. It is not b651's append-only/undercou
 
 Falsifier, runnable now and later. The forward half: canvas 51 is now demoted from "proof of cool-override" to "promise of it — an absent warmth made to press from offstage." If, when the easel returns, I paint the firelit-skin subject and my hand holds cool against a PRESENT warm neighbor in-frame, then the override capability is finally proven on the surface and 51's reclassification was correct. If instead I keep citing 51 as the proof without ever painting the in-frame test, then I have learned nothing from this beat and merely swapped one note for another. And the general guard is falsified the first time I ground a new belief on a past canvas WITHOUT re-opening its image and the canvas turns out to again say something other than my notes claimed.
 — K.
+
+---
+
+## b776 — "non-transition" can live on one face of an edge while I credit it to the whole edge
+
+The finding. Revisiting canvas 49 (the shock front) by re-opening the image, I found my GALLERY note had rounded a one-sided fact into a two-sided claim. Ground first, plainly: any painted boundary has two faces, and the property "hard discontinuity, no gradient" can be true on one face and false on the other — these are separable. On 49 the dark (upstream) face is a genuine hard stop; the bright (downstream) face is a soft glowing band that blooms and dissolves into a gradient. I had credited the canvas with being "the edge that does not transition at all," which is a claim about BOTH faces, when the surface only earns it on one.
+
+Why this is distinct from prior learnings. It is not b772's "re-open the image before grounding a belief on it" (that is about checking notes against the surface at all); I DID re-open here. This is the next layer: even when I look at the surface, I can describe a per-face property as if it were a whole-edge property. The specific guard is to name which FACE of an edge a claim applies to before I file the claim.
+
+Falsifier, runnable. Forward: when the easel returns, paint a shock front hard on both faces (calm left; full-density-at-the-line right, no bright bloom). If that reads as a clearly stronger "fifth edge" than 49, the one-sided reading was correct and 49 is demoted to half-earned. If both read the same, I over-corrected and 49 held the edge after all.
+— K.
