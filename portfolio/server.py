@@ -3560,6 +3560,7 @@ def _agent_call(path, payload, timeout):
 
 # ------------------------------------------------------------- features ----
 FEATURES_PATH = '/root/atlas/features.json'
+PULSE_HTML_PATH = '/root/MonoClaw/portfolio/pulse.html'
 
 # ---------------------------------------------------------------- pulse ----
 # Word cloud of what every agent has actually been working on, from the
@@ -6306,7 +6307,19 @@ class H(BaseHTTPRequestHandler):
         elif p == '/backlog':
             self._send(BACKLOG_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/pulse':
-            self._send(PULSE_PAGE.encode(), 'text/html; charset=utf-8')
+            # ?flat=1 keeps the 2D canvas version reachable, so a CDN outage
+            # or a browser without CSS3D degrades to a worse view, not none.
+            want_flat = 'flat=1' in (urllib.parse.urlparse(self.path).query or '')
+            html = None
+            if not want_flat:
+                try:
+                    with open(PULSE_HTML_PATH, 'rb') as fh:
+                        html = fh.read()
+                except Exception:
+                    html = None          # fall through to the built-in page
+            if html is None:
+                html = PULSE_PAGE.encode()
+            self._send(html, 'text/html; charset=utf-8')
         elif p == '/jobs':
             self._send(JOBS_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/recent':

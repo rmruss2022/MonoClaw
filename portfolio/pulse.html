@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pulse — ideas in orbit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Cpath d='M4 13h3l2-5 3 10 2.5-7 1.5 2h4' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"/>
+<style>
+:root{
+  --bg:#06060a; --ink:#f5f5f8; --dim:#8d8da0; --faint:#4b4b5c;
+  --line:rgba(255,255,255,.09); --panel:rgba(255,255,255,.04);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,'Inter','SF Pro Text',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+
+/* Deep-space wash. Three slow gradients plus a vignette, so the sphere has
+   something to sit inside rather than floating on flat black. */
+.sky{position:fixed;inset:-25%;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(34% 30% at 24% 20%,rgba(99,102,241,.26),transparent 70%),
+    radial-gradient(30% 28% at 78% 26%,rgba(236,72,153,.20),transparent 72%),
+    radial-gradient(40% 34% at 52% 86%,rgba(34,211,238,.16),transparent 74%);
+  filter:blur(36px);animation:drift 42s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate3d(-2%,-1%,0) scale(1)}
+                 to{transform:translate3d(2%,2%,0) scale(1.09)}}
+.vig{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(68% 58% at 50% 46%,transparent 40%,rgba(3,3,7,.72) 100%)}
+
+header{position:fixed;top:0;left:0;right:0;z-index:6;padding:22px 26px 0;
+  display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;pointer-events:none}
+header > *{pointer-events:auto}
+.brand{flex:1;min-width:230px}
+h1{margin:0;font-size:27px;letter-spacing:-.025em;font-weight:650;
+  background:linear-gradient(96deg,#fff 8%,#c3c6ff 48%,#ffc8ea 88%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--dim);font-size:13px;margin-top:5px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;color:#6ee7a8;
+  padding:3px 9px;border-radius:999px;background:rgba(110,231,168,.09);
+  border:1px solid rgba(110,231,168,.24);margin-left:7px}
+.live i{width:5px;height:5px;border-radius:999px;background:#6ee7a8;animation:ping 2.2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(110,231,168,.5)}
+                70%{box-shadow:0 0 0 7px rgba(110,231,168,0)}100%{box-shadow:0 0 0 0 transparent}}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{padding:9px 13px;border-radius:13px;background:var(--panel);
+  border:1px solid var(--line);min-width:84px;backdrop-filter:blur(10px)}
+.stat b{display:block;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.stat span{font-size:9.5px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+
+.seg{position:fixed;top:92px;left:26px;z-index:6;display:flex;gap:3px;padding:4px;
+  border-radius:999px;background:var(--panel);border:1px solid var(--line);
+  backdrop-filter:blur(12px)}
+.seg button{border:0;background:transparent;color:var(--dim);cursor:pointer;
+  padding:6px 13px;border-radius:999px;font-size:12px;font-weight:550}
+.seg button.on{color:#0b0b12;background:linear-gradient(140deg,#cdd5fe,#a9b6fc)}
+
+#stage{position:fixed;inset:0;z-index:2}
+#stage > div{pointer-events:none}      /* CSS3D wrapper must not eat drags */
+
+/* ---- the glass word pill -------------------------------------------- */
+.word{
+  pointer-events:auto;cursor:pointer;user-select:none;white-space:nowrap;
+  padding:.42em .78em;border-radius:999px;
+  font-weight:620;letter-spacing:-.015em;line-height:1;
+  color:var(--wc,#cdd3ff);
+  /* Liquid Glass: translucent body, lit rim, warm bounce, project-tinted glow.
+     This is why the labels are DOM and not WebGL text - backdrop-filter only
+     exists in CSS, and without it they would be flat coloured quads. */
+  background:
+    linear-gradient(168deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 52%,rgba(0,0,0,.10)),
+    radial-gradient(120% 140% at 30% 10%,var(--wg,rgba(99,102,241,.30)),transparent 62%);
+  backdrop-filter:blur(13px) saturate(1.7) brightness(1.04);
+  -webkit-backdrop-filter:blur(13px) saturate(1.7) brightness(1.04);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.34),
+    inset 0 -6px 14px -8px var(--wg,rgba(99,102,241,.5)),
+    0 12px 34px -16px rgba(0,0,0,.9),
+    0 0 26px -6px var(--wg,rgba(99,102,241,.45));
+  transition:transform .18s ease,box-shadow .18s ease,opacity .25s ease;
+  text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.word:hover{transform:scale(1.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),
+             0 16px 44px -14px rgba(0,0,0,.95),
+             0 0 46px -4px var(--wg,rgba(99,102,241,.75))}
+.word.dim{opacity:.16;filter:saturate(.3)}
+.word .n{opacity:.5;font-size:.62em;margin-left:.42em;font-weight:500}
+
+.legend{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:14px 26px 18px;
+  display:flex;flex-wrap:wrap;gap:7px;justify-content:center;
+  background:linear-gradient(180deg,transparent,rgba(4,4,9,.82) 55%)}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+  font-size:11.5px;cursor:pointer;border:1px solid var(--line);background:var(--panel);
+  color:var(--dim);backdrop-filter:blur(10px);transition:.15s}
+.chip:hover{color:var(--ink);border-color:rgba(255,255,255,.24)}
+.chip.off{opacity:.3}
+.chip i{width:8px;height:8px;border-radius:3px}
+.chip b{color:var(--ink);font-weight:600}
+
+.tip{position:fixed;z-index:9;pointer-events:none;opacity:0;transform:translateY(6px);
+  transition:opacity .14s,transform .14s;max-width:330px;padding:11px 13px;border-radius:13px;
+  background:rgba(12,12,20,.95);border:1px solid var(--line);font-size:12.5px;line-height:1.45;
+  box-shadow:0 22px 56px -20px #000;backdrop-filter:blur(12px)}
+.tip.on{opacity:1;transform:translateY(0)}
+.tip .p{font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
+.tip b{display:block;font-size:13.5px;margin-bottom:4px}
+.tip ul{margin:6px 0 0;padding-left:15px;color:var(--dim)}
+.tip li{margin:2px 0}
+
+.msg{position:fixed;inset:0;z-index:7;display:none;place-items:center;text-align:center;
+  color:var(--faint);font-size:13px;padding:40px}
+.hint{position:fixed;right:26px;top:96px;z-index:6;color:var(--faint);font-size:11px;
+  text-align:right;line-height:1.7}
+@media (max-width:720px){
+  .seg{top:auto;bottom:74px;left:50%;transform:translateX(-50%)}
+  .hint{display:none} h1{font-size:22px}
+}
+</style></head>
+<body>
+<div class="sky"></div>
+<div class="vig"></div>
+
+<header>
+  <div class="brand">
+    <h1>Pulse</h1>
+    <div class="sub">Ideas in orbit<span class="live"><i></i>live</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sIdeas">—</b><span>ideas</span></div>
+    <div class="stat"><b id="sProjects">—</b><span>projects</span></div>
+    <div class="stat"><b id="sCommits">—</b><span>commits</span></div>
+    <div class="stat"><b id="sFresh">—</b><span>latest</span></div>
+  </div>
+</header>
+
+<div class="seg" id="range">
+  <button data-h="6">6h</button>
+  <button data-h="12">12h</button>
+  <button data-h="24">24h</button>
+  <button data-h="72" class="on">3d</button>
+</div>
+<div class="hint">drag to spin · scroll to zoom<br/>hover a word for its commits</div>
+
+<div id="stage"></div>
+<div class="msg" id="msg"></div>
+<div class="legend" id="legend"></div>
+<div class="tip" id="tip"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js" } }
+</script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+let DATA = null, HOURS = 72, HIDDEN = new Set(), OBJECTS = [];
+
+const PALETTE = ['#818cf8','#f472b6','#22d3ee','#fbbf24','#34d399','#fb7185',
+                 '#a78bfa','#60a5fa','#f59e0b','#4ade80','#e879f9','#2dd4bf',
+                 '#facc15','#f87171','#93c5fd','#c084fc'];
+const colourOf = (name) => {
+  const i = DATA ? DATA.projects.findIndex(p => p.name === name) : 0;
+  return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
+};
+const rgba = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+};
+const ago = (ts) => {
+  const s = Math.max(0, Math.floor(Date.now()/1000) - ts);
+  if (s < 90) return s + 's ago';
+  if (s < 5400) return Math.round(s/60) + 'm ago';
+  if (s < 172800) return Math.round(s/3600) + 'h ago';
+  return Math.round(s/86400) + 'd ago';
+};
+
+let THREE, CSS3DRenderer, CSS3DObject, scene, camera, renderer, root;
+let _inv;
+
+async function boot(){
+  THREE = await import('three');
+  // CSS3DRenderer is what makes the glass possible: the labels stay DOM nodes
+  // positioned in 3D, so backdrop-filter, hover and tooltips all keep working.
+  const mod = await import('https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/renderers/CSS3DRenderer.js');
+  CSS3DRenderer = mod.CSS3DRenderer; CSS3DObject = mod.CSS3DObject;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 1, 6000);
+  camera.position.z = 980;
+  renderer = new CSS3DRenderer();
+  renderer.setSize(innerWidth, innerHeight);
+  $('stage').appendChild(renderer.domElement);
+  root = new THREE.Group();
+  _inv = new THREE.Quaternion();
+  scene.add(root);
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    if (OBJECTS.length) requestAnimationFrame(fitCamera);
+  });
+  dragControls();
+  animate();
+}
+
+/* ---- interaction: drag to spin, inertia, scroll to zoom ---------------- */
+let velX = 0.0016, velY = 0.0004, dragging = false, last = null;
+function dragControls(){
+  const el = renderer.domElement.parentElement;
+  el.style.pointerEvents = 'auto';
+  el.addEventListener('pointerdown', (e) => {
+    dragging = true; last = { x: e.clientX, y: e.clientY };
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging || !last) return;
+    const dx = e.clientX - last.x, dy = e.clientY - last.y;
+    last = { x: e.clientX, y: e.clientY };
+    // the drag sets velocity rather than position, so letting go coasts
+    velX = dx * 0.00042; velY = dy * 0.00030;
+    root.rotation.y += velX * 6; root.rotation.x += velY * 6;
+  });
+  const up = () => { dragging = false; last = null; };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camera.position.z = Math.max(420, Math.min(1900, camera.position.z + e.deltaY * 0.6));
+  }, { passive:false });
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  if (!dragging){
+    // ease back toward a slow idle spin instead of stopping dead
+    velX += (0.0016 - velX) * 0.012;
+    velY += (0.0000 - velY) * 0.03;
+    root.rotation.y += velX;
+    root.rotation.x += velY;
+    root.rotation.x *= 0.985;              // settle level
+  }
+  // billboard: every label faces the camera, so text is never mirrored or edge-on
+  // Labels live inside a rotating group, so copying the camera quaternion into
+  // the LOCAL one still leaves the parent's spin applied - which is why every
+  // pill was skewed. Counter the group rotation explicitly.
+  _inv.copy(root.quaternion).invert();
+  for (const o of OBJECTS) o.quaternion.copy(_inv).multiply(camera.quaternion);
+  renderer.render(scene, camera);
+}
+
+/* ---- build the sphere -------------------------------------------------- */
+function build(){
+  OBJECTS.forEach(o => root.remove(o));
+  OBJECTS = [];
+  const terms = DATA.terms || [];
+  if (!terms.length){
+    $('msg').style.display = 'grid';
+    $('msg').textContent = 'No ideas in this window. Widen the range — the agents sleep too.';
+    return;
+  }
+  $('msg').style.display = 'none';
+
+  const lg = (v) => Math.log(1 + Math.max(0, v));
+  const maxW = lg(Math.max(...terms.map(t => t.weight)));
+  const minW = lg(Math.min(...terms.map(t => t.weight)));
+  const span = Math.max(0.0001, maxW - minW);
+  // Radius has to clear the WIDEST label, or long names overlap and clip at
+  // the edges regardless of how many there are.
+  const longest = Math.max(...terms.map(t => t.text.length));
+  const R = Math.max(300, 150 + terms.length * 11 + longest * 4.5);
+
+  terms.forEach((t, i) => {
+    const norm = (lg(t.weight) - minW) / span;
+    const size = 16 + Math.pow(norm, 0.75) * 22;   // 16-38px, all readable
+    const c = colourOf(t.project);
+
+    const el = document.createElement('div');
+    el.className = 'word';
+    el.style.setProperty('--wc', c);
+    el.style.setProperty('--wg', rgba(c, .42));
+    el.style.fontSize = size.toFixed(1) + 'px';
+    el.textContent = t.text;
+    const n = document.createElement('span');
+    n.className = 'n'; n.textContent = t.n;
+    el.appendChild(n);
+
+    el.addEventListener('pointerenter', (ev) => showTip(ev, t, c));
+    el.addEventListener('pointerleave', () => $('tip').classList.remove('on'));
+    el.addEventListener('pointermove', (ev) => placeTip(ev));
+
+    // Fibonacci sphere: even spacing without clumping at the poles, which is
+    // what a naive lat/long loop gives you.
+    const k = i + 0.5;
+    const phi = Math.acos(1 - 2 * k / terms.length);
+    const theta = Math.PI * (1 + Math.sqrt(5)) * k;
+    const obj = new CSS3DObject(el);
+    obj.position.set(
+      R * Math.cos(theta) * Math.sin(phi),
+      R * Math.sin(theta) * Math.sin(phi) * 0.78,   // slightly oblate: wider than tall
+      R * Math.cos(phi));
+    obj.userData = t;
+    root.add(obj);
+    OBJECTS.push(obj);
+  });
+  camera.position.z = Math.max(560, R * 1.35);
+  applyDim();
+  requestAnimationFrame(fitCamera);
+}
+
+function fitCamera(){
+  // Measure what is actually on screen. CSS3D scales elements by perspective,
+  // so the only honest size is the rendered rect - not a number I derived.
+  for (let pass = 0; pass < 26; pass++){
+    renderer.render(scene, camera);
+    let worst = 0;
+    for (const o of OBJECTS){
+      const r = o.element.getBoundingClientRect();
+      if (!r.width) continue;
+      worst = Math.max(worst,
+        (Math.abs(r.left + r.width/2 - innerWidth/2) + r.width/2) / (innerWidth/2),
+        (Math.abs(r.top + r.height/2 - innerHeight/2) + r.height/2) / (innerHeight/2));
+    }
+    if (worst <= 0.88){
+      // leave a little air, then stop; pulling in further risks clipping on
+      // the next rotation, since the sphere is not perfectly symmetric
+      if (worst < 0.62 && camera.position.z > 520) camera.position.z *= 0.96;
+      else break;
+    } else {
+      camera.position.z *= 1.07;
+      if (camera.position.z > 4200) break;
+    }
+  }
+}
+
+function applyDim(){
+  for (const o of OBJECTS){
+    o.element.classList.toggle('dim', HIDDEN.size > 0 && HIDDEN.has(o.userData.project));
+  }
+}
+
+function showTip(ev, t, c){
+  const tip = $('tip');
+  tip.innerHTML =
+    `<div class="p" style="color:${c}">${t.project}${(t.alsoIn||[]).length ? ' + ' + t.alsoIn.join(', ') : ''}</div>` +
+    `<b>${t.text}</b>` +
+    `<div style="color:var(--dim);font-size:11.5px">${t.n} commit${t.n===1?'':'s'}` +
+    `${t.cat && DATA.labels[t.cat] ? ' · ' + DATA.labels[t.cat] : ''}</div>` +
+    `<ul>${(t.examples||[]).map(e=>`<li>${e.text} <span style="color:var(--faint)">${ago(e.when)}</span></li>`).join('')}</ul>`;
+  placeTip(ev);
+  tip.classList.add('on');
+}
+function placeTip(ev){
+  const tip = $('tip');
+  tip.style.left = Math.min(innerWidth-345, ev.clientX+16) + 'px';
+  tip.style.top  = Math.min(innerHeight-190, ev.clientY+16) + 'px';
+}
+
+function legend(){
+  $('legend').replaceChildren(...DATA.projects.slice(0,16).map(p => {
+    const el = document.createElement('button');
+    el.className = 'chip' + (HIDDEN.has(p.name) ? ' off' : '');
+    el.innerHTML = `<i style="background:${colourOf(p.name)}"></i><b>${p.name}</b>`;
+    el.onclick = () => {
+      const all = DATA.projects.map(x => x.name);
+      if (HIDDEN.size === all.length - 1 && !HIDDEN.has(p.name)) HIDDEN.clear();
+      else HIDDEN = new Set(all.filter(n => n !== p.name));
+      legend(); applyDim();
+    };
+    return el;
+  }));
+}
+
+async function load(){
+  try{
+    const r = await fetch('/api/pulse?hours=' + HOURS, { credentials:'same-origin' });
+    if (r.status === 401 || r.status === 403){
+      $('msg').style.display = 'grid';
+      $('msg').textContent = 'Locked. Open the dash with your key first.';
+      return;
+    }
+    DATA = await r.json();
+    HIDDEN.clear();
+    $('sIdeas').textContent = (DATA.terms||[]).length;
+    $('sProjects').textContent = (DATA.projects||[]).length;
+    $('sCommits').textContent = DATA.totalFeatures ?? '—';
+    $('sFresh').textContent = DATA.newest ? ago(DATA.newest) : '—';
+    legend(); build();
+  }catch(e){
+    $('msg').style.display = 'grid';
+    $('msg').textContent = 'Could not load: ' + e.message;
+  }
+}
+
+$('range').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  [...$('range').children].forEach(x => x.classList.toggle('on', x === b));
+  HOURS = +b.dataset.h; load();
+});
+
+try{
+  await boot();
+  await load();
+  setInterval(load, 120000);
+}catch(e){
+  // Never leave a blank page if the CDN is unreachable: say so, and keep the
+  // flat list reachable rather than pretending there is nothing to show.
+  $('msg').style.display = 'grid';
+  $('msg').innerHTML = '3D could not start (' + e.message + ').<br/>' +
+    '<a href="/pulse?flat=1" style="color:#a5b4fc">Open the flat view</a>';
+}
+</script>
+</body></html>
