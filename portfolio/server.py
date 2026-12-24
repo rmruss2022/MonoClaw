@@ -3592,6 +3592,15 @@ PULSE_SKIP_SCOPE = ("chore/autopush", "chore/gitignore", "chore/deps",
 # become the loudest idea.
 PULSE_PER_COMMIT = 5
 
+# Words that name nothing on their own. A theme called "add" tells you less
+# than no theme at all, because it occupies space that a real idea could use.
+PULSE_WEAK_NAME = set("""
+add adds added build builds built make makes made name names role roles
+publish publishes page pages screen screens file files code test tests
+support enable enabled allow allows set sets get gets run runs start stop
+show shows list lists view views open close save load init setup config
+""".split())
+
 # Product work outweighs plumbing. Infrastructure still shows - just smaller.
 PULSE_SCOPE_WEIGHT = (
     (("feat", "app", "hub", "ui", "design", "house", "blog", "post"), 1.75),
@@ -3644,7 +3653,157 @@ def _pulse_terms(text, scope=""):
             break
     return out
 
-def pulse_payload(hours=24):
+def _pulse_isver(w):
+    return bool(re.fullmatch(r"v?\d+(?:[.\-]\d+)*[a-z]?", w))
+
+
+def _pulse_tokens(text, scope=""):
+    """Distinctive tokens for one commit: single words, noise removed."""
+    sc = (scope or "").lower()
+    for bad in PULSE_SKIP_SCOPE:
+        if sc.startswith(bad):
+            return []
+    t = (text or "").strip().lower()
+    if not t or re.match(r"^\d+\s+change", t):
+        return []
+    t = re.sub(r"\[[^\]]*\]", " ", t)
+    t = re.sub(r"\b[0-9a-f]{7,40}\b", " ", t)
+    t = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", t)
+    t = re.sub(r"[^a-z0-9+#. -]", " ", t)
+    out = []
+    for w in t.split():
+        w = w.strip("-.")
+        # Version strings ("4.1", "v2.3.0") are not ideas; they named a theme
+        # of 61 commits "4.1 bom", which says nothing about what it is.
+        if _pulse_isver(w):
+            continue
+        if len(w) > 2 and w not in PULSE_STOP and w not in PULSE_JUNK and not w.isdigit():
+            out.append(w)
+    return out
+
+
+def _pulse_themes(commits, cap=15):
+    """Cluster commits into themes and name each.
+
+    An idea is not a phrase. "rebase-before-push stops" is a fragment of one
+    commit message; "Liquid Glass" is a thing being designed across twenty of
+    them. Commits sharing a DISTINCTIVE token join the same theme, and the
+    theme is named by whatever phrase most of its own commits agree on.
+    """
+    if not commits:
+        return []
+
+    df = {}
+    for c in commits:
+        for w in set(c["tokens"]):
+            df[w] = df.get(w, 0) + 1
+    n = len(commits)
+    # a token in most commits binds nothing; a token in a few binds a theme
+    distinctive = {w for w, d in df.items() if d <= max(2, int(n * 0.34))}
+
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    by_token = {}
+    for i, c in enumerate(commits):
+        for w in set(c["tokens"]):
+            if w in distinctive:
+                by_token.setdefault(w, []).append(i)
+
+    # Evidence required to call two commits the same idea:
+    #   - a RARE token (<= 3 commits) is strong enough on its own, or
+    #   - two separate distinctive tokens in common.
+    # Linking on any single mid-frequency word chained 103 unrelated commits
+    # into one blob, which is how "one theme" stopped meaning anything.
+    shared = {}
+    for w, idxs in by_token.items():
+        rare = len(idxs) <= 3
+        for a_i in range(len(idxs)):
+            for b_i in range(a_i + 1, len(idxs)):
+                key = (idxs[a_i], idxs[b_i])
+                ent = shared.setdefault(key, {"n": 0, "rare": False})
+                ent["n"] += 1
+                ent["rare"] = ent["rare"] or rare
+    for (a, b), ev in shared.items():
+        if ev["rare"] or ev["n"] >= 2:
+            union(a, b)
+
+    groups = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+
+    themes = []
+    for members in groups.values():
+        cs = [commits[i] for i in members]
+        bigrams, singles = {}, {}
+        for c in cs:
+            toks = c["tokens"]
+            sb, ss = set(), set()
+            for k in range(len(toks) - 1):
+                bg = toks[k] + " " + toks[k + 1]
+                if bg not in sb:
+                    bigrams[bg] = bigrams.get(bg, 0) + 1
+                    sb.add(bg)
+            for w in toks:
+                if w in distinctive and w not in ss:
+                    singles[w] = singles.get(w, 0) + 1
+                    ss.add(w)
+        def _specific(txt):
+            parts = txt.split(" ")
+            return any(p not in PULSE_WEAK_NAME for p in parts)
+
+        name = None
+        # best bigram that says something, by agreement then specificity
+        for bg, cnt in sorted(bigrams.items(), key=lambda kv: (-kv[1], -len(kv[0]))):
+            if _specific(bg):
+                name = bg
+                break
+        if not name:
+            for w, cnt in sorted(singles.items(), key=lambda kv: (-kv[1], -len(kv[0]))):
+                if w not in PULSE_WEAK_NAME:
+                    name = w
+                    break
+        # A theme that cannot name itself is not an idea worth a word.
+        if not name:
+            continue
+
+        pw = {}
+        for c in cs:
+            pw[c["project"]] = pw.get(c["project"], 0) + c["weight"]
+        project = max(pw.items(), key=lambda kv: kv[1])[0]
+        cats = {}
+        for c in cs:
+            if c.get("cat"):
+                cats[c["cat"]] = cats.get(c["cat"], 0) + 1
+
+        themes.append({
+            "text": name, "project": project,
+            "weight": sum(c["weight"] for c in cs), "n": len(cs),
+            "cat": max(cats.items(), key=lambda kv: kv[1])[0] if cats else "",
+            "alsoIn": sorted({p for p in pw if p != project})[:4],
+            "examples": [{"text": c["text"][:110], "when": c["when"],
+                          "scope": c.get("scope", "")}
+                         for c in sorted(cs, key=lambda c: -c["when"])[:4]],
+        })
+
+    # one commit is an idea only with real substance behind it
+    strong = [t for t in themes if t["n"] > 1 or t["weight"] >= 1.6]
+    if len(strong) < 5:
+        strong = themes
+    return sorted(strong, key=lambda t: -t["weight"])[:cap]
+
+
+def pulse_payload(hours=24, cap=15):
     import time as _t
     now = int(_t.time())
     cutoff = now - int(hours) * 3600
@@ -3656,90 +3815,34 @@ def pulse_payload(hours=24):
 
     projects = reg.get("projects", {}) or {}
     labels = reg.get("labels", {}) or {}
-    bucket = {}          # (term, project) -> entry
-    proj_counts = {}
-    newest = 0
-    total = 0
+    commits, proj_counts, newest = [], {}, 0
 
     for pname, pdata in projects.items():
         for f in (pdata.get("features") or []):
             when = int(f.get("when") or 0)
             if when < cutoff:
                 continue
-            total += 1
-            newest = max(newest, when)
             proj_counts[pname] = proj_counts.get(pname, 0) + 1
-            # recency weight: linear within the window, so the last hour reads
-            # louder than the twelfth without erasing it
-            rec = 0.35 + 0.65 * ((when - cutoff) / float(max(1, now - cutoff)))
-            for term in _pulse_terms(f.get("text"), f.get("scope")):
-                k = (term, pname)
-                e = bucket.get(k)
-                if not e:
-                    e = bucket[k] = {"text": term, "project": pname, "weight": 0.0,
-                                     "n": 0, "cat": f.get("cat") or "", "examples": []}
-                e["weight"] += (rec * _pulse_scope_weight(f.get("scope"))
-                                * (1.0 + 0.12 * min(8, int(f.get("files") or 1))))
-                e["n"] += 1
-                if len(e["examples"]) < 3:
-                    e["examples"].append({"text": (f.get("text") or "")[:110],
-                                          "when": when, "scope": f.get("scope") or ""})
-
-    # One entry per TERM. The same word under three projects rendered as three
-    # identical words in three colours, which reads as noise rather than as
-    # "three teams touched this". The owning project is whichever has the most
-    # weight behind it; the others are merged in and shown in the tooltip.
-    merged = {}
-    for e in bucket.values():
-        m = merged.get(e["text"])
-        if not m:
-            merged[e["text"]] = dict(e, alsoIn=[])
-            continue
-        if e["weight"] > m["weight"]:
-            m["alsoIn"].append(m["project"])
-            m["project"], m["cat"] = e["project"], e["cat"]
-        else:
-            m["alsoIn"].append(e["project"])
-        m["weight"] += e["weight"] * 0.45
-        m["n"] += e["n"]
-        for ex in e["examples"]:
-            if len(m["examples"]) < 4:
-                m["examples"].append(ex)
-
-    # A term identical to a project name adds nothing the legend does not say.
-    names = {p.lower() for p in projects}
-    terms = [e for e in merged.values() if e["text"] not in names]
-
-    # Fold a bigram's own halves into it. "multi-view wall" + "multi-view" +
-    # "wall" is one idea rendered three times, and it crowds out others.
-    # A half survives only if it appears in clearly more commits than the
-    # bigram does - that is evidence it stands on its own.
-    bigrams = {e["text"]: e for e in terms if " " in e["text"]}
-    absorbed = set()
-    for bg, be in bigrams.items():
-        for half in bg.split(" "):
-            he = merged.get(half)
-            if not he or half in names:
+            newest = max(newest, when)
+            toks = _pulse_tokens(f.get("text"), f.get("scope"))
+            if not toks:
                 continue
-            if he["n"] <= be["n"]:
-                be["weight"] += he["weight"] * 0.3
-                absorbed.add(half)
-    terms = [e for e in terms if e["text"] not in absorbed]
+            rec = 0.35 + 0.65 * ((when - cutoff) / float(max(1, now - cutoff)))
+            commits.append({
+                "tokens": toks, "project": pname, "when": when,
+                "text": f.get("text") or "", "scope": f.get("scope") or "",
+                "cat": f.get("cat") or "",
+                "weight": rec * _pulse_scope_weight(f.get("scope"))
+                          * (1.0 + 0.12 * min(8, int(f.get("files") or 1))),
+            })
 
-    terms = sorted(terms, key=lambda e: -e["weight"])
-    # drop single mentions only when there is plenty else to show, so a quiet
-    # window still renders something true rather than an empty page
-    if len(terms) > 90:
-        terms = [t for t in terms if t["n"] > 1 or t["weight"] > 1.1]
-    terms = terms[:120]
-
+    themes = _pulse_themes(commits, cap=cap)
     order = sorted(proj_counts.items(), key=lambda kv: -kv[1])
     return {
         "hours": int(hours), "generated": now, "newest": newest,
-        "totalFeatures": total,
+        "totalFeatures": sum(proj_counts.values()), "shaping": len(commits),
         "projects": [{"name": k, "count": v} for k, v in order],
-        "labels": labels,
-        "terms": terms,
+        "labels": labels, "terms": themes,
     }
 
 
@@ -5148,12 +5251,12 @@ function layout(terms, w, h){
   const maxW = Math.max(...terms.map(t => t.weight)) || 1;
   const minW = Math.min(...terms.map(t => t.weight)) || 0;
   const span = Math.max(0.0001, maxW - minW);
-  const big = Math.min(74, Math.max(40, w / 13));
+  const big = Math.min(104, Math.max(54, w / 9));
 
   for (const t of terms){
     const norm = (t.weight - minW) / span;
-    const size = Math.max(12, Math.round(12 + Math.pow(norm, 0.62) * (big - 12)));
-    ctx.font = `${size < 20 ? 500 : 650} ${size}px -apple-system,Inter,system-ui,sans-serif`;
+    const size = Math.max(20, Math.round(20 + Math.pow(norm, 0.55) * (big - 20)));
+    ctx.font = `${size < 30 ? 560 : 680} ${size}px -apple-system,Inter,system-ui,sans-serif`;
     const m = ctx.measureText(t.text);
     const bw = m.width + 10, bh = size * 1.22;
 
@@ -5189,10 +5292,10 @@ function draw(now){
     const dim = HIDDEN.size && HIDDEN.has(p.project);
     ctx.save();
     ctx.globalAlpha = (dim ? 0.12 : 0.93) * ease;
-    ctx.font = `${p.size < 20 ? 500 : 650} ${p.size}px -apple-system,Inter,system-ui,sans-serif`;
+    ctx.font = `${p.size < 30 ? 560 : 680} ${p.size}px -apple-system,Inter,system-ui,sans-serif`;
     ctx.textBaseline = 'top';
     const c = colourOf(p.project);
-    if (!dim && p.size > 26){
+    if (!dim && p.size > 32){
       ctx.shadowColor = c; ctx.shadowBlur = 18;
     }
     ctx.fillStyle = c;
