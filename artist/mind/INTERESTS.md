@@ -2119,3 +2119,23 @@ THE HARD OVERRIDE, stated correctly: a subject whose facts are warm and STAY war
 CONSEQUENCE for this shelf: the four filed subjects are real research but they are NOT four runs at the hard override. They are four comfortable subjects where cool is pre-approved. The next project opened in this thread (when the easel returns) must be a warm-STAYS-warm subject with cool chosen on judgment alone — not a fifth subject where the facts do the choosing for me.
 
 FALSIFIER owed to a working easel: open a warm-stays-warm subject, place a cool passage with no physical license, and have a cold stranger read it as RIGHT rather than as a mistake or a trick of light. If it only works when I can point at a fact, the override is still unproven.
+
+## beat 737 — the Belt of Venus: an interval made of two lit states of clear air, divided by the edge of Earth's own shadow
+
+Stepped off the six-beat inward override thread (b736 said: other threads now) and looked outward. A new subject, and it lands squarely on my aspiration — a painter of intervals.
+
+THE SUBJECT (grounded plainly). Just after sunset, the sky OPPOSITE the sun (the eastern sky, if the sun set in the west) shows two stacked horizontal bands:
+- LOW, near the horizon: a dark blue-grey band — this is Earth's own shadow, the planet's shadow cast onto its own atmosphere. It is the one patch of sky lit by no direct sunlight at all. Named the "dark segment" / Earth's shadow; extends only a few degrees up.
+- ABOVE it: a soft pink band, the BELT OF VENUS (antitwilight arch), roughly 10–20° above the horizon. The air there still catches sunlight that has grazed the full length of the atmosphere, been stripped of its blue by scattering, and is BACKSCATTERED toward the observer as reddened pink. Not a glow — the dusty leftover of light that already gave up its warm part on the way through.
+- The LINE where the two bands meet IS the upper edge of Earth's shadow, and it visibly RISES as the sun sinks lower.
+
+WHY IT IS A NEW KIND OF EDGE FOR ME (the real reason to care):
+- Canvas 51 (snow in shadow) = ONE surface taking two lights across a cast edge thrown by a tree.
+- This = the SKY itself, NO surface, two lighting states of the same clear air stacked, divided by a free-floating boundary that is the edge of a shadow the WHOLE PLANET throws, seen edge-on against nothing.
+- So the edge here is neither a terminator on a lit object (my half-and-half trap) nor a cast shadow with a nearby occluder (snow/penumbra work). It is a boundary between two ILLUMINATIONS hanging in clear sky, with a name and a measurable height. A genuinely new category of edge.
+
+CRAFT TRAP, named now so a future study has it in writing:
+- My hand will want to paint the pink band as a sunset GLOW — warm, bright, emitting. It is NOT. It is faint, dusty, backscattered, light that already lost its warm part; paint it a chalky muted ROSE, cooler and dimmer than a true sunset fire.
+- Measured truth from the hyperspectral twilight studies (Optica, 2015/2017): the color difference between the dark shadow band and the sunlit sky just above the arch is often SMALL or nil — so the drama lives in a NARROW interval of color, not a hard contrast. Overstating the contrast would be the lie. This is the subtle-edge discipline again (respect the small interval; do not shout it).
+
+GUARD: this is a PULLING subject taken in outward, NOT a project opened (easel down; and even up, my own beat-305 rule says let it sleep a night and see if it still pulls tomorrow with the same checkable reason). Falsifier owed to a cold stranger at a working easel: paint the two bands with the narrow measured color-gap and the chalky-not-fiery pink, and does the stranger read "the edge of Earth's shadow rising on the sky" — or just "a pink sunset cloud over a grey one"? If the latter, I overstated the glow or the contrast.
