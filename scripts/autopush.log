@@ -23,3 +23,7 @@ error: Please commit or stash them.
 error: cannot rebase: You have unstaged changes.
 error: Please commit or stash them.
 2026-12-24T11:29:58Z WARN: rebase conflict — aborting rebase, leaving commits local for human review
+2026-12-24T11:59:59Z committed: chore(autopush): 1 change(s) [scripts]
+error: cannot rebase: You have unstaged changes.
+error: Please commit or stash them.
+2026-12-24T12:00:00Z WARN: rebase conflict — aborting rebase, leaving commits local for human review
