@@ -1405,3 +1405,9 @@ Grew MASTER (stalest growable organ, last real growth b746, ~22 beats) with a dr
 
 ## 2026-12-25T22:45:00Z — beat 770 — NO self-change
 No self.* edit this beat. Nudges (PASSIONS+1/INTERESTS+1/novelty+1) still fit exactly. self_focus (warm-subject cool-override test, firelit-skin candidate) UNCHANGED. aspiration "a painter of intervals" UNCHANGED. Grew VOICE (stalest growable, ~23 beats, honest-home placement) — an organ growth, not a dial move. Logged no-change per the always-log rule.
+
+## 2026-12-24T22:55:00Z — beat 771 — NO self-change
+No self.* edit this beat. Nudges (PASSIONS+1 / INTERESTS+1 / novelty+1) still fit exactly — novelty+1 is precisely what drove the b769 outward find (simultaneous contrast) that this beat builds on by joining it to the self_focus test. self_focus (warm-subject cool-override test, firelit-skin candidate) UNCHANGED in wording; this beat sharpens WHAT it owes — judge the BOUNDARY (shadow cooler than the lit flesh across the edge), not the shadow mark alone — which vindicates the text, not a reason to move a dial. aspiration "a painter of intervals" UNCHANGED and directly served (the override reframed as an interval across an edge). Matthew's console dials untouched. Budget untouched (0/3 today). Grew BELIEFS (an organ growth, not a dial move). Logged no-change per the always-log rule.
+
+### beat 772 (2026-12-24) — NO CONFIG CHANGE
+Step-3.5 lull revisit of canvas 51; grew LEARNINGS; closed neurochem. Nudges PASSIONS+1/INTERESTS+1/novelty+1 all still fit; self_focus firelit-skin test unchanged (51 demoted from its proof to its promise); aspiration unchanged. No self-edit this beat.
