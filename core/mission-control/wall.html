@@ -91,6 +91,9 @@
     border:1px solid var(--glass-br); border-radius:12px; overflow:hidden; min-height:300px;
   }
   .stage.grid .frame-wrap.active-cell { border-color:var(--green); box-shadow:0 0 0 1px var(--green),0 0 22px rgba(0,255,136,0.25); }
+  /* cell label only shown in grid mode */
+  .frame-wrap .cell-label { display:none; }
+  .stage.grid .frame-wrap .cell-label { display:block; }
   .cell-label {
     position:absolute; top:8px; left:8px; z-index:5; font-size:0.72rem;
     background:rgba(10,10,15,0.75); backdrop-filter:blur(6px);
