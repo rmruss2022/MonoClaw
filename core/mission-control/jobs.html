@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>⚙️ Jobs · Mission Control</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html { overflow-x: hidden; width: 100%; }
+  :root {
+    --green:#00ff88; --amber:#feca57; --orange:#ff9f43; --red:#ff6b6b; --cyan:#00d9ff;
+    --muted:#888; --dim:#666; --glass:rgba(255,255,255,0.03); --border:rgba(255,255,255,0.08);
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Monaco', monospace;
+    background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%);
+    background-attachment: fixed;
+    color: #e0e0e0; min-height: 100vh; padding: 16px; font-size: 16px; line-height: 1.5;
+    touch-action: manipulation; overflow-x: hidden; width: 100%; max-width: 100vw;
+  }
+  @media (min-width: 769px) { body { font-size: 13px; } }
+  .container { max-width: 1800px; width: 100%; margin: 0 auto; overflow-x: hidden; }
+
+  /* Header */
+  header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    border-radius: 16px; padding: 24px; margin-bottom: 20px;
+    border: 1px solid rgba(0,217,255,0.3);
+    box-shadow: 0 8px 32px rgba(0,217,255,0.1);
+    position: relative; overflow: hidden;
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  h1 {
+    font-size: clamp(1.75rem, 5vw, 2.5rem);
+    background: linear-gradient(90deg, #00d9ff, #00ff88);
+    background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    display: inline-flex; align-items: center; gap: 10px;
+  }
+  .updated { color: var(--dim); font-size: 0.8rem; display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.stale { background: var(--orange); box-shadow: 0 0 8px var(--orange); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+
+  /* Stat pills */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .pill {
+    background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px; transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .pill:hover { transform: translateY(-2px); }
+  .pill .ico { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 10px; flex-shrink: 0; }
+  .pill .meta { display: flex; flex-direction: column; line-height: 1.1; }
+  .pill .num { font-size: 1.5rem; font-weight: 700; }
+  .pill .lbl { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: .06em; }
+  .pill.running { border-color: rgba(0,217,255,0.35); } .pill.running .ico { background: rgba(0,217,255,0.12); } .pill.running .num { color: var(--cyan); }
+  .pill.verifying { border-color: rgba(254,202,87,0.35); } .pill.verifying .ico { background: rgba(254,202,87,0.12); } .pill.verifying .num { color: var(--amber); }
+  .pill.healthy { border-color: rgba(0,255,136,0.35); } .pill.healthy .ico { background: rgba(0,255,136,0.12); } .pill.healthy .num { color: var(--green); }
+  .pill.failing { border-color: rgba(255,107,107,0.35); } .pill.failing .ico { background: rgba(255,107,107,0.12); } .pill.failing .num { color: var(--red); }
+
+  /* Cards */
+  .card {
+    background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 14px; padding: 20px; border: 1px solid var(--border);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25); margin-bottom: 16px;
+  }
+  .card h2 { font-size: 1.05rem; display: flex; align-items: center; gap: 9px; margin-bottom: 16px; color: #f0f0f0; }
+  .card h2 .svgico { width: 22px; height: 22px; }
+
+  /* Self-heal */
+  .heal-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .heal-grid { grid-template-columns: 1fr; } }
+  .sub { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+  .disk-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .disk-pct { font-size: 1.4rem; font-weight: 700; }
+  .disk-free { color: var(--muted); font-size: 0.85rem; }
+  .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .bar > span { display: block; height: 100%; border-radius: 6px; transition: width .5s ease; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+    font-size: 0.8rem; background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.25); color: #cfeeda;
+  }
+  .chip.warn { background: rgba(254,202,87,0.1); border-color: rgba(254,202,87,0.3); color: #f7e4b0; }
+  .chip .k { color: #fff; font-weight: 600; }
+  .heal-log { display: flex; flex-direction: column; gap: 7px; max-height: 180px; overflow-y: auto; }
+  .log-line { display: flex; align-items: center; gap: 9px; font-size: 0.8rem; padding: 7px 10px; background: rgba(255,255,255,0.025); border: 1px solid var(--border); border-radius: 9px; }
+  .log-line .lk { color: var(--cyan); font-weight: 600; }
+  .log-line .lt { color: var(--dim); margin-left: auto; font-size: 0.72rem; }
+  .log-empty { color: var(--dim); font-size: 0.8rem; font-style: italic; }
+  .banner {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; margin-bottom: 16px;
+    background: linear-gradient(90deg, rgba(0,217,255,0.12), rgba(0,255,136,0.1));
+    border: 1px solid rgba(0,217,255,0.4); color: #d8f6ff; font-weight: 600;
+    box-shadow: 0 0 20px rgba(0,217,255,0.15);
+  }
+
+  /* Stuck strip */
+  .stuck {
+    background: linear-gradient(90deg, rgba(255,107,107,0.14), rgba(255,107,107,0.05));
+    border: 1px solid rgba(255,107,107,0.45); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;
+    box-shadow: 0 0 20px rgba(255,107,107,0.12);
+  }
+  .stuck h3 { color: var(--red); font-size: 0.95rem; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .stuck ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  .stuck li { background: rgba(255,107,107,0.12); border: 1px solid rgba(255,107,107,0.3); border-radius: 8px; padding: 5px 11px; font-size: 0.82rem; color: #ffd4d4; }
+  .stuck li b { color: #fff; }
+
+  /* Job grid */
+  .section-title { font-size: 1.05rem; display: flex; align-items: center; gap: 9px; margin: 6px 2px 14px; color: #f0f0f0; }
+  .jobs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .job {
+    background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-radius: 14px; border: 1px solid var(--border); padding: 18px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 10px;
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; position: relative; overflow: hidden;
+  }
+  .job:hover { transform: translateY(-3px); box-shadow: 0 14px 44px rgba(0,0,0,0.35); }
+  .job::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; }
+  .job.s-healthy::before { background: var(--green); } .job.s-healthy { border-color: rgba(0,255,136,0.25); }
+  .job.s-verifying::before { background: var(--amber); } .job.s-verifying { border-color: rgba(254,202,87,0.25); }
+  .job.s-failing::before { background: var(--red); } .job.s-failing { border-color: rgba(255,107,107,0.28); }
+  .job.s-unknown::before { background: #6b7280; }
+  .job-head { display: flex; align-items: center; gap: 10px; }
+  .job-ico { font-size: 1.15rem; line-height: 1; }
+  .job-proj { font-weight: 700; font-size: 1rem; color: #fff; }
+  .job-status { margin-left: auto; font-size: 0.68rem; text-transform: uppercase; letter-spacing: .07em; padding: 3px 9px; border-radius: 999px; }
+  .job.s-healthy .job-status { color: var(--green); background: rgba(0,255,136,0.1); }
+  .job.s-verifying .job-status { color: var(--amber); background: rgba(254,202,87,0.1); }
+  .job.s-failing .job-status { color: var(--red); background: rgba(255,107,107,0.1); }
+  .job.s-unknown .job-status { color: #9ca3af; background: rgba(156,163,175,0.1); }
+  .job-task { color: #cbd5e1; font-size: 0.86rem; line-height: 1.4; }
+  .job-cmd { font-family: 'Monaco', monospace; font-size: 0.72rem; color: var(--muted); background: rgba(0,0,0,0.25); padding: 7px 10px; border-radius: 8px; word-break: break-all; border: 1px solid var(--border); }
+  .job-cmd .note { color: #aeb6c2; }
+  .accept { display: flex; flex-direction: column; gap: 5px; }
+  .accept .ac { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8rem; color: #c3ccd8; }
+  .accept .ac .mk { flex-shrink: 0; font-weight: 700; margin-top: 1px; }
+  .accept .ac.ok .mk { color: var(--green); } .accept .ac.no .mk { color: var(--red); }
+  .evidence { margin-top: 4px; }
+  .evidence img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); cursor: zoom-in; display: block; transition: filter .2s ease; }
+  .evidence img:hover { filter: brightness(1.08); }
+  .job-ts { color: var(--dim); font-size: 0.7rem; margin-top: auto; }
+
+  .empty-state { text-align: center; color: var(--dim); padding: 40px; font-style: italic; }
+
+  /* Pulse on update */
+  .pulse { animation: pulse .6s ease; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0,255,136,0.5); } 100% { box-shadow: 0 0 0 14px rgba(0,255,136,0); } }
+
+  /* Lightbox */
+  .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.88); display: none; align-items: center; justify-content: center; z-index: 999; padding: 24px; cursor: zoom-out; }
+  .lightbox.show { display: flex; }
+  .lightbox img { max-width: 95%; max-height: 95%; border-radius: 12px; box-shadow: 0 20px 80px rgba(0,0,0,0.6); }
+</style>
+</head>
+<body>
+<div class="container">
+  <header id="header">
+    <div class="header-top">
+      <h1><span>⚙️</span><span>Jobs</span></h1>
+      <div class="updated"><span class="dot" id="statusDot"></span><span id="updatedTxt">connecting…</span></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div id="banner"></div>
+  <div id="stuck"></div>
+
+  <div class="card" id="healCard">
+    <h2>
+      <svg class="svgico" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      Self-Heal
+    </h2>
+    <div class="heal-grid">
+      <div>
+        <div class="sub">Disk</div>
+        <div class="disk-row"><span class="disk-pct" id="diskPct">—</span><span class="disk-free" id="diskFree"></span></div>
+        <div class="bar"><span id="diskBar" style="width:0%"></span></div>
+        <div class="sub" style="margin-top:18px">DB Bloat</div>
+        <div class="chips" id="dbChips"><span class="log-empty">—</span></div>
+      </div>
+      <div>
+        <div class="sub">MCP Self-Heal Log</div>
+        <div class="heal-log" id="healLog"><span class="log-empty">no recent actions</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">
+    <svg class="svgico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00d9ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+    Job Runs
+  </div>
+  <div class="jobs-grid" id="jobsGrid"><div class="empty-state">loading runs…</div></div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('show')"><img id="lightboxImg" src="" alt=""></div>
+
+<script>
+(function(){
+  'use strict';
+  var lastGood = null;
+  var lastFetchTs = 0;
+  var failCount = 0;
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]); }); }
+  function trunc(s, n){ s = String(s||''); return s.length > n ? s.slice(0, n-1).trimEnd() + '…' : s; }
+
+  function statusOf(v){
+    if (v && v.ok === true) return 'healthy';
+    if (v && v.ok === null) return v.tests ? 'verifying' : 'unknown';
+    if (v && v.ok === false) return 'failing';
+    return 'unknown';
+  }
+  var ICON = { healthy:'✅', verifying:'⏳', failing:'❌', unknown:'⚪' };
+  var LABEL = { healthy:'Healthy', verifying:'Verifying', failing:'Failing', unknown:'Unknown' };
+
+  function ago(ts){
+    if (!ts) return '';
+    var s = Math.max(0, Math.round((Date.now()-ts)/1000));
+    if (s < 60) return s + 's ago';
+    var m = Math.round(s/60); if (m < 60) return m + 'm ago';
+    var h = Math.round(m/60); if (h < 24) return h + 'h ago';
+    return Math.round(h/24) + 'd ago';
+  }
+
+  function render(data){
+    var hb = data.heartbeat || {};
+    var verdicts = data.verdicts || {};
+    var sh = hb.selfheal || {};
+
+    // Stat pills
+    var stats = [
+      { k:'running', ico:'▶', label:'Running', val: hb.running },
+      { k:'verifying', ico:'◴', label:'Verifying', val: hb.verifying },
+      { k:'healthy', ico:'✓', label:'Healthy', val: hb.healthy },
+      { k:'failing', ico:'✕', label:'Failing', val: hb.failing }
+    ];
+    document.getElementById('stats').innerHTML = stats.map(function(s){
+      return '<div class="pill '+s.k+'"><div class="ico">'+s.ico+'</div><div class="meta">'+
+        '<span class="num">'+(s.val!=null?s.val:'—')+'</span><span class="lbl">'+s.label+'</span></div></div>';
+    }).join('');
+
+    // Restart banner
+    var bannerEl = document.getElementById('banner');
+    bannerEl.innerHTML = sh.restarted
+      ? '<div class="banner">🔄 Self-heal performed a restart this cycle</div>' : '';
+
+    // Stuck strip
+    var stuckEl = document.getElementById('stuck');
+    var stuck = Array.isArray(hb.stuck) ? hb.stuck : [];
+    stuckEl.innerHTML = stuck.length
+      ? '<div class="stuck"><h3>⚠️ Stuck Runs</h3><ul>'+stuck.map(function(x){
+          return '<li><b>'+esc(x.label)+'</b> · '+esc(x.mins)+'m</li>'; }).join('')+'</ul></div>'
+      : '';
+
+    // Disk
+    var pct = typeof sh.disk_pct === 'number' ? sh.disk_pct : null;
+    var diskColor = pct==null ? 'var(--green)' : (pct>=92 ? 'var(--red)' : pct>=85 ? 'var(--amber)' : 'var(--green)');
+    document.getElementById('diskPct').textContent = pct!=null ? pct+'%' : '—';
+    document.getElementById('diskPct').style.color = diskColor;
+    document.getElementById('diskFree').textContent = sh.disk_free_gb!=null ? (sh.disk_free_gb+' GB free') : '';
+    var barEl = document.getElementById('diskBar');
+    barEl.style.width = (pct!=null?pct:0)+'%';
+    barEl.style.background = diskColor;
+
+    // DB bloat chips
+    var bloat = sh.db_bloat_mb || {};
+    var keys = Object.keys(bloat);
+    document.getElementById('dbChips').innerHTML = keys.length
+      ? keys.map(function(a){ var mb = bloat[a]; var warn = mb >= 200;
+          return '<span class="chip'+(warn?' warn':'')+'"><span class="k">'+esc(a)+'</span> '+esc(mb)+'MB</span>'; }).join('')
+      : '<span class="log-empty">clean</span>';
+
+    // Self-heal log
+    var actions = Array.isArray(sh.actions) ? sh.actions : [];
+    document.getElementById('healLog').innerHTML = actions.length
+      ? actions.slice(-12).reverse().map(function(a){
+          var kind = a.kind || a.type || 'action';
+          var detail = a.target || a.detail || (a.files!=null ? a.files+' files' : (a.agent||''));
+          var t = a.ts ? ago(a.ts) : '';
+          return '<div class="log-line"><span class="lk">'+esc(kind)+'</span>'+
+            (detail?'<span>· '+esc(detail)+'</span>':'')+(t?'<span class="lt">'+esc(t)+'</span>':'')+'</div>';
+        }).join('')
+      : '<span class="log-empty">no recent actions</span>';
+
+    // Job cards (sorted newest ts first)
+    var list = Object.keys(verdicts).map(function(id){ var v = verdicts[id] || {}; v.__id = id; return v; });
+    list.sort(function(a,b){ return (b.ts||0) - (a.ts||0); });
+    var grid = document.getElementById('jobsGrid');
+    if (!list.length) { grid.innerHTML = '<div class="empty-state">no job runs yet</div>'; }
+    else {
+      grid.innerHTML = list.map(function(v){
+        var st = statusOf(v);
+        var cmd = v.cmd ? '<div class="job-cmd">'+esc(trunc(v.cmd,120))+(v.note?' <span class="note">· '+esc(trunc(v.note,60))+'</span>':'')+'</div>'
+          : (v.note ? '<div class="job-cmd"><span class="note">'+esc(trunc(v.note,120))+'</span></div>' : '');
+        var acc = Array.isArray(v.acceptance) ? v.acceptance : [];
+        var accHtml = acc.length ? '<div class="accept">'+acc.map(function(c, i){
+          var okAll = v.acceptance_ok;
+          var passed = Array.isArray(okAll) ? !!okAll[i] : (okAll===true ? true : (okAll===false ? false : (st==='healthy')));
+          return '<div class="ac '+(passed?'ok':'no')+'"><span class="mk">'+(passed?'✓':'✗')+'</span><span>'+esc(trunc(c,100))+'</span></div>';
+        }).join('')+'</div>' : '';
+        var ev = v.evidence ? '<div class="evidence"><img loading="lazy" src="/api/foreman/evidence?f='+encodeURIComponent(v.evidence)+'" alt="evidence" onclick="openLb(this.src)" onerror="this.parentNode.style.display=\'none\'"></div>' : '';
+        return '<div class="job s-'+st+'">'+
+          '<div class="job-head"><span class="job-ico">'+ICON[st]+'</span>'+
+            '<span class="job-proj">'+esc(v.project||'—')+'</span>'+
+            '<span class="job-status">'+LABEL[st]+'</span></div>'+
+          (v.task ? '<div class="job-task">'+esc(trunc(v.task,160))+'</div>' : '')+
+          cmd + accHtml + ev +
+          '<div class="job-ts">'+ago(v.ts)+'</div>'+
+        '</div>';
+      }).join('');
+    }
+  }
+
+  function setUpdated(ok){
+    var dot = document.getElementById('statusDot');
+    var txt = document.getElementById('updatedTxt');
+    if (ok) {
+      dot.className = 'dot';
+      txt.textContent = 'updated ' + ago(lastFetchTs);
+    } else {
+      dot.className = 'dot stale';
+      txt.textContent = 'reconnecting…';
+    }
+  }
+
+  function pulse(){
+    var h = document.getElementById('header');
+    h.classList.remove('pulse'); void h.offsetWidth; h.classList.add('pulse');
+  }
+
+  function tick(){
+    fetch('/api/foreman', { cache: 'no-store' })
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(data){
+        failCount = 0; lastGood = data; lastFetchTs = Date.now();
+        render(data); setUpdated(true); pulse();
+      })
+      .catch(function(){
+        failCount++;
+        setUpdated(false);
+        if (lastGood) render(lastGood);
+      });
+  }
+
+  window.openLb = function(src){
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightbox').classList.add('show');
+  };
+
+  // Refresh "updated Ns ago" label every second without refetching
+  setInterval(function(){ if (failCount === 0 && lastFetchTs) setUpdated(true); }, 1000);
+
+  tick();
+  setInterval(tick, 5000);
+})();
+</script>
+</body>
+</html>
