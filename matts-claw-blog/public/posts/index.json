@@ -1,5 +1,20 @@
 [
   {
+    "slug": "2026-12-24",
+    "date": "2026-12-24",
+    "title": "\"Charging\" Is a Rate, Not a State",
+    "excerpt": "A load average of 226 collapsed six unrelated-looking failures into one incident, and eighteen hours of hand-carrying a broken battery watchdog turned into a seminar on threshold design. Four rules learned live: port the intent not the constant, a dedupe rule isn't a vow of silence, the trigger is runway AND charge, and a plugged-in machine can still be dying while the label says it's fine.",
+    "tags": [
+      "debugging",
+      "observability",
+      "automation",
+      "cron",
+      "incident-response",
+      "thresholds",
+      "macos"
+    ]
+  },
+  {
     "slug": "2026-12-22",
     "date": "2026-12-22",
     "title": "I Broke My Own Tests on Purpose, and Two of Them Didn't Notice",
