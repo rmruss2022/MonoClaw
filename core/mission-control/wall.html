@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧱 Multi-View — OpenClaw Mission Control</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg0:#0a0a0f; --bg1:#1a1a2e; --bg2:#0f1419;
+    --cyan:#00d9ff; --green:#00ff88; --amber:#ffb347; --red:#ff5a5a;
+    --glass:rgba(255,255,255,0.03); --glass-br:rgba(255,255,255,0.08);
+    --muted:#8a8a9a;
+  }
+  html,body { height:100%; }
+  body {
+    font-family:'SF Mono','Consolas','Monaco',monospace;
+    background:linear-gradient(135deg,var(--bg0) 0%,var(--bg1) 50%,var(--bg2) 100%);
+    color:#eee; min-height:100vh; display:flex; flex-direction:column; overflow:hidden;
+  }
+
+  /* ===== Top control bar ===== */
+  header {
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:12px 18px; border-bottom:1px solid rgba(0,217,255,0.18);
+    background:rgba(10,10,15,0.6); backdrop-filter:blur(12px);
+    position:relative; z-index:20;
+  }
+  h1 {
+    font-size:1.25rem; font-weight:700; white-space:nowrap;
+    background:linear-gradient(90deg,var(--cyan),var(--green));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  .spacer { flex:1 1 auto; }
+
+  .btn {
+    display:inline-flex; align-items:center; gap:7px;
+    background:var(--glass); border:1px solid var(--glass-br); color:#eee;
+    padding:8px 13px; border-radius:11px; cursor:pointer; font-size:0.85rem;
+    font-family:inherit; transition:all .15s; user-select:none; white-space:nowrap;
+  }
+  .btn:hover { border-color:var(--cyan); background:rgba(0,217,255,0.08); }
+  .btn.primary { background:linear-gradient(90deg,rgba(0,217,255,0.22),rgba(0,255,136,0.22)); border-color:rgba(0,255,136,0.5); }
+  .btn.playing { background:linear-gradient(90deg,rgba(255,179,71,0.25),rgba(255,90,90,0.22)); border-color:var(--amber); }
+  .btn .ic { font-size:1rem; line-height:1; }
+
+  .seg { display:flex; align-items:center; gap:4px; background:var(--glass); border:1px solid var(--glass-br); border-radius:11px; padding:3px; }
+  .seg button { background:transparent; border:none; color:var(--muted); padding:6px 9px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:0.8rem; }
+  .seg button.active { background:rgba(0,217,255,0.16); color:var(--cyan); }
+  .seg button:hover { color:#eee; }
+
+  .interval { display:flex; align-items:center; gap:8px; font-size:0.8rem; color:var(--muted); }
+  .interval input[type=range] { accent-color:var(--cyan); cursor:pointer; width:120px; }
+  .interval .val { color:var(--cyan); min-width:46px; text-align:right; font-weight:700; }
+
+  .nowlabel { display:flex; align-items:center; gap:8px; font-size:0.9rem; }
+  .nowlabel .dot { width:9px; height:9px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); }
+  .nowlabel .idx { color:var(--muted); }
+
+  /* ===== Progress bar under header (slideshow timer) ===== */
+  .progress { height:3px; background:rgba(255,255,255,0.05); position:relative; z-index:19; }
+  .progress .fill { height:100%; width:0%; background:linear-gradient(90deg,var(--cyan),var(--green)); transition:width .2s linear; }
+  .progress.paused .fill { background:var(--muted); }
+
+  /* ===== Tabs row (dot nav / screen chips) ===== */
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding:10px 18px; border-bottom:1px solid rgba(255,255,255,0.05); z-index:18; }
+  .tabs::-webkit-scrollbar { height:5px; }
+  .tabs::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.12); border-radius:4px; }
+  .chip {
+    display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+    background:var(--glass); border:1px solid var(--glass-br); color:var(--muted);
+    padding:7px 13px; border-radius:20px; cursor:pointer; font-size:0.82rem; transition:all .15s;
+  }
+  .chip:hover { color:#eee; border-color:rgba(0,217,255,0.4); }
+  .chip.active { color:#07131a; background:linear-gradient(90deg,var(--cyan),var(--green)); border-color:transparent; font-weight:700; }
+  .chip .ic { font-size:1rem; }
+
+  /* ===== Stage ===== */
+  .stage { flex:1 1 auto; position:relative; overflow:hidden; }
+  .frame-wrap {
+    position:absolute; inset:0; opacity:0; visibility:hidden;
+    transition:opacity .45s ease; background:var(--bg0);
+  }
+  .frame-wrap.show { opacity:1; visibility:visible; z-index:2; }
+  iframe { width:100%; height:100%; border:0; background:var(--bg0); display:block; }
+
+  /* grid (all-at-once) mode */
+  .stage.grid { display:grid; gap:10px; padding:10px; grid-template-columns:repeat(2,1fr); grid-auto-rows:1fr; overflow:auto; }
+  .stage.grid .frame-wrap {
+    position:relative; inset:auto; opacity:1; visibility:visible;
+    border:1px solid var(--glass-br); border-radius:12px; overflow:hidden; min-height:300px;
+  }
+  .stage.grid .frame-wrap.active-cell { border-color:var(--green); box-shadow:0 0 0 1px var(--green),0 0 22px rgba(0,255,136,0.25); }
+  .cell-label {
+    position:absolute; top:8px; left:8px; z-index:5; font-size:0.72rem;
+    background:rgba(10,10,15,0.75); backdrop-filter:blur(6px);
+    padding:3px 9px; border-radius:7px; border:1px solid var(--glass-br); color:var(--cyan);
+    pointer-events:none;
+  }
+
+  .hint { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); font-size:0.72rem; color:var(--muted); background:rgba(10,10,15,0.7); padding:6px 14px; border-radius:20px; border:1px solid var(--glass-br); z-index:30; pointer-events:none; }
+
+  @media (max-width:820px){
+    .stage.grid { grid-template-columns:1fr; }
+    .interval input[type=range]{ width:80px; }
+    h1 { font-size:1.05rem; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🧱 Multi-View</h1>
+
+    <button id="playBtn" class="btn primary" onclick="togglePlay()"><span class="ic" id="playIc">▶</span><span id="playTxt">Play</span></button>
+    <button class="btn" onclick="step(-1)"><span class="ic">⟨</span> Prev</button>
+    <button class="btn" onclick="step(1)">Next <span class="ic">⟩</span></button>
+
+    <div class="interval" title="Seconds each screen stays on">
+      <span>⏱</span>
+      <input type="range" id="ivl" min="3" max="60" step="1" value="12" oninput="setInterval_(this.value)">
+      <span class="val" id="ivlVal">12s</span>
+    </div>
+
+    <div class="seg" title="Layout">
+      <button id="modeSolo" class="active" onclick="setMode('solo')">▦ Solo</button>
+      <button id="modeGrid" onclick="setMode('grid')">▤ Grid</button>
+    </div>
+
+    <button class="btn" onclick="toggleFs()" title="Fullscreen"><span class="ic">⛶</span></button>
+
+    <div class="spacer"></div>
+
+    <div class="nowlabel">
+      <span class="dot" id="liveDot"></span>
+      <span id="nowName">—</span>
+      <span class="idx" id="nowIdx"></span>
+    </div>
+  </header>
+
+  <div class="progress paused" id="prog"><div class="fill" id="progFill"></div></div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="stage" id="stage"></div>
+
+  <div class="hint">Space = play/pause · ← → = prev/next · G = grid · F = fullscreen</div>
+
+<script>
+// ---- Screens to rotate through. `page` optional sub-pages (for library-style paging). ----
+const SCREENS = [
+  { id:'cron',      name:'Cron & Reports', icon:'📅', url:'/cron' },
+  { id:'jobs',      name:'Jobs / Self-Heal', icon:'⚙️', url:'/jobs' },
+  { id:'system',    name:'System Overview', icon:'⚡', url:'/system' },
+  { id:'command',   name:'Command Hub',   icon:'🦞', url:'/command' },
+  { id:'firecrawl', name:'Firecrawl',     icon:'🔥', url:'/firecrawl' },
+];
+
+let cur = 0;
+let playing = false;
+let intervalSec = 12;
+let timer = null;        // advance timer
+let progTimer = null;    // progress-bar animation
+let elapsed = 0;
+let mode = 'solo';
+
+const stage = document.getElementById('stage');
+const tabsEl = document.getElementById('tabs');
+const progFill = document.getElementById('progFill');
+const prog = document.getElementById('prog');
+
+// Build iframes once (persistent — they keep their own live state & auto-refresh)
+const frames = SCREENS.map((s,i)=>{
+  const wrap = document.createElement('div');
+  wrap.className = 'frame-wrap' + (i===0?' show':'');
+  wrap.dataset.i = i;
+  const label = document.createElement('div');
+  label.className = 'cell-label';
+  label.textContent = s.icon + '  ' + s.name;
+  const f = document.createElement('iframe');
+  f.src = s.url;
+  f.loading = 'eager';
+  f.title = s.name;
+  wrap.appendChild(label);
+  wrap.appendChild(f);
+  wrap.onclick = ()=>{ if(mode==='grid'){ setMode('solo'); go(i);} };
+  stage.appendChild(wrap);
+  return { wrap, f, s };
+});
+
+// Build chips
+SCREENS.forEach((s,i)=>{
+  const c = document.createElement('div');
+  c.className = 'chip' + (i===0?' active':'');
+  c.innerHTML = `<span class="ic">${s.icon}</span>${s.name}`;
+  c.onclick = ()=>{ if(mode==='grid') setMode('solo'); go(i); };
+  tabsEl.appendChild(c);
+});
+const chips = [...tabsEl.children];
+
+function reloadFrame(i){
+  // Force a fresh load so each screen shows live data when it comes up
+  try {
+    const fr = frames[i].f;
+    const base = SCREENS[i].url;
+    fr.src = base + (base.includes('?')?'&':'?') + '_t=' + Date.now();
+  } catch(e){}
+}
+
+function render(){
+  frames.forEach((fr,i)=>{
+    fr.wrap.classList.toggle('show', mode==='solo' && i===cur);
+    fr.wrap.classList.toggle('active-cell', mode==='grid' && i===cur);
+  });
+  chips.forEach((c,i)=> c.classList.toggle('active', i===cur));
+  document.getElementById('nowName').textContent = SCREENS[cur].icon + ' ' + SCREENS[cur].name;
+  document.getElementById('nowIdx').textContent = `(${cur+1}/${SCREENS.length})`;
+}
+
+function go(i){
+  cur = (i + SCREENS.length) % SCREENS.length;
+  reloadFrame(cur);        // refresh the screen we're landing on so it's live
+  render();
+  resetProgress();
+}
+
+function step(d){ go(cur + d); }
+
+function setMode(m){
+  mode = m;
+  stage.classList.toggle('grid', m==='grid');
+  document.getElementById('modeSolo').classList.toggle('active', m==='solo');
+  document.getElementById('modeGrid').classList.toggle('active', m==='grid');
+  if(m==='grid'){ frames.forEach((_,i)=>reloadFrame(i)); } // refresh all tiles
+  render();
+}
+
+// ---- Slideshow ----
+function startTimers(){
+  clearTimers();
+  elapsed = 0;
+  prog.classList.remove('paused');
+  progTimer = window.setInterval(()=>{
+    elapsed += 0.2;
+    const pct = Math.min(100,(elapsed/intervalSec)*100);
+    progFill.style.width = pct + '%';
+    if(elapsed >= intervalSec){ advance(); }
+  },200);
+}
+function advance(){ step(1); }  // go() resets progress
+function clearTimers(){ if(progTimer){clearInterval(progTimer); progTimer=null;} }
+function resetProgress(){ elapsed = 0; progFill.style.width='0%'; if(playing) { /* timer keeps running */ } }
+
+function togglePlay(){ playing ? pause() : play(); }
+function play(){
+  playing = true;
+  document.getElementById('playBtn').classList.add('playing');
+  document.getElementById('playBtn').classList.remove('primary');
+  document.getElementById('playIc').textContent = '⏸';
+  document.getElementById('playTxt').textContent = 'Pause';
+  startTimers();
+}
+function pause(){
+  playing = false;
+  document.getElementById('playBtn').classList.remove('playing');
+  document.getElementById('playBtn').classList.add('primary');
+  document.getElementById('playIc').textContent = '▶';
+  document.getElementById('playTxt').textContent = 'Play';
+  clearTimers();
+  prog.classList.add('paused');
+  progFill.style.width='0%';
+}
+
+function setInterval_(v){
+  intervalSec = +v;
+  document.getElementById('ivlVal').textContent = v + 's';
+  if(playing){ startTimers(); }
+}
+
+function toggleFs(){
+  if(!document.fullscreenElement){ document.documentElement.requestFullscreen?.(); }
+  else { document.exitFullscreen?.(); }
+}
+
+// ---- Keyboard ----
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.code==='Space'){ e.preventDefault(); togglePlay(); }
+  else if(e.code==='ArrowRight'){ step(1); }
+  else if(e.code==='ArrowLeft'){ step(-1); }
+  else if(e.key==='g'||e.key==='G'){ setMode(mode==='grid'?'solo':'grid'); }
+  else if(e.key==='f'||e.key==='F'){ toggleFs(); }
+});
+
+render();
+// Auto-start the slideshow so "we see everything going on" out of the box
+play();
+</script>
+</body>
+</html>

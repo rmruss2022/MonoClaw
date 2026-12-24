@@ -1506,6 +1506,19 @@ const server = http.createServer(async (req, res) => {
             res.writeHead(200, { 'Content-Type': 'text/html' });
             res.end(html);
         } catch(e) { res.writeHead(404); res.end('Not found'); }
+    } else if (req.url === '/wall' || req.url === '/wall.html' || req.url === '/multi' || req.url === '/multi-view') {
+        try {
+            const html = fs.readFileSync(path.join(__dirname, 'wall.html'), 'utf-8');
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(html);
+        } catch(e) { res.writeHead(404); res.end('Not found'); }
+    } else if (req.url === '/system' || req.url === '/overview') {
+        // System Overview page (index.html served directly; default '/' still redirects to /cron)
+        try {
+            const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(html);
+        } catch(e) { res.writeHead(404); res.end('Not found'); }
     } else if (req.url === '/cron-calendar.html') {
         // Legacy calendar route - redirect to unified /cron page
         res.writeHead(302, { 'Location': '/cron' });
