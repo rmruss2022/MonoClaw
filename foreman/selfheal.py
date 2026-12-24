@@ -27,6 +27,16 @@ Detectors + remediations (all stdlib, no new deps, root-owned like doctor.py):
      DB out from under the gateway (corruption risk); we surface it so a human /
      a quiet-window job can compact it. Logged + stamped into heartbeat.
 
+  4. RUNAWAY / ORPHAN CPU REAPER — the failure that starved every agent on
+     2026-12-24: an orphaned (PPid 1) busy-looping process pegged a full core on
+     a 2-core box, so the gateway + agents were CPU-starved and 'stopped
+     responding'. If the 1-min load average crosses LOAD_FACTOR * cores AND the
+     top CPU hog is (a) an orphan (PPid 1), (b) NOT on the protect-list (gateway,
+     claude agents, systemd, this process), (c) over REAP_CPU_PCT and older than
+     REAP_MIN_AGE_SEC — terminate it cleanly (SIGTERM, then SIGKILL). Rate-limited
+     by REAP_COOLDOWN_MIN, every action logged. Never touches a supervised unit;
+     only reaps unparented junk that systemd/openclaw won't clean up itself.
+
 State (cooldowns, last actions) lives in data/selfheal.json so cooldowns survive
 restarts. A summary is merged into data/heartbeat.json under "selfheal" so the
 Dash renders it next to the job pulse.
@@ -47,7 +57,22 @@ MCP_FAIL_THRESHOLD = int(os.environ.get("SELFHEAL_MCP_FAIL_THRESHOLD", "3"))
 RESTART_COOLDOWN_MIN = int(os.environ.get("SELFHEAL_RESTART_COOLDOWN_MIN", "30"))
 DB_BLOAT_MB        = int(os.environ.get("SELFHEAL_DB_BLOAT_MB", "200"))
 GW_UNIT            = os.environ.get("SELFHEAL_GATEWAY_UNIT", "openclaw-gateway.service")
-JOURNAL_USER       = os.environ.get("SELFHEAL_JOURNAL_USER", "")  # "--user" or ""
+# The OpenClaw gateway runs as a systemd --user unit (root's user manager), so
+# both the restart and its journal scan need --user scope. Set SELFHEAL_USER_SCOPE=0
+# only if a deployment runs the gateway as a system unit.
+USER_SCOPE         = os.environ.get("SELFHEAL_USER_SCOPE", "1") not in ("0", "false", "no")
+JOURNAL_USER       = os.environ.get("SELFHEAL_JOURNAL_USER", "--user" if USER_SCOPE else "")
+# --- runaway/orphan CPU reaper knobs ---
+REAP_ENABLED       = os.environ.get("SELFHEAL_REAP_ENABLED", "1") not in ("0", "false", "no")
+REAP_LOAD_FACTOR   = float(os.environ.get("SELFHEAL_REAP_LOAD_FACTOR", "2.0"))  # load >= factor*cores
+REAP_CPU_PCT       = float(os.environ.get("SELFHEAL_REAP_CPU_PCT", "50"))       # hog must exceed this %CPU
+REAP_MIN_AGE_SEC   = int(os.environ.get("SELFHEAL_REAP_MIN_AGE_SEC", "600"))    # and be older than this
+REAP_COOLDOWN_MIN  = int(os.environ.get("SELFHEAL_REAP_COOLDOWN_MIN", "5"))
+# never reap anything whose cmdline matches these (gateway, agents, infra)
+REAP_PROTECT       = os.environ.get(
+    "SELFHEAL_REAP_PROTECT",
+    "openclaw,/usr/bin/claude,systemd,ccut-gateway,sentinel.py,selfheal.py,doctor.py,sshd"
+).split(",")
 # honor a global off-switch so a human can pause auto-remediation
 ENABLED            = os.environ.get("SELFHEAL_ENABLED", "1") not in ("0", "false", "no")
 
@@ -77,6 +102,14 @@ def _journalctl(extra):
     if JOURNAL_USER:
         base.append(JOURNAL_USER)
     return base + extra
+
+
+def _systemctl(args):
+    """systemctl in the right scope for the gateway (user unit by default)."""
+    base = ["systemctl"]
+    if USER_SCOPE:
+        base.append("--user")
+    return base + args
 
 
 def _run(cmd, timeout=60):
@@ -175,10 +208,10 @@ def heal_mcp(state, actions):
         return counts, False
     _log(f"MCP-fail loop detected {hot} — requesting supervised gateway restart")
     # supervised restart: SIGUSR2 to the gateway (its own restart path), NOT a kill
-    rc, out = _run(["systemctl", "kill", "-s", "SIGUSR2", GW_UNIT], timeout=30)
+    rc, out = _run(_systemctl(["kill", "-s", "SIGUSR2", GW_UNIT]), timeout=30)
     if rc != 0:
         # fallback to a supervised unit restart (still clean-close, not SIGKILL)
-        rc, out = _run(["systemctl", "restart", GW_UNIT], timeout=90)
+        rc, out = _run(_systemctl(["restart", GW_UNIT]), timeout=90)
     state["last_restart_ts"] = now
     actions.append({"kind": "mcp_restart", "ts": int(now * 1000),
                     "agents": hot, "method": "SIGUSR2" if rc == 0 else "unit-restart",
@@ -199,6 +232,148 @@ def scan_db_bloat():
     except Exception as e:
         _log("db scan failed:", e)
     return bloated
+
+
+# ------------------------------------------------ 4. runaway/orphan CPU reaper
+def _cores():
+    try:
+        return os.cpu_count() or 1
+    except Exception:
+        return 1
+
+
+def _loadavg():
+    try:
+        return os.getloadavg()[0]  # 1-minute
+    except Exception:
+        return 0.0
+
+
+def _proc_cmdline(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return f.read().replace(b"\x00", b" ").decode("utf-8", "replace").strip()
+    except Exception:
+        return ""
+
+
+def _proc_ppid(pid):
+    try:
+        with open(f"/proc/{pid}/status") as f:
+            for line in f:
+                if line.startswith("PPid:"):
+                    return int(line.split()[1])
+    except Exception:
+        pass
+    return -1
+
+
+def _protected(cmdline):
+    cl = cmdline.lower()
+    return any(tok.strip() and tok.strip().lower() in cl for tok in REAP_PROTECT)
+
+
+def top_cpu_hog():
+    """Return (pid, pcpu, etime_sec, comm, cmdline) of the single busiest process,
+    using `ps` (portable, no deps). None on failure."""
+    rc, out = _run(["ps", "-eo", "pid,pcpu,etimes,comm", "--sort=-pcpu",
+                    "--no-headers"], timeout=20)
+    if rc != 0:
+        return None
+    for line in out.splitlines():
+        parts = line.split(None, 3)
+        if len(parts) < 4:
+            continue
+        try:
+            pid = int(parts[0]); pcpu = float(parts[1]); etimes = int(parts[2])
+        except ValueError:
+            continue
+        comm = parts[3]
+        # skip our own ps / transient kernel threads
+        if comm in ("ps",) or pid == os.getpid():
+            continue
+        return pid, pcpu, etimes, comm, _proc_cmdline(pid)
+    return None
+
+
+def reap_runaway(state, actions):
+    """Detect CPU starvation and reap an orphaned, non-protected busy-loop hog.
+    Returns a summary dict (always), reaping at most ONE process per pass."""
+    cores = _cores()
+    la = _loadavg()
+    threshold = REAP_LOAD_FACTOR * cores
+    summary = {"cores": cores, "load1": round(la, 2),
+               "threshold": round(threshold, 2), "reaped": None}
+    if not REAP_ENABLED:
+        summary["note"] = "reaper disabled"
+        return summary
+    if la < threshold:
+        return summary  # not oversubscribed; nothing to do
+    hog = top_cpu_hog()
+    if not hog:
+        summary["note"] = "no hog read"
+        return summary
+    pid, pcpu, etimes, comm, cmdline = hog
+    summary["top"] = {"pid": pid, "pcpu": pcpu, "age_s": etimes,
+                      "comm": comm, "cmd": cmdline[:160]}
+    ppid = _proc_ppid(pid)
+    # strict safety gate: only reap an ORPHAN (PPid 1 = reparented to init/systemd),
+    # that is NOT protected, is genuinely busy-looping, and has run a while.
+    reasons = []
+    if ppid != 1:
+        reasons.append(f"not-orphan(ppid={ppid})")
+    if _protected(cmdline):
+        reasons.append("protected")
+    if pcpu < REAP_CPU_PCT:
+        reasons.append(f"cpu<{REAP_CPU_PCT}")
+    if etimes < REAP_MIN_AGE_SEC:
+        reasons.append(f"age<{REAP_MIN_AGE_SEC}s")
+    if reasons:
+        summary["skip"] = ",".join(reasons)
+        _log(f"load {la:.2f}>= {threshold:.2f} but top hog pid {pid} "
+             f"({comm} {pcpu}%) not reapable: {summary['skip']}")
+        return summary
+    # cooldown
+    now = time.time()
+    last = float(state.get("last_reap_ts", 0))
+    if now - last < REAP_COOLDOWN_MIN * 60:
+        summary["skip"] = "cooldown"
+        actions.append({"kind": "reap_deferred", "ts": int(now * 1000),
+                        "pid": pid, "cmd": cmdline[:160], "reason": "cooldown"})
+        return summary
+    _log(f"REAPING orphan runaway pid {pid} ({comm} {pcpu}%CPU, {etimes}s) — "
+         f"load {la:.2f} on {cores} cores. cmd: {cmdline[:120]}")
+    killed = False
+    try:
+        os.kill(pid, 15)  # SIGTERM
+        for _ in range(6):
+            time.sleep(0.5)
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                killed = True; break
+        if not killed:
+            os.kill(pid, 9)  # SIGKILL
+            time.sleep(0.5)
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                killed = True
+    except ProcessLookupError:
+        killed = True
+    except Exception as e:
+        _log("  reap failed:", e)
+        summary["error"] = str(e)
+    state["last_reap_ts"] = now
+    la2 = _loadavg()
+    summary["reaped"] = {"pid": pid, "comm": comm, "cmd": cmdline[:160],
+                         "pcpu": pcpu, "age_s": etimes, "killed": killed,
+                         "load_after": round(la2, 2)}
+    actions.append({"kind": "reap_runaway", "ts": int(now * 1000),
+                    "pid": pid, "comm": comm, "cmd": cmdline[:160],
+                    "pcpu": pcpu, "killed": killed, "load_after": round(la2, 2)})
+    _log(f"  reaped={killed} load now {la2:.2f}")
+    return summary
 
 
 # ----------------------------------------------------------------- pass
@@ -225,6 +400,10 @@ def run(heartbeat_path=None):
         summary["db_bloat_mb"] = scan_db_bloat()
     except Exception as e:
         summary["db_error"] = str(e)
+    try:
+        summary["reaper"] = reap_runaway(state, actions)
+    except Exception as e:
+        _log("reaper pass error:", e); summary["reaper_error"] = str(e)
     state["last_actions"] = actions[-10:] + state.get("last_actions", [])[:40]
     state["last_pass_ts"] = summary["ts"]
     _save(STATE, state)
