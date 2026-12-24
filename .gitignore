@@ -122,3 +122,4 @@ creds/
 openclaw-workspace-state.json.migrated.*
 openclaw-media-persistence-recovery-*
 *.reindex-lock.sqlite
+scripts/autopush.log
