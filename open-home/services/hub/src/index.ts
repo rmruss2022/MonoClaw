@@ -399,7 +399,8 @@ const handler = async (req: import("node:http").IncomingMessage, res: import("no
       }
       res.end();
     } catch (e) {
-      if (!res.headersSent) json(res, { ok: false, error: "synth_failed", detail: (e as Error)?.message }, 502);
+      if (!res.headersSent && (e as Error)?.message === "no_tts") json(res, { ok: false, error: "no_tts", provider: speech.provider() }, 503);
+      else if (!res.headersSent) json(res, { ok: false, error: "synth_failed", detail: (e as Error)?.message }, 502);
       else try { res.end(); } catch {}
     }
     return;

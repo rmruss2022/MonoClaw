@@ -13,6 +13,6 @@
     "typecheck": "tsc --noEmit --allowImportingTsExtensions -p tsconfig.json"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

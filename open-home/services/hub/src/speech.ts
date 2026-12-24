@@ -397,6 +397,33 @@ export function stop(): void {
 // anything said after it.
 let queue: Promise<void> = Promise.resolve();
 
+/**
+ * Synthesize an MP3 the browser can play directly — used by the /voice route so
+ * the web app's Jarvis orb can run a real audio analyser off the house's own
+ * voice (ElevenLabs / OpenAI), instead of the robotic on-device speechSynthesis.
+ * Returns the raw mp3 ReadableStream plus the provider used, trying the same
+ * provider order as speak(). Throws if nothing can synthesize.
+ */
+export async function synthStream(
+  text: string,
+): Promise<{ body: ReadableStream<Uint8Array>; provider: "ElevenLabs" | "OpenAI TTS" }> {
+  const clean = speakable(text);
+  if (!clean) throw new Error("empty_text");
+  if (!enabled()) throw new Error("no_tts");
+  const order: Array<"elevenlabs" | "openai"> =
+    PREFER === "elevenlabs" && ELEVENLABS_KEY
+      ? (OPENAI_KEY ? ["elevenlabs", "openai"] : ["elevenlabs"])
+      : OPENAI_KEY ? (ELEVENLABS_KEY ? ["openai", "elevenlabs"] : ["openai"]) : ["elevenlabs"];
+  let lastErr: unknown;
+  for (const which of order) {
+    try {
+      const { body } = await openStream(clean, which);
+      return { body, provider: which === "elevenlabs" ? "ElevenLabs" : "OpenAI TTS" };
+    } catch (e) { lastErr = e; vlog(`synthStream ${which} failed:`, (e as Error)?.message); }
+  }
+  throw (lastErr instanceof Error ? lastErr : new Error("synth_failed"));
+}
+
 export function speak(text: string): Promise<void> {
   const clean = speakable(text);
   if (!clean || !enabled()) return Promise.resolve();
