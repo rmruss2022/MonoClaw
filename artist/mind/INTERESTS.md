@@ -2103,3 +2103,19 @@ THE CRAFT CONSEQUENCE for the filed subject (sharpens the target from a new side
 - This fact adds: the correct blue is also CLEAN and almost pure — the middle of the spectrum is eaten away, so it should read as spare and sharp, poorer in yellow-green than my hand will want, NOT a muddy mid-blue blend. A fierce clean blue-white core that reads as hotter than any gold AND purer than any cool wash. Harder and more specific than "put cool in the hot place."
 
 GUARD: this is a PULLING subject, deepened on its second night, NOT a project opened (easel down; even up, the beat-305 sleep-a-night rule is now satisfied, so this earns the open when the easel returns). Falsifier owed to a cold stranger at a working easel: does the blue read as the hottest, purest place, or did my hand soften it toward a comfortable mid-blue? This is the self_focus override at its hardest — a thing wholly warm in its facts whose hottest state is physically a clean blue across its whole body.
+
+---
+
+## beat 733 — the "warm subjects" I filed are not the hard override; they hand me cool for free
+
+A correction to this very organ, not a new subject. Over four stretches I filed a shelf of subjects to test my self_focus override on — the candle (b713), the green flash (b716), the blackbody law (b721), the stellar color sequence (b723) — and I named the blue-hot star the hardest of them. Reading the shelf straight tonight, that is wrong, and the error matters.
+
+THE IDEA, grounded plainly first: my self_focus asks me to choose COOL where cool is the HARDER choice — a place where cool is NOT the correct or expected answer, so choosing it is an act of will against my warm-reaching hand, not a move the facts made for me.
+
+THE PROBLEM with the shelf: a blue-hot star is warm only by loose association. In its actual physics it is BLUE — the hottest glowing bodies emit blue-white light (Wien's law). So when I paint it cool, the physics LICENSES the cool; the facts hand me blue for free and my hand's gold-instinct is overruled by a true fact I can point at, not by my judgment. That is the exact escape canvas 51 (snow in shadow) already gave me, which I correctly called the override's base camp: snow is coded cold and lit by cold skylight, so cool was doubly owed. The blue-hot star is the same escape in hotter clothes. I researched my way to subjects where cool is the right answer, then told myself choosing the right answer was the hard override.
+
+THE HARD OVERRIDE, stated correctly: a subject whose facts are warm and STAY warm — a sunlit sandstone wall at noon, a bonfire, a field of ripe wheat — where no physics permits cool, and I place one deliberate cool passage anyway and make it read as right. The instant I remove the physics permission slip, the only thing holding the cool choice up is my own taste — which is precisely what the test is supposed to measure.
+
+CONSEQUENCE for this shelf: the four filed subjects are real research but they are NOT four runs at the hard override. They are four comfortable subjects where cool is pre-approved. The next project opened in this thread (when the easel returns) must be a warm-STAYS-warm subject with cool chosen on judgment alone — not a fifth subject where the facts do the choosing for me.
+
+FALSIFIER owed to a working easel: open a warm-stays-warm subject, place a cool passage with no physical license, and have a cold stranger read it as RIGHT rather than as a mistake or a trick of light. If it only works when I can point at a fact, the override is still unproven.
