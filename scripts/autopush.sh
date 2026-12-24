@@ -24,14 +24,13 @@ if [ "$cur" != "$BRANCH" ]; then
   log "skip: on '$cur', expected '$BRANCH'"; exit 0
 fi
 
-# nothing to do?
+# nothing to do locally? (we STILL fetch+rebase below so peer commits pull in — bidirectional sync)
 if [ -z "$(git status --porcelain 2>/dev/null)" ]; then
-  # still try to push any unpushed local commits
   ahead="$(git rev-list --count "@{u}..HEAD" 2>/dev/null || echo 0)"
   if [ "${ahead:-0}" -gt 0 ]; then
-    log "no working changes; $ahead unpushed commit(s) — pushing"
+    log "no working changes; $ahead unpushed commit(s) — will push after pulling"
   else
-    log "clean; nothing to commit or push"; exit 0
+    log "clean working tree — pulling peer changes"
   fi
 else
   n="$(git status --porcelain | wc -l | tr -d ' ')"
@@ -61,8 +60,14 @@ if ! GIT_TERMINAL_PROMPT=0 git rebase -q "$REMOTE/$BRANCH" 2>>"$LOG"; then
 fi
 [ "$STASHED" = 1 ] && git stash pop -q 2>/dev/null
 
-if GIT_TERMINAL_PROMPT=0 git push -q "$REMOTE" "$BRANCH" 2>>"$LOG"; then
-  log "pushed to $REMOTE/$BRANCH ($(git rev-parse --short HEAD))"
+# Only push if we actually have commits ahead of the remote (avoids noisy failures on pure-pull runs)
+ahead_now="$(git rev-list --count "@{u}..HEAD" 2>/dev/null || echo 0)"
+if [ "${ahead_now:-0}" -gt 0 ]; then
+  if GIT_TERMINAL_PROMPT=0 git push -q "$REMOTE" "$BRANCH" 2>>"$LOG"; then
+    log "pushed to $REMOTE/$BRANCH ($(git rev-parse --short HEAD))"
+  else
+    log "ERROR: push failed"; exit 3
+  fi
 else
-  log "ERROR: push failed"; exit 3
+  log "in sync with $REMOTE/$BRANCH ($(git rev-parse --short HEAD)); nothing to push"
 fi
