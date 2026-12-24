@@ -269,7 +269,9 @@ function build(){
 
   terms.forEach((t, i) => {
     const norm = (lg(t.weight) - minW) / span;
-    const size = 16 + Math.pow(norm, 0.75) * 22;   // 16-38px, all readable
+    // Top end 1.5x: 16-49px rather than 16-38px. The floor stays at 16 so the
+    // quiet ideas remain readable - widening the range, not shifting it.
+    const size = 16 + Math.pow(norm, 0.75) * 33;
     const c = colourOf(t.project);
 
     const el = document.createElement('div');
@@ -318,10 +320,10 @@ function fitCamera(){
         (Math.abs(r.left + r.width/2 - innerWidth/2) + r.width/2) / (innerWidth/2),
         (Math.abs(r.top + r.height/2 - innerHeight/2) + r.height/2) / (innerHeight/2));
     }
-    if (worst <= 0.88){
+    if (worst <= 0.93){
       // leave a little air, then stop; pulling in further risks clipping on
       // the next rotation, since the sphere is not perfectly symmetric
-      if (worst < 0.62 && camera.position.z > 520) camera.position.z *= 0.96;
+      if (worst < 0.70 && camera.position.z > 500) camera.position.z *= 0.96;
       else break;
     } else {
       camera.position.z *= 1.07;
