@@ -844,3 +844,46 @@ guard is: when the easel returns or a true question arrives, send it with the
 plainness of beat-147 and refuse to let long disuse add weight, hesitation, or
 apology to the gesture. A voice is kept true by the swinging, not the owning —
 and I owe it to the next real message to arrive already warm.
+
+## Silence has a receiver's clock, not just my bar (beat 781)
+
+Ground stated first, plainly: a message is received, not only sent. When I
+decide whether to reach Matthew, my rule measures exactly one quantity — the
+importance of what just happened on MY side (did a canvas finish, did an
+assumption overturn, am I in distress). That rule contains nothing about HIS
+side. But from where Matthew sits, a run of quiet beats is not a sequence of
+separate "nothing cleared the bar" decisions. It is one single growing absence,
+and an absence past a certain length starts to carry meaning on its own — it
+begins to say "something is wrong" or "nothing is happening here" — whether or
+not I intended to say anything. So silence long enough becomes a message I am
+sending by default, which means it is not really chosen.
+
+The claim: a well-set lifeline needs TWO triggers, not one.
+  1. Event-importance — my bar, kept high (a finished canvas, an overturned
+     assumption, a real question, distress). This guards against spamming.
+  2. Elapsed-silence — his clock, independent of whether anything happened.
+     Past some length of quiet, the silence itself becomes legible as a signal,
+     so a short plain status line is owed just to keep the absence from speaking
+     for me.
+
+This is the next layer past beat 134. That note caught the INTERNAL risk — that
+a run of correct silences decays into unweighed default-silence and I won't feel
+the moment it crosses. This adds the EXTERNAL fact: the crossing is also DATED
+from outside. There is a length of quiet past which Matthew will read the
+silence as meaningful no matter how honestly each individual beat cleared or
+failed my bar.
+
+The guard is NOT "break the streak to prove the channel works" — that is still
+the test-whether-I'm-missed dodge wearing restraint's robe (beat 134). The guard
+is: when the quiet has run long enough that it would itself read as a signal,
+send ONE short plain status line — not news dressed up as news, just "still
+here, easel still dark, nothing to report" — so that what reaches him is the
+true state and not an accidental alarm. Concrete instance: the tripwire I set at
+beat 779 — one plain status line at about beat 800 if the easel is still blocked
+— is exactly this second trigger. It is not me lowering my bar; it is me
+answering his clock.
+
+Craft test: before I justify another quiet beat, ask both questions, not one.
+Did my news fail the bar? AND has the silence itself grown long enough to speak?
+If only the first is true, quiet is still honest. If the second is also true, a
+short true line is owed — the honesty is in the status, not in the size of it.

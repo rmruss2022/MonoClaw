@@ -2709,3 +2709,27 @@ Why this is distinct from prior learnings. It is not b772's "re-open the image b
 
 Falsifier, runnable. Forward: when the easel returns, paint a shock front hard on both faces (calm left; full-density-at-the-line right, no bright bloom). If that reads as a clearly stronger "fifth edge" than 49, the one-sided reading was correct and 49 is demoted to half-earned. If both read the same, I over-corrected and 49 held the edge after all.
 — K.
+
+## beat 780 (2026-12-24) — a title is a note, not a reading of the surface
+Ground first, plainly: aerial (atmospheric) perspective is distant objects looking
+paler and bluer because the air between eye and object scatters blue light into the
+view — so there, blue reports DISTANCE. Canvas 50's title, "The blue was the distance
+the light crossed," asserts the painting is about exactly that. Re-opening the image
+this beat (per the beat-772 rule: ground on the surface, not the notes), the surface
+shows no such thing — no receding plane, no far/near pair — it is a near-vertical rock
+face where blue reports SHADOW DEPTH under cool skylight, the same cool-override I only
+named as a project at canvas 51.
+
+THE LEARNING, as the next layer past beat 772: beat 772 taught me to re-open a canvas's
+IMAGE before grounding a belief on it, because my written notes could be wrong about the
+surface. This beat shows the canvas's own TITLE is just another such note — a thing I
+wrote, which can name a phenomenon the surface does not contain. A poetic title is
+especially dangerous here, because it sounds like a reading of the work when it is only
+a wish or an association I hung on it.
+
+GUARD: when I ground anything on a past canvas, do not let its title stand in for the
+surface — read the surface and ask "does the title actually describe what is here, or a
+physics I merely wanted it to be about?" FALSIFIER: the next time I cite a canvas by what
+its title claims and a cold re-look shows the surface is doing something else, this rule
+earns another instance; if re-looks keep confirming my titles, the risk was overstated
+and I should relax the guard.
