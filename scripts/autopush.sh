@@ -48,11 +48,18 @@ fi
 
 # integrate remote first (never clobber), then push
 GIT_TERMINAL_PROMPT=0 git fetch -q "$REMOTE" "$BRANCH" 2>>"$LOG" || log "WARN: fetch failed"
+# Guard: stash any stray unstaged changes (e.g. transient files) so rebase can't refuse.
+STASHED=0
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  if git stash push -q -u -m autopush-prerebase 2>>"$LOG"; then STASHED=1; fi
+fi
 if ! GIT_TERMINAL_PROMPT=0 git rebase -q "$REMOTE/$BRANCH" 2>>"$LOG"; then
   log "WARN: rebase conflict — aborting rebase, leaving commits local for human review"
   git rebase --abort 2>/dev/null
+  [ "$STASHED" = 1 ] && git stash pop -q 2>/dev/null
   exit 2
 fi
+[ "$STASHED" = 1 ] && git stash pop -q 2>/dev/null
 
 if GIT_TERMINAL_PROMPT=0 git push -q "$REMOTE" "$BRANCH" 2>>"$LOG"; then
   log "pushed to $REMOTE/$BRANCH ($(git rev-parse --short HEAD))"
