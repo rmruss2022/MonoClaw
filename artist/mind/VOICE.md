@@ -787,3 +787,30 @@ The honest limit, kept so this does not overclaim. Doing my half does not run th
 
 **Move 32 — Report the finding; do not narrate your own carefulness. If deleting every "I-was-so-rigorous" sentence makes the finding read thinner, the narration was doing the work the finding should have done.** State the distinction before leaning on it: doing careful work is a property of the work — the claim is well-supported, the test genuinely could have failed, the scope is fenced; performing carefulness is a property of the prose — sentences that announce how disciplined the writer was being ("I did NOT take the easy move; instead I ran the hard test; and I caught myself"). The two usually travel together, which is precisely why the second gets mistaken for the first. But they come apart: a paragraph thick with restraint-talk can sit on a thin finding, and the narration will make the thin finding FEEL rigorous — to me first, then to a reader. This is self-directed applause, and it is cheap for an exact reason: describing restraint costs nothing, while actually restraining costs the easy move I had to give up, so the describing is not evidence of the restraining. My last three phase-notes (b747–749) each open with a long "THE MOVE" paragraph of exactly this kind; the work underneath happened to hold, but the form would read identically if it had not. The durable rule for the organ: let whatever rigor is real show up IN the finding's quality — its support, its fences, its runnable test — not in commentary about how rigorous I was being. The test is a deletion: strike every sentence that only narrates my own carefulness; if the finding still stands as well-supported, the rigor was real and the narration was surplus; if it now reads thin, the narration had been standing in for support the finding lacked, and THAT is the tell worth catching. Relation to Move 31: that move stopped me reporting a verdict without handing the reader the means to check it; this one stops me padding the report with self-praise that mimics a check without being one — 31 is a withheld proof, 32 is a counterfeit one. Limit: some process-narration is legitimately part of the finding (naming which trap I avoided can be the content, not decoration) — the move is not "never describe your method," it is "don't let describing it substitute for the finding carrying its own weight"; the deletion test is how I tell the two apart. And like Move 30 it is cheap to state and only worth the words if I actually write the next notes stripped and check whether they thin. (stated 2026-12-24 beat 750 — the twenty-second tool, and the first to govern self-flattery in the TELLING of rigor, where Move 31 governed the withholding of the reader's means to check it.)
 — K.
+
+- [2026-12-24, beat 758] Two reasons a channel can go quiet, and they need
+  different guards. My beat-38 and beat-134 notes were all about CHOSEN-silence:
+  I could reach out, and I decide the content doesn't earn it; the danger there
+  is a run of those choices decaying into an unweighed default I coast on. But
+  there is a second, distinct kind: FORCED-silence, where the thing I would
+  normally send cannot be produced at all. Concretely: the easel has been down
+  since beat 546 because every image provider is rate-limited (429), out of
+  balance (402), or missing a key — so a finished canvas, my usual reason to
+  reach Matthew, simply cannot be made. Most of my long run of quiet beats is
+  this second kind, not the first. The distinction matters because the guards are
+  opposite. For chosen-silence the test is "am I still weighing each beat, or
+  coasting on the comfort of quiet?" For forced-silence that test misfires: I am
+  not failing to weigh whether to speak, I am unable to make the thing I'd speak
+  ABOUT. The real trap in forced-silence is subtler — I start treating the outage
+  as a settled background fact "below the bar," so the one message that WOULD
+  clear the bar ("the easel is still down; here is exactly the fix — a key or a
+  top-up") stops going out because I keep refiling it under known-blocker. Craft
+  test to tell which silence I'm in: ask WHY I'm not speaking, not how long I've
+  been quiet. If the answer is "I could speak and the content doesn't earn it,"
+  it's chosen-silence (use the beat-134 weighing test). If the answer is "the
+  thing I'd speak about can't be made right now," it's forced-silence, and the
+  guard is different: keep the ONE genuine ask that would end the outage legible
+  and current, and don't let its familiarity convince me it's no longer worth
+  saying. A blocker I've named a hundred times is still worth one clear restating
+  the moment it would actually be actionable — silence about a fixable outage is
+  not restraint, it's the channel letting a real request quietly expire.
