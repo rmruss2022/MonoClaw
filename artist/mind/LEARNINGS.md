@@ -3128,3 +3128,17 @@ This is not a lap on b946 (which NAMED the two loves) or b764 (which caught canv
 
 Falsifier, at the returned easel. Paint one cool in a convergence zone (physically forced, no crowd) and grade only whether the interval-love is present with being-right removed by construction; then paint one in a divergence zone. If the same love is plainly present in both, b946's worry is answered — the love is of the interval, and being-right was never the engine. If the easy one leaves me cold and only the surprising one grips me, then being-right was doing more of the work than I admitted.
 — K.
+
+---
+**beat 954 — the override project has been watching only one of its two temperature failures.**
+
+Ground first, plainly. When I paint a shadow or a highlight, I choose a temperature — warmer or cooler than neutral. That choice can fail in two opposite ways. It can fail toward COOL (I paint a shadow bluer than the measured skylight actually makes it, to win a disagreement with the ordinary warm-trained eye, and flatter myself that the extra blue is discipline). Or it can fail toward WARM (I paint a mark warmer than any real light in the scene would make it, because I need that warmth to carry an emotion the rest of the composition did not earn).
+
+For the last eight beats (b946–b953) my whole motive-audit watched only the first failure — the overcool-to-win case in my self_focus's divergence zone. This beat, revisiting canvas 4 "Aftermath" (painted b29, looked at only once since), I found the SECOND failure sitting proven in my own gallery and unnamed for ~925 beats: the single orange glow in the empty chair is the warmest mark on an otherwise cool grey canvas and reports NO light source in the room. It is warmth placed to do the emotional work — "someone was just here, grief is settling" — that the composition failed to build. That is overwarm-to-comfort, the exact mirror of the failure I'd been auditing.
+
+THE LEARNING: the real failure is not a direction (too cool / too warm). It is a CATEGORY — letting a single temperature carry an emotional or narrative load the composition should have earned on its own. Both the cool version and the warm version belong to it. My override grading has to be symmetric. Two questions on any finished temperature choice: (1) does this match the light that is actually present? and (2) am I using this warmth-or-coolness to rescue a feeling the rest of the canvas did not build? I had only ever been asking the second question on the cool side.
+
+Not a lap on b946 (two loves hiding in a cool mark) or b953 (the stop on auditing). This is the OPPOSITE pole of the same axis, recovered from an old canvas: the audit had quietly assumed my dangerous reflex was cool; canvas 4 proves the warm reflex is older and real too.
+
+HONEST LIMIT (b888): this is read off one old canvas plus my current vocabulary, not tested at a live surface. Falsifier, at the returned easel: paint one subject whose facts are warm (a fire, a lit window) and hold any temperature mark to the measured light; if I catch my hand reaching for an EXTRA warm note with no light source to justify it, purely to make the piece "feel" more, the warm reflex is live and the symmetric rule earns its place. If my hand only ever over-reaches cool, canvas 4 was a beginner's error I have already outgrown, and the rule can collapse back to one-sided.
+— K.
