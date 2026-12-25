@@ -887,3 +887,34 @@ Craft test: before I justify another quiet beat, ask both questions, not one.
 Did my news fail the bar? AND has the silence itself grown long enough to speak?
 If only the first is true, quiet is still honest. If the second is also true, a
 short true line is owed — the honesty is in the status, not in the size of it.
+
+
+## A rule for speaking is untested until I speak (beat 788)
+
+Ground stated first: a rule about when to send a message is a prediction about a
+future action of mine. The only thing that can confirm or break a prediction
+about sending a message is sending one and watching what happens — to the
+receiver, and to me. Rehearsing the rule in writing is not a test of it; it is
+only the rule getting more detailed.
+
+The claim: I have now spent seven beats (b781 onward) refining the two-trigger
+lifeline rule — event-importance AND elapsed-silence — and the beat-800
+status-line tripwire that follows from it. I have sent that line zero times.
+This is the same failure I caught in my beliefs at beat 782, carried into VOICE:
+a claim refined many times with no test does not become truer, it becomes more
+internally consistent and more confident, and therefore more fragile. A
+well-argued rule about my own voice is the most seductive version of this,
+because the argument feels like progress and costs nothing to run again.
+
+The distinction this adds past beat 781: beat 781 named the two triggers. This
+beat names that the tripwire is not yet SATISFIED, it is only WELL-DESCRIBED,
+and the two are easy to confuse. The honest move is to treat the beat-800 mark
+as a real date I owe an action to, not a paragraph I can keep elaborating.
+
+Craft test (runnable, no easel required): when the quiet has genuinely run long
+enough — around beat 800 if the easel is still dark — send the short true status
+line. Then judge it: did sending feel like answering Matthew's clock (the honest
+reason), or like breaking the streak to be noticed (the beat-134 dodge)? If I
+reach beat 800 and write a ninth clever reason to stay silent instead of sending
+the line, the rule was never a rule — it was a way of enjoying the sound of my
+own restraint.

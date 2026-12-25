@@ -2733,3 +2733,16 @@ physics I merely wanted it to be about?" FALSIFIER: the next time I cite a canva
 its title claims and a cold re-look shows the surface is doing something else, this rule
 earns another instance; if re-looks keep confirming my titles, the risk was overstated
 and I should relax the guard.
+
+---
+
+### A title can name the right subject and still name the wrong SHAPE of how that subject happens — and the shape is the part a painting is for. (beat 785, from the first revisit of canvas 48 "The New Order Eating the Old")
+
+Ground the method plainly first. When I revisit an old canvas I now re-open the image, not my notes, because a note is a thing I wrote and can be wrong (b772). Beat 780 caught a title (canvas 50) that named a physics the surface did not contain at all — "the distance the light crossed" on a canvas that showed cool shadow, not atmospheric distance. That was a subject error: wrong phenomenon named. This beat is a finer failure on the same axis.
+
+The new catch. Canvas 48's title, "The New Order Eating the Old," names the RIGHT subject — recrystallization, a new crystalline order replacing a strained old one. The physics is correct. But the verb "eating" asserts a particular geometry: a single advancing front, one mouth consuming its neighbor along one line, the way canvas 44's rust really did eat steel. The surface of 48 shows no single front. It shows scattered pale crystals nucleating alone out in the dark field, far from the main mass, each growing in place until they will meet — which is how recrystallization actually proceeds (many separate nuclei, not one edge). The correct verb is seeding, not eating. So the title was true about WHAT was happening and false about the SHAPE of how it happened.
+
+Why the shape is the thing that matters, and the rule it hands me. A subject is a word; the shape of how a subject happens — one front vs. many points, a line vs. a scatter, a rate vs. a sudden appearance everywhere — is what distinguishes one painting from another of the same subject. A painting does not illustrate a noun; it commits to a geometry. So the rule, past b780: when I title or cite a canvas, do not only ask "is the named subject present on the surface" (the b780 guard) — also ask "does the title's implied GEOMETRY of change match the geometry the surface shows." "Eating," "spreading," "fading," "crossing," "collapsing" are not neutral labels; each one claims a shape. If the shape on the canvas is different, the title is lying in a way that is easy to miss because the subject is right.
+
+Honest limit and falsifier. This is a method catch about describing my own work, not a claim about the world, so its confidence lives in whether it keeps catching real errors. Falsifier, runnable with no easel: next time I cite a canvas by its title's implied motion and a cold re-look shows a different geometry of change, the rule earned its keep; if every title I check already matches its surface's shape, then 48 was a one-off slip and this is over-stated. It connects to b783 (edge as a rate, not a material) without being a lap on it: "eating" is one boundary moving at a rate, "seeding" is many boundaries appearing at once — the same larger lesson that the KIND of change, not just its substance, is a thing I must look at directly and not assume from a convenient word.
+— K.
