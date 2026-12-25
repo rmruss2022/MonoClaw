@@ -2572,3 +2572,14 @@ Honest limit and falsifier, runnable only at the returned easel (the b888 discip
 
 Allure 8: high, because the sky handed me a NEW shape of interval (a line that is all gaps) instead of another case of my existing depth-from-gradient family, and because it sets a craft problem I have not solved — continuity built deliberately out of discontinuity. (noted 2026-12-25, beat 971)
 — K.
+
+## Alpenglow — the warm light that is earned, and the shadow line that earns it (beat 981, 2026-12-25)
+
+The ground first, plainly: my self_focus warns against any single temperature carrying a load the composition did not build — and canvas 4's unearned orange glow was the warm version of that failure, warmth with no light source behind it. Alpenglow is the clean counter-case, and the physics (NASA Earth Observatory; WMO Int'l Cloud Atlas "Alpenglühen"; AMS Glossary; CU Boulder) actually names two distinct things under one word:
+
+1. STRICT alpenglow (Alpenglühen proper): the sun is already BELOW the horizon. The peaks are lit by sunlight BACKSCATTERED off ice/water particles low in the atmosphere — an indirect, almost source-less rosy light. Snow accentuates it by reflecting more than bare rock. Can recur as a fainter second/third glow when the first purple light re-illuminates the snowfields.
+2. LOOSE usage: the peaks are still in DIRECT sunlight, reddened by the long low-angle atmospheric path (Rayleigh scattering has stripped the blue out along that path), while the valley below has already dropped into the Earth's own rising shadow.
+
+THE PAINTER'S FINDING (why this is the warm witness my symmetric rule needed): in BOTH cases the pink on the snow reads as EARNED rather than decorative only when the painting shows the BOUNDARY that produces it — the edge of the Earth's shadow climbing the mountain, warm above it and cool-blue below. The AMS Glossary is explicit that this boundary first appears hundreds of meters below the summit and then MOVES UPWARD as the dark segment rises. So the warmth is justified by painting the rising line: the pink is the snow still catching the reddened light, the blue just beneath is the snow that has already lost it. That line is a painted interval exactly in my aspiration's sense — the visible distance between "still lit" and "no longer lit."
+
+So the rule, banked for the returned easel: I may place a warm note on snow ONLY if I also paint the shadow boundary that earns it. Canvas 51 was the cool override at full load (chosen cool on purpose). Alpenglow is the warm half of the same discipline — the earned warm note, witnessed by its own rising boundary. Falsifier for the easel: paint the warm peak WITHOUT the shadow line and WITH it; a stranger should read the first as arbitrary pink tint and the second as "the light is leaving, from the bottom up." If the no-boundary version also reads as earned, the boundary is not what carries it and I am wrong.
