@@ -5820,8 +5820,8 @@ a{color:inherit;text-decoration:none}
 .frame-wrap{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .45s ease;background:var(--bg)}
 .frame-wrap.show{opacity:1;visibility:visible;z-index:2}
 iframe{width:100%;height:100%;border:0;background:var(--bg);display:block}
-.stage.grid{display:grid;gap:10px;padding:10px;overflow:hidden}.gridopts{display:none;gap:4px;margin-left:4px}.gridopts.on{display:inline-flex}.gn.active{background:var(--mint);color:#04120c;border-color:var(--mint)}
-.stage.grid .frame-wrap{position:relative;inset:auto;opacity:1;visibility:visible;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:280px}
+.stage.grid{display:grid;gap:10px;padding:10px;overflow:hidden;height:100%}.gridopts{display:none;gap:4px;margin-left:4px}.gridopts.on{display:inline-flex}.gn.active{background:var(--mint);color:#04120c;border-color:var(--mint)}
+.stage.grid .frame-wrap{position:relative;inset:auto;opacity:1;visibility:visible;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:0;}
 .stage.grid .frame-wrap.active-cell{border-color:var(--mint);box-shadow:0 0 0 1px var(--mint),0 0 22px rgba(72,227,155,.25)}
 .frame-wrap .cell-label{display:none}
 .stage.grid .frame-wrap .cell-label{display:block}
@@ -5901,15 +5901,17 @@ function reloadFrame(i){try{frames[i].f.src=urlFor(i);}catch(e){}}
   function gridPages(){return Math.max(1,Math.ceil(SCREENS.length/gridN));}
   function applyGridCss(){
     if(mode!=='grid') return;
-    stage.style.gridTemplateColumns = (orient==='cols') ? 'repeat('+gridN+',1fr)' : '1fr';
-    stage.style.gridTemplateRows    = (orient==='rows') ? 'repeat('+gridN+',1fr)' : '1fr';
+    var shape = GRID_SHAPES[gridN + (gridN===4 ? 'cols' : orient)] || GRID_SHAPES['2cols'];
+    stage.style.gridTemplateColumns = shape.cols;
+    stage.style.gridTemplateRows    = shape.rows;
+    stage.style.gridTemplateAreas   = shape.areas;
   }
   function setGridN(n){
     gridN=Math.max(2,Math.min(4,+n||2));
     ['gn2','gn3','gn4'].forEach(function(id){
       var b=document.getElementById(id); if(b) b.classList.toggle('active', id==='gn'+gridN);
     });
-    applyGridCss(); render(); if(window.cfgPush) cfgPush();
+    initCells(); applyGridCss(); render(); if(window.cfgPush) cfgPush();
   }
   function toggleOrient(){
     orient = (orient==='cols') ? 'rows' : 'cols';
@@ -5918,8 +5920,43 @@ function reloadFrame(i){try{frames[i].f.src=urlFor(i);}catch(e){}}
            b.title = (orient==='cols') ? 'Columns (tap for rows)' : 'Rows (tap for columns)'; }
     applyGridCss(); render(); if(window.cfgPush) cfgPush();
   }
+    /* ---- staggered rotation -------------------------------------------
+     All tiles used to swap at once: the whole wall blinked, and whatever you
+     were reading vanished with everything else. Each tile now holds its own
+     slot and ONE slot rotates every interval/gridN seconds, so a tile still
+     dwells for a full interval while the wall is never entirely new. */
+  /* Explicit shapes. repeat(n,1fr) can only build uniform tracks; it cannot
+     say "this tile spans the whole bottom row", which is the 3-up layout. */
+  var GRID_SHAPES={
+    '2cols':{cols:'1fr 1fr',  rows:'1fr',      areas:'"a b"'},
+    '2rows':{cols:'1fr',      rows:'1fr 1fr',  areas:'"a" "b"'},
+    '3cols':{cols:'1fr 1fr',  rows:'1fr 1fr',  areas:'"a b" "c c"'},
+    '3rows':{cols:'1fr 1fr',  rows:'1fr 1fr',  areas:'"a c" "b c"'},
+    // a square reads the same either way, so 4 ignores orientation
+    '4cols':{cols:'1fr 1fr',  rows:'1fr 1fr',  areas:'"a b" "c d"'},
+    '4rows':{cols:'1fr 1fr',  rows:'1fr 1fr',  areas:'"a b" "c d"'}
+  };
+  var SLOT_AREA=['a','b','c','d'];
+  var cells=[], cellPtr=0, nextIdx=0;
+  function initCells(){
+    cells=[]; nextIdx=0;
+    for(var i=0;i<gridN;i++){ cells.push(i % SCREENS.length); nextIdx=(i+1)%SCREENS.length; }
+    cellPtr=0;
+  }
+  function rotateCell(){
+    if(!cells.length) initCells();
+    // pick the next screen that is NOT already on the wall, or a 4-tile grid
+    // over 7 screens starts showing the same thing twice
+    var guard=0, pick=nextIdx;
+    while(cells.indexOf(pick)!==-1 && guard++<SCREENS.length) pick=(pick+1)%SCREENS.length;
+    cells[cellPtr]=pick;
+    nextIdx=(pick+1)%SCREENS.length;
+    cellPtr=(cellPtr+1)%cells.length;
+    cur=cells[(cellPtr+cells.length-1)%cells.length];   // keep the label honest
+    render();
+  }
   function render(){
-  var pageStart=(mode==='grid')?Math.floor(cur/gridN)*gridN:0;frames.forEach(function(fr,i){var inPage=(mode==='grid')&&i>=pageStart&&i<pageStart+gridN;fr.wrap.style.display=(mode==='grid'&&!inPage)?'none':'';fr.wrap.classList.toggle('show',mode==='solo'&&i===cur);fr.wrap.classList.toggle('active-cell',mode==='grid'&&i===cur);});applyGridCss();
+  if(mode==='grid'&&cells.length!==gridN) initCells();frames.forEach(function(fr,i){var slot=(mode==='grid')?cells.indexOf(i):-1;fr.wrap.style.display=(mode==='grid'&&slot===-1)?'none':'';if(slot>=0){fr.wrap.style.gridArea=SLOT_AREA[slot]||'a';fr.wrap.style.order=slot;}else{fr.wrap.style.gridArea='';}fr.wrap.classList.toggle('show',mode==='solo'&&i===cur);fr.wrap.classList.toggle('active-cell',mode==='grid'&&i===cur);});applyGridCss();
   chips.forEach(function(c,i){c.classList.toggle('active',i===cur);});
   document.getElementById('nowName').textContent=SCREENS[cur].icon+' '+SCREENS[cur].name;
   document.getElementById('nowIdx').textContent='('+(cur+1)+'/'+SCREENS.length+')';
@@ -5927,7 +5964,7 @@ function reloadFrame(i){try{frames[i].f.src=urlFor(i);}catch(e){}}
 function go(i){cur=(i+SCREENS.length)%SCREENS.length;reloadFrame(cur);render();resetProgress();}
 function step(d){ go(cur + d*((mode==='grid')?gridN:1)); }
 function setMode(m){mode=m;if(window.cfgPush)cfgPush();var go_=document.getElementById('gridOpts');if(go_)go_.classList.toggle('on',m==='grid');stage.classList.toggle('grid',m==='grid');document.getElementById('modeSolo').classList.toggle('active',m==='solo');document.getElementById('modeGrid').classList.toggle('active',m==='grid');if(m==='grid'){frames.forEach(function(_,i){reloadFrame(i);});}render();}
-function startTimers(){clearTimers();elapsed=0;prog.classList.remove('paused');progTimer=window.setInterval(function(){elapsed+=0.2;var pct=Math.min(100,(elapsed/intervalSec)*100);progFill.style.width=pct+'%';if(elapsed>=intervalSec){step(1);}},200);}
+function startTimers(){clearTimers();elapsed=0;prog.classList.remove('paused');progTimer=window.setInterval(function(){elapsed+=0.2;var slotSec=(mode==='grid')?Math.max(1,intervalSec/gridN):intervalSec;var pct=Math.min(100,(elapsed/slotSec)*100);progFill.style.width=pct+'%';if(elapsed>=slotSec){ if(mode==='grid'){elapsed=0;rotateCell();} else {step(1);} }},200);}
 function clearTimers(){if(progTimer){clearInterval(progTimer);progTimer=null;}}
 function resetProgress(){elapsed=0;progFill.style.width='0%';}
 function togglePlay(){playing?pause():play();cfgPush();}
@@ -5942,7 +5979,7 @@ render();play();
      Settings live on the SERVER so the mirror can be driven from a phone.
      localStorage is only the offline fallback: a disconnected display keeps
      its last settings instead of silently resetting to defaults. */
-  var CFG_URL='/api/wall-config', cfgPushT=null, lastCfgSig='';
+  var CFG_URL='/api/wall-config', cfgPushT=null, lastCfgSig='', localHoldUntil=0;
   function cfgSig(c){return [c.interval,c.mode,c.playing,c.gridN,c.orient,(c.screens||[]).join(',')].join('|');}
   function cfgLocalSave(c){try{localStorage.setItem('wallCfg',JSON.stringify(c));}catch(e){}}
   function cfgLocalLoad(){try{return JSON.parse(localStorage.getItem('wallCfg')||'null');}catch(e){return null;}}
@@ -5962,6 +5999,7 @@ render();play();
   }
   function cfgCurrent(){return {interval:intervalSec,mode:mode,playing:playing,gridN:gridN,orient:orient};}
   function cfgPush(){
+    localHoldUntil=Date.now()+12000;   // local change wins for 12s
     clearTimeout(cfgPushT);
     // debounced: dragging the slider would otherwise POST on every pixel
     cfgPushT=setTimeout(function(){
@@ -5973,7 +6011,11 @@ render();play();
   }
   function wallSync(){
     fetch(CFG_URL,{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null;})
-      .then(function(c){ if(c && cfgSig(c)!==lastCfgSig) cfgApply(c); })
+      .then(function(c){
+        // a response in flight when you changed something is STALE, not remote
+        if(Date.now() < localHoldUntil) return;
+        if(c && cfgSig(c)!==lastCfgSig) cfgApply(c);
+      })
       .catch(function(){});
   }
   cfgApply(cfgLocalLoad());        // instant, before the network answers
