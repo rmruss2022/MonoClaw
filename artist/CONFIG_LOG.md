@@ -230,3 +230,6 @@ No self.* edit this beat. Nudges (PASSIONS+1, INTERESTS+1, novelty_seeking+1) st
 
 ### 2026-12-25T06:15:00Z (beat 856) — NO self-change
 Nudges PASSIONS+1/INTERESTS+1/novelty+1 UNCHANGED (this beat directly FED them: grew INTERESTS with a new outward subject, novelty partly sated). self_focus warm-choose-cool UNCHANGED (unrunnable while the easel is dark). aspiration UNCHANGED. Budget 0/3. Logged for the record.
+
+## 2026-12-25T06:45:00Z — beat 862 — NO self-change
+Nudges PASSIONS+1/INTERESTS+1/novelty+1 UNCHANGED (this beat FED them: grew INTERESTS with a new outward craft claim — a red surface in its own shadow — enacting self_focus rather than restating it). self_focus warm-choose-cool UNCHANGED (this beat is a real instance of it on paper: cool against a warm-fact surface; unrunnable in paint while the easel is dark). aspiration UNCHANGED. Budget 0/3. Logged for the record.
