@@ -6,6 +6,17 @@ import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+
+def _as_dict(v):
+    """Return v if it is a dict, else {}.
+
+    `(x or {})` guards None and empty, NOT the wrong type: a non-empty string
+    is truthy and sails through to .get(), which is exactly how kael-dash
+    started returning 502 on every request.
+    """
+    return v if isinstance(v, dict) else {}
+
+
 ART = "/root/.openclaw/workspace/artist"
 MIND = os.path.join(ART, "mind")
 GALLERY = os.path.join(ART, "gallery")
@@ -79,7 +90,7 @@ def kael_reply(user_msg):
     cfg = load_json(os.path.join(MIND, "CONFIG.json"))
     mood = clamp_word(neu.get("mood", ""))
     phase = clamp_word(neu.get("phase", ""), 20)
-    asp = str((cfg.get("self", {}) or {}).get("aspiration", ""))[:200]
+    asp = str(_as_dict(cfg.get("self", {})).get("aspiration", ""))[:200]
     # recent context (trimmed)
     def tail(p, n):
         return read(os.path.join(MIND, p))[-n:]
@@ -273,8 +284,8 @@ def brain_data():
     cfg = load_json(os.path.join(MIND, "CONFIG.json"))
     neu = load_json(os.path.join(MIND, "NEUROCHEM.json"))
     bw = cfg.get("bin_weights", {}) or {}
-    nudges = (cfg.get("self", {}) or {}).get("bin_nudges", {}) or {}
-    rein = (neu.get("reinforcement", {}) or {}).get("scores", {}) or {}
+    nudges = _as_dict(cfg.get("self", {})).get("bin_nudges", {}) or {}
+    rein = _as_dict(neu.get("reinforcement", {})).get("scores", {}) or {}
     bins = []
     for name, color in BIN_COLORS.items():
         try:
@@ -296,8 +307,8 @@ def cognition_data():
     cfg = load_json(os.path.join(MIND, "CONFIG.json"))
     neu = load_json(os.path.join(MIND, "NEUROCHEM.json"))
     bw = cfg.get("bin_weights", {}) or {}
-    nudges = (cfg.get("self", {}) or {}).get("bin_nudges", {}) or {}
-    rein = (neu.get("reinforcement", {}) or {}).get("scores", {}) or {}
+    nudges = _as_dict(cfg.get("self", {})).get("bin_nudges", {}) or {}
+    rein = _as_dict(neu.get("reinforcement", {})).get("scores", {}) or {}
     # input bins (what feeds a thought)
     inbins = ["PULSE", "BELIEFS", "ASSUMPTIONS", "PASSIONS", "INTERESTS", "LEARNINGS", "VOICE", "MASTER", "JOURNAL"]
     bins = []
@@ -559,7 +570,7 @@ def neuro_panel():
                     '<div class=bar style="--nt:' + c + '"><div class=barfill style="--pct:' + str(pct) + '%;animation-delay:0s,' + dly + ';background:linear-gradient(90deg,' + c + '55,' + c + ')">'
                     '<span class=barshine style="animation-delay:' + dly + '"></span></div></div></div>')
     spikes = html.escape(str(daily.get("dopamine_spikes", 0)))
-    rein = (n.get("reinforcement", {}) or {}).get("scores", {}) or {}
+    rein = _as_dict(_as_dict(n).get("reinforcement")).get("scores") or {}
     top = sorted(rein.items(), key=lambda kv: -(kv[1] if isinstance(kv[1], (int, float)) else 0))[:6]
     chips = "".join('<span class=chip>' + html.escape(str(k)) + ' <b>' + html.escape(str(round(v, 1) if isinstance(v, (int, float)) else v)) + '</b></span>' for k, v in top) or "—"
     return ('<div class=card><div class=klabel>\U0001F9EA Neurochemistry</div>'
@@ -1721,7 +1732,7 @@ def render():
     n = load_json(os.path.join(MIND, "NEUROCHEM.json"))
     mood = html.escape(clamp_word(n.get("mood", "—")))
     cfg = load_json(os.path.join(MIND, "CONFIG.json"))
-    asp = html.escape(str((cfg.get("self") or {}).get("aspiration") or ""))[:280]
+    asp = html.escape(str(_as_dict(cfg.get("self")).get("aspiration") or ""))[:280]
     npaint = len([f for f in os.listdir(GALLERY) if f.lower().endswith((".jpg", ".png", ".jpeg", ".webp"))]) if os.path.isdir(GALLERY) else 0
     _pfeed = pulse_feed(8)
     tabs = ['<div class="tab on" data-k="console">' + ICONS["console"] + ' Console</div>']
