@@ -3575,6 +3575,66 @@ def _agent_call(path, payload, timeout):
 
 # ------------------------------------------------------------- features ----
 FEATURES_PATH = '/root/atlas/features.json'
+
+WALL_CONFIG_PATH = '/root/atlas/wall.json'
+WALL_DEFAULTS = {"interval": 12, "mode": "solo", "playing": True,
+                 "screens": ["v2", "calendar", "city", "atlas", "library",
+                             "jobs", "backlog"]}
+
+
+def wall_config_read():
+    try:
+        with open(WALL_CONFIG_PATH) as fh:
+            cfg = json.load(fh)
+        if not isinstance(cfg, dict):
+            return dict(WALL_DEFAULTS)
+        out = dict(WALL_DEFAULTS)
+        out.update({k: v for k, v in cfg.items() if k in WALL_DEFAULTS})
+        return out
+    except Exception:
+        return dict(WALL_DEFAULTS)
+
+
+def wall_config_write(patch):
+    """Merge and persist. Values are clamped here, not trusted from the client:
+    a mirror that receives interval=0 would spin as fast as it can render."""
+    cfg = wall_config_read()
+    if "interval" in patch:
+        try:
+            cfg["interval"] = max(3, min(600, int(patch["interval"])))
+        except Exception:
+            pass
+    if patch.get("mode") in ("solo", "grid"):
+        cfg["mode"] = patch["mode"]
+    if "playing" in patch:
+        cfg["playing"] = bool(patch["playing"])
+    if isinstance(patch.get("screens"), list):
+        allowed = set(WALL_DEFAULTS["screens"])
+        picked = [s for s in patch["screens"] if s in allowed]
+        if picked:                      # never persist an empty rotation
+            cfg["screens"] = picked
+    tmp = WALL_CONFIG_PATH + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(cfg, fh)
+    os.replace(tmp, WALL_CONFIG_PATH)   # atomic: a half-written config would
+    return cfg                          # leave the mirror unconfigurable
+
+
+def _safe_html_bytes(text):
+    """Encode page HTML, repairing stray UTF-16 surrogate pairs first.
+
+    An emoji written the JavaScript way (\\ud83d\\udd04) becomes two lone
+    surrogates in Python and utf-8 refuses them, taking the whole route down
+    with a 500. Joining them here means a pasted escape is a cosmetic bug, not
+    an outage.
+    """
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        repaired = text.encode("utf-16", "surrogatepass").decode("utf-16", "ignore")
+        return repaired.encode("utf-8", "ignore")
+
+
 PULSE_HTML_PATH = '/root/MonoClaw/portfolio/pulse.html'
 
 # ---------------------------------------------------------------- pulse ----
@@ -5604,7 +5664,7 @@ h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)
     var sh=data.selfheal&&(data.selfheal.last_actions||data.selfheal.disk_pct!=null)?mergeSelfheal(hb.selfheal,data.selfheal):(hb.selfheal||{});
     var stats=[{k:'running',ico:'\u25b6',label:'Running',val:hb.running},{k:'verifying',ico:'\u25f4',label:'Verifying',val:hb.verifying},{k:'healthy',ico:'\u2713',label:'Healthy',val:hb.healthy},{k:'failing',ico:'\u2715',label:'Failing',val:hb.failing}];
     document.getElementById('fmStats').innerHTML=stats.map(function(s){return '<div class="fm-pill '+s.k+'"><div class="ico">'+s.ico+'</div><div class="meta"><span class="num">'+(s.val!=null?s.val:'\u2014')+'</span><span class="lbl">'+s.label+'</span></div></div>';}).join('');
-    document.getElementById('fmBanner').innerHTML=sh.restarted?'<div class="fm-banner">\ud83d\udd04 Self-heal performed a restart this cycle</div>':'';
+    document.getElementById('fmBanner').innerHTML=sh.restarted?'<div class="fm-banner">🔄 Self-heal performed a restart this cycle</div>':'';
     var stuck=Array.isArray(hb.stuck)?hb.stuck:[];
     document.getElementById('fmStuck').innerHTML=stuck.length?'<div class="fm-stuck"><h3>\u26a0\ufe0f Stuck runs</h3><ul>'+stuck.map(function(x){return '<li><b>'+esc(x.label||x.project||'run')+'</b> \u00b7 '+esc(x.mins!=null?x.mins+'m':(x.age_s!=null?Math.round(x.age_s/60)+'m':''))+'</li>';}).join('')+'</ul></div>':'';
     var pct=typeof sh.disk_pct==='number'?sh.disk_pct:null;
@@ -5782,12 +5842,12 @@ iframe{width:100%;height:100%;border:0;background:var(--bg);display:block}
 // screen; library gets a few ?page= values so the wall walks its pagination.
 var SCREENS=[
   {id:'v2',name:'Dash v2',icon:'\u26a1',url:'/v2'},
-  {id:'calendar',name:'Calendar',icon:'\ud83d\udcc5',url:'/calendar'},
-  {id:'city',name:'City',icon:'\ud83c\udfd9\ufe0f',url:'/city'},
-  {id:'atlas',name:'Atlas',icon:'\ud83d\uddfa\ufe0f',url:'/atlas'},
-  {id:'library',name:'Library',icon:'\ud83d\udcda',url:'/library',pages:['','?page=2','?page=3']},
-  {id:'jobs',name:'Jobs / Self-Heal',icon:'\u2699\ufe0f',url:'/jobs'},
-  {id:'backlog',name:'Backlog',icon:'\ud83d\udccb',url:'/backlog'}
+  {id:'calendar',name:'Calendar',icon:'📅',url:'/calendar'},
+  {id:'city',name:'City',icon:'🏙️',url:'/city'},
+  {id:'atlas',name:'Atlas',icon:'🗺️',url:'/atlas'},
+  {id:'library',name:'Library',icon:'📚',url:'/library?wall=1'},
+  {id:'jobs',name:'Jobs / Self-Heal',icon:'⚙️',url:'/jobs'},
+  {id:'backlog',name:'Backlog',icon:'📋',url:'/backlog'}
 ];
 var cur=0,playing=false,intervalSec=12,progTimer=null,elapsed=0,mode='solo';
 var libPage=0; // which sub-page of the library we land on next time it cycles
@@ -5830,17 +5890,58 @@ function render(){
 }
 function go(i){cur=(i+SCREENS.length)%SCREENS.length;reloadFrame(cur);render();resetProgress();}
 function step(d){go(cur+d);}
-function setMode(m){mode=m;stage.classList.toggle('grid',m==='grid');document.getElementById('modeSolo').classList.toggle('active',m==='solo');document.getElementById('modeGrid').classList.toggle('active',m==='grid');if(m==='grid'){frames.forEach(function(_,i){reloadFrame(i);});}render();}
+function setMode(m){mode=m;if(window.cfgPush)cfgPush();stage.classList.toggle('grid',m==='grid');document.getElementById('modeSolo').classList.toggle('active',m==='solo');document.getElementById('modeGrid').classList.toggle('active',m==='grid');if(m==='grid'){frames.forEach(function(_,i){reloadFrame(i);});}render();}
 function startTimers(){clearTimers();elapsed=0;prog.classList.remove('paused');progTimer=window.setInterval(function(){elapsed+=0.2;var pct=Math.min(100,(elapsed/intervalSec)*100);progFill.style.width=pct+'%';if(elapsed>=intervalSec){step(1);}},200);}
 function clearTimers(){if(progTimer){clearInterval(progTimer);progTimer=null;}}
 function resetProgress(){elapsed=0;progFill.style.width='0%';}
-function togglePlay(){playing?pause():play();}
+function togglePlay(){playing?pause():play();cfgPush();}
 function play(){playing=true;var b=document.getElementById('playBtn');b.classList.add('playing');b.classList.remove('primary');document.getElementById('playIc').textContent='\u23f8';document.getElementById('playTxt').textContent='Pause';startTimers();}
 function pause(){playing=false;var b=document.getElementById('playBtn');b.classList.remove('playing');b.classList.add('primary');document.getElementById('playIc').textContent='\u25b6';document.getElementById('playTxt').textContent='Play';clearTimers();prog.classList.add('paused');progFill.style.width='0%';}
-function setIvl(v){intervalSec=+v;document.getElementById('ivlVal').textContent=v+'s';if(playing){startTimers();}}
+function setIvl(v){intervalSec=+v;document.getElementById('ivlVal').textContent=v+'s';if(playing){startTimers();}cfgPush();}
 function toggleFs(){if(!document.fullscreenElement){if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();}else if(document.exitFullscreen){document.exitFullscreen();}}
 document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();togglePlay();}else if(e.code==='ArrowRight'){step(1);}else if(e.code==='ArrowLeft'){step(-1);}else if(e.key==='g'||e.key==='G'){setMode(mode==='grid'?'solo':'grid');}else if(e.key==='f'||e.key==='F'){toggleFs();}});
 render();play();
+
+  /* ---- config sync -------------------------------------------------
+     Settings live on the SERVER so the mirror can be driven from a phone.
+     localStorage is only the offline fallback: a disconnected display keeps
+     its last settings instead of silently resetting to defaults. */
+  var CFG_URL='/api/wall-config', cfgPushT=null, lastCfgSig='';
+  function cfgSig(c){return [c.interval,c.mode,c.playing,(c.screens||[]).join(',')].join('|');}
+  function cfgLocalSave(c){try{localStorage.setItem('wallCfg',JSON.stringify(c));}catch(e){}}
+  function cfgLocalLoad(){try{return JSON.parse(localStorage.getItem('wallCfg')||'null');}catch(e){return null;}}
+  function cfgApply(c){
+    if(!c) return;
+    if(c.interval && +c.interval!==intervalSec){
+      intervalSec=+c.interval;
+      var sl=document.getElementById('ivl'); if(sl) sl.value=c.interval;
+      var lab=document.getElementById('ivlVal'); if(lab) lab.textContent=c.interval+'s';
+      if(playing) startTimers();
+    }
+    if(c.mode && c.mode!==mode) setMode(c.mode);
+    if(typeof c.playing==='boolean' && c.playing!==playing){ c.playing?play():pause(); }
+    lastCfgSig=cfgSig(c); cfgLocalSave(c);
+  }
+  function cfgCurrent(){return {interval:intervalSec,mode:mode,playing:playing};}
+  function cfgPush(){
+    clearTimeout(cfgPushT);
+    // debounced: dragging the slider would otherwise POST on every pixel
+    cfgPushT=setTimeout(function(){
+      var c=cfgCurrent(); lastCfgSig=cfgSig(c); cfgLocalSave(c);
+      fetch(CFG_URL,{method:'POST',credentials:'same-origin',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify(c)})
+        .catch(function(){});
+    },400);
+  }
+  function wallSync(){
+    fetch(CFG_URL,{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null;})
+      .then(function(c){ if(c && cfgSig(c)!==lastCfgSig) cfgApply(c); })
+      .catch(function(){});
+  }
+  cfgApply(cfgLocalLoad());        // instant, before the network answers
+  wallSync();
+  setInterval(wallSync, 8000);
+
 </script>
 </body></html>"""
 
@@ -6109,6 +6210,11 @@ class H(BaseHTTPRequestHandler):
                     self._send(r.read(), 'application/json; charset=utf-8')
             except Exception:
                 self._send('{"events":[]}', 'application/json; charset=utf-8')
+        elif p == '/api/wall-config':
+            if not _authorised(self):
+                return _deny(self)
+            self._send(json.dumps(wall_config_read()),
+                       'application/json; charset=utf-8')
         elif p == '/api/pulse':
             # Same posture as /api/foreman: commit subjects and project
             # names are internal. Auth required.
@@ -6662,7 +6768,7 @@ class H(BaseHTTPRequestHandler):
                 self.send_response(404); self.end_headers()
                 self.wfile.write(b'not found')
         elif p == '/backlog':
-            self._send(BACKLOG_PAGE.encode(), 'text/html; charset=utf-8')
+            self._send(_safe_html_bytes(BACKLOG_PAGE), 'text/html; charset=utf-8')
         elif p == '/pulse':
             # ?flat=1 keeps the 2D canvas version reachable, so a CDN outage
             # or a browser without CSS3D degrades to a worse view, not none.
@@ -6675,14 +6781,14 @@ class H(BaseHTTPRequestHandler):
                 except Exception:
                     html = None          # fall through to the built-in page
             if html is None:
-                html = PULSE_PAGE.encode()
+                html = _safe_html_bytes(PULSE_PAGE)
             self._send(html, 'text/html; charset=utf-8')
         elif p == '/jobs':
-            self._send(JOBS_PAGE.encode(), 'text/html; charset=utf-8')
+            self._send(_safe_html_bytes(JOBS_PAGE), 'text/html; charset=utf-8')
         elif p == '/wall':
-            self._send(WALL_PAGE.encode(), 'text/html; charset=utf-8')
+            self._send(_safe_html_bytes(WALL_PAGE), 'text/html; charset=utf-8')
         elif p == '/recent':
-            self._send(RECENT_PAGE.encode(), 'text/html; charset=utf-8')
+            self._send(_safe_html_bytes(RECENT_PAGE), 'text/html; charset=utf-8')
         elif p == '/api/authcheck':
             # Leaks nothing: it reports only whether THIS request carries a
             # valid key, so the UI can show the locked state on load.
@@ -6760,6 +6866,17 @@ class H(BaseHTTPRequestHandler):
             return {}
 
     def do_POST(self):
+        if urllib.parse.urlparse(self.path).path == '/api/wall-config':
+            if not _authorised(self):
+                return _deny(self)
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                body = json.loads(self.rfile.read(n) or b'{}')
+            except Exception:
+                body = {}
+            cfg = wall_config_write(body if isinstance(body, dict) else {})
+            self._send(json.dumps(cfg), 'application/json; charset=utf-8')
+            return
         if self._proxy_dispatch():
             return
         p = urllib.parse.urlparse(self.path).path
