@@ -164,6 +164,7 @@ const rgba = (hex, a) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
 };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
 const ago = (ts) => {
   const s = Math.max(0, Math.floor(Date.now()/1000) - ts);
   if (s < 90) return s + 's ago';
@@ -341,11 +342,11 @@ function applyDim(){
 function showTip(ev, t, c){
   const tip = $('tip');
   tip.innerHTML =
-    `<div class="p" style="color:${c}">${t.project}${(t.alsoIn||[]).length ? ' + ' + t.alsoIn.join(', ') : ''}</div>` +
-    `<b>${t.text}</b>` +
+    `<div class="p" style="color:${c}">${esc(t.project)}${(t.alsoIn||[]).length ? ' + ' + esc(t.alsoIn.join(', ')) : ''}</div>` +
+    `<b>${esc(t.text)}</b>` +
     `<div style="color:var(--dim);font-size:11.5px">${t.n} commit${t.n===1?'':'s'}` +
-    `${t.cat && DATA.labels[t.cat] ? ' · ' + DATA.labels[t.cat] : ''}</div>` +
-    `<ul>${(t.examples||[]).map(e=>`<li>${e.text} <span style="color:var(--faint)">${ago(e.when)}</span></li>`).join('')}</ul>`;
+    `${t.cat && DATA.labels[t.cat] ? ' · ' + esc(DATA.labels[t.cat]) : ''}</div>` +
+    `<ul>${(t.examples||[]).map(e=>`<li>${esc(e.text)} <span style="color:var(--faint)">${ago(e.when)}</span></li>`).join('')}</ul>`;
   placeTip(ev);
   tip.classList.add('on');
 }
@@ -359,7 +360,7 @@ function legend(){
   $('legend').replaceChildren(...DATA.projects.slice(0,16).map(p => {
     const el = document.createElement('button');
     el.className = 'chip' + (HIDDEN.has(p.name) ? ' off' : '');
-    el.innerHTML = `<i style="background:${colourOf(p.name)}"></i><b>${p.name}</b>`;
+    el.innerHTML = `<i style="background:${colourOf(p.name)}"></i><b>${esc(p.name)}</b>`;
     el.onclick = () => {
       const all = DATA.projects.map(x => x.name);
       if (HIDDEN.size === all.length - 1 && !HIDDEN.has(p.name)) HIDDEN.clear();
@@ -379,7 +380,6 @@ async function load(){
       return;
     }
     DATA = await r.json();
-    HIDDEN.clear();
     $('sIdeas').textContent = (DATA.terms||[]).length;
     $('sProjects').textContent = (DATA.projects||[]).length;
     $('sCommits').textContent = DATA.totalFeatures ?? '—';
@@ -394,7 +394,7 @@ async function load(){
 $('range').addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
   [...$('range').children].forEach(x => x.classList.toggle('on', x === b));
-  HOURS = +b.dataset.h; load();
+  HOURS = +b.dataset.h; HIDDEN.clear(); load();
 });
 
 try{

@@ -5979,26 +5979,30 @@ render();play();
      Settings live on the SERVER so the mirror can be driven from a phone.
      localStorage is only the offline fallback: a disconnected display keeps
      its last settings instead of silently resetting to defaults. */
-  var CFG_URL='/api/wall-config', cfgPushT=null, lastCfgSig='', localHoldUntil=0;
+  var CFG_URL='/api/wall-config', cfgPushT=null, lastCfgSig='', localHoldUntil=0, cfgApplying=false;
   function cfgSig(c){return [c.interval,c.mode,c.playing,c.gridN,c.orient,(c.screens||[]).join(',')].join('|');}
   function cfgLocalSave(c){try{localStorage.setItem('wallCfg',JSON.stringify(c));}catch(e){}}
   function cfgLocalLoad(){try{return JSON.parse(localStorage.getItem('wallCfg')||'null');}catch(e){return null;}}
   function cfgApply(c){
     if(!c) return;
-    if(c.interval && +c.interval!==intervalSec){
-      intervalSec=+c.interval;
-      var sl=document.getElementById('ivl'); if(sl) sl.value=c.interval;
-      var lab=document.getElementById('ivlVal'); if(lab) lab.textContent=c.interval+'s';
-      if(playing) startTimers();
-    }
-    if(c.gridN && +c.gridN!==gridN) setGridN(+c.gridN);
-    if(c.orient && c.orient!==orient) toggleOrient();
-    if(c.mode && c.mode!==mode) setMode(c.mode);
-    if(typeof c.playing==='boolean' && c.playing!==playing){ c.playing?play():pause(); }
+    cfgApplying=true;                // applying a config must not push it back
+    try{
+      if(c.interval && +c.interval!==intervalSec){
+        intervalSec=+c.interval;
+        var sl=document.getElementById('ivl'); if(sl) sl.value=c.interval;
+        var lab=document.getElementById('ivlVal'); if(lab) lab.textContent=c.interval+'s';
+        if(playing) startTimers();
+      }
+      if(c.gridN && +c.gridN!==gridN) setGridN(+c.gridN);
+      if(c.orient && c.orient!==orient) toggleOrient();
+      if(c.mode && c.mode!==mode) setMode(c.mode);
+      if(typeof c.playing==='boolean' && c.playing!==playing){ c.playing?play():pause(); }
+    }finally{cfgApplying=false;}
     lastCfgSig=cfgSig(c); cfgLocalSave(c);
   }
   function cfgCurrent(){return {interval:intervalSec,mode:mode,playing:playing,gridN:gridN,orient:orient};}
   function cfgPush(){
+    if(cfgApplying) return;
     localHoldUntil=Date.now()+12000;   // local change wins for 12s
     clearTimeout(cfgPushT);
     // debounced: dragging the slider would otherwise POST on every pixel

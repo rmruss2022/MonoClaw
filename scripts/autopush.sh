@@ -18,6 +18,9 @@ cd "$REPO" 2>/dev/null || { log "ERROR: repo $REPO missing"; exit 1; }
 # off-switch
 if [ "${AUTOPUSH_ENABLED:-1}" = "0" ]; then log "disabled via AUTOPUSH_ENABLED=0"; exit 0; fi
 
+# don't commit Night Sweep's half-finished edits before its doctor gate has checked them
+if pgrep -f '^(/usr/bin/env )?bash .*nightsweep/nightsweep\.sh' >/dev/null 2>&1; then log "skip: night sweep in progress"; exit 0; fi
+
 # only act on the expected branch (don't auto-push a detached/feature state)
 cur="$(git branch --show-current 2>/dev/null)"
 if [ "$cur" != "$BRANCH" ]; then
