@@ -286,6 +286,18 @@ architecture.
 
 ![The translucent sEMG strip (~6 × 28 mm) worn over the volar-wrist flexors — full hand in frame for scale and placement; the chip, flex trace, and gold electrode pads are faintly visible inside the band](renders/arc-strip-on-wrist-full.jpg)
 
+![Two Arc sEMG electrode types side by side — left: a wet Ag/AgCl hydrogel electrode (foam disc, translucent gel dome, chrome snap stud, lead wire) labeled Phase 1; right: a dry gold-on-flex strip with a row of flush polished-gold contact pads and copper traces to a chip, labeled Phase 2; an arrow shows the wet→dry evolution](renders/arc-electrodes-wet-vs-dry.png)
+
+*The two electrode types, and the path between them. **Phase 1 — wet Ag/AgCl
+hydrogel** (left): the familiar hospital ECG-style sticky electrode — a
+silver/silver-chloride snap on a conductive-gel pad. Cheap (~$0.50–$2 ea), dead
+reliable, lowest contact impedance; the gel removes the contact-quality variable
+while we characterize the signal on the bench. **Phase 2 — dry gold on flex**
+(right): polished gold contact pads printed/plated directly onto the flex PCB's
+skin side, traces running to the AFE — no gel, no adhesive, reusable and
+invisible. Dry is the product end-goal but noisier, so we only move to it after
+the hydrogel rig proves which electrode positions and how few channels we need.*
+
 *Worn placement and scale. The band sits over the volar (inner) wrist, where the
 forearm flexor tendons pass — the gold electrode pads on the skin side read the
 muscle activity directly. (Render shows the band slightly wider than the real
