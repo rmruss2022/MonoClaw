@@ -410,6 +410,25 @@ spread thin along the strip, not concentrated in a block.**
 
 ![Arc realistic buildable thin strip on the volar wrist — translucent shell, matte hydrogel pads, oval pouch-cell bulge, visible flex PCB](renders/arc-strip-realistic.jpg)
 
+### Populated-board illustration (representative)
+
+A fuller photoreal render of a *populated* flex board seated inside the frosted
+translucent over-mold — showing the component density, fine copper routing, gold
+finger connector + edge pads, and the clear silicone wings at both ends. It
+reads as the real thing: a bare dark-FR4 board carrying a discrete MCU, AFE/IMU
+chips, decoupling passives and connectors, nestled in the smoky silicone strip.
+
+![Representative populated Arc sensor board nestled in the translucent silicone strip — discrete MCU, AFE/IMU chips, SMD passives, gold finger connector and edge pads, under a frosted over-mold with clear wings](renders/arc-populated-board-render.png)
+
+> **Illustration note:** this render uses *representative stand-in* components
+> (real scanned chip geometry — QFN/SOIC/SOT/caps — from CC-BY Sketchfab models
+> by *PolyDavid* and *101rakibulhasan*, FFC connector built procedurally) to
+> convey density and finish. It is **not** the exact production BOM — the
+> shipping board uses the Nordic **nRF54L15** SoC + a 2–4 ch biopotential AFE
+> (MAX30003 / ADS1292R) + ICM-42688-P IMU on a ~5×26 mm curved flex strip, per
+> the BOM table below. Built headless in Blender (EEVEE, AgX) — see
+> [`blender/BLENDER_STRIP.md`](./blender/BLENDER_STRIP.md).
+
 ### The built model — turn it over
 
 Parametric Blender build of exactly the geometry described above: 28 × 6 mm,
