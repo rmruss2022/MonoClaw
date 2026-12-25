@@ -188,6 +188,21 @@ def _heartbeat():
     """Latest Foreman heartbeat summary written by doctor.py each pass."""
     return _fdata("heartbeat.json")
 
+def foreman_state():
+    """Raw Foreman doctor state for the v2 /jobs + /wall screens: the five
+    foreman/data JSON stores, each read with a guard (missing/unreadable -> {}).
+    This is the 5-file shape the Mission Control jobs/wall UIs expect and is
+    intentionally separate from foreman_data() (the gated subagent-runs
+    snapshot) so neither breaks the other."""
+    return {
+        "heartbeat": _fdata("heartbeat.json"),
+        "selfheal": _fdata("selfheal.json"),
+        "verdicts": _fdata("verdicts.json"),
+        "jobs": _fdata("jobs.json"),
+        "sentinel": _fdata("sentinel.json"),
+        "ts": int(time.time() * 1000),
+    }
+
 def foreman_data():
     """Snapshot of subagent runs from OpenClaw's state DB, newest first."""
     out = {"ts": int(time.time() * 1000), "jobs": [], "stats": {}}
@@ -5008,7 +5023,7 @@ h2{font-size:17px;margin:0 0 10px}
 <div class="card">
   <div class="eyebrow">Recently worked on</div>
   <h1>What has been moving</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a><a href="/wall">multi-view</a></nav>
   <div class="rowbtns" id="ranges"></div>
   <div id="projects"><p class="muted">Loading&hellip;</p></div>
 </div>
@@ -5448,14 +5463,118 @@ h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)
 .xnav{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}
 .xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;
  color:var(--faint);border-bottom:1px solid transparent;padding-bottom:2px}
+.xnav a:hover{color:var(--hot);border-color:var(--hot)}
+/* ---- Foreman live screen (ported from Mission Control, re-themed to v2) ---- */
+.fm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fm-upd{color:var(--faint);font-size:11px;display:inline-flex;align-items:center;gap:7px}
+.fm-dot{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)}
+.fm-dot.stale{background:var(--rose);box-shadow:0 0 8px var(--rose);animation:fmblink 1s infinite}
+@keyframes fmblink{50%{opacity:.25}}
+.fm-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+@media(max-width:560px){.fm-stats{grid-template-columns:repeat(2,1fr)}}
+.fm-pill{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:12px 13px;display:flex;align-items:center;gap:11px}
+.fm-pill .ico{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;flex-shrink:0;font-size:14px;font-weight:800}
+.fm-pill .meta{display:flex;flex-direction:column;line-height:1.12}
+.fm-pill .num{font-size:1.35rem;font-weight:800}
+.fm-pill .lbl{color:var(--dim);font-size:.68rem;text-transform:uppercase;letter-spacing:.07em}
+.fm-pill.running{border-color:rgba(47,212,232,.35)}.fm-pill.running .ico{background:rgba(47,212,232,.12);color:var(--hot)}.fm-pill.running .num{color:var(--hot)}
+.fm-pill.verifying{border-color:rgba(99,102,241,.4)}.fm-pill.verifying .ico{background:rgba(99,102,241,.14);color:#a5b4fc}.fm-pill.verifying .num{color:#a5b4fc}
+.fm-pill.healthy{border-color:rgba(72,227,155,.35)}.fm-pill.healthy .ico{background:rgba(72,227,155,.12);color:var(--mint)}.fm-pill.healthy .num{color:var(--mint)}
+.fm-pill.failing{border-color:rgba(255,141,163,.4)}.fm-pill.failing .ico{background:rgba(255,141,163,.12);color:var(--rose)}.fm-pill.failing .num{color:var(--rose)}
+.fm-banner{display:flex;align-items:center;gap:10px;padding:11px 15px;border-radius:12px;margin-bottom:14px;background:linear-gradient(90deg,rgba(47,212,232,.14),rgba(72,227,155,.12));border:1px solid rgba(47,212,232,.4);color:#d8f6ff;font-weight:700;font-size:13px}
+.fm-stuck{background:linear-gradient(90deg,rgba(255,141,163,.14),rgba(255,141,163,.05));border:1px solid rgba(255,141,163,.4);border-radius:12px;padding:12px 15px;margin-bottom:14px}
+.fm-stuck h3{color:var(--rose);font-size:12px;letter-spacing:1px;text-transform:uppercase;margin:0 0 8px;display:flex;gap:8px}
+.fm-stuck ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.fm-stuck li{background:rgba(255,141,163,.12);border:1px solid rgba(255,141,163,.3);border-radius:8px;padding:4px 10px;font-size:12px;color:#ffd4dd}
+.fm-stuck li b{color:#fff}
+.heal-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+@media(max-width:700px){.heal-grid{grid-template-columns:1fr}}
+.fm-sub{color:var(--dim);font-size:11px;letter-spacing:.9px;text-transform:uppercase;margin-bottom:8px;font-weight:700}
+.disk-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.disk-pct{font-size:1.35rem;font-weight:800}
+.disk-free{color:var(--dim);font-size:12.5px}
+.bar{height:9px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar>span{display:block;height:100%;border-radius:6px;transition:width .5s ease}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip2{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;background:rgba(72,227,155,.09);border:1px solid rgba(72,227,155,.28);color:#cfeeda}
+.chip2.warn{background:rgba(99,102,241,.1);border-color:rgba(99,102,241,.35);color:#c7cdff}
+.chip2.hot{background:rgba(255,141,163,.1);border-color:rgba(255,141,163,.35);color:#ffd4dd}
+.chip2 .k{color:#fff;font-weight:700}
+.heal-log{display:flex;flex-direction:column;gap:7px;max-height:200px;overflow-y:auto}
+.log-line{display:flex;align-items:center;gap:9px;font-size:12px;padding:7px 10px;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:9px}
+.log-line .lk{color:var(--hot);font-weight:700}
+.log-line .lt{color:var(--faint);margin-left:auto;font-size:11px;white-space:nowrap}
+.log-empty{color:var(--faint);font-size:12px;font-style:italic}
+.jobs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.jcard{background:linear-gradient(150deg,#0d1b2a,#0b1018 62%);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:9px;position:relative;overflow:hidden;transition:transform .2s ease,border-color .2s ease}
+.jcard:hover{transform:translateY(-3px)}
+.jcard::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.jcard.s-healthy::after{background:var(--mint)}.jcard.s-healthy{border-color:rgba(72,227,155,.25)}
+.jcard.s-verifying::after{background:#a5b4fc}.jcard.s-verifying{border-color:rgba(99,102,241,.3)}
+.jcard.s-failing::after{background:var(--rose)}.jcard.s-failing{border-color:rgba(255,141,163,.3)}
+.jcard.s-unknown::after{background:var(--faint)}
+.jc-head{display:flex;align-items:center;gap:9px}
+.jc-ico{font-size:1.05rem;line-height:1}
+.jc-proj{font-weight:800;font-size:14px;color:var(--ink)}
+.jc-status{margin-left:auto;font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;padding:3px 9px;border-radius:999px;font-weight:800}
+.jcard.s-healthy .jc-status{color:#04121a;background:linear-gradient(90deg,var(--hot),var(--mint))}
+.jcard.s-verifying .jc-status{color:#060a16;background:linear-gradient(90deg,var(--iris),#06b6d4)}
+.jcard.s-failing .jc-status{color:#1a0409;background:linear-gradient(90deg,var(--rose),#ff5f7e)}
+.jcard.s-unknown .jc-status{color:var(--dim);background:rgba(255,255,255,.06)}
+.jc-task{color:#c3ccdc;font-size:12.5px;line-height:1.4}
+.jc-cmd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--faint);background:rgba(0,0,0,.28);padding:7px 10px;border-radius:8px;word-break:break-all;border:1px solid var(--line)}
+.jc-cmd .note{color:#9aa6bc}
+.accept{display:flex;flex-direction:column;gap:5px}
+.accept .ac{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#c3ccdc}
+.accept .ac .mk{flex-shrink:0;font-weight:800;margin-top:1px}
+.accept .ac.ok .mk{color:var(--mint)}.accept .ac.no .mk{color:var(--rose)}
+.jc-ev img{width:100%;max-height:170px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;display:block}
+.jc-ts{color:var(--faint);font-size:11px;margin-top:auto}
+.empty-state{text-align:center;color:var(--faint);padding:30px;font-style:italic}
+.lightbox{position:fixed;inset:0;background:rgba(2,4,10,.9);display:none;align-items:center;justify-content:center;z-index:999;padding:24px;cursor:zoom-out}
+.lightbox.show{display:flex}
+.lightbox img{max-width:95%;max-height:95%;border-radius:12px;box-shadow:0 20px 80px rgba(0,0,0,.6)}
 .xnav a:hover{color:var(--hot);border-color:var(--hot)}</style></head><body><div class="wrap">
 <header><a href="/" style="text-decoration:none"><b>&larr; Dash</b></a>
 <span class="sub" id="gen"></span></header>
 
 <div class="card">
-  <div class="eyebrow">v2 · scheduled jobs</div>
-  <h1>Every recurring job on this box</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+  <div class="eyebrow">v2 · job runner</div>
+  <h1>Jobs &amp; self-heal</h1>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a><a href="/wall">multi-view</a></nav>
+</div>
+
+<div class="card">
+  <div class="fm-head">
+    <h2 style="margin:0">⚙️ Live job runner</h2>
+    <span class="fm-upd"><span class="fm-dot" id="fmDot"></span><span id="fmUpd">connecting…</span></span>
+  </div>
+  <div class="fm-stats" id="fmStats"></div>
+</div>
+
+<div id="fmBanner"></div>
+<div id="fmStuck"></div>
+
+<div class="card">
+  <h2>🩺 Self-Heal</h2>
+  <div class="heal-grid">
+    <div>
+      <div class="fm-sub">Disk</div>
+      <div class="disk-row"><span class="disk-pct" id="diskPct">—</span><span class="disk-free" id="diskFree"></span></div>
+      <div class="bar"><span id="diskBar" style="width:0%"></span></div>
+      <div class="fm-sub" style="margin-top:18px">DB bloat</div>
+      <div class="chips" id="dbChips"><span class="log-empty">—</span></div>
+    </div>
+    <div>
+      <div class="fm-sub">MCP self-heal log</div>
+      <div class="heal-log" id="healLog"><span class="log-empty">no recent actions</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📦 Job runs <span class="count" id="jrCount"></span></h2>
+  <div class="jobs-grid" id="jobsGrid"><div class="empty-state">loading runs…</div></div>
 </div>
 
 <div class="card">
@@ -5468,6 +5587,58 @@ h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)
   <div id="crontab"><p class="muted">Loading&hellip;</p></div>
 </div>
 </div>
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('show')"><img id="lightboxImg" src="" alt=""></div>
+<script>
+/* ---- Foreman live screen loader (fed by /api/foreman/state, ~10s) ---- */
+(function(){
+  'use strict';
+  var lastGood=null, lastFetchTs=0, failCount=0;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);});}
+  function trunc(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1).replace(/\\s+$/,'')+'\u2026':s;}
+  function statusOf(v){if(v&&v.ok===true)return 'healthy';if(v&&v.ok===null)return v.tests?'verifying':'unknown';if(v&&v.ok===false)return 'failing';return 'unknown';}
+  var ICON={healthy:'\u2705',verifying:'\u23f3',failing:'\u274c',unknown:'\u26aa'};
+  var LABEL={healthy:'Healthy',verifying:'Verifying',failing:'Failing',unknown:'Unknown'};
+  function ago(ts){if(!ts)return '';var s=Math.max(0,Math.round((Date.now()-ts)/1000));if(s<60)return s+'s ago';var m=Math.round(s/60);if(m<60)return m+'m ago';var h=Math.round(m/60);if(h<24)return h+'h ago';return Math.round(h/24)+'d ago';}
+  function render(data){
+    var hb=data.heartbeat||{};var verdicts=data.verdicts||{};
+    var sh=data.selfheal&&(data.selfheal.last_actions||data.selfheal.disk_pct!=null)?mergeSelfheal(hb.selfheal,data.selfheal):(hb.selfheal||{});
+    var stats=[{k:'running',ico:'\u25b6',label:'Running',val:hb.running},{k:'verifying',ico:'\u25f4',label:'Verifying',val:hb.verifying},{k:'healthy',ico:'\u2713',label:'Healthy',val:hb.healthy},{k:'failing',ico:'\u2715',label:'Failing',val:hb.failing}];
+    document.getElementById('fmStats').innerHTML=stats.map(function(s){return '<div class="fm-pill '+s.k+'"><div class="ico">'+s.ico+'</div><div class="meta"><span class="num">'+(s.val!=null?s.val:'\u2014')+'</span><span class="lbl">'+s.label+'</span></div></div>';}).join('');
+    document.getElementById('fmBanner').innerHTML=sh.restarted?'<div class="fm-banner">\ud83d\udd04 Self-heal performed a restart this cycle</div>':'';
+    var stuck=Array.isArray(hb.stuck)?hb.stuck:[];
+    document.getElementById('fmStuck').innerHTML=stuck.length?'<div class="fm-stuck"><h3>\u26a0\ufe0f Stuck runs</h3><ul>'+stuck.map(function(x){return '<li><b>'+esc(x.label||x.project||'run')+'</b> \u00b7 '+esc(x.mins!=null?x.mins+'m':(x.age_s!=null?Math.round(x.age_s/60)+'m':''))+'</li>';}).join('')+'</ul></div>':'';
+    var pct=typeof sh.disk_pct==='number'?sh.disk_pct:null;
+    var diskColor=pct==null?'var(--mint)':(pct>=92?'var(--rose)':pct>=85?'#fbbf5c':'var(--mint)');
+    var dp=document.getElementById('diskPct');dp.textContent=pct!=null?pct+'%':'\u2014';dp.style.color=diskColor;
+    document.getElementById('diskFree').textContent=sh.disk_free_gb!=null?(sh.disk_free_gb+' GB free'):'';
+    var barEl=document.getElementById('diskBar');barEl.style.width=(pct!=null?pct:0)+'%';barEl.style.background=diskColor;
+    var bloat=sh.db_bloat_mb||{};var keys=Object.keys(bloat);
+    document.getElementById('dbChips').innerHTML=keys.length?keys.map(function(a){var mb=bloat[a];var cls=mb>=200?' warn':'';return '<span class="chip2'+cls+'"><span class="k">'+esc(a)+'</span> '+esc(mb)+'MB</span>';}).join(''):'<span class="log-empty">clean</span>';
+    var actions=Array.isArray(sh.actions)?sh.actions:(Array.isArray(sh.last_actions)?sh.last_actions:[]);
+    document.getElementById('healLog').innerHTML=actions.length?actions.slice(-12).reverse().map(function(a){var kind=a.kind||a.type||'action';var detail=a.target||a.detail||(a.cruft_moved!=null?a.cruft_moved+' moved':(a.files!=null?a.files+' files':(a.agent||'')));var t=a.ts?ago(a.ts):'';return '<div class="log-line"><span class="lk">'+esc(kind)+'</span>'+(detail!==''&&detail!=null?'<span>\u00b7 '+esc(detail)+'</span>':'')+(t?'<span class="lt">'+esc(t)+'</span>':'')+'</div>';}).join(''):'<span class="log-empty">no recent actions</span>';
+    var jobs=data.jobs||{};
+    var list=Object.keys(verdicts).map(function(id){var v=Object.assign({},verdicts[id]||{});v.__id=id;return v;});
+    list.sort(function(a,b){return (b.ts||0)-(a.ts||0);});
+    var grid=document.getElementById('jobsGrid');
+    document.getElementById('jrCount').textContent=list.length;
+    if(!list.length){grid.innerHTML='<div class="empty-state">no job runs yet</div>';}
+    else{grid.innerHTML=list.map(function(v){
+      var st=statusOf(v);
+      var cmd=v.cmd?'<div class="jc-cmd">'+esc(trunc(v.cmd,120))+(v.note?' <span class="note">\u00b7 '+esc(trunc(v.note,60))+'</span>':'')+'</div>':(v.note?'<div class="jc-cmd"><span class="note">'+esc(trunc(v.note,120))+'</span></div>':'');
+      var acc=Array.isArray(v.acceptance)?v.acceptance:[];
+      var accHtml=acc.length?'<div class="accept">'+acc.map(function(c,i){var okAll=v.acceptance_ok;var passed=Array.isArray(okAll)?!!okAll[i]:(okAll===true?true:(okAll===false?false:(st==='healthy')));return '<div class="ac '+(passed?'ok':'no')+'"><span class="mk">'+(passed?'\u2713':'\u2717')+'</span><span>'+esc(trunc(c,100))+'</span></div>';}).join('')+'</div>':'';
+      var ev=v.evidence?'<div class="jc-ev"><img loading="lazy" src="/api/foreman/evidence?f='+encodeURIComponent(v.evidence)+'" alt="evidence" onclick="openLb(this.src)" onerror="this.parentNode.style.display=&#39;none&#39;"></div>':'';
+      return '<div class="jcard s-'+st+'"><div class="jc-head"><span class="jc-ico">'+ICON[st]+'</span><span class="jc-proj">'+esc(v.project||'\u2014')+'</span><span class="jc-status">'+LABEL[st]+'</span></div>'+(v.task?'<div class="jc-task">'+esc(trunc(v.task,160))+'</div>':'')+cmd+accHtml+ev+'<div class="jc-ts">'+ago(v.ts)+'</div></div>';
+    }).join('');}
+  }
+  function mergeSelfheal(a,b){var out={};a=a||{};b=b||{};for(var k in a)out[k]=a[k];for(var k2 in b)if(out[k2]==null)out[k2]=b[k2];if(!out.actions&&Array.isArray(b.last_actions))out.actions=b.last_actions;return out;}
+  function setUpdated(ok){var dot=document.getElementById('fmDot');var txt=document.getElementById('fmUpd');if(ok){dot.className='fm-dot';txt.textContent='updated '+ago(lastFetchTs);}else{dot.className='fm-dot stale';txt.textContent='reconnecting\u2026';}}
+  window.openLb=function(src){document.getElementById('lightboxImg').src=src;document.getElementById('lightbox').classList.add('show');};
+  function tick(){fetch('/api/foreman/state',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(data){failCount=0;lastGood=data;lastFetchTs=Date.now();render(data);setUpdated(true);}).catch(function(){failCount++;setUpdated(false);if(lastGood)render(lastGood);});}
+  setInterval(function(){if(failCount===0&&lastFetchTs)setUpdated(true);},1000);
+  tick();setInterval(tick,10000);
+})();
+</script>
 <script>
 (function(){
   function esc(s){return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;')
@@ -5524,6 +5695,152 @@ h2{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)
   load();
   setInterval(load, 30000);
 })();
+</script>
+</body></html>"""
+
+
+WALL_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22%232fd4e8%22%2F%3E%3Cg%20fill%3D%22%2306080e%22%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%224%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Multi-View · dash</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#06080e;--card:#0b1018;--ink:#e9eefc;--dim:#78849f;--faint:#4a5570;
+ --line:rgba(255,255,255,.09);--hot:#2fd4e8;--mint:#48e39b;--iris:#6366f1;--rose:#ff8da3}
+html,body{height:100%}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;overflow:hidden;
+ -webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 16px;
+ border-bottom:1px solid var(--line);background:rgba(6,8,14,.7);backdrop-filter:blur(12px);
+ position:relative;z-index:20}
+h1{font-size:17px;font-weight:800;white-space:nowrap;letter-spacing:-.01em;
+ background:linear-gradient(90deg,var(--hot),var(--mint));-webkit-background-clip:text;
+ background-clip:text;-webkit-text-fill-color:transparent}
+.spacer{flex:1 1 auto}
+a{color:inherit;text-decoration:none}
+.btn{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.03);
+ border:1px solid var(--line);color:var(--ink);padding:7px 12px;border-radius:11px;cursor:pointer;
+ font-size:13px;font-family:inherit;transition:all .15s;user-select:none;white-space:nowrap}
+.btn:hover{border-color:var(--hot);background:rgba(47,212,232,.08)}
+.btn.primary{background:linear-gradient(90deg,rgba(47,212,232,.22),rgba(72,227,155,.2));border-color:rgba(72,227,155,.5)}
+.btn.playing{background:linear-gradient(90deg,rgba(99,102,241,.25),rgba(47,212,232,.2));border-color:var(--iris)}
+.btn .ic{font-size:15px;line-height:1}
+.seg{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:11px;padding:3px}
+.seg button{background:transparent;border:none;color:var(--dim);padding:6px 9px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12.5px}
+.seg button.active{background:rgba(47,212,232,.16);color:var(--hot)}
+.seg button:hover{color:var(--ink)}
+.interval{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim)}
+.interval input[type=range]{accent-color:var(--hot);cursor:pointer;width:110px}
+.interval .val{color:var(--hot);min-width:40px;text-align:right;font-weight:800}
+.nowlabel{display:flex;align-items:center;gap:8px;font-size:13px}
+.nowlabel .dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)}
+.nowlabel .idx{color:var(--dim)}
+.xnav{display:flex;gap:10px}.xnav a{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:var(--faint);border-bottom:1px solid transparent;padding-bottom:2px}.xnav a:hover{color:var(--hot);border-color:var(--hot)}
+.progress{height:3px;background:rgba(255,255,255,.05);position:relative;z-index:19}
+.progress .fill{height:100%;width:0%;background:linear-gradient(90deg,var(--hot),var(--mint));transition:width .2s linear}
+.progress.paused .fill{background:var(--faint)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line);z-index:18}
+.tabs::-webkit-scrollbar{height:5px}.tabs::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:4px}
+.chip{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;background:rgba(255,255,255,.03);
+ border:1px solid var(--line);color:var(--dim);padding:6px 12px;border-radius:20px;cursor:pointer;font-size:12px;transition:all .15s}
+.chip:hover{color:var(--ink);border-color:rgba(47,212,232,.4)}
+.chip.active{color:#04121a;background:linear-gradient(90deg,var(--hot),var(--mint));border-color:transparent;font-weight:800}
+.chip .ic{font-size:14px}
+.stage{flex:1 1 auto;position:relative;overflow:hidden}
+.frame-wrap{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .45s ease;background:var(--bg)}
+.frame-wrap.show{opacity:1;visibility:visible;z-index:2}
+iframe{width:100%;height:100%;border:0;background:var(--bg);display:block}
+.stage.grid{display:grid;gap:10px;padding:10px;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;overflow:auto}
+.stage.grid .frame-wrap{position:relative;inset:auto;opacity:1;visibility:visible;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:280px}
+.stage.grid .frame-wrap.active-cell{border-color:var(--mint);box-shadow:0 0 0 1px var(--mint),0 0 22px rgba(72,227,155,.25)}
+.frame-wrap .cell-label{display:none}
+.stage.grid .frame-wrap .cell-label{display:block}
+.cell-label{position:absolute;top:8px;left:8px;z-index:5;font-size:11px;background:rgba(6,8,14,.78);
+ backdrop-filter:blur(6px);padding:3px 9px;border-radius:7px;border:1px solid var(--line);color:var(--hot);pointer-events:none}
+.hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--dim);
+ background:rgba(6,8,14,.72);padding:6px 14px;border-radius:20px;border:1px solid var(--line);z-index:30;pointer-events:none}
+@media(max-width:820px){.stage.grid{grid-template-columns:1fr}.interval input[type=range]{width:80px}h1{font-size:14px}.hint{display:none}}
+</style></head><body>
+<header>
+  <h1>🧱 Multi-View</h1>
+  <button id="playBtn" class="btn primary" onclick="togglePlay()"><span class="ic" id="playIc">▶</span><span id="playTxt">Play</span></button>
+  <button class="btn" onclick="step(-1)"><span class="ic">⟨</span> Prev</button>
+  <button class="btn" onclick="step(1)">Next <span class="ic">⟩</span></button>
+  <div class="interval" title="Seconds each screen stays on"><span>⏱</span><input type="range" id="ivl" min="3" max="60" step="1" value="12" oninput="setIvl(this.value)"><span class="val" id="ivlVal">12s</span></div>
+  <div class="seg" title="Layout"><button id="modeSolo" class="active" onclick="setMode('solo')">▦ Solo</button><button id="modeGrid" onclick="setMode('grid')">▤ Grid</button></div>
+  <button class="btn" onclick="toggleFs()" title="Fullscreen"><span class="ic">⛶</span></button>
+  <div class="spacer"></div>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/jobs">jobs</a></nav>
+  <div class="nowlabel"><span class="dot" id="liveDot"></span><span id="nowName">—</span><span class="idx" id="nowIdx"></span></div>
+</header>
+<div class="progress paused" id="prog"><div class="fill" id="progFill"></div></div>
+<div class="tabs" id="tabs"></div>
+<div class="stage" id="stage"></div>
+<div class="hint">Space = play/pause · ← → = prev/next · G = grid · F = fullscreen</div>
+<script>
+// Dash v2's own screens, in order. `pages` lists sub-pages we cycle within a
+// screen; library gets a few ?page= values so the wall walks its pagination.
+var SCREENS=[
+  {id:'v2',name:'Dash v2',icon:'\u26a1',url:'/v2'},
+  {id:'calendar',name:'Calendar',icon:'\ud83d\udcc5',url:'/calendar'},
+  {id:'city',name:'City',icon:'\ud83c\udfd9\ufe0f',url:'/city'},
+  {id:'atlas',name:'Atlas',icon:'\ud83d\uddfa\ufe0f',url:'/atlas'},
+  {id:'library',name:'Library',icon:'\ud83d\udcda',url:'/library',pages:['','?page=2','?page=3']},
+  {id:'jobs',name:'Jobs / Self-Heal',icon:'\u2699\ufe0f',url:'/jobs'},
+  {id:'backlog',name:'Backlog',icon:'\ud83d\udccb',url:'/backlog'}
+];
+var cur=0,playing=false,intervalSec=12,progTimer=null,elapsed=0,mode='solo';
+var libPage=0; // which sub-page of the library we land on next time it cycles
+var stage=document.getElementById('stage');
+var tabsEl=document.getElementById('tabs');
+var progFill=document.getElementById('progFill');
+var prog=document.getElementById('prog');
+var frames=SCREENS.map(function(s,i){
+  var wrap=document.createElement('div');wrap.className='frame-wrap'+(i===0?' show':'');wrap.dataset.i=i;
+  var label=document.createElement('div');label.className='cell-label';label.textContent=s.icon+'  '+s.name;
+  var f=document.createElement('iframe');f.src=s.url;f.loading=(i===0?'eager':'lazy');f.title=s.name;
+  wrap.appendChild(label);wrap.appendChild(f);
+  wrap.onclick=function(){if(mode==='grid'){setMode('solo');go(i);}};
+  stage.appendChild(wrap);return {wrap:wrap,f:f,s:s};
+});
+SCREENS.forEach(function(s,i){
+  var c=document.createElement('div');c.className='chip'+(i===0?' active':'');
+  c.innerHTML='<span class="ic">'+s.icon+'</span>'+s.name;
+  c.onclick=function(){if(mode==='grid')setMode('solo');go(i);};
+  tabsEl.appendChild(c);
+});
+var chips=[].slice.call(tabsEl.children);
+function urlFor(i){
+  var s=SCREENS[i];var u=s.url;
+  // Within the library, advance its internal pagination each cycle. This only
+  // works where the page honours a ?page= query; if it ignores it the frame
+  // still reloads fresh (no faking of navigation that cannot happen).
+  if(s.id==='library'&&s.pages&&s.pages.length){
+    var sub=s.pages[libPage%s.pages.length];libPage++;
+    u=s.url+sub;
+  }
+  return u+(u.indexOf('?')>=0?'&':'?')+'_t='+Date.now();
+}
+function reloadFrame(i){try{frames[i].f.src=urlFor(i);}catch(e){}}
+function render(){
+  frames.forEach(function(fr,i){fr.wrap.classList.toggle('show',mode==='solo'&&i===cur);fr.wrap.classList.toggle('active-cell',mode==='grid'&&i===cur);});
+  chips.forEach(function(c,i){c.classList.toggle('active',i===cur);});
+  document.getElementById('nowName').textContent=SCREENS[cur].icon+' '+SCREENS[cur].name;
+  document.getElementById('nowIdx').textContent='('+(cur+1)+'/'+SCREENS.length+')';
+}
+function go(i){cur=(i+SCREENS.length)%SCREENS.length;reloadFrame(cur);render();resetProgress();}
+function step(d){go(cur+d);}
+function setMode(m){mode=m;stage.classList.toggle('grid',m==='grid');document.getElementById('modeSolo').classList.toggle('active',m==='solo');document.getElementById('modeGrid').classList.toggle('active',m==='grid');if(m==='grid'){frames.forEach(function(_,i){reloadFrame(i);});}render();}
+function startTimers(){clearTimers();elapsed=0;prog.classList.remove('paused');progTimer=window.setInterval(function(){elapsed+=0.2;var pct=Math.min(100,(elapsed/intervalSec)*100);progFill.style.width=pct+'%';if(elapsed>=intervalSec){step(1);}},200);}
+function clearTimers(){if(progTimer){clearInterval(progTimer);progTimer=null;}}
+function resetProgress(){elapsed=0;progFill.style.width='0%';}
+function togglePlay(){playing?pause():play();}
+function play(){playing=true;var b=document.getElementById('playBtn');b.classList.add('playing');b.classList.remove('primary');document.getElementById('playIc').textContent='\u23f8';document.getElementById('playTxt').textContent='Pause';startTimers();}
+function pause(){playing=false;var b=document.getElementById('playBtn');b.classList.remove('playing');b.classList.add('primary');document.getElementById('playIc').textContent='\u25b6';document.getElementById('playTxt').textContent='Play';clearTimers();prog.classList.add('paused');progFill.style.width='0%';}
+function setIvl(v){intervalSec=+v;document.getElementById('ivlVal').textContent=v+'s';if(playing){startTimers();}}
+function toggleFs(){if(!document.fullscreenElement){if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();}else if(document.exitFullscreen){document.exitFullscreen();}}
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();togglePlay();}else if(e.code==='ArrowRight'){step(1);}else if(e.code==='ArrowLeft'){step(-1);}else if(e.key==='g'||e.key==='G'){setMode(mode==='grid'?'solo':'grid');}else if(e.key==='f'||e.key==='F'){toggleFs();}});
+render();play();
 </script>
 </body></html>"""
 
@@ -5585,7 +5902,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--g2);box-shadow:0 0 0 
 <div class="card">
   <div class="eyebrow">Backlog</div>
   <h1>Ideas you have not gotten to yet</h1>
-  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a></nav>
+  <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/calendar">calendar</a><a href="/city">city</a><a href="/atlas">atlas</a><a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a><a href="/recent">recent</a><a href="/backlog">backlog</a><a href="/jobs">jobs</a><a href="/wall">multi-view</a></nav>
   <p class="lede">Parking something here costs nothing. Tap an idea to add detail,
   or promote it when it becomes real work.</p>
   <div class="row">
@@ -5811,6 +6128,46 @@ class H(BaseHTTPRequestHandler):
             if not _authorised(self):
                 return _deny(self)
             self._send(json.dumps(foreman_data()), 'application/json; charset=utf-8')
+        elif p == '/api/foreman/state':
+            # The 5-file Foreman doctor state for the v2 /jobs + /wall screens
+            # (heartbeat/selfheal/verdicts/jobs/sentinel). Kept distinct from the
+            # gated /api/foreman subagent-runs snapshot above. These files hold
+            # no session keys or /root paths, so this mirrors the Mission
+            # Control route and is viewable like the rest of the dash.
+            self._send(json.dumps(foreman_state()),
+                       'application/json; charset=utf-8')
+        elif p == '/api/foreman/evidence':
+            # Serve one verification screenshot from foreman/data/evidence/.
+            # Security mirrors the Mission Control JS exactly: reject traversal
+            # and absolute paths outright (400), the resolved path must stay
+            # under the evidence dir (403), missing -> 404.
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            f = (q.get('f') or [''])[0]
+            if (not f) or ('..' in f) or f.startswith('/') or f.startswith('\\'):
+                self.send_response(400); self.end_headers()
+                self.wfile.write(b'Invalid file'); return
+            evidence_dir = os.path.realpath(
+                os.path.join(os.path.dirname(ROSTER_PATH), 'data', 'evidence'))
+            resolved = os.path.realpath(os.path.join(evidence_dir, f))
+            if resolved != evidence_dir and not resolved.startswith(
+                    evidence_dir + os.sep):
+                self.send_response(403); self.end_headers()
+                self.wfile.write(b'Forbidden'); return
+            if not (os.path.exists(resolved) and os.path.isfile(resolved)):
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'Not found'); return
+            ext = os.path.splitext(resolved)[1].lower()
+            mime_map = {'.png': 'image/png', '.jpg': 'image/jpeg',
+                        '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+                        '.webp': 'image/webp', '.bmp': 'image/bmp',
+                        '.svg': 'image/svg+xml'}
+            ctype = mime_map.get(ext, 'application/octet-stream')
+            try:
+                with open(resolved, 'rb') as fh:
+                    self._send(fh.read(), ctype)
+            except OSError:
+                self.send_response(404); self.end_headers()
+                self.wfile.write(b'Not found')
         elif p == '/api/report-latest':
             self._send(json.dumps({"report": latest_report("daily")}), 'application/json; charset=utf-8')
         elif p.startswith('/report-audio/') and p.endswith('.mp3'):
@@ -6322,6 +6679,8 @@ class H(BaseHTTPRequestHandler):
             self._send(html, 'text/html; charset=utf-8')
         elif p == '/jobs':
             self._send(JOBS_PAGE.encode(), 'text/html; charset=utf-8')
+        elif p == '/wall':
+            self._send(WALL_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/recent':
             self._send(RECENT_PAGE.encode(), 'text/html; charset=utf-8')
         elif p == '/api/authcheck':
