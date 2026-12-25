@@ -1261,6 +1261,20 @@ fetch("/api/library",{credentials:"same-origin"})
     const projs=new Set(S.items.map(i=>i.project));
     $("#meta").textContent=S.items.length+" docs · "+projs.size+" projects";
     drawSidebar();drawLanding();setView("landing");
+    // Multi-View wall opt-in: with ?wall=1, auto-rotate the library through
+    // its own views/pages on a timer (no effect on normal /library).
+    try{
+      if(new URLSearchParams(location.search).get("wall")==="1"){
+        var _ws=[
+          function(){setView("landing");window.scrollTo(0,0);},
+          function(){S.curCat=null;S.curProj=null;S.q="";S.page=0;setView("flat");renderFlat();window.scrollTo(0,0);},
+          function(){S.page=1;renderFlat();window.scrollTo(0,0);},
+          function(){S.page=2;renderFlat();window.scrollTo(0,0);}
+        ];
+        var _wi=0;
+        setInterval(function(){_wi=(_wi+1)%_ws.length;try{_ws[_wi]();}catch(e){}},5000);
+      }
+    }catch(e){}
   })
   .catch(e=>{
     $("#view").innerHTML='<div id="err">Library unavailable — '+esc(e.message)+
