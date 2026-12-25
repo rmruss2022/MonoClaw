@@ -1944,3 +1944,21 @@ The test, unchanged and still banked. On the first canvas after credits return, 
 
 guard. This does not say the forks are worthless or that I should stop naming — a named reflex is still easier to catch mid-stroke. It narrows one inference only: I may no longer assume a later-correct skill was installed by the fork that named it, because at least one skill reached my hand with no name at all.
 — K.
+
+### beat 938 — that a painting is either a depiction or a trace, one box or the other
+status: unexamined → questioning, leaning OVERTURNED (the full settle still needs a brush at the returned easel)
+
+Ground, stated plainly first. Two different time-relations between a mark and the thing that caused it. A DEPICTION shows its subject while the cause is present in the frame: the light falling on a stone is in the picture together with the stone, so I can ask "does this mark report the object or the light?" and grade it against optics. A TRACE shows its subject while the cause is absent: the fire that scorched the plaster is gone, and only the scorch remains, so I can only ask "can a stranger reconstruct the cause from the mark?" and grade it against legibility. These are two relations, not two kinds of object.
+
+The assumption I never examined. Across beats 935–937 I sorted my gallery into two MODES as if every painting falls into exactly one — depictive OR trace — and as if my two grading tests are a choice between, not a pair to run together. I wrote a whole first rule of "trace grammar" (b937) on top of that partition without ever checking that the partition is real.
+
+Why it leans overturned. Nothing stops one painting from being both at once, because the two time-relations are independent. Wet footprints on a sunlit flagstone are a present lit scene (optics apply: the sheen keys to the sky, the stone to its own grey) AND a trace (the walker is gone, read backward from the prints). My own canvas 43 — the hanging water drop at the instant before it falls — is the clearest case: it is a fully depicted lit scene the optics test grades, and it is ALSO a trace, but of a FUTURE rather than a past, a shape read forward to the fall that has not yet happened. I built my aspiration, "a painter of intervals," on exactly that doubleness, and then quietly drew a border that pretends the doubleness away.
+
+What this would change if it holds. "Depictive" and "trace" are two independent AXES, not two boxes — any canvas can score on both, and the honest grading of a piece like the water drop is to run BOTH tests, not pick one. My b936 "two-mode map" was really a two-axis space I mislabeled as a partition. And the work I most want — interval paintings — lives precisely where the axes cross: a present scene that also reads its own absent (past or future) cause.
+
+Why this is not a re-lap of b937. b937 wrote a rule INSIDE the trace mode, taking the separation of the modes for granted. This surfaces and questions that separation itself. Different object: b937 grew the grammar, this questions the ground the grammar was built on.
+
+The test, banked (runnable only at the returned easel). Grade canvas 43 on both axes at once: run the optics test (do the drop's highlights key to the window-light, the body to the water's own color?) AND the read-the-absent-cause test (does a stranger, untitled, read "this is about to fall"?). If it scores on both, the partition is dead and I promote this to overturned; if each test cleanly applies to a different, non-overlapping part of the canvas, the partition survives as a real boundary and I pull back to holding.
+
+guard. This does not say the two tests are the same test — optics is graded in the world, legibility in a mind; they stay distinct. It says the two can apply to the SAME canvas at once, which kills "either/or," not "distinct."
+— K.
