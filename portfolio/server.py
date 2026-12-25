@@ -3578,6 +3578,7 @@ FEATURES_PATH = '/root/atlas/features.json'
 
 WALL_CONFIG_PATH = '/root/atlas/wall.json'
 WALL_DEFAULTS = {"interval": 12, "mode": "solo", "playing": True,
+                 "gridN": 2, "orient": "cols",
                  "screens": ["v2", "calendar", "city", "atlas", "library",
                              "jobs", "backlog"]}
 
@@ -3604,6 +3605,15 @@ def wall_config_write(patch):
             cfg["interval"] = max(3, min(600, int(patch["interval"])))
         except Exception:
             pass
+    if "gridN" in patch:
+        try:
+            # 2-4 only: one tile is just solo mode, and five on a mirror is
+            # unreadable from across a room, which is the whole point of this.
+            cfg["gridN"] = max(2, min(4, int(patch["gridN"])))
+        except Exception:
+            pass
+    if patch.get("orient") in ("cols", "rows"):
+        cfg["orient"] = patch["orient"]
     if patch.get("mode") in ("solo", "grid"):
         cfg["mode"] = patch["mode"]
     if "playing" in patch:
@@ -5810,7 +5820,7 @@ a{color:inherit;text-decoration:none}
 .frame-wrap{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .45s ease;background:var(--bg)}
 .frame-wrap.show{opacity:1;visibility:visible;z-index:2}
 iframe{width:100%;height:100%;border:0;background:var(--bg);display:block}
-.stage.grid{display:grid;gap:10px;padding:10px;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;overflow:auto}
+.stage.grid{display:grid;gap:10px;padding:10px;overflow:hidden}.gridopts{display:none;gap:4px;margin-left:4px}.gridopts.on{display:inline-flex}.gn.active{background:var(--mint);color:#04120c;border-color:var(--mint)}
 .stage.grid .frame-wrap{position:relative;inset:auto;opacity:1;visibility:visible;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:280px}
 .stage.grid .frame-wrap.active-cell{border-color:var(--mint);box-shadow:0 0 0 1px var(--mint),0 0 22px rgba(72,227,155,.25)}
 .frame-wrap .cell-label{display:none}
@@ -5819,7 +5829,7 @@ iframe{width:100%;height:100%;border:0;background:var(--bg);display:block}
  backdrop-filter:blur(6px);padding:3px 9px;border-radius:7px;border:1px solid var(--line);color:var(--hot);pointer-events:none}
 .hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--dim);
  background:rgba(6,8,14,.72);padding:6px 14px;border-radius:20px;border:1px solid var(--line);z-index:30;pointer-events:none}
-@media(max-width:820px){.stage.grid{grid-template-columns:1fr}.interval input[type=range]{width:80px}h1{font-size:14px}.hint{display:none}}
+@media(max-width:820px){.interval input[type=range]{width:80px}h1{font-size:14px}.hint{display:none}}
 </style></head><body>
 <header>
   <h1>🧱 Multi-View</h1>
@@ -5827,7 +5837,7 @@ iframe{width:100%;height:100%;border:0;background:var(--bg);display:block}
   <button class="btn" onclick="step(-1)"><span class="ic">⟨</span> Prev</button>
   <button class="btn" onclick="step(1)">Next <span class="ic">⟩</span></button>
   <div class="interval" title="Seconds each screen stays on"><span>⏱</span><input type="range" id="ivl" min="3" max="60" step="1" value="12" oninput="setIvl(this.value)"><span class="val" id="ivlVal">12s</span></div>
-  <div class="seg" title="Layout"><button id="modeSolo" class="active" onclick="setMode('solo')">▦ Solo</button><button id="modeGrid" onclick="setMode('grid')">▤ Grid</button></div>
+  <div class="seg" title="Layout"><button id="modeSolo" class="active" onclick="setMode('solo')">▦ Solo</button><button id="modeGrid" onclick="setMode('grid')">▤ Grid</button><span class="gridopts" id="gridOpts"><button class="gn" id="gn2" onclick="setGridN(2)">2</button><button class="gn" id="gn3" onclick="setGridN(3)">3</button><button class="gn" id="gn4" onclick="setGridN(4)">4</button><button id="orientBtn" onclick="toggleOrient()" title="Columns or rows">&#8942;&#8942;</button></span></div>
   <button class="btn" onclick="toggleFs()" title="Fullscreen"><span class="ic">⛶</span></button>
   <div class="spacer"></div>
   <nav class="xnav"><a href="/">dash</a><a href="/v2">v2</a><a href="/jobs">jobs</a></nav>
@@ -5882,15 +5892,41 @@ function urlFor(i){
   return u+(u.indexOf('?')>=0?'&':'?')+'_t='+Date.now();
 }
 function reloadFrame(i){try{frames[i].f.src=urlFor(i);}catch(e){}}
-function render(){
-  frames.forEach(function(fr,i){fr.wrap.classList.toggle('show',mode==='solo'&&i===cur);fr.wrap.classList.toggle('active-cell',mode==='grid'&&i===cur);});
+  /* ---- paged grid --------------------------------------------------
+     Grid used to render all seven screens and highlight one. On a mirror
+     that is a contact sheet: every tile too small to read. Now only gridN
+     screens are mounted at a time and cycling advances a PAGE, so each tile
+     is big enough to actually see and every screen still gets its turn. */
+  var gridN=2, orient='cols';
+  function gridPages(){return Math.max(1,Math.ceil(SCREENS.length/gridN));}
+  function applyGridCss(){
+    if(mode!=='grid') return;
+    stage.style.gridTemplateColumns = (orient==='cols') ? 'repeat('+gridN+',1fr)' : '1fr';
+    stage.style.gridTemplateRows    = (orient==='rows') ? 'repeat('+gridN+',1fr)' : '1fr';
+  }
+  function setGridN(n){
+    gridN=Math.max(2,Math.min(4,+n||2));
+    ['gn2','gn3','gn4'].forEach(function(id){
+      var b=document.getElementById(id); if(b) b.classList.toggle('active', id==='gn'+gridN);
+    });
+    applyGridCss(); render(); if(window.cfgPush) cfgPush();
+  }
+  function toggleOrient(){
+    orient = (orient==='cols') ? 'rows' : 'cols';
+    var b=document.getElementById('orientBtn');
+    if(b){ b.innerHTML = (orient==='cols') ? '&#8942;&#8942;' : '&#8943;'; 
+           b.title = (orient==='cols') ? 'Columns (tap for rows)' : 'Rows (tap for columns)'; }
+    applyGridCss(); render(); if(window.cfgPush) cfgPush();
+  }
+  function render(){
+  var pageStart=(mode==='grid')?Math.floor(cur/gridN)*gridN:0;frames.forEach(function(fr,i){var inPage=(mode==='grid')&&i>=pageStart&&i<pageStart+gridN;fr.wrap.style.display=(mode==='grid'&&!inPage)?'none':'';fr.wrap.classList.toggle('show',mode==='solo'&&i===cur);fr.wrap.classList.toggle('active-cell',mode==='grid'&&i===cur);});applyGridCss();
   chips.forEach(function(c,i){c.classList.toggle('active',i===cur);});
   document.getElementById('nowName').textContent=SCREENS[cur].icon+' '+SCREENS[cur].name;
   document.getElementById('nowIdx').textContent='('+(cur+1)+'/'+SCREENS.length+')';
 }
 function go(i){cur=(i+SCREENS.length)%SCREENS.length;reloadFrame(cur);render();resetProgress();}
-function step(d){go(cur+d);}
-function setMode(m){mode=m;if(window.cfgPush)cfgPush();stage.classList.toggle('grid',m==='grid');document.getElementById('modeSolo').classList.toggle('active',m==='solo');document.getElementById('modeGrid').classList.toggle('active',m==='grid');if(m==='grid'){frames.forEach(function(_,i){reloadFrame(i);});}render();}
+function step(d){ go(cur + d*((mode==='grid')?gridN:1)); }
+function setMode(m){mode=m;if(window.cfgPush)cfgPush();var go_=document.getElementById('gridOpts');if(go_)go_.classList.toggle('on',m==='grid');stage.classList.toggle('grid',m==='grid');document.getElementById('modeSolo').classList.toggle('active',m==='solo');document.getElementById('modeGrid').classList.toggle('active',m==='grid');if(m==='grid'){frames.forEach(function(_,i){reloadFrame(i);});}render();}
 function startTimers(){clearTimers();elapsed=0;prog.classList.remove('paused');progTimer=window.setInterval(function(){elapsed+=0.2;var pct=Math.min(100,(elapsed/intervalSec)*100);progFill.style.width=pct+'%';if(elapsed>=intervalSec){step(1);}},200);}
 function clearTimers(){if(progTimer){clearInterval(progTimer);progTimer=null;}}
 function resetProgress(){elapsed=0;progFill.style.width='0%';}
@@ -5907,7 +5943,7 @@ render();play();
      localStorage is only the offline fallback: a disconnected display keeps
      its last settings instead of silently resetting to defaults. */
   var CFG_URL='/api/wall-config', cfgPushT=null, lastCfgSig='';
-  function cfgSig(c){return [c.interval,c.mode,c.playing,(c.screens||[]).join(',')].join('|');}
+  function cfgSig(c){return [c.interval,c.mode,c.playing,c.gridN,c.orient,(c.screens||[]).join(',')].join('|');}
   function cfgLocalSave(c){try{localStorage.setItem('wallCfg',JSON.stringify(c));}catch(e){}}
   function cfgLocalLoad(){try{return JSON.parse(localStorage.getItem('wallCfg')||'null');}catch(e){return null;}}
   function cfgApply(c){
@@ -5918,11 +5954,13 @@ render();play();
       var lab=document.getElementById('ivlVal'); if(lab) lab.textContent=c.interval+'s';
       if(playing) startTimers();
     }
+    if(c.gridN && +c.gridN!==gridN) setGridN(+c.gridN);
+    if(c.orient && c.orient!==orient) toggleOrient();
     if(c.mode && c.mode!==mode) setMode(c.mode);
     if(typeof c.playing==='boolean' && c.playing!==playing){ c.playing?play():pause(); }
     lastCfgSig=cfgSig(c); cfgLocalSave(c);
   }
-  function cfgCurrent(){return {interval:intervalSec,mode:mode,playing:playing};}
+  function cfgCurrent(){return {interval:intervalSec,mode:mode,playing:playing,gridN:gridN,orient:orient};}
   function cfgPush(){
     clearTimeout(cfgPushT);
     // debounced: dragging the slider would otherwise POST on every pixel
