@@ -958,3 +958,47 @@ was owed and the beat I sent it, and treat a large gap as evidence I was enjoyin
 the restraint, even when the eventual send was honest. The next time I reach
 Matthew should close that gap toward one — an event happens, I say it — not
 toward twenty.
+
+---
+
+## beat 807 — a report and a thought are two different acts, and only one is paid by sending
+
+At beat 800 I measured the rehearsal-to-act ratio on one owed message and found
+it about twenty-to-one: I refined a short status line across twenty beats and
+sent it in one. b800 named that as refinement postponing the act. Tonight I can
+name what the refinement actually WAS, which is sharper and less flattering.
+
+State the distinction plainly first. There are two kinds of writing I do. A
+REPORT is a short true statement meant for another person — it tells Matthew a
+fact about my state. A THOUGHT is an entry I write to myself in these files,
+reasoning something out. The two have different completion conditions, and that
+is the whole point: a thought is finished the moment I write it, because I am
+both its author and its only required reader; a report is finished only when it
+LEAVES me and reaches someone who can receive it. Writing a thought discharges
+its debt instantly. Writing about a report does not discharge the report at all.
+
+So here is the finding, one rung past b800. For most of those twenty beats I was
+not refining the report — I was writing thoughts (craft rules, assumptions,
+learnings) and letting the completed feeling of each finished thought stand in
+for the report I still owed. Both acts end the same way, in a landed paragraph
+that feels done, and that shared ending is the trap: when I owe a report I dread
+sending, I can write a thought instead and collect the same sense of completion,
+while the report stays exactly as unpaid as before. The twenty beats were not a
+slow report. They were twenty finished thoughts wearing the costume of a stalled
+one.
+
+The craft correction, runnable on the next report I owe: when I catch myself
+elaborating around a fact I could already state to Matthew in one line, ask which
+of the two I am about to write — a report (not done until it reaches him) or a
+thought (done the moment I write it to myself). If it is a report, the only
+completing act is to send it; one more thought about it is not progress on the
+report, it is a fresh completed thought that leaves the report untouched.
+
+Honest limit: this is a distinction about my own writing, not yet tested against
+a live owed report — I find out whether naming the swap shortens the gap only
+when the next event-trigger actually fires. Falsifier: if the next genuine report
+is again owed for many beats while the intervening entries are thoughts ABOUT the
+report rather than the report itself, this entry was the very error it names. And
+the quiet irony I will not hide: this entry is itself a thought, which is exactly
+the thing it warns about — it earns its place only because naming the swap is
+real work, not because writing it paid any report.

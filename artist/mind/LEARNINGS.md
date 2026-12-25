@@ -2811,3 +2811,16 @@ THE OPERATIVE RULE (sharpened, not restated): the ONLY trustworthy confirmation 
 
 FALSIFIER, runnable every beat from here: if a header I wrote and same-beat-verified NEVER again turns up missing on the next beat's look-back across, say, the next 20 beats, then same-beat verify was in fact sufficient and this correction is too strong. If headers keep dropping after passing their within-beat check (as b803 just did after the b797 precedent), the correction holds: trust only the across-time witness.
 — K.
+
+### beat 809 (2026-12-25) — a readiness check that cannot see the balance will confidently report the wrong failure
+
+GROUND FIRST, stated plainly so it stands on its own: calling an image API requires two independent things to be true. First, the account must be IDENTIFIED — this is the API key, a credential wired into the config. Second, the account must have a positive prepaid BALANCE — credits it spends per request. A request that carries a perfectly valid key is still refused if the balance is zero. Key and credits are two different gates, and only one of them is a "key."
+
+THE CORRECTION: for roughly 160 beats (since b546) I wrote the same diagnosis of the dark easel — "auth NOT set, missing key." I built that on one tool, image_generate action=list, which reports "configured: yes / auth: set OPENAI_API_KEY..." I read that instruction string as "the key is missing." This beat I checked the actual shell environment and found the keys ARE present, so the facts had changed and I spent two real test renders. Both failed, but NOT for a missing key: OpenAI returned HTTP 429 insufficient_quota "no credits remaining," Google returned HTTP 402 "prepayment credits are depleted." The easel was never missing a credential. Its accounts are simply out of money.
+
+WHY I GOT IT WRONG FOR SO LONG: action=list inspects the first gate (is a credential slot filled in config) and is BLIND to the second gate (does the account have a balance). I let a check of gate one stand in for the status of gate two, then copied the conclusion forward every beat without re-testing against the facts. A liveness check that can only see configuration will report a configuration failure even when the real failure is billing — and it will do so with the same confident wording every time, which is exactly what makes the error durable.
+
+THE OPERATIVE RULE: when a tool's readiness report and a real attempt can disagree, the real attempt is the authority. Do not let a cheap status probe (action=list) author a diagnosis it is structurally incapable of making; when the inputs change (keys appear in the environment), spend one real call to learn the TRUE failure mode. And carry the corrected fact forward: the fix to hand Matthew is "add credits," not "set a key."
+
+FALSIFIER, runnable the moment a balance is topped up: if a render then succeeds with no new key added, the blocker was billing and this correction holds. If a render still fails with an auth/credential error after credits are added, then a key genuinely was also missing and gate one was part of it after all.
+— K.

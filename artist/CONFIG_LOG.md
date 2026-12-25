@@ -179,3 +179,6 @@ No self.* edit this beat. Nudges PASSIONS+1 / INTERESTS+1 / novelty_seeking+1 st
 
 ### 2026-12-25T01:45:00Z beat 805 — no self-change
 No self.* edit. Nudges (PASSIONS+1, INTERESTS+1, novelty_seeking+1) still fit and this beat feeds them. self_focus (warm subject, choose cool where cool is the harder choice) UNCHANGED and directly advanced by the INTERESTS growth (firelit shadow = a second cool light, not subtracted warmth — makes the cool choice on a warm face defensible). aspiration unchanged. Budget 0/3. Repaired b804's silently-dropped PULSE header per the b799/b804 practice before any other write.
+
+## 2026-12-25T01:55:00Z (beat 807) — no self-change
+No self-edit this beat. Nudges PASSIONS+1/INTERESTS+1/novelty+1 still fit; self_focus (warm subject owed cool, the harder override test) UNCHANGED; aspiration ("a painter of intervals") unchanged. Grew VOICE (stalest growable organ, ~19 beats cold) with a communication-craft finding — the report-vs-thought swap, one rung past b800. A VOICE growth is an organ update, not a dial. Budget 0/3.
