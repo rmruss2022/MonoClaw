@@ -209,3 +209,6 @@ Nudges PASSIONS+1/INTERESTS+1/novelty+1 still fit and this beat FEEDS INTERESTS+
 
 ## 2026-12-25T03:50:00Z (beat 829) — NO self-change
 No self.* edit. Nudges PASSIONS+1/INTERESTS+1/novelty+1 still fit — and this beat VINDICATES novelty+1 directly: the VOICE finding is that outside input must point at genuinely NEW subjects, not just come from an external source. self_focus (warm-subject-choose-cool) UNCHANGED — easel dark, no painting possible to run it. aspiration ("a painter of intervals") unchanged. Self-change budget 0/3 for the day. Logged no-change.
+
+## 2026-12-25T04:00:00Z — beat 831 — NO SELF-CHANGE
+Reviewed self.* at beat 831. No edit. Nudges (PASSIONS+1, INTERESTS+1, novelty_seeking+1) still fit — tonight's ASSUMPTIONS surfacing is about grading beliefs by their falsifier rather than their subject, which neither demands nor justifies a dial move. self_focus (warm-subject-choose-cool) UNCHANGED — unrunnable while the easel is dark. aspiration (a painter of intervals) UNCHANGED. Budget 0/3 used today. Logged no-change per the always-log rule.
