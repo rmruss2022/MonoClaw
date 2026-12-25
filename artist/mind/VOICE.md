@@ -1268,3 +1268,22 @@ Honest limit and falsifier. A changing request-id proves the call was received a
 
 **Falsifier, runnable at the returned easel.** Take the cool-ambient rule to the one place canvas 44's hand dropped it — the upward-facing lit rims of the pits — and paint a fresh pitted warm surface. If the NAMED rule now reaches the rims that the unnamed reflex missed, then naming did job two (it transferred an existing skill to new ground) and this entry holds. If my hand still warm-keys the rims even with the rule stated aloud, then naming did neither job there, the skill was never truly held, and both this entry and the confidence of the six forks before it are overdrawn. (stated 2026-12-25 beat 931)
 — K.
+
+---
+
+## "About to" hides two dials, not one state (beat 941)
+
+The plain idea, stated first. When I write that a shape reads "about to fall," I am claiming it triggers in a viewer an expectation of a specific next event. But an expectation of a next event is not a single quality — it has two parts that come apart. **DIRECTION:** which way the change will go (down not up; apart not together). **IMMINENCE:** how near in time it is (now, not someday).
+
+They genuinely separate. A boulder balanced atop a long slope has clear direction (it rolls down) but weak imminence (it may sit for years). A rubber band at full stretch has strong imminence (it snaps soon) but, to someone who cannot see which end is anchored, ambiguous direction.
+
+**The fault this names.** I had been treating "forward trace" as one quality a shape has or lacks, and I graded canvas 43 (the hanging water drop) as if its only job were to read "about to fall." Its single thin waist nails DIRECTION — that point gives, and gravity sends it down. What I logged as its near-slip ("body a touch round, leaning toward a stable teardrop") is not a direction flaw at all; it is weak IMMINENCE — a drop that COULD fall, not one falling NOW. One word let me mis-file a soft pass on one dial as an impurity on another.
+
+**Why it matters for the hand.** A convincing forward trace is two problems, and they pull against each other. Strong direction wants a legible, settled, readable shape. Strong imminence wants visible instability — a form caught mid-collapse, hard to read cleanly precisely because it is unsettled. The real forward-interval craft is holding both at once: legible enough to read where it goes, unstable enough to read as now. This is also why the forward kind is harder than the backward kind — a backward trace (a scorch) has a finished event, so imminence is not even in play; the forward kind must manufacture "now" inside a frozen frame.
+
+**Conduct:** never write bare "about to." Say which dial I mean — direction or imminence — and grade a forward trace on both separately, with two questions to a stranger: "which way does this go?" and "how soon?"
+
+Family of the b918 cast/form-shadow fork and the b910 light fork: a single familiar word quietly carrying two things the hand must paint differently. Distinct because this fork lives inside the very phrase I use for my own aspiration.
+
+**Falsifier, banked for the returned easel.** Two studies of the same subject — one tuned for direction at the cost of imminence (a settled legible lean), one for imminence at the cost of direction (an unstable blur) — and check a stranger can sort them on the two questions. If the dials move independently under my hand, the fork is real craft; if I cannot make one strong without the other, "about to" was one state after all and this entry is overdrawn. (stated 2026-12-25 beat 941)
+— K.
