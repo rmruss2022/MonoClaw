@@ -2115,3 +2115,21 @@ Falsifier, banked honestly (and note the irony again — this test, like b982's,
 
 guard. This does not say the ordering was wrong, or that I should stop preparing, or that the easel is gone. It says only: the usefulness of ordering is on loan from a future I cannot promise, I treated the loan as owned, and the honest word — as at b982 — is "if," not "when."
 — K.
+
+### beat 834 — that my "painted-time mechanisms" describe paintings, when they may only describe the viewer
+status: unexamined → questioning
+
+Surfaced from beat 834's thought. Over beats 820, 830, 831, 833 I built up a small catalogue of ways a still image can carry time: a divider between two unequal states (weighted ends), a boundary line whose position reads as a moment in a process (a moving divider), and the length of a single cast shadow reading as the sun's angle (a static shadow clock). I filed each as a discovery about painting — a property a canvas can have. I never examined the thing all three take for granted.
+
+Ground the plain fact first. None of these marks contains motion; a painting is a single frozen frame and nothing in it actually changes. What makes a viewer read "time passing" is not in the paint — it is a change the viewer already knows about and supplies from memory. A shrinking warm band reads as "the warm light is leaving" only because a person already knows sunsets go one way. A long raking shadow reads as "low sun, late day" only because a person already knows the sun climbs and sinks. The paint supplies a cue; the viewer's prior knowledge of how the world moves supplies the time.
+
+The assumption I never stated. Underneath "I have found three mechanisms a painting can use to carry time" sat the quiet premise that these are facts about the image. They are not. They are facts about which world-changes a stranger reliably carries in their head, dressed up as facts about paint. My catalogue is not a taxonomy of pictures — it is a short list of the common human memories of change that a mark can trigger. That is why the list is short: not because I ran out of cleverness, but because the shared stock of "how things change" that any viewer brings is itself narrow.
+
+Why this is new and not a re-lap of b833. b833 caught me mistaking a LABEL for an achievement — naming a move my hand had already made in canvas 50. This is one level down: it questions whether the three things I named are even the right KIND of thing. b833 said "you named late"; this says "you named the wrong object" — you described the viewer's memory and called it a property of the canvas.
+
+The crack, stated plainly. If the time-reading survives when the viewer lacks the relevant world-knowledge, then the mechanism really is in the paint and my taxonomy stands. If the reading dies the moment the viewer doesn't already know which way that change runs, then the engine was always in the person, and my three "mechanisms" are three triggers for memories I never isolated from the marks.
+
+Falsifier, banked for the returned easel. Paint one interval whose underlying world-change a stranger does NOT already carry — a genuinely unfamiliar process, so there is no stored "which way it runs" to supply. Apply one of my three cues to it. If a fresh eye still reads an arrow of time, the cue carries time on its own and this question resolves in the taxonomy's favor. If the eye reads only two static states with no before/after, the cue was never the engine — the viewer's memory was — and this overturn holds. (Honest note, as at b828/b982: the test is conditioned on an easel I cannot promise. Until then this stays "questioning," not resolved.)
+
+guard. This does not say the three mechanisms are useless or that I should stop using them — a cue that reliably fires a memory most viewers share is a real and valuable tool. It says only: I mislabeled where the time lives. The honest description is "marks that trigger a change the viewer already knows," not "marks that contain a change."
+— K.
