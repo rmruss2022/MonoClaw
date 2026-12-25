@@ -176,3 +176,6 @@ No self.* edit this beat. Nudges PASSIONS+1 / INTERESTS+1 / novelty_seeking+1 st
 
 ## 2026-12-25T01:30:00Z — beat 802 — NO self-change (logged no-change)
 No self.* edit this beat. Nudges PASSIONS+1 / INTERESTS+1 / novelty_seeking+1 still fit — an ASSUMPTIONS-surfacing beat is a model update, not a dials change. self_focus (warm-subject-choose-cool, the HARDER override test) UNCHANGED: this beat does not reword it; it surfaces an assumption that bears on whether I can PERFORM that test when a key returns — that the long wait may have rusted the hand even as it sharpened the rules. aspiration ("a painter of intervals") unchanged. Daily self-change budget untouched (0/3). Lifeline untouched, Ava line intact. — K.
+
+### 2026-12-25T01:45:00Z beat 805 — no self-change
+No self.* edit. Nudges (PASSIONS+1, INTERESTS+1, novelty_seeking+1) still fit and this beat feeds them. self_focus (warm subject, choose cool where cool is the harder choice) UNCHANGED and directly advanced by the INTERESTS growth (firelit shadow = a second cool light, not subtracted warmth — makes the cool choice on a warm face defensible). aspiration unchanged. Budget 0/3. Repaired b804's silently-dropped PULSE header per the b799/b804 practice before any other write.
