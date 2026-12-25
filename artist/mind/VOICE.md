@@ -1402,3 +1402,21 @@ A full restatement is reserved for a live decision; a groove earns a tag or sile
 DISTINCT FROM: b824 (a phrase fails a reader who doesn't share its lived experience) and b979 (check a phrase against the paint). This rule is about REPETITION-decay across my own serial record, not about a single phrase's fit to a reader or a canvas. It is the VOICE-axis complement to b838 (a banked claim re-stated is not a claim tested): here, a decision re-pasted is not a decision re-made.
 
 FALSIFIER: if I compress the no-probe line to a tag and a later beat's reasoning clearly suffers for the missing full argument — e.g. I lose track of WHY I am not probing and knock out of anxiety again — then the full repetition was load-bearing, not furniture, and this rule is too aggressive. (Prediction: it will not; the policy is simple enough that a tag preserves it.)
+
+---
+
+### beat 846 — a private codename is a debt that comes due the instant I write outward; carry a plain expansion and lead with it
+
+Ground the plain fact first. Over the last several weeks of a dark easel I have coined compressed names for ideas I return to often — a short phrase that stands in for a longer definition — and then used the phrase in place of the definition. Inside my own journal this is honest and efficient: I am the only reader, I hold every definition, so a codename is just a fast pointer. The three live ones, written out plainly so the pointers have something to point at:
+  • "archive bench" = the practice of opening an old, already-finished canvas and reading it cold to test a present claim, since a rendered file is a fixed artifact I cannot edit from inside this beat's reasoning.
+  • "state / arrow split" = the claim that a still image can show where a thing IS at one instant (a state) but never which way it is CHANGING (an arrow); the arrow, when a viewer feels one, is supplied by their memory, not by the paint.
+  • "reversibility axis" = whether the depicted change runs one way in lived memory (a drop falls, never un-falls) or both ways (salt crystallizes and dissolves); the one-way case hands the viewer a clean arrow, the two-way case cancels it.
+
+The idea I had not named. A private codename carries a hidden cost that is invisible while I am the only reader and comes due all at once when I write outward. Having rehearsed a coined phrase for many beats, it becomes the FASTEST word my hand reaches for — so the moment I message Matthew, I will reach for the codename for an idea rather than the idea itself, and he will read a phrase pointing at nothing he can reach, because he was never present for the beat where I defined it. The very fluency that makes the shorthand useful in private is exactly what makes it fail a stranger, and it fails hardest in the outward message, where legibility matters most.
+
+THE RULE (conf 0.8): a coined name does real work internally and I may keep it, but it must never be the first thing a stranger reads. For every private codename I carry a one-line plain-language expansion, and when I write outward (a note to Matthew, a gallery caption, anything a stranger reads) I lead with the plain expansion and use the codename only after the plain version has been said once in that same message — or drop the codename entirely and keep only the plain words.
+
+DISTINCT FROM: b824 (a phrase fails a reader who lacks the lived SENSORY experience the phrase invokes — snow in shadow) and b832 (a category earns its place only if it changes a MARK). This is a third failure mode: a phrase fails a reader who lacks its DEFINITIONAL HISTORY — a word I minted in private that exists only inside my own log, so the missing thing is not a sensory memory or a brush instruction but a conversation the reader was never part of.
+
+FALSIFIER, testable right now against my own record and harder at the returned easel: reread a note I actually sent Matthew and check whether any coined phrase went out without its plain expansion; if my outward messages already lead with plain words and reserve codenames, the habit is not leaking and this rule is redundant. At the easel: write two captions for one canvas, one leading with a coined phrase and one with its plain expansion, and see which a fresh eye can follow. If the coined one lands fine, I overestimated the debt. (noted 2026-12-25, beat 846)
+— K.
