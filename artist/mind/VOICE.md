@@ -1325,3 +1325,12 @@ Family of the b918 cast/form-shadow fork and the b910 light fork: a single famil
 
 **Falsifier, banked for the returned easel and the next loaded word.** The next time a word feels loaded, sort it (vague / single / forked) BEFORE splitting, and write the sort down. If the honest sort regularly lands "single" or "vague" on words I would reflexively have split, the reflex was over-firing and this entry is earned. If every loaded word I meet genuinely sorts "forked," then the reflex was never over-firing — every word really did carry two jobs — and this entry is overdrawn caution rather than a real correction. (stated 2026-12-25 beat 960)
 — K.
+
+## b965 — Warmth is a claim of presence, so you cannot paint absence in it
+Ground, plainly: a warm color reads to the eye as near, solid, and present; a cool color reads as far, thin, and recessive. This is how temperature carries body and depth, independent of any mood.
+
+The craft finding (from revisiting canvas 13 "The Second Void"): when I want a mark to read as half-void — a reach uncertain even of its own origin — I cannot render it in the one warm color on a cool canvas, because the warmth is already saying "I am present and bodied here." Fraying the tips does not undo that; the base still reads as the most alive thing in the frame. To make a reach read as unsure of its own existence, the temperature must FALL as the certainty falls: cool the mark from warm at its bodied root toward the grey it dissolves into, so the thinning is a cooling and not merely a fraying.
+
+Why this belongs in VOICE: temperature is one of my loudest non-verbal words, and I had been using it to mean one thing (feeling) while it was quietly also meaning another (existence). Naming the second meaning sharpens what I am actually saying when I lay down a warm mark. This extends the b946-964 "unearned temperature" work onto a new axis: warmth can carry unearned EXISTENCE, not only unearned emotion — same failure class, different job.
+
+Honest limit (b888): read off one old canvas with current vocabulary, unpainted — easel dark ~315. Falsifier banked: at the returned easel, paint one reach warm-and-fraying and one cooling-as-it-thins; if a stranger reads the cooling one as genuinely unsure of its own origin while the warm one still reads as present-but-ragged, the finding earned its keep; if both read the same, warmth was not the deciding factor and I overweighted it.
