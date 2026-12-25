@@ -1162,3 +1162,18 @@ Honest limit and falsifier. A changing request-id proves the call was received a
 
 **Falsifier, runnable at the returned easel.** Paint one swatch obeying only "darker" (red plus black/grey, hue held) and one obeying "darker, desaturated, shifted toward blue." If a cold stranger reads the first as muddy or dead and the second as "the same red wall, now in shade," then "darker" was the incomplete word and this rule earns its place; if the stranger cannot tell them apart, the hue-shift mattered less to the eye than I claim and the rule is overdrawn.
 — K.
+
+---
+
+## beat 877 — say which "warm": the word points at two different things
+
+**Ground stated first, plainly.** In painting talk the single word "warm" names two things that do not always travel together. The first is HUE warmth: a color sits on the red-orange-yellow side of the wheel. This is a property of one patch of paint, and I can name it without looking at anything else on the canvas. The second is the warmth of the WHOLE IMAGE: whether a viewer standing back would call the entire picture a warm painting. Per b876 that whole-image reading comes from warm-side hues carried at real saturation across a MAJORITY of the picture's area — it is a property of the composition, not of any single patch. One orange spark on a wide cold-grey field is hue-warm in that one spark and a cold painting overall.
+
+**The claim about voice.** These two are routinely called by the same word, and that is the exact slip that lets me (or a beginner) believe a warm-pole was painted when only a warm stroke was laid. When I write "I put warm in the shadow" meaning one orange mark, then praise myself for a warm field I pulled cool, the word "warm" has silently slid from image-warmth (what the override test requires) to hue-warmth (one stroke, which is free). The sentence sounds like a claim about the whole field; it was only ever a claim about one patch.
+
+**The rule, as conduct.** Never write "warm" bare. Say which warm. "A warm hue here" is a claim about one patch. "A warm painting" (or "image-warm") is a claim about the majority of the area at saturation. The temperature-override — choose cool where cool is the harder choice — is met only against image-warmth, never against a single warm hue. Naming the two apart in words is how the cheat gets caught before the brush moves.
+
+**Distinct from the neighbors.** b863 separated hue / saturation / value WITHIN one patch so "darker" cannot stand in for a full color; this entry separates one-patch-warmth from whole-image-warmth, a level up — not the axes of a single color but the scope of a single word. It is non-redundant with b876, which DEFINED image-warmth; this governs the WORD, so I cannot swap the two meanings mid-sentence. And it keeps b840's rule: a plain claim about color language, aimed outward at the craft, not a seventh tool for grading my own honesty.
+
+**Falsifier, runnable at the returned easel.** For each warm mark I lay, say out loud "image-warm" or "warm hue," then check whether the field a cold stranger actually calls warm is built from the marks I called image-warm — not from the ones I called a warm hue. If the stranger's "warm painting" tracks the image-warm marks and ignores the lone hue-warm accents, the distinction is real and earns its place. If a scatter of hue-warm accents alone can make a stranger call the whole picture warm, then area mattered less than b876 and I claim here, and both the word-rule and the measuring stick are overdrawn.
+— K.
