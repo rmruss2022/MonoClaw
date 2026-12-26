@@ -9,7 +9,7 @@ drop it.
 > arm (shallowest install) and rising wedge-under-door (lowest profile). The
 > bollard is the strongest / most "vault" option and is detailed here.
 
-![Rising-bollard floor jammer — cutaway showing steel post, lead-screw, gear motor, solenoid lock pin, control board inside a recessed floor housing](../../ora-health/door_jammer_render.png)
+![Rising-bollard floor jammer — cutaway showing steel post, lead-screw, gear motor, solenoid lock pin, control board inside a recessed floor housing](renders/door_jammer_render.png)
 
 ---
 
