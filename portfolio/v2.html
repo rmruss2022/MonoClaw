@@ -3475,6 +3475,88 @@ import * as THREE from "three";
 </script>
 
 
+
+<!-- ===================== SCREENS GRID ===================== -->
+<section class="card" id="screensCard" style="margin-top:18px">
+  <div class="kline">
+    <h2 style="margin:0">Screens</h2>
+    <span class="sub">the dash itself</span>
+  </div>
+  <div id="screensGrid" class="scrgrid"></div>
+</section>
+
+<style>
+  .scrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;
+    margin-top:12px}
+  .scr{display:flex;flex-direction:column;gap:9px;padding:14px 13px;border-radius:14px;
+    text-decoration:none;color:inherit;background:rgba(255,255,255,.035);
+    border:1px solid rgba(255,255,255,.07);transition:.15s}
+  .scr:hover{border-color:var(--sc,rgba(255,255,255,.3));
+    background:rgba(255,255,255,.06);transform:translateY(-1px)}
+  .scr .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+    background:color-mix(in srgb, var(--sc) 16%, transparent);
+    border:1px solid color-mix(in srgb, var(--sc) 34%, transparent)}
+  .scr .ic svg{width:17px;height:17px;fill:none;stroke:var(--sc);stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+  .scr b{font-size:13px;font-weight:600;letter-spacing:-.01em}
+  .scr span{font-size:10.5px;color:#8b8b9c;display:block;margin-top:2px}
+  .scr.here{border-color:var(--sc);background:color-mix(in srgb, var(--sc) 10%, transparent)}
+</style>
+
+<script>
+(function(){
+  // Inline SVG rather than emoji: emoji render differently on every platform
+  // and at wall distance they are coloured blobs. One stroke weight throughout.
+  var I={
+    home:'M3 10l9-6 9 6v10H3V10z',
+    grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    cal:'M4 6h16v15H4zM4 10h16M9 3v4M15 3v4',
+    city:'M4 21V9l6-4v16M10 21V13h6v8M16 21V7l4 3v11',
+    atlas:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 4 3 14 0 18M12 3c-3 4-3 14 0 18',
+    book:'M4 5a3 3 0 0 1 3-3h11v17H7a3 3 0 0 0-3 3V5z',
+    mic:'M12 3a3 3 0 0 1 3 3v6a3 3 0 1 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+    clock:'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+    pulse:'M3 12h4l2-6 3 12 2.5-8 1.5 2h5',
+    list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+    gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4',
+    wall:'M3 5h8v6H3zM13 5h8v6h-8zM3 13h18v6H3z',
+    paper:'M6 3h9l3 3v15H6zM15 3v4h4M9 12h6M9 16h6',
+    check:'M4 7h16M4 12h16M4 17h10M19 16l1.5 1.5L23 15',
+    brain:'M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8A3 3 0 0 0 8 18h1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8A3 3 0 0 1 16 18h-1z',
+    art:'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.5-2 1-2h2a4 4 0 0 0 4-4c0-5-4-10-9-10zM7.5 10.5h.01M11 7.5h.01M15 8.5h.01',
+    house:'M4 11l8-6 8 6v9H4zM10 20v-5h4v5'
+  };
+  var S=[
+    ['/v2','Dash v2','the board','#8b5cf6',I.grid],
+    ['/','Dash v1','classic','#64748b',I.home],
+    ['/reports','Reports','briefings','#7dd3fc',I.paper],
+    ['/calendar','Calendar','what’s on','#f472b6',I.cal],
+    ['/city','City','activity map','#22d3ee',I.city],
+    ['/atlas','Atlas','knowledge','#34d399',I.atlas],
+    ['/library','Library','documents','#fbbf24',I.book],
+    ['/pulse','Pulse','ideas in orbit','#a78bfa',I.pulse],
+    ['/jobs','Jobs','self-heal','#fb7185',I.gear],
+    ['/wall','Multi-View','screen wall','#60a5fa',I.wall],
+    ['/voice','Voice','talk to it','#4ade80',I.mic],
+    ['/history','History','timeline','#e879f9',I.clock],
+    ['/recent','Recent','latest','#2dd4bf',I.list],
+    ['/backlog','Backlog','ideas queue','#facc15',I.check],
+    ['/todos','Todos','shared','#f59e0b',I.check],
+    ['/brain','Brain','memory','#c084fc',I.brain],
+    ['/studio','Studio','making','#f87171',I.art],
+    ['/openhome','Open Home','the house','#93c5fd',I.house]
+  ];
+  var here=location.pathname.replace(/\/$/,'')||'/';
+  var g=document.getElementById('screensGrid');
+  if(g) g.innerHTML=S.map(function(s){
+    var cur = (s[0]===here) ? ' here' : '';
+    return '<a class="scr'+cur+'" href="'+s[0]+'" style="--sc:'+s[3]+'">'
+      +'<span class="ic"><svg viewBox="0 0 24 24"><path d="'+s[4]+'"/></svg></span>'
+      +'<span><b>'+s[1]+'</b><span>'+s[2]+'</span></span></a>';
+  }).join('');
+})();
+</script>
+
 <!-- ===================== REPORTS + APPS GRID ===================== -->
 <section class="card" id="reportsCard" style="margin-top:18px">
   <div class="kline">
@@ -3486,7 +3568,7 @@ import * as THREE from "three";
 
 <section class="card" id="appsCard" style="margin-top:18px">
   <div class="kline">
-    <h2 style="margin:0">Apps</h2>
+    <h2 style="margin:0">My Apps</h2>
     <span class="sub" id="appsCount">&nbsp;</span>
   </div>
   <div id="appsGrid" class="appsgrid"><div class="sub">probing&hellip;</div></div>
