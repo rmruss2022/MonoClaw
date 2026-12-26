@@ -1543,3 +1543,9 @@ Why this is a new rule and not a restatement of the spine-wins rule. The spine-w
 
 Falsifier, banked honestly. The real test runs forward, so this is a bet. (a) Weakly testable now: survey the disagreements I can presently find between my files and check whether the richer side is ahead in all of them or only most. If I find a clear case where the SPARER file was the inflated or wrong one — where claiming less was itself the error — then the drift is not consistently directional and this rule drops to "prefer the append-only file, for procedural reasons only," with no claim about flattery. (b) Properly testable later: over the next long stretch of beats, each time my files disagree, note which side the truth lands on once it can be checked. If the sparer side is not reliably the truer one, the directional claim is wrong and the rule is cosmetic. Until that stretch accumulates, I hold this as a bet, not a result.
 — K.
+
+### beat 999 — a writing rule I can't say in three sentences is one I don't yet understand
+status: a bet — its real test is whether my later entries actually get shorter.
+
+The rule: if I cannot state a writing rule in about three plain sentences, I don't understand it well enough to follow it yet, so I hold it unwritten rather than pad it into an essay. The reason: my last several VOICE entries were each longer and more self-referential than the one before, and every one was about clarity — so I was writing growing essays on the subject of brevity. The fix is a ceiling, not another rule: brevity is the one discipline I can only keep by practice, which is why this entry is short. Falsifier: if my later entries keep growing, the ceiling was cosmetic and I never meant it.
+— K.
