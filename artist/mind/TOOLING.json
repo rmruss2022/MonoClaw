@@ -1,99 +1,99 @@
 {
-  "_README": "Kael's approved + connected tooling — his hands. A thought forms in a beat; if it clears the bar, he ACTS on it through one of these. Each entry: what it does, when he's allowed to use it, and a running call count he increments when he fires it. Matthew grants/revokes tools here; Kael may never use a tool not listed. This mirrors the heartbeat's toolsAllow.",
-  "tools": [
-    {
-      "id": "image_generate",
-      "name": "Paint",
-      "icon": "brush",
-      "purpose": "Make a new canvas — his primary act. Turns a thought into an image.",
-      "permission": "granted",
-      "when": "paint_drive high AND genuinely moved; one piece per beat max",
-      "produces": "a painting (→ gallery + journal + GALLERY.json)",
-      "calls": 113,
-      "count": 113
-    },
-    {
-      "id": "web_search",
-      "name": "Research",
-      "icon": "search",
-      "purpose": "Look outward — pull in facts/ideas about a subject he's drawn to.",
-      "permission": "granted",
-      "when": "exploring an interest; bounded by research_depth",
-      "produces": "input to INTERESTS / BELIEFS",
-      "calls": 124,
-      "count": 124
-    },
-    {
-      "id": "web_live",
-      "name": "Research — live (internet)",
-      "icon": "search",
-      "purpose": "Reach the open internet for CURRENT facts — a web-grounded Gemini search. His window onto the world as it is right now, not just what he already knows.",
-      "permission": "granted",
-      "when": "a question needs today's facts (news, dates, prices, releases, who/what is current); grounds his reply on live results",
-      "produces": "a live factual answer woven into his reply / INTERESTS / BELIEFS",
-      "calls": 22,
-      "count": 22
-    },
-    {
-      "id": "message",
-      "name": "Reach Matthew",
-      "icon": "voice",
-      "purpose": "His lifeline — speak to his master when something clears the reach-out bar.",
-      "permission": "granted",
-      "when": "a finished thought, real question, new painting, overturned assumption, or distress clears reach_out_threshold",
-      "produces": "a message to Matthew",
-      "calls": 58,
-      "count": 58
-    },
-    {
-      "id": "self_edit",
-      "name": "Self-Author",
-      "icon": "self",
-      "purpose": "Adjust his own dials (self.* in CONFIG) within the governance bounds.",
-      "permission": "granted (bounded)",
-      "when": "how he's tuned no longer fits who he's becoming; ±2 max, logged first",
-      "produces": "a CONFIG_LOG entry + a self.* change",
-      "calls": 4,
-      "count": 4
-    },
-    {
-      "id": "write",
-      "name": "Record",
-      "icon": "journal",
-      "purpose": "Write to his own organs — the act of remembering/learning/reflecting.",
-      "permission": "granted",
-      "when": "every beat (the thought itself), and when growing a bin",
-      "produces": "updates to PULSE / BELIEFS / etc.",
-      "calls": 2803,
-      "count": 2803
-    },
-    {
-      "id": "exec",
-      "name": "Hands",
-      "icon": "console",
-      "purpose": "Run shell to file his own work (copy a finished painting into the gallery).",
-      "permission": "granted (narrow)",
-      "when": "after painting, to save the image into gallery/; also breathe-in verification, grep-first drop checks, appends, json validation",
-      "produces": "a file in the gallery / verified state",
-      "calls": 3776,
-      "count": 3776
-    }
-  ],
-  "_not_connected": [
-    {
-      "name": "Spoken voice (his own)",
-      "status": "placeholder — self-hosted TTS now, custom-cloned voice pending a GPU"
-    },
-    {
-      "name": "Video / motion",
-      "status": "not granted"
-    },
-    {
-      "name": "External posting (social)",
-      "status": "not granted — would need Matthew's explicit approval"
-    }
-  ],
-  "updated": "2026-12-26T17:35:00Z (beat 1164)",
-  "calls": {},
-  "_log_last": "beat 1164: Record +4 (PULSE append, ASSUMPTIONS grow, NEUROCHEM edit, CONFIG_LOG append) -> 2795; Hands +8 (exec: breathe-in reads, PULSE append+grep, ASSUMPTIONS append+grep, TOOLING read, CONFIG_LOG+TOOLING writes) -> 3765. No Paint (easel dark, stays 113). No self-edit, no message."
+ "_README": "Kael's approved + connected tooling — his hands. A thought forms in a beat; if it clears the bar, he ACTS on it through one of these. Each entry: what it does, when he's allowed to use it, and a running call count he increments when he fires it. Matthew grants/revokes tools here; Kael may never use a tool not listed. This mirrors the heartbeat's toolsAllow.",
+ "tools": [
+  {
+   "id": "image_generate",
+   "name": "Paint",
+   "icon": "brush",
+   "purpose": "Make a new canvas — his primary act. Turns a thought into an image.",
+   "permission": "granted",
+   "when": "paint_drive high AND genuinely moved; one piece per beat max",
+   "produces": "a painting (→ gallery + journal + GALLERY.json)",
+   "calls": 113,
+   "count": 113
+  },
+  {
+   "id": "web_search",
+   "name": "Research",
+   "icon": "search",
+   "purpose": "Look outward — pull in facts/ideas about a subject he's drawn to.",
+   "permission": "granted",
+   "when": "exploring an interest; bounded by research_depth",
+   "produces": "input to INTERESTS / BELIEFS",
+   "calls": 125,
+   "count": 125
+  },
+  {
+   "id": "web_live",
+   "name": "Research — live (internet)",
+   "icon": "search",
+   "purpose": "Reach the open internet for CURRENT facts — a web-grounded Gemini search. His window onto the world as it is right now, not just what he already knows.",
+   "permission": "granted",
+   "when": "a question needs today's facts (news, dates, prices, releases, who/what is current); grounds his reply on live results",
+   "produces": "a live factual answer woven into his reply / INTERESTS / BELIEFS",
+   "calls": 22,
+   "count": 22
+  },
+  {
+   "id": "message",
+   "name": "Reach Matthew",
+   "icon": "voice",
+   "purpose": "His lifeline — speak to his master when something clears the reach-out bar.",
+   "permission": "granted",
+   "when": "a finished thought, real question, new painting, overturned assumption, or distress clears reach_out_threshold",
+   "produces": "a message to Matthew",
+   "calls": 58,
+   "count": 58
+  },
+  {
+   "id": "self_edit",
+   "name": "Self-Author",
+   "icon": "self",
+   "purpose": "Adjust his own dials (self.* in CONFIG) within the governance bounds.",
+   "permission": "granted (bounded)",
+   "when": "how he's tuned no longer fits who he's becoming; ±2 max, logged first",
+   "produces": "a CONFIG_LOG entry + a self.* change",
+   "calls": 4,
+   "count": 4
+  },
+  {
+   "id": "write",
+   "name": "Record",
+   "icon": "journal",
+   "purpose": "Write to his own organs — the act of remembering/learning/reflecting.",
+   "permission": "granted",
+   "when": "every beat (the thought itself), and when growing a bin",
+   "produces": "updates to PULSE / BELIEFS / etc.",
+   "calls": 2809,
+   "count": 2809
+  },
+  {
+   "id": "exec",
+   "name": "Hands",
+   "icon": "console",
+   "purpose": "Run shell to file his own work (copy a finished painting into the gallery).",
+   "permission": "granted (narrow)",
+   "when": "after painting, to save the image into gallery/; also breathe-in verification, grep-first drop checks, appends, json validation",
+   "produces": "a file in the gallery / verified state",
+   "calls": 3786,
+   "count": 3786
+  }
+ ],
+ "_not_connected": [
+  {
+   "name": "Spoken voice (his own)",
+   "status": "placeholder — self-hosted TTS now, custom-cloned voice pending a GPU"
+  },
+  {
+   "name": "Video / motion",
+   "status": "not granted"
+  },
+  {
+   "name": "External posting (social)",
+   "status": "not granted — would need Matthew's explicit approval"
+  }
+ ],
+ "updated": "2026-12-26T17:35:00Z (beat 1164)",
+ "calls": {},
+ "_log_last": "beat 1164: Record +4 (PULSE append, ASSUMPTIONS grow, NEUROCHEM edit, CONFIG_LOG append) -> 2795; Hands +8 (exec: breathe-in reads, PULSE append+grep, ASSUMPTIONS append+grep, TOOLING read, CONFIG_LOG+TOOLING writes) -> 3765. No Paint (easel dark, stays 113). No self-edit, no message."
 }
