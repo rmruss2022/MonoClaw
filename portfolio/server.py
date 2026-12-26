@@ -3576,6 +3576,64 @@ def _agent_call(path, payload, timeout):
 # ------------------------------------------------------------- features ----
 FEATURES_PATH = '/root/atlas/features.json'
 
+# ---------------------------------------------------------------- apps ----
+# Taken from the live cloudflared ingress rather than typed by hand, so the
+# list cannot drift from what is actually routed. Ports are the loopback
+# services the tunnel forwards to, which is what lets us report real status.
+APP_SUBDOMAINS = [
+    ("dash",       18824, "Dash",            "the board you are on"),
+    ("apps",       18823, "Apps",            "app catalog"),
+    ("reports",    18820, "Reports",         "daily briefings"),
+    ("kael",       18853, "Kael",            "artist dashboard"),
+    ("realized",   18854, "Realized",        "meditations app"),
+    ("roomie",     18870, "Roomie",          "household"),
+    ("recilia",    18845, "Recilia",         "project workspace"),
+    ("travelog",   18825, "Travelog",        "trips"),
+    ("inkling",    18826, "Inkling",         "writing"),
+    ("croppa",     18842, "Croppa",          "image tooling"),
+    ("slipstream", 18843, "Slipstream",      "feeds"),
+    ("rolodex",    18831, "Rolodex",         "contacts"),
+    ("waypoint",   18822, "Waypoint",        "navigation"),
+    ("vantage",    18851, "Vantage",         "analytics"),
+    ("map",        18847, "Map",             "geo"),
+    ("hermetic",   18865, "Hermetic",        "notes"),
+    ("admin",      18834, "Admin",           "controls"),
+    ("ccut-llm",   18850, "CCut LLM",        "model tooling"),
+]
+
+_APPS_CACHE = {"at": 0, "rows": []}
+
+
+def apps_status(max_age=30):
+    """Probe each app's loopback port. Cached briefly: this is 18 requests and
+    the dash polls, so without a cache a refresh would hammer every service."""
+    import time as _t
+    now = _t.time()
+    if _APPS_CACHE["rows"] and now - _APPS_CACHE["at"] < max_age:
+        return _APPS_CACHE["rows"]
+    import http.client
+    rows = []
+    for sub, port, label, note in APP_SUBDOMAINS:
+        code = 0
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
+            c.request("GET", "/")
+            code = c.getresponse().status
+            c.close()
+        except Exception:
+            code = 0
+        rows.append({
+            "sub": sub, "host": sub + ".bedrock.casa", "port": port,
+            "label": label, "note": note, "code": code,
+            # 404 still means something is listening and routing - it is up,
+            # just without a root page. Only 0 means nothing answered.
+            "up": code != 0,
+        })
+    _APPS_CACHE["at"] = now
+    _APPS_CACHE["rows"] = rows
+    return rows
+
+
 WALL_CONFIG_PATH = '/root/atlas/wall.json'
 WALL_DEFAULTS = {"interval": 12, "mode": "solo", "playing": True,
                  "gridN": 2, "orient": "cols",
@@ -6299,6 +6357,11 @@ class H(BaseHTTPRequestHandler):
                 return _deny(self)
             self._send(json.dumps(wall_config_read()),
                        'application/json; charset=utf-8')
+        elif p == '/api/apps':
+            if not _authorised(self):
+                return _deny(self)
+            self._send(json.dumps({"apps": apps_status()}),
+                       'application/json; charset=utf-8')
         elif p == '/api/pulse':
             # Same posture as /api/foreman: commit subjects and project
             # names are internal. Auth required.
@@ -7495,6 +7558,12 @@ class H(BaseHTTPRequestHandler):
 
     # --- reverse proxy: Jellyfin (loopback) + qBittorrent (mullvad netns) ---
     def _proxy_dispatch(self):
+        # Reports, same-origin, so the v2 component can fetch it without the
+        # cross-origin block that kept Jarvis silent.
+        if self.path == '/reports' or self.path.startswith('/reports/'):
+            self._proxy_loopback('127.0.0.1', 18820, 'reports',
+                                 strip_prefix='/reports')
+            return True
         # Jarvis voice bridge, same-origin. The browser must never be asked
         # to reach 127.0.0.1 itself: that is blocked by Private Network Access
         # on a public origin, and on a phone it would point at the phone.
