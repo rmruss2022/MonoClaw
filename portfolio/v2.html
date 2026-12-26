@@ -3476,6 +3476,144 @@ import * as THREE from "three";
 
 
 
+
+<!-- ===================== TODOS CARD ===================== -->
+<section class="card" id="todosCard" style="margin-top:18px">
+  <div class="kline">
+    <h2 style="margin:0">Today</h2>
+    <span class="sub" id="todoCount">&nbsp;</span>
+  </div>
+  <form class="tdadd" id="tdForm" autocomplete="off">
+    <input id="tdInput" placeholder="Add something for today&hellip;" aria-label="New todo"/>
+    <button type="submit" aria-label="Add">+</button>
+  </form>
+  <div id="tdToday" class="tdlist"></div>
+  <div id="tdRestWrap" style="display:none">
+    <button class="tdmore" id="tdMore" type="button"></button>
+    <div id="tdRest" class="tdlist" style="display:none"></div>
+  </div>
+</section>
+
+<style>
+  .tdadd{display:flex;gap:8px;margin-top:12px}
+  .tdadd input{flex:1;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 13px;
+    font-size:13.5px;background:rgba(255,255,255,.04);color:inherit;outline:none}
+  .tdadd input:focus{border-color:rgba(167,139,250,.55)}
+  .tdadd button{width:42px;border:0;border-radius:12px;cursor:pointer;font-size:19px;color:#0b0b12;
+    background:linear-gradient(140deg,#c4b5fd,#a78bfa)}
+  .tdadd button:active{transform:scale(.94)}
+  .tdlist{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .td{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;
+    background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}
+  .td:hover{border-color:rgba(255,255,255,.18)}
+  .td .box{width:18px;height:18px;border-radius:6px;flex:0 0 auto;cursor:pointer;
+    border:1.5px solid rgba(255,255,255,.3);display:grid;place-items:center}
+  .td .box:hover{border-color:#a78bfa}
+  .td.done .box{background:#a78bfa;border-color:#a78bfa}
+  .td .box svg{width:11px;height:11px;stroke:#0b0b12;stroke-width:3;fill:none;
+    display:none;stroke-linecap:round;stroke-linejoin:round}
+  .td.done .box svg{display:block}
+  .td .tx{flex:1;font-size:13.5px;min-width:0}
+  .td.done .tx{opacity:.45;text-decoration:line-through}
+  .td .meta{font-size:10.5px;color:#8b8b9c;white-space:nowrap}
+  .td.over .meta{color:#fb7185}
+  .tdmore{margin-top:12px;border:0;background:transparent;color:#8b8b9c;cursor:pointer;
+    font-size:12px;padding:4px 0}
+  .tdmore:hover{color:#c7d2fe}
+  .tdempty{font-size:12.5px;color:#8b8b9c;padding:10px 2px}
+</style>
+
+<script>
+(function(){
+  function esc(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  var TD=[];
+
+  function dayKey(d){ return new Date(d).toISOString().slice(0,10); }
+  function todayKey(){ 
+    // local date, not UTC: a todo made at 8pm EST must not count as tomorrow
+    var n=new Date(); 
+    return new Date(n.getTime()-n.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  }
+
+  function isToday(t){
+    var tk=todayKey();
+    if(t.due) return dayKey(t.due) <= tk;          // due today or overdue
+    if(t.created) return dayKey(t.created) === tk; // made today
+    return false;
+  }
+  function overdue(t){ return t.due && dayKey(t.due) < todayKey() && !t.done; }
+
+  function row(t){
+    var when = t.due ? ('due ' + dayKey(t.due))
+             : (t.created ? dayKey(t.created) : '');
+    return '<div class="td'+(t.done?' done':'')+(overdue(t)?' over':'')+'" data-id="'+esc(t.id)+'">'
+      +'<span class="box" role="checkbox" aria-checked="'+(t.done?'true':'false')+'">'
+      +'<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>'
+      +'<span class="tx">'+esc(t.text)+'</span>'
+      +'<span class="meta">'+esc(when)+'</span></div>';
+  }
+
+  function render(){
+    var open=TD.filter(function(t){return !t.done;});
+    var today=open.filter(isToday), rest=open.filter(function(t){return !isToday(t);});
+    var el=document.getElementById('tdToday');
+    el.innerHTML = today.length ? today.map(row).join('')
+      : '<div class="tdempty">Nothing scheduled for today. Add one above, or pull from the '+rest.length+' open below.</div>';
+    document.getElementById('todoCount').textContent =
+      today.length+' today · '+open.length+' open';
+    var wrap=document.getElementById('tdRestWrap');
+    if(rest.length){
+      wrap.style.display='';
+      document.getElementById('tdMore').textContent =
+        (document.getElementById('tdRest').style.display==='none'
+          ? 'show '+rest.length+' more open' : 'hide');
+      document.getElementById('tdRest').innerHTML=rest.map(row).join('');
+    } else wrap.style.display='none';
+    bind();
+  }
+
+  function bind(){
+    document.querySelectorAll('#todosCard .box').forEach(function(b){
+      b.onclick=function(){
+        var id=b.closest('.td').getAttribute('data-id');
+        // post then re-read: an optimistic tick on a wall display cannot tell
+        // you whether it actually saved
+        fetch('/api/todo/toggle',{method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})
+          .then(load).catch(load);
+      };
+    });
+  }
+
+  function load(){
+    fetch('/api/todo',{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(d){ if(d){ TD=d.todos||[]; render(); } }).catch(function(){});
+  }
+
+  var f=document.getElementById('tdForm');
+  if(f) f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var i=document.getElementById('tdInput'); var v=i.value.trim();
+    if(!v) return;
+    i.value='';
+    fetch('/api/todo/add',{method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({text:v})})
+      .then(load).catch(load);
+  });
+  var m=document.getElementById('tdMore');
+  if(m) m.addEventListener('click',function(){
+    var r=document.getElementById('tdRest');
+    r.style.display = (r.style.display==='none') ? '' : 'none';
+    render();
+  });
+
+  load();
+  setInterval(load, 60000);
+})();
+</script>
+
 <!-- ===================== SCREENS GRID ===================== -->
 <section class="card" id="screensCard" style="margin-top:18px">
   <div class="kline">
