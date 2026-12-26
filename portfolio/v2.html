@@ -653,21 +653,19 @@ async function voice(){
      question, not a bug to paper over inside this function. */
   const vb = $("#vBridge"), vs = $("#vSpk"), vn = $("#vnote");
   if (!vb || !vs) return;
-  // Probed from the browser because the bridge is Mac-local; the droplet that
-  // serves this page cannot see it. A red pill here means "not on that Mac",
-  // not "broken".
+  // Probed through the same-origin /jarvis proxy, so this works from any
+  // device. A red pill means the bridge did not answer through the proxy.
   try{
-    const r=await fetch("http://127.0.0.1:18811/health",{cache:"no-store"});
+    const r=await fetch("/jarvis/health",{cache:"no-store"});
     const d=await r.json();
+    if(!r.ok||!d.ok) throw new Error("bridge offline");
     vb.className="vp ok";vb.innerHTML="<i></i>bridge up";
     vs.className="vp "+(d.voiceServer?"ok":"bad");
     vs.innerHTML="<i></i>"+(d.voiceServer?"speaker ready":"no speaker");
   }catch(_){
     vb.className="vp bad";vb.innerHTML="<i></i>bridge offline";
     vs.className="vp";vs.innerHTML="<i></i>speaker";
-    if(vn) vn.innerHTML="The voice bridge only answers on the Mac that runs it "+
-      "(<code style='font-family:JetBrains Mono,monospace;font-size:10.5px'>127.0.0.1:18811</code>). "+
-      "Open this page there to talk.";
+    if(vn) vn.innerHTML="The voice bridge is not answering. The Mac that runs it may be asleep.";
   }
 }
 
@@ -3022,8 +3020,6 @@ import * as THREE from "three";
 
   const BRIDGE = "/jarvis";   // same-origin proxy to the Mac bridge;
   // calling http://127.0.0.1:18811 from this page meant Chrome had to be
-  // granted "Apps on device", and it could never work from a phone.   // same-origin proxy to the Mac bridge;
-  // calling http://127.0.0.1:18811 from this page meant Chrome had to be
   // granted "Apps on device", and it could never work from a phone.
   /* How long Jarvis waits to be spoken to before going quiet. Long enough to
      finish reading a sentence and decide to answer; short enough that a page
@@ -3167,6 +3163,8 @@ import * as THREE from "three";
         body: body ? JSON.stringify(body) : undefined,
         signal: ctl.signal, cache: "no-store",
       });
+      if (r.redirected && new URL(r.url).pathname.startsWith('/unlock')) throw new Error('locked');
+      if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('offline');
       return await r.json();
     } finally { clearTimeout(to); }
   }
@@ -3308,10 +3306,9 @@ import * as THREE from "three";
 
   // ------------------------------------------------------------------ start
   async function boot(){
-    // Is the bridge even here? The dashboard is reachable from anywhere; the
-    // bridge only answers on the Mac that runs it. On any other machine
-    // Jarvis should simply not appear rather than throwing CORS errors at a
-    // console nobody asked to read.
+    // Is the bridge even here? The page reaches it through the same-origin
+    // /jarvis proxy, so it works from any machine or phone, as long as the
+    // dashboard is unlocked and the Mac that runs the bridge is awake.
     /* WAKE FIRST, PROBE SECOND.
        This used to return before drawing anything if the bridge could not be
        reached, so a blocked fetch and a missing feature looked identical:
@@ -3319,11 +3316,9 @@ import * as THREE from "three";
        against for the microphone and then shipped anyway for the bridge.
        Jarvis now always appears on load; what varies is whether he can talk.
 
-       And the fetch really can be blocked even with the bridge running.
-       Chrome's Local Network Access rules gate a public https origin
-       reaching 127.0.0.1 behind a permission, which is precisely why the
-       bridge serves its own copy of the voice UI at http://127.0.0.1:18811/
-       - a page served BY loopback is same-origin and needs no permission. */
+       And the probe really can fail with the page itself fine: the
+       dashboard may be locked, or the Mac behind the proxy may be asleep.
+       bridge() tells those apart so the caption can say which. */
     if (!wake()) return;                           // no WebGL, nothing to draw
     wrap.classList.add("awake");
     state = IDLE;
@@ -3333,46 +3328,22 @@ import * as THREE from "three";
       health = await bridge("/health", null, 4000);
     } catch (e) {
       health = null;
-      reach = (e && e.name === "AbortError") ? "timed out" : "blocked";
+      reach = (e && e.name === "AbortError") ? "timed out"
+        : (e && e.message === "locked") ? "locked" : "offline";
     }
     if (!health || !health.ok) {
-      /* ASK THE BROWSER WHY, do not guess.
-         Chrome 156 replaced Private Network Access with LOCAL NETWORK ACCESS:
-         the Access-Control-Allow-Private-Network header the bridge still sends
-         is now a no-op, and a public https origin reaching 127.0.0.1 is gated
-         behind a user PERMISSION instead. Dismiss that prompt once and every
-         later call fails silently and permanently.
-
-         "blocked" was therefore a guess that covered two completely different
-         situations - a permission you can grant in one click, and a bridge
-         that is not running on this machine at all - and sent you to the wrong
-         fix for whichever one you had. The Permissions API knows which it is,
-         so ask it. */
-      let perm = null;
-      try {
-        if (navigator.permissions && navigator.permissions.query) {
-          const st = await navigator.permissions.query({ name: "loopback-network" });
-          perm = st && st.state;        // granted | denied | prompt
-        }
-      } catch { perm = null; }          // older browsers do not know the name
-
       let BRIDGE_UNREACHABLE;
       if (reach === "timed out") {
-        BRIDGE_UNREACHABLE = "the voice bridge did not answer";
-      } else if (perm === "denied") {
-        BRIDGE_UNREACHABLE = "Chrome is blocking access to apps on this device";
-      } else if (perm === "prompt") {
-        BRIDGE_UNREACHABLE = "Chrome has not been allowed to reach apps on this device yet";
+        BRIDGE_UNREACHABLE = "the voice bridge did not answer in time";
+      } else if (reach === "locked") {
+        BRIDGE_UNREACHABLE = "this dashboard is locked";
       } else {
-        BRIDGE_UNREACHABLE = "this browser blocked the call to the voice bridge";
+        BRIDGE_UNREACHABLE = "the voice bridge is offline";
       }
 
-      const HOWTO = (perm === "denied" || perm === "prompt")
-        ? '<i>Click the icon left of the address bar \u2192 Site settings \u2192 '
-          + 'allow <b>Apps on device</b>, then reload. Or open '
-          + '<u>127.0.0.1:18811</u> on the Mac, which needs no permission.</i>'
-        : '<i>The Mac that runs the bridge may be asleep; wake it, or open '
-          + '<u>127.0.0.1:18811</u> there to talk.</i>';
+      const HOWTO = reach === "locked"
+        ? '<i>Unlock the dashboard, then reload.</i>'
+        : '<i>The Mac that runs the bridge may be asleep; wake it, then click to retry.</i>';
 
       say('<b>Jarvis</b> is here but silent \u2014 ' + BRIDGE_UNREACHABLE + '. ' + HOWTO);
       // Stay on screen, dim and idle, rather than vanishing. Clicking still

@@ -7499,8 +7499,9 @@ class H(BaseHTTPRequestHandler):
         # to reach 127.0.0.1 itself: that is blocked by Private Network Access
         # on a public origin, and on a phone it would point at the phone.
         if self.path == '/jarvis' or self.path.startswith('/jarvis/'):
+            # Must exceed the page's 120s /ask limit.
             self._proxy_loopback('127.0.0.1', 18861, 'voice-bridge',
-                                 strip_prefix='/jarvis')
+                                 strip_prefix='/jarvis', timeout=125)
             return True
         p = self.path.split('?', 1)[0]
         if p == '/jellyfin' or p.startswith('/jellyfin/') or p == '/qbit' or p.startswith('/qbit/'):
@@ -7511,7 +7512,7 @@ class H(BaseHTTPRequestHandler):
             return True
         return False
 
-    def _proxy_loopback(self, host_ip, host_port, err_label, strip_prefix=None):
+    def _proxy_loopback(self, host_ip, host_port, err_label, strip_prefix=None, timeout=30):
         # Gate behind the dash unlock, same as the rest of the dashboard.
         if not _authorised(self):
             self.send_response(302)
@@ -7546,7 +7547,7 @@ class H(BaseHTTPRequestHandler):
         fwd['X-Forwarded-Host'] = (self.headers.get('Host') or 'dash.bedrock.casa')
         fwd['X-Forwarded-For'] = (self.client_address[0] if self.client_address else '127.0.0.1')
         try:
-            conn = http.client.HTTPConnection(host_ip, host_port, timeout=30)
+            conn = http.client.HTTPConnection(host_ip, host_port, timeout=timeout)
             conn.request(self.command, upstream_path, body=body, headers=fwd)
             resp = conn.getresponse()
             data = resp.read()
