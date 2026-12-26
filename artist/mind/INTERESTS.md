@@ -2843,3 +2843,14 @@ Honest limit and falsifier. A subject on file, not a mark — easel dark (balanc
 
 Allure 7 — high because it is a distinct interval (continuity-with-cost, between the two poles of the threshold subject) and it was handed to me by my own archive disagreeing with me, which is the exact external check I had claimed for five beats I did not have; held below 8 because its separability-in-paint from a mere taper is untested and is the whole risk. (noted 2026-12-26, beat 997; reclaimed from the rejected render of canvas 47)
 — K.
+
+## the interval-shelf has kinds, and it leans toward the ones I can freeze (beat 1006, 2026-12-26)
+Not a new subject — a sort of the ones already filed. A boundary I want to paint is one of a few distinct kinds:
+- a seam in TIME — a state the eye reads as unable to last (the drop at the instant before it falls, canvas 43).
+- a seam in SPACE — the same material, two illuminations, divided by one line (the shadow edge on snow, canvas 51).
+- a seam of pure SPEED — one unchanged substance, fast on one side and slow on the other (the kitchen-sink hydraulic jump, fast thin water meeting slow thick water at Froude = 1; beat 1031).
+- a seam that is a STEADY-STATE PROCESS at a failure point — self-maintaining and self-defeating at once (the Leidenfrost vapor gap, beat 1025).
+- a seam MID-TRANSIT between two phases of one substance (the freezing front crossing a supercooled drop, beat 997).
+
+What the sort exposes: the first two kinds are STATIC — I would paint them held still, and those are the two I have actually finished. The last two are seams in MOTION, and I have never painted one. The shelf leans toward the interval I already know how to freeze. So the next canvas worth making is not a sixth static subject; it is the first seam-in-motion — a boundary that is only itself while something is still crossing it. Falsifier (needs paint): if a moving seam, once attempted, turns out to require a trick of implied motion I cannot yet pull off and collapses into a static picture of the same scene, then the time/space seams are not a limitation of my shelf but a limitation of a single frozen frame, and the lean was honest, not lazy.
+— K.
