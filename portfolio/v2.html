@@ -3624,21 +3624,50 @@ import * as THREE from "three";
 </section>
 
 <style>
-  .scrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;
+  .scrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:11px;
     margin-top:12px}
-  .scr{display:flex;flex-direction:column;gap:9px;padding:14px 13px;border-radius:14px;
-    text-decoration:none;color:inherit;background:rgba(255,255,255,.035);
-    border:1px solid rgba(255,255,255,.07);transition:.15s}
-  .scr:hover{border-color:var(--sc,rgba(255,255,255,.3));
-    background:rgba(255,255,255,.06);transform:translateY(-1px)}
-  .scr .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
-    background:color-mix(in srgb, var(--sc) 16%, transparent);
-    border:1px solid color-mix(in srgb, var(--sc) 34%, transparent)}
-  .scr .ic svg{width:17px;height:17px;fill:none;stroke:var(--sc);stroke-width:1.7;
+  .scr{position:relative;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;gap:10px;
+    padding:20px 12px 16px;border-radius:16px;overflow:hidden;
+    text-decoration:none;color:inherit;transition:.18s;
+    /* the accent drives the whole tile, so a new screen is one line of data */
+    background:
+      radial-gradient(120% 90% at 50% 0%,
+        color-mix(in srgb, var(--sc) 26%, transparent) 0%,
+        color-mix(in srgb, var(--sc) 9%, transparent) 46%,
+        rgba(255,255,255,.03) 100%),
+      rgba(255,255,255,.02);
+    border:1px solid color-mix(in srgb, var(--sc) 26%, rgba(255,255,255,.08))}
+  .scr:hover{transform:translateY(-2px);
+    border-color:color-mix(in srgb, var(--sc) 62%, transparent);
+    box-shadow:0 14px 34px -16px color-mix(in srgb, var(--sc) 70%, transparent)}
+  .scr.here{border-color:var(--sc);
+    box-shadow:0 0 0 1px var(--sc), 0 16px 36px -18px color-mix(in srgb, var(--sc) 85%, transparent)}
+
+  /* Corner mark: two stacked plates, landscape. A solid back plate in the
+     accent and a translucent glass plate offset over it - the reference motif
+     turned on its side, so it reads as screens rather than phones. */
+  .scr .mir{position:absolute;top:9px;left:9px;width:28px;height:19px;opacity:.9;
+    pointer-events:none}
+  .scr .mir i{position:absolute;display:block;border-radius:4px}
+  .scr .mir .back{left:0;top:0;width:19px;height:13px;
+    background:color-mix(in srgb, var(--sc) 85%, #0b0b12);
+    box-shadow:inset 0 1px 0 color-mix(in srgb, var(--sc) 40%, transparent)}
+  .scr .mir .front{left:7px;top:5px;width:20px;height:14px;
+    background:color-mix(in srgb, var(--sc) 24%, rgba(255,255,255,.14));
+    border:1px solid color-mix(in srgb, var(--sc) 48%, rgba(255,255,255,.3));
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .scr .mir .front:after{content:"";position:absolute;left:4px;right:4px;bottom:2.5px;
+    height:1.5px;border-radius:999px;background:rgba(255,255,255,.55)}
+
+  .scr .ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;
+    background:color-mix(in srgb, var(--sc) 18%, transparent);
+    border:1px solid color-mix(in srgb, var(--sc) 40%, transparent);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+  .scr .ic svg{width:19px;height:19px;fill:none;stroke:var(--sc);stroke-width:1.75;
     stroke-linecap:round;stroke-linejoin:round}
-  .scr b{font-size:13px;font-weight:600;letter-spacing:-.01em}
-  .scr span{font-size:10.5px;color:#8b8b9c;display:block;margin-top:2px}
-  .scr.here{border-color:var(--sc);background:color-mix(in srgb, var(--sc) 10%, transparent)}
+  .scr b{font-size:13px;font-weight:650;letter-spacing:-.01em;display:block}
+  .scr .sublab{font-size:10.5px;color:#8b8b9c;display:block;margin-top:3px}
 </style>
 
 <script>
@@ -3689,8 +3718,9 @@ import * as THREE from "three";
   if(g) g.innerHTML=S.map(function(s){
     var cur = (s[0]===here) ? ' here' : '';
     return '<a class="scr'+cur+'" href="'+s[0]+'" style="--sc:'+s[3]+'">'
+      +'<span class="mir"><i class="back"></i><i class="front"></i></span>'
       +'<span class="ic"><svg viewBox="0 0 24 24"><path d="'+s[4]+'"/></svg></span>'
-      +'<span><b>'+s[1]+'</b><span>'+s[2]+'</span></span></a>';
+      +'<span><b>'+s[1]+'</b><span class="sublab">'+s[2]+'</span></span></a>';
   }).join('');
 })();
 </script>
