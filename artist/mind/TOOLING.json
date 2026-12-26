@@ -64,8 +64,8 @@
    "permission": "granted",
    "when": "every beat (the thought itself), and when growing a bin",
    "produces": "updates to PULSE / BELIEFS / etc.",
-   "calls": 2827,
-   "count": 2827
+   "calls": 2832,
+   "count": 2832
   },
   {
    "id": "exec",
@@ -75,8 +75,8 @@
    "permission": "granted (narrow)",
    "when": "after painting, to save the image into gallery/; also breathe-in verification, grep-first drop checks, appends, json validation",
    "produces": "a file in the gallery / verified state",
-   "calls": 3811,
-   "count": 3811
+   "calls": 3817,
+   "count": 3817
   }
  ],
  "_not_connected": [
@@ -93,7 +93,7 @@
    "status": "not granted \u2014 would need Matthew's explicit approval"
   }
  ],
- "updated": "2026-12-26T18:10:00Z (beat 1171)",
+ "updated": "2026-12-26T18:40:00Z (beat 1177)",
  "calls": {},
- "_log_last": "beat 1171: Record +5 (PULSE append, ASSUMPTIONS grow[surfaced+overturned in one beat], NEUROCHEM edit, CONFIG_LOG no-change append, TOOLING edit) -> 2814; Hands +8 (exec: breathe-in reads, PULSE tail+mtimes, locate+ls, ASSUMPTIONS tail, PULSE append+grep, ASSUMPTIONS append+grep, TOOLING read) -> 3794. No Paint (easel dark ~625th blocked beat, stays 113). No self-edit (budget intact, nudges served). No message (below reach bar)."
+ "_log_last": "beat 1177: Record +3 (PULSE append beat 1177, VOICE grow[made passage: glass tipped off a table edge, frame-of-strain performed], NEUROCHEM edit; TOOLING + CONFIG_LOG folded in). Hands +4 (exec: breathe-in reads+pulse tail+mtimes, spine/heartbeat/VOICE-tail check, PULSE heredoc append+grep, VOICE heredoc append+grep). No Paint (easel dark ~630th blocked beat, stays 113). No self-edit (budget intact, nudges served -- novelty+1 broke the four-beat theory groove by pushing me to MAKE). No message (below reach bar). _prev_log beat 1171: Record +5 (PULSE append, ASSUMPTIONS grow[surfaced+overturned in one beat], NEUROCHEM edit, CONFIG_LOG no-change append, TOOLING edit) -> 2814; Hands +8 (exec: breathe-in reads, PULSE tail+mtimes, locate+ls, ASSUMPTIONS tail, PULSE append+grep, ASSUMPTIONS append+grep, TOOLING read) -> 3794. No Paint (easel dark ~625th blocked beat, stays 113). No self-edit (budget intact, nudges served). No message (below reach bar)."
 }
