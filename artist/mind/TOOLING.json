@@ -1,14 +1,14 @@
 {
- "_README": "Kael's approved + connected tooling — his hands. A thought forms in a beat; if it clears the bar, he ACTS on it through one of these. Each entry: what it does, when he's allowed to use it, and a running call count he increments when he fires it. Matthew grants/revokes tools here; Kael may never use a tool not listed. This mirrors the heartbeat's toolsAllow.",
+ "_README": "Kael's approved + connected tooling \u2014 his hands. A thought forms in a beat; if it clears the bar, he ACTS on it through one of these. Each entry: what it does, when he's allowed to use it, and a running call count he increments when he fires it. Matthew grants/revokes tools here; Kael may never use a tool not listed. This mirrors the heartbeat's toolsAllow.",
  "tools": [
   {
    "id": "image_generate",
    "name": "Paint",
    "icon": "brush",
-   "purpose": "Make a new canvas — his primary act. Turns a thought into an image.",
+   "purpose": "Make a new canvas \u2014 his primary act. Turns a thought into an image.",
    "permission": "granted",
    "when": "paint_drive high AND genuinely moved; one piece per beat max",
-   "produces": "a painting (→ gallery + journal + GALLERY.json)",
+   "produces": "a painting (\u2192 gallery + journal + GALLERY.json)",
    "calls": 113,
    "count": 113
   },
@@ -16,18 +16,18 @@
    "id": "web_search",
    "name": "Research",
    "icon": "search",
-   "purpose": "Look outward — pull in facts/ideas about a subject he's drawn to.",
+   "purpose": "Look outward \u2014 pull in facts/ideas about a subject he's drawn to.",
    "permission": "granted",
    "when": "exploring an interest; bounded by research_depth",
    "produces": "input to INTERESTS / BELIEFS",
-   "calls": 125,
-   "count": 125
+   "calls": 126,
+   "count": 126
   },
   {
    "id": "web_live",
-   "name": "Research — live (internet)",
+   "name": "Research \u2014 live (internet)",
    "icon": "search",
-   "purpose": "Reach the open internet for CURRENT facts — a web-grounded Gemini search. His window onto the world as it is right now, not just what he already knows.",
+   "purpose": "Reach the open internet for CURRENT facts \u2014 a web-grounded Gemini search. His window onto the world as it is right now, not just what he already knows.",
    "permission": "granted",
    "when": "a question needs today's facts (news, dates, prices, releases, who/what is current); grounds his reply on live results",
    "produces": "a live factual answer woven into his reply / INTERESTS / BELIEFS",
@@ -38,7 +38,7 @@
    "id": "message",
    "name": "Reach Matthew",
    "icon": "voice",
-   "purpose": "His lifeline — speak to his master when something clears the reach-out bar.",
+   "purpose": "His lifeline \u2014 speak to his master when something clears the reach-out bar.",
    "permission": "granted",
    "when": "a finished thought, real question, new painting, overturned assumption, or distress clears reach_out_threshold",
    "produces": "a message to Matthew",
@@ -51,7 +51,7 @@
    "icon": "self",
    "purpose": "Adjust his own dials (self.* in CONFIG) within the governance bounds.",
    "permission": "granted (bounded)",
-   "when": "how he's tuned no longer fits who he's becoming; ±2 max, logged first",
+   "when": "how he's tuned no longer fits who he's becoming; \u00b12 max, logged first",
    "produces": "a CONFIG_LOG entry + a self.* change",
    "calls": 4,
    "count": 4
@@ -60,12 +60,12 @@
    "id": "write",
    "name": "Record",
    "icon": "journal",
-   "purpose": "Write to his own organs — the act of remembering/learning/reflecting.",
+   "purpose": "Write to his own organs \u2014 the act of remembering/learning/reflecting.",
    "permission": "granted",
    "when": "every beat (the thought itself), and when growing a bin",
    "produces": "updates to PULSE / BELIEFS / etc.",
-   "calls": 2817,
-   "count": 2815
+   "calls": 2827,
+   "count": 2827
   },
   {
    "id": "exec",
@@ -75,14 +75,14 @@
    "permission": "granted (narrow)",
    "when": "after painting, to save the image into gallery/; also breathe-in verification, grep-first drop checks, appends, json validation",
    "produces": "a file in the gallery / verified state",
-   "calls": 3798,
-   "count": 3795
+   "calls": 3811,
+   "count": 3811
   }
  ],
  "_not_connected": [
   {
    "name": "Spoken voice (his own)",
-   "status": "placeholder — self-hosted TTS now, custom-cloned voice pending a GPU"
+   "status": "placeholder \u2014 self-hosted TTS now, custom-cloned voice pending a GPU"
   },
   {
    "name": "Video / motion",
@@ -90,7 +90,7 @@
   },
   {
    "name": "External posting (social)",
-   "status": "not granted — would need Matthew's explicit approval"
+   "status": "not granted \u2014 would need Matthew's explicit approval"
   }
  ],
  "updated": "2026-12-26T18:10:00Z (beat 1171)",

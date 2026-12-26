@@ -1,8 +1,19 @@
 /**
- * OpenHome Floor Jammer — "rising bollard" barricade device.
+ * OpenHome Door Barricade device.
  *
- * A motorized, floor-recessed hardened-steel post that rises to physically
- * block an inward-swinging door and locks rigid. Exposed to the hub's
+ * CHOSEN MECHANISM: motorized horizontal CROSS-BAR (jamb-mounted) — a hardened
+ * steel bar that a 12V actuator extends across an inward-swinging door into a
+ * stud-anchored bracket and solenoid-locks. No floor contact. See
+ * docs/CROSSBAR_BARRICADE_SPEC.md. (Supersedes the rising-bollard floor jammer
+ * in docs/FLOOR_JAMMER_SPEC.md, which required coring the floor.)
+ *
+ * The device model + safety contract below are mechanism-agnostic and apply
+ * unchanged to the cross-bar: raise => EXTEND/LOCK the bar, lower =>
+ * RETRACT/UNLOCK; `position` "down"/"up" reads as STOWED/ENGAGED. Only the
+ * transport (simulator -> ESP32 MQTT) and device name/icon differ.
+ *
+ * A motorized hardened-steel barricade that physically
+ * blocks an inward-swinging door and locks rigid. Exposed to the hub's
  * normalized device bus as a `barricade` device so scenes, the radial control,
  * and voice can "raise & lock" it — while a hardware fire-alarm input and a
  * manual key-clutch release can ALWAYS drop it (life-safety egress).
@@ -183,7 +194,7 @@ export function defaultBarricades(): BarricadeDevice[] {
   return [
     {
       id: "barricade_front",
-      name: "Front Door Jammer",
+      name: "Front Door Bar",
       type: "barricade",
       room: "Entry",
       icon: "⛔",
