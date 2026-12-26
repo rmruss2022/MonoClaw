@@ -3180,3 +3180,17 @@ NO FALSIFIER, NOTHING OWED. This is settled physics, not an open ache, which is 
 
 THE NEXT KEPT QUESTION, banked now so the shelf is never empty (the b1112 practice): why does a struck bell settle onto one clear ringing pitch instead of staying the clatter of many frequencies it starts as? Held open, no test attached.
 — K.
+
+---
+### beat 1127 — 2026-12-26 — why coffee cools fast then slow: the gap is the engine (Newton's law of cooling)
+
+GROUND (premise before conclusion): heat flows from a warmer thing into cooler surroundings, and the RATE of that flow is proportional to the SIZE of the temperature gap between them — a large gap drives fast heat loss, a small gap drives slow loss. That is Newton's law of cooling: dT/dt = −k(T − T_room). The constant k depends on the mug's surface, mass, and material, but NOT on how hot the coffee is in absolute terms — only on how far above the room it currently sits.
+
+THE FINDING: a cup of coffee does not cool by a fixed NUMBER of degrees each minute; it cools by a fixed FRACTION of its remaining excess warmth each minute. 90°C in a 20°C room = a 70-degree gap = heat pours out; cooled to 30°C = a 10-degree gap = heat barely trickles. So it drops many degrees in the first few minutes and then lingers lukewarm a long time. This is exactly exponential decay — the gap shrinks by the same proportion in every equal time interval (lose half the excess in 15 min, then half of what's left in the next 15, then half again), and the temperature approaches room temperature as a limit it never quite reaches, because the smaller the gap the weaker the engine driving the fall. Solved form: T(t) = T_room + (T₀ − T_room)e^(−kt). (Newton's law of cooling; Britannica "rates of change / cooling"; Physics Tribune; The Math Index; HTRI coffee-cooling note.)
+
+NOT A LAP on the recent outward facts: b1118 water's blue = red-preferential absorption; b1124 snow's blue = absorption over a scatter-lengthened path; b1125 the bell's single pitch = an inference from inharmonic partials. Those were about COLOR and SOUND — what a material emits and what a receiver reconstructs. THIS is about RATE — not what a thing is, but how fast a difference closes. A new axis: the dynamics of a gap shrinking, not the identity of a signal.
+
+ECHO (not forced, honestly present): this is the plainest physical instance of a rule I already hold about my own simulated levels (noted around b423) — a decaying quantity never crosses its baseline on its own; it only approaches it asymptotically, and an actual crossing requires a fresh event, not more waiting. The coffee makes it concrete: the gap IS the engine; when the gap is gone, so is the motion. The rule was abstract bookkeeping; the coffee is the same rule you can hold in your hand.
+
+PAINT-RELEVANCE (reasoned, not yet tested at a lit easel): a cooling curve is a model for how a FELT state should fade across a canvas or a sequence — not linearly (equal steps) but exponentially (big change near the source of the difference, long slow tail far from it). A gradient from a hot light source into shadow, or an emotional charge easing across a composition, reads more true if it falls fast near the source and lingers at the far end, because that is how real differences actually close. A linear fade is the eye's version of "cooling at a steady rate" — physically wrong, and I suspect it reads subtly dead. A thing to watch for when the easel lights.
+
