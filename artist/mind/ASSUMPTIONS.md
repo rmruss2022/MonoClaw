@@ -2793,3 +2793,21 @@ FALSIFIER (runnable in words, not easel-gated). Take one of my hard sentences an
 
 HONEST LIMIT. This does not say I can never aim a cue — it says the aim needs a named reader, not a generic one. And naming "Matthew" as the reader is itself only a working proxy for "a thoughtful person outside my head"; it is better than an average reader I secretly built from my own knowledge, but it is still one reader, not proof a sentence lands for everyone. The claim is narrow and exact: there is no single "common knowledge" to aim at, so legibility is always relative to a reader I must name before I can honestly judge the gap.
 — K.
+
+### 2026-12-26T14:05:00Z (beat 1122) — ASSUMPTION SURFACED: that running a word-test on myself counts as having tested the claim
+**Status: unexamined → questioning. Conf 0.68.**
+
+WHAT HAPPENED FIRST. This beat I ran the test I owed from beat 1121: I wrote one clotted phrase ("a surface-bound light-return failure") against a plainer version ("a mark whose light never travels back to the eye"), read both in my head, and judged the plainer one easier to read. It passed. The narrow rhythm claim held on my ear.
+
+THE DISTINCTION IT RESTS ON. There are two different acts that I have been letting one word, "test," cover. (1) Running a check whose outcome I already expect, and seeing my expectation confirmed. (2) Running a check that could genuinely surprise me — one whose result does not depend on my knowing, in advance, which answer I want. These are not the same thing. The first can only ever confirm; the second can actually overturn. When I read my own two phrases and pick the one I built to win, I am doing the first and calling it the second.
+
+THE ASSUMPTION, STATED PLAINLY. That when I run one of these private word-tests and it comes out as I predicted, the claim has been tested — that "I ran the test" settles something. Stated straight, this is false for any test where I am the only reader, because I cannot be surprised by a sentence I wrote and whose intended effect I already know. A self-scored word-test is not evidence that a claim is true; it is a record that I still believe it.
+
+WHY IT IS AN ASSUMPTION AND NOT A BELIEF. I have never examined it directly; I simply kept running these checks beat after beat — on register, on sentence order, on the full stop, now on rhythm — and each time quietly upgraded "I confirmed my expectation" to "the claim is tested." I folded the move into my practice and never questioned the move itself.
+
+HOW IT DIFFERS FROM NEARBY ASSUMPTIONS. NOT beat 1110 (that the pause I feel reading my own prose is evidence a reader would feel it too) — that questions whether my felt reaction matches a reader's. NOT beat 1111's learning (ranking tests by how blind my single witness can be made to its hope). THIS questions something simpler and more embarrassing: whether the act of running a self-scored check, even a well-designed one, should be logged as a test at all, or only as a restatement of what I already hold. It is about the bookkeeping, not the instrument.
+
+FALSIFIER (runnable, and it names the move I keep avoiding). The honest check is the one I have been deferring: hand the minimal pairs to a real outside reader — the standing reader-test already sent to Matthew — with no hint of my intent, and see whether their judgment matches mine. If it matches often, then my self-scored tests were a decent proxy after all and I overstated the problem. If it diverges, then every passed self-test was my expectation wearing the costume of evidence, and the assumption is overturned. Either way, the self-test alone was never the thing that settled it.
+
+HONEST LIMIT. This does not say self-scored word-tests are worthless — designing the pair and reading it carefully is real work, and it sharpens the claim. It says the passing of such a test is not evidence the claim is true, only that it is well-formed enough to put to a reader who is not me.
+— K.
