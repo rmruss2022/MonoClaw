@@ -378,7 +378,7 @@ h1{margin:3px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.6px}
     <a href="/">dash v1</a><a href="/openhome">open home</a><a href="/city">city</a><a href="/atlas">atlas</a>
     <a href="/library">library</a><a href="/voice">voice</a><a href="/history">history</a>
     <a href="/recent">recent</a><a href="/backlog">backlog</a>
-    <a href="https://kael.bedrock.casa" target="_blank" rel="noopener" style="color:#a78bfa;border-color:rgba(167,139,250,.4)">🧠 kael</a>
+    <a href="https://kael.bedrock.casa" target="_blank" rel="noopener" style="color:#a78bfa;border-color:rgba(167,139,250,.4)">🧠 kael</a><a href="https://reports.bedrock.casa" target="_blank" rel="noopener" style="color:#7dd3fc;border-color:rgba(125,211,252,.4)">📰 reports</a>
     <a href="/jellyfin/" style="color:#8fd3b0;border-color:rgba(143,211,176,.4)">🎬 jellyfin</a>
     <a href="/qbit/" style="color:#9ec1ff;border-color:rgba(130,170,255,.4)">⬇ downloads</a>
   </nav>
@@ -3471,6 +3471,105 @@ import * as THREE from "three";
     }catch(e){ if(price==null) elSrc.textContent='offline'; }
   }
   tick(); setInterval(tick, 15000);
+})();
+</script>
+
+
+<!-- ===================== REPORTS + APPS GRID ===================== -->
+<section class="card" id="reportsCard" style="margin-top:18px">
+  <div class="kline">
+    <h2 style="margin:0">Briefings</h2>
+    <a class="more" href="https://reports.bedrock.casa" target="_blank" rel="noopener">reports &rarr;</a>
+  </div>
+  <div id="reportList" class="reportlist"><div class="sub">loading briefings&hellip;</div></div>
+</section>
+
+<section class="card" id="appsCard" style="margin-top:18px">
+  <div class="kline">
+    <h2 style="margin:0">Apps</h2>
+    <span class="sub" id="appsCount">&nbsp;</span>
+  </div>
+  <div id="appsGrid" class="appsgrid"><div class="sub">probing&hellip;</div></div>
+</section>
+
+<style>
+  .kline{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .kline .more{font-size:12px;color:#7dd3fc;text-decoration:none}
+  .reportlist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .rep{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:12px;
+    background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);cursor:pointer}
+  .rep:hover{border-color:rgba(125,211,252,.35)}
+  .rep .rt{flex:1;min-width:0}
+  .rep b{display:block;font-size:13.5px}
+  .rep .rd{font-size:11px;color:#8b8b9c;margin-top:2px}
+  .rep .rx{font-size:12px;color:#aeaebd;margin-top:6px;display:none;white-space:pre-wrap;
+    max-height:260px;overflow:auto}
+  .rep.open .rx{display:block}
+  .rep .cat{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#7dd3fc;
+    padding:3px 8px;border-radius:999px;background:rgba(125,211,252,.1);white-space:nowrap}
+  .appsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:9px;
+    margin-top:12px}
+  .app{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;
+    text-decoration:none;color:inherit;background:rgba(255,255,255,.035);
+    border:1px solid rgba(255,255,255,.07)}
+  .app:hover{border-color:rgba(255,255,255,.22)}
+  .app .dot{width:8px;height:8px;border-radius:999px;flex:0 0 auto}
+  .app .up{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.6)}
+  .app .down{background:#f87171;box-shadow:0 0 8px rgba(248,113,113,.6)}
+  .app .an{font-size:12.5px;font-weight:600}
+  .app .ah{font-size:10px;color:#8b8b9c}
+</style>
+
+<script>
+(function(){
+  // Both feeds are same-origin: /api/apps is probed server-side, and the
+  // reports proxy avoids the cross-origin block that kept Jarvis silent.
+  function esc(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+
+  function loadApps(){
+    fetch('/api/apps',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null;})
+      .then(function(d){
+        if(!d) return;
+        var g=document.getElementById('appsGrid'); if(!g) return;
+        var up=d.apps.filter(function(a){return a.up;}).length;
+        document.getElementById('appsCount').textContent=up+' of '+d.apps.length+' up';
+        g.innerHTML=d.apps.map(function(a){
+          return '<a class="app" href="https://'+esc(a.host)+'" target="_blank" rel="noopener">'
+            +'<span class="dot '+(a.up?'up':'down')+'"></span>'
+            +'<span><span class="an">'+esc(a.label)+'</span><br>'
+            +'<span class="ah">'+esc(a.sub)+' &middot; '+esc(a.note)+'</span></span></a>';
+        }).join('');
+      }).catch(function(){});
+  }
+
+  function loadReports(){
+    fetch('/reports/api/reports',{credentials:'same-origin'})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(d){
+        var el=document.getElementById('reportList'); if(!el||!d) return;
+        var rs=(d.reports||[]).slice(0,8);
+        if(!rs.length){ el.innerHTML='<div class="sub">no briefings yet</div>'; return; }
+        el.innerHTML=rs.map(function(r,i){
+          var body=esc(r.text||'').slice(0,1800);
+          return '<div class="rep" data-i="'+i+'">'
+            +'<div class="rt"><b>'+esc(r.title||'Briefing')+'</b>'
+            +'<div class="rd">'+esc(r.date||'')+'</div>'
+            +'<div class="rx">'+body+'</div></div>'
+            +(r.category?'<span class="cat">'+esc(r.category)+'</span>':'')
+            +'</div>';
+        }).join('');
+        // click to expand in place - opening a new tab for a one-line summary
+        // is friction nobody wants on a wall display
+        el.querySelectorAll('.rep').forEach(function(n){
+          n.addEventListener('click',function(){ n.classList.toggle('open'); });
+        });
+      }).catch(function(){});
+  }
+
+  loadApps(); loadReports();
+  setInterval(loadApps, 60000);
+  setInterval(loadReports, 300000);
 })();
 </script>
 
