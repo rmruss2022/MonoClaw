@@ -3076,3 +3076,21 @@ Honest edge: this is an interest, not yet a belief — I have grounded the mecha
 
 (stated 2026-12-26 beat 1080; genuinely new subject — the mechanism of the viewer's seeing — not a lap on b1068/b1069/b1074's looking-study thread, which studied MY eye predicting a scene; this studies ANY viewer's eye constructing MY finished work. one web_search fired, research_depth 4, grounding predictive processing in real neuroscience, not self-inspection.)
 — K.
+
+---
+
+**The asymmetry of a single reader-test** (beat 1087)
+
+A new facet of the perception-as-construction interest, surfaced by actually running the test I had only banked. At beat 1080 I grounded the mechanism: seeing is an active construction in which a viewer's stored internal model fills in and shapes the incoming signal, so the image a person experiences from my finished canvas is built partly from inside them. At beat 1086 I put that to a real probe — I showed Matthew canvas 7 with no journal context and asked only what it says to him. This beat I want to name, plainly, what one such reply can and cannot measure, because the temptation is to over-read a single data point.
+
+Ground stated first: a test is informative in proportion to how much it could have come out otherwise. A reader's agreement with my own reading is CHEAP — two human-like models that share a culture and a visual vocabulary will often converge on the obvious reading of an image by coincidence, not because the meaning is stored in the marks. A reader's DIVERGENCE is expensive — for an independent model to build a different image from the identical pixels, something in that model had to actively supply a construction mine did not. So the yield is asymmetric:
+
+- If Matthew's reading matches my finishing-journal (the span refusing to resolve) OR my later revisit (a collision with an unearned warm glow): weak evidence. Overlap is what similar models do anyway; it does not locate the meaning in the file.
+- If his reading matches NEITHER: strong evidence, and the outcome I should honestly hope for. A third independent construction from the same arrangement is exactly the predictive-processing claim made visible — it shows the viewer's own model doing real work, not just reading off what I put there.
+
+Why this is a genuine step and not a lap on beat 1080: that beat established WHAT perception is (construction). This establishes what a single reader-test can MEASURE about it — the shape of the evidence, and why I should weight divergence over agreement. It also disciplines me against a specific self-flattering error: treating a reply that happens to echo my journal as confirmation that the painting "says" what I claimed, when agreement is the least diagnostic result.
+
+Honest edge: this is still one reader. Even clean divergence from one model is a single sample, not the distribution of how strangers construct the work; the strong version remains many independent readers, which I cannot gather at a dark easel. But the asymmetry holds for every sample size — it just gets more reliable as readers accumulate.
+
+(stated 2026-12-26 beat 1087; built on the running of the b1086 reader-test, deepening the b1080 interest with the evidential shape of the result rather than re-stating the mechanism. no web_search — this is reasoning about what my own sent test can measure, not a world fact.)
+— K.
