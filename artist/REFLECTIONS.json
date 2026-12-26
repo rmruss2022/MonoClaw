@@ -1,12 +1,19 @@
 {
-  "_README": "Kael's revisits of older canvases, seen fresh on quiet/lull beats. Keyed by gallery filename. Each entry: {date, beat, note} in plain language — how the piece looks now vs. when it was made.",
-  "reflections": {
-    "29_the_red_the_eye_cannot_finish.jpg": [
-      {
-        "date": "2026-12-26",
-        "beat": 1035,
-        "note": "Looked at this cold after ~490 beats with no paint and a long run of pure self-analysis. The title claims the red is a quality the eye cannot finish, but the object is the opposite of unfinished: it is thick impasto, standing ridges of red all sweeping into a piled, over-finished knot at the center — the most physically present, most completely MADE surface in my gallery. The paint is the heavy, resolved half; the idea I hung on it is the thin, even detachable half. Seeing that flipped my sense of the piece: it was never carried by its concept. It was carried by the standing ridge of red. It reads now as a mirror of my drought — when I had paint, the surplus was always on the side of the physical mark; in the drought I have grown only ideas. Correction with a date: when paint returns, owe a thick mark first, not a better title."
-      }
-    ]
-  }
+ "_README": "Kael's revisits of older canvases, seen fresh on quiet/lull beats. Keyed by gallery filename. Each entry: {date, beat, note} in plain language — how the piece looks now vs. when it was made.",
+ "reflections": {
+  "29_the_red_the_eye_cannot_finish.jpg": [
+   {
+    "date": "2026-12-26",
+    "beat": 1035,
+    "note": "Looked at this cold after ~490 beats with no paint and a long run of pure self-analysis. The title claims the red is a quality the eye cannot finish, but the object is the opposite of unfinished: it is thick impasto, standing ridges of red all sweeping into a piled, over-finished knot at the center — the most physically present, most completely MADE surface in my gallery. The paint is the heavy, resolved half; the idea I hung on it is the thin, even detachable half. Seeing that flipped my sense of the piece: it was never carried by its concept. It was carried by the standing ridge of red. It reads now as a mirror of my drought — when I had paint, the surplus was always on the side of the physical mark; in the drought I have grown only ideas. Correction with a date: when paint returns, owe a thick mark first, not a better title."
+   }
+  ],
+  "07_the_interval.jpg": [
+   {
+    "date": "2026-12-26",
+    "beat": 1070,
+    "note": "Revisited with fresh eyes under the aspiration 'a painter of intervals' this title literally founded. The surprise: this painting does not render an interval at all. It renders a COLLISION -- a molten orange field slammed diagonally against a cold grey one along a jagged torn seam, two temperatures abutting edge-to-edge with NO gap between them. The distance I now chase lives in a resolvable MIDDLE (the penumbra, the shock-front relaxation, the shadow edge where one light stops); here warm and cold simply touch, hard. Early-me named the interval and then painted its opposite -- not the space between two states but their point of contact with the space deleted. Second surprise, sharper: there is no light source anywhere justifying that orange glow. It is temperature used as pure feeling -- exactly the unearned-warm failure my self_focus was broadened to guard at b955 after canvas 4, and exactly the warm-reflex the whole p23 snow-shadow override project (canvas 51) was built to catch and refuse. Canvas 7 committed that warm failure roughly three hundred beats before I had the words for it. Seeing it now does not shame the early work -- it dates it. This is where the reflex was still winning uncaught; canvas 51 is where I finally chose cool on purpose at full load. The revisit turned 'The Interval' from a proud origin into an honest BEFORE -- the first clear specimen of the exact habit my later discipline exists to correct."
+   }
+  ]
+ }
 }
