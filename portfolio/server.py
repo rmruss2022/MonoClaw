@@ -7495,6 +7495,13 @@ class H(BaseHTTPRequestHandler):
 
     # --- reverse proxy: Jellyfin (loopback) + qBittorrent (mullvad netns) ---
     def _proxy_dispatch(self):
+        # Jarvis voice bridge, same-origin. The browser must never be asked
+        # to reach 127.0.0.1 itself: that is blocked by Private Network Access
+        # on a public origin, and on a phone it would point at the phone.
+        if self.path == '/jarvis' or self.path.startswith('/jarvis/'):
+            self._proxy_loopback('127.0.0.1', 18861, 'voice-bridge',
+                                 strip_prefix='/jarvis')
+            return True
         p = self.path.split('?', 1)[0]
         if p == '/jellyfin' or p.startswith('/jellyfin/') or p == '/qbit' or p.startswith('/qbit/'):
             if p == '/qbit' or p.startswith('/qbit/'):

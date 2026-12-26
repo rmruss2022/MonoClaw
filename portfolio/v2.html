@@ -3020,7 +3020,11 @@ import * as THREE from "three";
   const cap  = document.getElementById("jarvisCap");
   if (!host || !wrap) return;
 
-  const BRIDGE = "http://127.0.0.1:18811";
+  const BRIDGE = "/jarvis";   // same-origin proxy to the Mac bridge;
+  // calling http://127.0.0.1:18811 from this page meant Chrome had to be
+  // granted "Apps on device", and it could never work from a phone.   // same-origin proxy to the Mac bridge;
+  // calling http://127.0.0.1:18811 from this page meant Chrome had to be
+  // granted "Apps on device", and it could never work from a phone.
   /* How long Jarvis waits to be spoken to before going quiet. Long enough to
      finish reading a sentence and decide to answer; short enough that a page
      left open does not sit there with a live microphone. */
@@ -3367,7 +3371,7 @@ import * as THREE from "three";
         ? '<i>Click the icon left of the address bar \u2192 Site settings \u2192 '
           + 'allow <b>Apps on device</b>, then reload. Or open '
           + '<u>127.0.0.1:18811</u> on the Mac, which needs no permission.</i>'
-        : '<i>He only speaks on the Mac that runs it; open '
+        : '<i>The Mac that runs the bridge may be asleep; wake it, or open '
           + '<u>127.0.0.1:18811</u> there to talk.</i>';
 
       say('<b>Jarvis</b> is here but silent \u2014 ' + BRIDGE_UNREACHABLE + '. ' + HOWTO);
